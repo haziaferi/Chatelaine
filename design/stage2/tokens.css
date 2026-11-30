@@ -27,6 +27,9 @@
   --type-meta-size: 14px;
   --type-meta-line: 20px;
   --type-meta-weight: 400;
+  --type-meta-strong-size: 14px;
+  --type-meta-strong-line: 20px;
+  --type-meta-strong-weight: 600;
 
   --radius-none: 0px;
   --radius-control: 6px;

@@ -44,7 +44,8 @@ Selection, filters and text stay in greyscale.
 | `body` | 16 | 24 | 400 | body text, the search field |
 | `name` | 16 | 24 | 600 | an item's name in a row |
 | `action` | 16 | 24 | 600 | button labels |
-| `meta` | 14 | 20 | 400 | tags under a name, counts, chips, the selection count |
+| `meta` | 14 | 20 | 400 | tags under a name, counts, chips |
+| `meta-strong` | 14 | 20 | 600 | the selection count ("2 selected") |
 
 Sizes in sp (dp at the default text scale), one ratio (a major second's steps: 14, 16, 20).
 

@@ -45,6 +45,7 @@ object Tokens {
         "name" to TypeStyle(16.sp, 24.sp, FontWeight.SemiBold),
         "action" to TypeStyle(16.sp, 24.sp, FontWeight.SemiBold),
         "meta" to TypeStyle(14.sp, 20.sp, FontWeight.Normal),
+        "meta-strong" to TypeStyle(14.sp, 20.sp, FontWeight.SemiBold),
     )
     val radius: Map<String, Dp> = linkedMapOf("none" to 0.dp, "control" to 6.dp, "chip" to 6.dp, "box" to 4.dp)
     val space: Map<String, Dp> = linkedMapOf("xs" to 4.dp, "s" to 8.dp, "m" to 12.dp, "l" to 16.dp, "gutter" to 16.dp)
