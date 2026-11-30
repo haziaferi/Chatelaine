@@ -47,5 +47,7 @@ rule, in the code for anything else.
 
 ## Before release
 
+- **Full palettes.** The look is v1 (owner, 2026-11-30): look B with a sage accent, the system font. The owner settles
+  full palettes, and any other refinement of the look, once the app is complete.
 - **Second sync tool (R57).** Test a second folder-sync tool.
 - **Oldest Android (R102).** Check on an API 33 device.

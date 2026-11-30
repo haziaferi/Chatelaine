@@ -13,6 +13,11 @@ tools/borrowed_axes.py
 tools/score_screens.py
 tools/score_taps.py
 tools/task_model.py
+# Stage 2 render and check tooling, and its working mockups and renders (approved pages go to design/stage2/)
+tools/render_screens.py
+tools/check_screens.py
+design/work/
+design/renders/
 
 # IDE state (can hold local paths)
 .idea/

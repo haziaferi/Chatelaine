@@ -1407,9 +1407,11 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 | Leading axes | density and the hierarchy of visual function |
 | Framework | not stock Material: the framework is plumbing, the look has its own identity |
 
+**Evidence:** The look was workshopped on Search and results and picked by the owner on 2026-11-30, as v1 until the app is complete; its tokens are in `design/stage2/tokens.css` (`docs/design/look.md`).
+
 **Acceptance:** none: a direction, workshopped per screen.
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-11-30 · owner · own words
 
 ### D-R95 · Reach and density
 
