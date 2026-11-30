@@ -33,21 +33,21 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
 | `top-title` | the screen's title | type `title` | type `title` |
-| `nav-tags`, `nav-settings` | nav/tags, nav/settings (icon and word) | height `size-target`, type `body` | same |
+| `nav-tags`, `nav-settings` | nav/tags, nav/settings (icon and word) | height `size-target`, type `body`, icon `size-icon` | same |
 | `search-field` | search/text (underline in `colour-accent`) | height `size-target`, type `body`, rule `size-rule-strong` | same |
 | `quick-add` | nav/quick-add | height `size-target`, type `action`, radius `radius-control`, edge `colour-edge` | same |
 | `filter-tag` | filter/remove (a picked tag) | height `size-target-min`, type `meta`, fill `colour-selected`, edge `size-rule-strong` `colour-ink`, radius `radius-chip` | same |
-| `filter-not-placed` | filter/not-placed (toggle, pin icon) | height `size-target-min`, type `meta`, edge `colour-edge`; on: fill `colour-selected`, edge `colour-ink` | same |
+| `filter-not-placed` | filter/not-placed (toggle, pin icon `size-icon-small`) | height `size-target-min`, type `meta`, edge `colour-edge`; on: fill `colour-selected`, edge `colour-ink` | same |
 | `result-count` | the number of results | type `meta`, `colour-sub` | same |
-| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub`, padding `space-m`, rule `colour-rule` | a grid row: Name, Tags, Place, › |
+| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub` (with "not placed" after the tags), padding `space-m`, rule `colour-rule` | a grid row: Name, Tags (with "not placed"), ›; the open row marked by a `size-rule-strong` bar in `colour-ink` |
 | `row-N-select` | select/toggle (only while selecting) | box `size-target`, drawn `size-check`, radius `radius-box`; on: filled `colour-ink` | also under the pointer |
 | `sel-count` | the selection count | type `meta-strong` | same |
 | `select-all` | select/all | height `size-target`, type `meta`, edge `colour-rule` | same, tooltip Ctrl+A |
 | `select-clear` | select/none (✕) | `size-target` square | same, tooltip Esc |
 | `tag-remove` | tag/remove (opens the list) | height `size-target`, type `action`, edge `colour-edge` | same |
-| `tag-add` | tag/add, the primary | height `size-target`, type `action`, fill `colour-accent`, label `colour-on-accent` | same, at least 180 dp wide |
-| `suggest-tag-N` | search/pick-tag | height `size-target`, type `body`, count `meta` | in a panel under the field |
-| `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag" (`pop-title`, `pop-close`) |
+| `tag-add` | tag/add, the primary | height `size-target`, type `action`, fill `colour-accent`, label `colour-on-accent` | same, at least `size-primary-min` wide |
+| `suggest-tag-N` | search/pick-tag | height `size-target`, type `body`, count `meta` | in a panel under the field, `size-panel-wide` |
+| `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag", `size-panel` (`pop-title`, `pop-close`) |
 | `sheet-field` | tag/text | as `search-field` | `pop-field` |
 | `pick-N`, `pick-new` | tag/pick, tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
 | `remove-N` | tag/unassign | height `size-target`, "on 2 of 2" type `meta` | Windows: the same list in a panel |
@@ -55,9 +55,11 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
 | `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
-| `pane-title`, `pane-open` | Windows: the item beside the results; item/open-full | | type `title`; the button as `quick-add` |
+| `pane-title`, `pane-open` | Windows: the item beside the results; item/open-full | | the panel `size-pane`; type `title`; the button as `quick-add` |
 
-The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
+On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
+
+The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in
 `colour-ink` at 32%, it lightens the screen in the dark theme.
 
@@ -126,7 +128,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
 | `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
-| `colName`, `colTags`, `colPlace` (Windows) | Name, Tags, Place | Nome, Etichette, Posto |
+| `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `openItemPage` (Windows) | Open item page | Apri la pagina dell'oggetto |
 
 ## Checks

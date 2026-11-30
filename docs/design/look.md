@@ -62,7 +62,12 @@ Sizes in sp (dp at the default text scale), one ratio (a major second's steps: 1
 | `--size-target` | 48 | buttons, fields, row check boxes, the nav |
 | `--size-target-min` | 40 | the smallest target (filter chips; the owner's floor) |
 | `--size-check` | 24 | the drawn check box |
-| `--size-rule` / `rule-strong` | 1 / 2 | row rules / the field's underline and the toolbar's top rule |
+| `--size-rule` / `rule-strong` | 1 / 2 | row rules / the field's underline, the toolbar's top rule, the open row's mark |
+| `--size-icon` / `icon-small` | 20 / 16 | icons / icons inside chips |
+| `--size-primary-min` | 180 | the primary action's least width on Windows |
+| `--size-panel` / `panel-wide` | 360 / 560 | Windows: a panel under a button / under the search field |
+| `--size-pane` | 400 | Windows: the item beside the results |
+| `--size-content` | 720 | Windows: the search row's greatest width |
 
 The values live in `design/stage2/tokens.css` and `ui/.../theme/Tokens.kt`; `TokensTest` fails when they differ.
 

@@ -47,6 +47,13 @@
   --size-check: 24px;
   --size-rule: 1px;
   --size-rule-strong: 2px;
+  --size-icon: 20px;
+  --size-icon-small: 16px;
+  --size-primary-min: 180px;
+  --size-panel: 360px;
+  --size-pane: 400px;
+  --size-panel-wide: 560px;
+  --size-content: 720px;
 }
 
 [data-theme="dark"] {

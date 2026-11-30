@@ -4,7 +4,7 @@ html,body{margin:0;height:100%}
 body{background:var(--colour-bg);color:var(--colour-ink);font-family:system-ui,'Segoe UI',Roboto,sans-serif;
  font-size:var(--type-body-size);line-height:var(--type-body-line)}
 button,input{font:inherit;color:inherit}
-.ic{width:20px;height:20px;flex:none}
+.ic{width:var(--size-icon);height:var(--size-icon);flex:none}
 .screen{height:100%;display:flex;flex-direction:column;position:relative}
 .bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);min-height:var(--size-target);
  padding:var(--space-s) var(--space-s) var(--space-s) var(--space-gutter)}
@@ -28,7 +28,7 @@ button,input{font:inherit;color:inherit}
  font-size:var(--type-meta-size);line-height:var(--type-meta-line);white-space:nowrap}
 .chip.tag{background:var(--colour-selected);border:var(--size-rule-strong) solid var(--colour-ink)}
 .chip.on{background:var(--colour-selected);border-color:var(--colour-ink)}
-.chip .ic{width:16px;height:16px}
+.chip .ic{width:var(--size-icon-small);height:var(--size-icon-small)}
 .count{flex:none;margin:0;padding:var(--space-xs) var(--space-gutter);color:var(--colour-sub);
  font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
 .list{flex:1 1 auto;min-height:0;overflow-y:auto}
@@ -79,7 +79,7 @@ button,input{font:inherit;color:inherit}
  border:var(--size-rule) solid var(--colour-edge);border-radius:var(--radius-control)}
 .snack span{flex:1 1 auto;font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
 .snack button{min-height:var(--size-target);padding:0 var(--space-l);border:0;background:transparent;
- font-weight:var(--type-action-weight);text-decoration:underline;text-underline-offset:4px}
+ font-weight:var(--type-action-weight);text-decoration:underline;text-underline-offset:var(--space-xs)}
 .empty{flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-s);padding:var(--space-l) var(--space-gutter)}
 .empty h2{margin:0;font-size:var(--type-name-size);line-height:var(--type-name-line);font-weight:var(--type-name-weight)}
 .empty p{margin:0;color:var(--colour-sub);font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
