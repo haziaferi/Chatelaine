@@ -1,0 +1,123 @@
+package com.hazia.chatelaine.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import com.hazia.chatelaine.data.Tag
+import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+enum class TagPickerMode {
+    /** A field, the matching tags (`pick-N`) and "Add «text» as a new tag" (`pick-new`). */
+    Add,
+
+    /** The selected items' tags (`remove-N`). */
+    Remove,
+}
+
+/**
+ * The body of the "Add tag" and "Remove tag" sheet (phone) or panel (Windows). [tags] are the matching tags in [Add]
+ * mode and the selected items' `tagCounts` in [Remove] mode, each with how many of the [selectedCount] selected items
+ * carry it ("on 1 of 2"; nothing when none does). "Add as a new tag" shows while [text] is not blank and no listed tag
+ * has that very name. [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows.
+ */
+@Composable
+fun TagPicker(
+    mode: TagPickerMode,
+    selectedCount: Int,
+    tags: List<TagCount>,
+    onPick: (Tag) -> Unit,
+    modifier: Modifier = Modifier,
+    text: String = "",
+    onText: (String) -> Unit = {},
+    onNewTag: (String) -> Unit = {},
+    fieldTestTag: String = "sheet-field",
+) {
+    val s = LocalStrings.current
+    Column(modifier.fillMaxWidth()) {
+        when (mode) {
+            TagPickerMode.Add -> {
+                SearchField(text, onText, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName)
+                if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
+                tags.forEachIndexed { i, c ->
+                    PickRow(
+                        LineIcons.tag, c.tag.name, { onPick(c.tag) }, testTag = "pick-$i",
+                        count = if (c.items > 0) s.onCount(c.items, selectedCount) else null,
+                    )
+                }
+                val name = text.trim()
+                if (name.isNotEmpty() && tags.none { it.tag.name.equals(name, ignoreCase = true) }) {
+                    PickRow(LineIcons.plus, s.addAsNewTag(name), { onNewTag(name) }, testTag = "pick-new")
+                }
+            }
+            TagPickerMode.Remove -> {
+                PickerHeading(s.tagsOnSelected)
+                tags.forEachIndexed { i, c ->
+                    PickRow(
+                        LineIcons.tag, c.tag.name, { onPick(c.tag) }, testTag = "remove-$i",
+                        count = s.onCount(c.items, selectedCount),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A list heading in a picker or the type-ahead ("Tags", "Items"): `meta-strong` in `colour-sub`. */
+@Composable
+fun PickerHeading(text: String, modifier: Modifier = Modifier) {
+    BasicText(
+        text,
+        modifier.padding(top = spaceToken("l"), bottom = spaceToken("xs")),
+        style = type("meta-strong", LocalPalette.current.sub),
+    )
+}
+
+/**
+ * A tappable row in a picker or the type-ahead (`pick-N`, `remove-N`, `suggest-tag-N`): [icon], [label] in `body`, and
+ * an optional [count] in `meta`, `size-target` tall over a `colour-rule` rule; pressed: `colour-selected`.
+ */
+@Composable
+fun PickRow(
+    icon: LineIcon,
+    label: String,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    count: String? = null,
+) {
+    val p = LocalPalette.current
+    val source = rememberSource()
+    val pressed by source.collectIsPressedAsState()
+    Row(
+        modifier
+            .testTag(testTag)
+            .fillMaxWidth()
+            .heightIn(min = sizeToken("target"))
+            .background(if (pressed) p.selected else Color.Transparent)
+            .bottomRule(sizeToken("rule"), p.rule)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = spaceToken("xs")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon)
+        BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
+        if (count != null) BasicText(count, style = type("meta", p.sub))
+    }
+}

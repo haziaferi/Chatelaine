@@ -1,0 +1,157 @@
+package com.hazia.chatelaine.ui.selection
+
+import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.search.SearchModel
+import com.hazia.chatelaine.ui.withApp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Several items at once (R05) and the selection toolbar's contract (docs/design/search.md). */
+class SelectionModelTest {
+
+    /** R05: two of four selected; one action makes the tag and puts it on those two only. */
+    @Test
+    fun addNewTagToSelectedInOneAction() = withApp { app, scope ->
+        val ids = listOf("fabric scissors", "pins", "thread spool", "zip").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        model.toggle(ids[1])
+        model.toggle(ids[3])
+
+        val red = model.addNewTag("red skirt")
+
+        assertEquals("red skirt", app.inventory.getTag(red)?.name)
+        assertEquals(setOf(ids[1], ids[3]), app.inventory.itemsWith(red).map { it.id }.toSet())
+        assertTrue(app.inventory.tagsOf(ids[0]).isEmpty())
+        assertTrue(app.inventory.tagsOf(ids[2]).isEmpty())
+        val counts = model.state.await { it.tagCounts.isNotEmpty() }.tagCounts
+        assertEquals(listOf("red skirt" to 2), counts.map { it.tag.name to it.items })
+    }
+
+    @Test
+    fun removeTagFromSelected() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val ids = listOf("fabric scissors", "pins", "thread spool", "zip").map { app.inventory.addItem(it) }
+        app.inventory.tag(ids, sewing)
+        val model = SelectionModel(app, scope)
+        model.toggle(ids[0])
+        model.toggle(ids[1])
+
+        model.removeTag(sewing)
+
+        assertEquals(setOf(ids[2], ids[3]), app.inventory.itemsWith(sewing).map { it.id }.toSet())
+        val removal = model.state.value.lastRemoval
+        assertEquals(sewing, removal?.tagId)
+        assertEquals(setOf(ids[0], ids[1]), removal?.itemIds?.toSet())
+        assertTrue(model.state.await { it.tagCounts.isEmpty() }.tagCounts.isEmpty())
+        // The next action ends the chance to undo.
+        model.toggle(ids[2])
+        assertNull(model.state.value.lastRemoval)
+    }
+
+    @Test
+    fun tagCountsShowSomeOrAll() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val red = app.inventory.addTag("red skirt", sewing)
+        val pins = app.inventory.addItem("pins")
+        val zip = app.inventory.addItem("zip")
+        app.inventory.tag(listOf(pins, zip), sewing)
+        app.inventory.tag(listOf(pins), red)
+        val model = SelectionModel(app, scope)
+
+        model.toggle(pins)
+        model.toggle(zip)
+
+        val state = model.state.await { it.selected == setOf(pins, zip) && it.tagCounts.size == 2 }
+        assertEquals(listOf("sewing" to 2, "red skirt" to 1), state.tagCounts.map { it.tag.name to it.items })
+    }
+
+    @Test
+    fun addingATagSomeAlreadyHaveMakesNoDuplicate() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val pins = app.inventory.addItem("pins")
+        val zip = app.inventory.addItem("zip")
+        app.inventory.tag(listOf(pins), sewing)
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(pins, zip))
+
+        model.addTag(sewing)
+
+        assertEquals(listOf(sewing), app.inventory.tagsOf(pins).map { it.id })
+        assertEquals(listOf(sewing), app.inventory.tagsOf(zip).map { it.id })
+        val counts = model.state.await { it.tagCounts.singleOrNull()?.items == 2 }.tagCounts
+        assertEquals(listOf(sewing to 2), counts.map { it.tag.id to it.items })
+    }
+
+    /** R05 at scale: one call, one write, so one batch of outbox rows (one per new link). */
+    @Test
+    fun bulkTagThousandItemsInOneWrite() = withApp { app, scope ->
+        val ids = (1..1000).map { app.inventory.addItem("item $it") }
+        val sewing = app.inventory.addTag("sewing")
+        val model = SelectionModel(app, scope)
+        model.selectAll(ids)
+        val queued = app.pendingExport()
+
+        model.addTag(sewing)
+
+        assertEquals(queued + 1000, app.pendingExport())
+        assertEquals(ids.toSet(), app.inventory.itemsWith(sewing).map { it.id }.toSet())
+        val state = model.state.await { it.tagCounts.singleOrNull()?.items == 1000 }
+        assertEquals(listOf(TagCount(app.inventory.getTag(sewing)!!, 1000)), state.tagCounts)
+    }
+
+    /** Record decision 3: the selection is kept when the search changes; "Select all" adds what is shown. */
+    @Test
+    fun selectionAcrossANewQueryFollowsTheRecord() = withApp { app, scope ->
+        val pins = app.inventory.addItem("pins")
+        val zip = app.inventory.addItem("zip")
+        val zipBag = app.inventory.addItem("zip bag")
+        app.inventory.addItem("buttons")
+        val search = SearchModel(app, scope)
+        search.selection.toggle(pins)
+
+        search.setText("zip")
+        val shown = search.state.await { it.results.size == 2 }.results.map { it.id }
+        assertEquals(setOf(pins), search.selection.state.value.selected)
+
+        search.selection.selectAll(shown)
+        assertEquals(setOf(pins, zip, zipBag), search.selection.state.value.selected)
+    }
+
+    @Test
+    fun deletedItemLeavesTheSelection() = withApp { app, scope ->
+        val pins = app.inventory.addItem("pins")
+        val zip = app.inventory.addItem("zip")
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(pins, zip))
+
+        app.inventory.deleteItem(pins)
+
+        assertEquals(setOf(zip), model.state.await { it.selected == setOf(zip) }.selected)
+    }
+
+    /** Record decision 6: Undo puts the tag back on exactly the selected items that carried it. */
+    @Test
+    fun undoRemovalRestoresExactlyThoseItems() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val scissors = app.inventory.addItem("fabric scissors")
+        val pins = app.inventory.addItem("pins")
+        val spool = app.inventory.addItem("thread spool")
+        val zip = app.inventory.addItem("zip")
+        app.inventory.tag(listOf(scissors, pins, spool), sewing)
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(scissors, pins, zip))
+
+        model.removeTag(sewing)
+        assertEquals(setOf(scissors, pins), model.state.value.lastRemoval?.itemIds?.toSet())
+        assertEquals(listOf(spool), app.inventory.itemsWith(sewing).map { it.id })
+
+        model.undoRemoval()
+
+        assertEquals(setOf(scissors, pins, spool), app.inventory.itemsWith(sewing).map { it.id }.toSet())
+        assertTrue(app.inventory.tagsOf(zip).isEmpty())
+        assertNull(model.state.value.lastRemoval)
+    }
+}

@@ -1,0 +1,52 @@
+package com.hazia.chatelaine.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+/**
+ * A picked tag filter (`filter-tag`): its name and an ✕, on `colour-selected` inside a `size-rule-strong` ink edge,
+ * `size-target-min` tall. A tap drops the filter.
+ */
+@Composable
+fun TagChip(
+    label: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = "filter-tag",
+) {
+    val p = LocalPalette.current
+    val remove = LocalStrings.current.removeFilter(label)
+    val shape = shapeToken("chip")
+    Row(
+        modifier
+            .testTag(testTag)
+            .heightIn(min = sizeToken("target-min"))
+            .clip(shape)
+            .background(p.selected)
+            .border(sizeToken("rule-strong"), p.ink, shape)
+            .clickable(interactionSource = rememberSource(), indication = null, role = Role.Button, onClick = onRemove)
+            .semantics { contentDescription = remove }
+            .padding(horizontal = spaceToken("m")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(label, style = type("meta", p.ink), maxLines = 1)
+        Icon(LineIcons.x, size = sizeToken("icon-small"))
+    }
+}

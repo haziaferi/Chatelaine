@@ -1,0 +1,130 @@
+package com.hazia.chatelaine.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+/**
+ * One result (`row-N`, item/open): the item's [name], its [tags] line with "not placed" after them when [notPlaced],
+ * and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
+ * `colour-selected` fill. [wide] is the Windows grid row (Name, Tags, ›), whose box also shows under the pointer and
+ * whose [open] row carries a `size-rule-strong` ink bar. The screen decides what [onClick] does (open, or toggle while
+ * selecting on the phone) and when [onLongPress] starts selecting.
+ */
+@Composable
+fun ItemRow(
+    name: String,
+    tags: List<String>,
+    notPlaced: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onToggle: () -> Unit = {},
+    onLongPress: (() -> Unit)? = null,
+    wide: Boolean = false,
+    open: Boolean = false,
+) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val source = rememberSource()
+    val hovered by source.collectIsHoveredAsState()
+    val meta = (if (notPlaced) tags + s.notPlaced else tags).joinToString(" · ")
+    val showBox = selecting || (wide && hovered)
+    var row = modifier
+        .testTag(testTag)
+        .fillMaxWidth()
+        .background(if (selected || (wide && hovered)) p.selected else Color.Transparent)
+        .bottomRule(sizeToken("rule"), p.rule)
+    if (wide && open) row = row.startBar(sizeToken("rule-strong"), p.ink)
+    // The clickable reports the pointer's hover through [source] as well.
+    row = row
+        .combinedClickable(
+            interactionSource = source, indication = null, role = Role.Button, onLongClick = onLongPress, onClick = onClick,
+        )
+    val box = @Composable {
+        CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select")
+    }
+    if (wide) {
+        Row(
+            row.padding(start = spaceToken("xs"), end = spaceToken("l"), top = spaceToken("s"), bottom = spaceToken("s")),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showBox) box() else Spacer(Modifier.size(sizeToken("target")))
+            BasicText(name, Modifier.weight(1f), style = type("name", p.ink))
+            BasicText(meta, Modifier.weight(1f), style = type("meta", p.sub))
+            Icon(LineIcons.chevron, color = p.sub)
+        }
+    } else {
+        Row(
+            row.padding(
+                start = if (showBox) spaceToken("xs") else spaceToken("gutter"), end = spaceToken("s"),
+                top = spaceToken("m"), bottom = spaceToken("m"),
+            ),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showBox) box()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+                BasicText(name, style = type("name", p.ink))
+                if (meta.isNotEmpty()) BasicText(meta, style = type("meta", p.sub))
+            }
+            Icon(LineIcons.chevron, color = p.sub)
+        }
+    }
+}
+
+/**
+ * A row's check box: a `size-target` square around the box drawn at `size-check`, `colour-edge` when empty and
+ * filled `colour-ink` when ticked.
+ */
+@Composable
+fun CheckBox(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    contentDescription: String,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalPalette.current
+    Box(
+        modifier
+            .testTag(testTag)
+            .size(sizeToken("target"))
+            .toggleable(
+                value = checked, interactionSource = rememberSource(), indication = null, role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            )
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (checked) LineIcons.boxChecked else LineIcons.box,
+            size = sizeToken("check"),
+            color = if (checked) p.ink else p.edge,
+        )
+    }
+}

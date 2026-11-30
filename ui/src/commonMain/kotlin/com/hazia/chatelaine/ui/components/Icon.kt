@@ -1,0 +1,86 @@
+package com.hazia.chatelaine.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+/**
+ * A line icon as the approved pages draw it: SVG path data on a 20 × 20 grid, stroked 1.8 wide with round ends and
+ * joins. [fills] are filled in the icon's colour, [knockouts] stroked in the page colour over them (the check in a
+ * ticked box).
+ */
+class LineIcon internal constructor(
+    private val strokes: List<String>,
+    private val fills: List<String> = emptyList(),
+    private val knockouts: List<String> = emptyList(),
+) {
+    internal val strokePaths: List<Path> by lazy { strokes.map(::parse) }
+    internal val fillPaths: List<Path> by lazy { fills.map(::parse) }
+    internal val knockoutPaths: List<Path> by lazy { knockouts.map(::parse) }
+
+    private fun parse(d: String): Path = PathParser().parsePathString(d).toPath()
+}
+
+/** The record's icons (docs/design/search.md), drawn from the approved pages' SVG. */
+object LineIcons {
+    val tag = LineIcon(listOf("M3 10V4a1 1 0 0 1 1-1h6l7 7-7 7-7-7z", circle(7f, 7f, 1.2f)))
+    val gear = LineIcon(
+        listOf(
+            circle(10f, 10f, 2.6f),
+            "M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6" +
+                "M13.7 6.3l1.6-1.6",
+        ),
+    )
+    val plus = LineIcon(listOf("M10 4v12M4 10h12"))
+    val x = LineIcon(listOf("M5 5l10 10M15 5L5 15"))
+    val chevron = LineIcon(listOf("M8 4l6 6-6 6"))
+    val selectAll = LineIcon(listOf(rect(3f, 3f, 14f, 14f, 2f), "M6.5 10l2.5 2.5 4.5-5"))
+    val box = LineIcon(listOf(rect(4f, 4f, 12f, 12f, 2f)))
+    val boxChecked = LineIcon(
+        strokes = listOf(rect(4f, 4f, 12f, 12f, 2f)),
+        fills = listOf(rect(4f, 4f, 12f, 12f, 2f)),
+        knockouts = listOf("M7 10l2 2 4-4.5"),
+    )
+    val pin = LineIcon(listOf("M10 17s5-4.6 5-8.5a5 5 0 0 0-10 0C5 12.4 10 17 10 17z", circle(10f, 8.5f, 1.6f)))
+    val find = LineIcon(listOf(circle(9f, 9f, 5f), "M13 13l4 4"))
+
+    private fun circle(cx: Float, cy: Float, r: Float) =
+        "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
+
+    private fun rect(x: Float, y: Float, w: Float, h: Float, rx: Float) =
+        "M${x + rx} ${y}h${w - 2 * rx}a$rx $rx 0 0 1 $rx ${rx}v${h - 2 * rx}a$rx $rx 0 0 1 ${-rx} ${rx}" +
+            "h${-(w - 2 * rx)}a$rx $rx 0 0 1 ${-rx} ${-rx}v${-(h - 2 * rx)}a$rx $rx 0 0 1 $rx ${-rx}z"
+}
+
+private const val GRID = 20f
+private const val LINE = 1.8f
+
+/** [icon] at [size] (`size-icon` unless said otherwise) in [color]; decoration only, so it adds no semantics. */
+@Composable
+fun Icon(
+    icon: LineIcon,
+    modifier: Modifier = Modifier,
+    size: Dp = sizeToken("icon"),
+    color: Color = LocalPalette.current.ink,
+) {
+    val knockout = LocalPalette.current.bg
+    Canvas(modifier.size(size)) {
+        val stroke = Stroke(width = LINE, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        scale(this.size.width / GRID, pivot = Offset.Zero) {
+            icon.fillPaths.forEach { drawPath(it, color) }
+            icon.strokePaths.forEach { drawPath(it, color, style = stroke) }
+            icon.knockoutPaths.forEach { drawPath(it, knockout, style = stroke) }
+        }
+    }
+}

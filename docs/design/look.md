@@ -32,9 +32,15 @@ and with the keyboard up; look-alikes 0, size outliers 0, contrast fails 0, phon
 | `--colour-rule` | `#d4d4d4` | `#333333` | the rules between rows (decoration only) |
 | `--colour-accent` | `#3a5845` | `#8aac95` | the one primary action's fill, the search field's underline and the focus ring; nothing else |
 | `--colour-on-accent` | `#fafafa` | `#121212` | the label on an accent fill: 7.5:1 |
+| `--colour-accent-pressed` | `#2f4a39` | `#a0c2ab` | the primary's fill while pressed (its label on it: 9.3:1 light, 9.6:1 dark) |
+| `--colour-scrim` | `#1a1a1a52` | `#00000099` | the layer that dims what a phone sheet covers (ink at 32% in light; black at 60% in dark, since ink would lighten it) |
 
 The accent is sage, a craft material's hue, fitted to 7.5:1 against the page in each theme; only its lightness moved.
 Selection, filters and text stay in greyscale.
+
+**Control states (Task 8, no token of their own):** a secondary, ghost, nav or icon button while pressed has the
+`colour-selected` fill. A disabled primary has no fill, a `size-rule` `colour-edge` outline and its label in
+`colour-sub`; a disabled secondary or ghost keeps its look with the label in `colour-sub`.
 
 ## Type
 

@@ -11,6 +11,8 @@
   --colour-rule: #d4d4d4;
   --colour-accent: #3a5845;
   --colour-on-accent: #fafafa;
+  --colour-accent-pressed: #2f4a39;
+  --colour-scrim: #1a1a1a52;
 
   --type-title-size: 20px;
   --type-title-line: 26px;
@@ -66,4 +68,6 @@
   --colour-rule: #333333;
   --colour-accent: #8aac95;
   --colour-on-accent: #121212;
+  --colour-accent-pressed: #a0c2ab;
+  --colour-scrim: #00000099;
 }
