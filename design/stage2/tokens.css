@@ -1,0 +1,62 @@
+/* Chatelaine look, v1 (provisional; owner, 2026-11-30): look B "squared with rules", slightly rounder corners, sage
+   accent. Roles and sources: docs/design/look.md. The Kotlin side (ui/.../theme/Tokens.kt) holds the same values;
+   TokensTest fails when the two differ. Sizes are dp (1 CSS px at 1x). */
+:root {
+  --colour-bg: #fafafa;
+  --colour-surface: #fafafa;
+  --colour-ink: #1a1a1a;
+  --colour-sub: #4d4d4d;
+  --colour-edge: #878787;
+  --colour-selected: #ebebeb;
+  --colour-rule: #d4d4d4;
+  --colour-accent: #3a5845;
+  --colour-on-accent: #fafafa;
+
+  --type-title-size: 20px;
+  --type-title-line: 26px;
+  --type-title-weight: 700;
+  --type-body-size: 16px;
+  --type-body-line: 24px;
+  --type-body-weight: 400;
+  --type-name-size: 16px;
+  --type-name-line: 24px;
+  --type-name-weight: 600;
+  --type-action-size: 16px;
+  --type-action-line: 24px;
+  --type-action-weight: 600;
+  --type-meta-size: 14px;
+  --type-meta-line: 20px;
+  --type-meta-weight: 400;
+  --type-meta-strong-size: 14px;
+  --type-meta-strong-line: 20px;
+  --type-meta-strong-weight: 600;
+
+  --radius-none: 0px;
+  --radius-control: 6px;
+  --radius-chip: 6px;
+  --radius-box: 4px;
+
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-gutter: 16px;
+
+  --size-target: 48px;
+  --size-target-min: 40px;
+  --size-check: 24px;
+  --size-rule: 1px;
+  --size-rule-strong: 2px;
+}
+
+[data-theme="dark"] {
+  --colour-bg: #121212;
+  --colour-surface: #121212;
+  --colour-ink: #dedede;
+  --colour-sub: #b1b1b1;
+  --colour-edge: #7a7a7a;
+  --colour-selected: #262626;
+  --colour-rule: #333333;
+  --colour-accent: #8aac95;
+  --colour-on-accent: #121212;
+}

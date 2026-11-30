@@ -470,3 +470,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-26 · R82 · changed · cross-language search moves to stage 5 · owner
 - 2026-11-26 · R96 · changed · sizes compared within one platform's screens · owner
 - 2026-11-26 · R100 · changed · stage 2 scope: toolbar, look, minimal Settings, both layouts; walks on phone and PC; fields in stage 3; R82 in stage 5 · owner
+- 2026-11-30 · R94 · changed · Evidence: look v1 picked on Search and results: squared with rules, sage accent; tokens in design/stage2/tokens.css · owner
