@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Search on Windows B, add-tag</title><link rel="stylesheet" href="tokens.css"><style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--colour-bg);color:var(--colour-ink);font-family:system-ui,'Segoe UI',Roboto,sans-serif;
+ font-size:var(--type-body-size);line-height:var(--type-body-line)}
+button,input{font:inherit;color:inherit}
+.ic{width:var(--size-icon);height:var(--size-icon);flex:none}
+.screen{height:100%;display:flex;flex-direction:column;position:relative}
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);min-height:var(--size-target);
+ padding:var(--space-s) var(--space-s) var(--space-s) var(--space-gutter)}
+.title{flex:1 1 auto;margin:0;font-size:var(--type-title-size);line-height:var(--type-title-line);font-weight:var(--type-title-weight)}
+.nav{display:inline-flex;align-items:center;gap:var(--space-s);min-height:var(--size-target);padding:0 var(--space-m);
+ border:0;background:transparent;font-size:var(--type-body-size);line-height:var(--type-body-line);border-radius:var(--radius-control)}
+.find{flex:none;display:flex;flex-wrap:wrap;gap:var(--space-s);align-items:stretch;padding:var(--space-s) var(--space-gutter)}
+.field{flex:1 1 176px;min-width:0;display:flex;align-items:stretch;gap:var(--space-s);min-height:var(--size-target);
+ border-bottom:var(--size-rule-strong) solid var(--colour-accent);padding:0 var(--space-xs);color:var(--colour-sub)}
+.field input{flex:1;width:100%;min-width:0;border:0;background:transparent;color:var(--colour-ink);outline:none;
+ font-size:var(--type-body-size);line-height:var(--type-body-line);padding:0}
+.field .ic{align-self:center}
+.field input::placeholder{color:var(--colour-sub);opacity:1}
+.add{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--space-xs);min-height:var(--size-target);
+ padding:0 var(--space-l);border:var(--size-rule) solid var(--colour-edge);background:var(--colour-surface);
+ border-radius:var(--radius-control);font-size:var(--type-action-size);line-height:var(--type-action-line);
+ font-weight:var(--type-action-weight);white-space:nowrap}
+.chips{flex:none;display:flex;flex-wrap:wrap;gap:var(--space-s);padding:var(--space-xs) var(--space-gutter) var(--space-s)}
+.chip{display:inline-flex;align-items:center;gap:var(--space-xs);min-height:var(--size-target-min);padding:0 var(--space-m);
+ border:var(--size-rule) solid var(--colour-edge);background:transparent;border-radius:var(--radius-chip);
+ font-size:var(--type-meta-size);line-height:var(--type-meta-line);white-space:nowrap}
+.chip.tag{background:var(--colour-selected);border:var(--size-rule-strong) solid var(--colour-ink)}
+.chip.on{background:var(--colour-selected);border-color:var(--colour-ink)}
+.chip .ic{width:var(--size-icon-small);height:var(--size-icon-small)}
+.count{flex:none;margin:0;padding:var(--space-xs) var(--space-gutter);color:var(--colour-sub);
+ font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.list{flex:1 1 auto;min-height:0;overflow-y:auto}
+.row{display:flex;align-items:center;gap:var(--space-xs);padding:var(--space-m) var(--space-s) var(--space-m) var(--space-xs);
+ border-bottom:var(--size-rule) solid var(--colour-rule)}
+.row.sel{background:var(--colour-selected)}
+.row.plain{padding-left:var(--space-gutter)}
+.box{width:var(--size-target);height:var(--size-target);flex:none;display:flex;align-items:center;justify-content:center;
+ border:0;background:transparent;padding:0;color:var(--colour-edge)}
+.box .ic{width:var(--size-check);height:var(--size-check)}
+.box.on{color:var(--colour-ink)}
+.txt{flex:1;display:flex;flex-direction:column;gap:var(--space-xs);min-width:0}
+.name{font-size:var(--type-name-size);line-height:var(--type-name-line);font-weight:var(--type-name-weight);overflow-wrap:anywhere}
+.meta{font-size:var(--type-meta-size);line-height:var(--type-meta-line);color:var(--colour-sub);overflow-wrap:anywhere}
+.chev{color:var(--colour-sub)}
+.dock{flex:none;border-top:var(--size-rule) solid var(--colour-rule);padding-bottom:var(--space-s)}
+.toolbar{flex:none;display:flex;flex-direction:column;gap:var(--space-s);padding:var(--space-s) var(--space-gutter) var(--space-l);
+ border-top:var(--size-rule-strong) solid var(--colour-ink);background:var(--colour-bg)}
+.tb-sel,.tb-act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-s)}
+.sel-count{flex:1 1 auto;font-size:var(--type-meta-strong-size);line-height:var(--type-meta-strong-line);font-weight:var(--type-meta-strong-weight)}
+.ghost{display:inline-flex;align-items:center;gap:var(--space-s);min-height:var(--size-target);padding:0 var(--space-m);
+ border:var(--size-rule) solid var(--colour-rule);background:transparent;border-radius:var(--radius-control);
+ font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.icon-btn{width:var(--size-target);height:var(--size-target);display:inline-flex;align-items:center;justify-content:center;
+ border:0;background:transparent;padding:0;border-radius:var(--radius-control)}
+.act{flex:1 1 120px;min-height:var(--size-target);padding:var(--space-s) var(--space-l);border-radius:var(--radius-control);
+ font-size:var(--type-action-size);line-height:var(--type-action-line);font-weight:var(--type-action-weight);white-space:nowrap}
+.act.first{border:var(--size-rule) solid var(--colour-accent);background:var(--colour-accent);color:var(--colour-on-accent)}
+.act.second{border:var(--size-rule) solid var(--colour-edge);background:var(--colour-surface)}
+.suggest{flex:none;padding:0 var(--space-gutter)}
+.suggest h2,.sheet h2{margin:0;padding:var(--space-l) 0 var(--space-xs);font-size:var(--type-meta-strong-size);
+ line-height:var(--type-meta-strong-line);font-weight:var(--type-meta-strong-weight);color:var(--colour-sub)}
+.pick{display:flex;align-items:center;gap:var(--space-m);width:100%;min-height:var(--size-target);padding:0 var(--space-xs);
+ border:0;border-bottom:var(--size-rule) solid var(--colour-rule);background:transparent;text-align:left}
+.pick .what{flex:1}
+.pick .on{color:var(--colour-sub);font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.kbd{flex:none;height:280px;background:var(--colour-selected);border-top:var(--size-rule) solid var(--colour-rule)}
+.under{display:contents}
+.scrim{position:absolute;inset:0;background:var(--colour-ink);opacity:.32}
+.sheet{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--colour-bg);
+ border-top:var(--size-rule-strong) solid var(--colour-ink);border-radius:var(--radius-control) var(--radius-control) 0 0}
+.sheet-head{display:flex;align-items:center;gap:var(--space-s);padding:var(--space-l) var(--space-s) 0 var(--space-gutter)}
+.sheet-body > :first-child{margin-top:var(--space-xs)}
+.sheet-head h1{flex:1;margin:0;font-size:var(--type-title-size);line-height:var(--type-title-line);font-weight:var(--type-title-weight)}
+.sheet-body{padding:0 var(--space-gutter) var(--space-s)}
+.snack{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-s);margin:var(--space-s) var(--space-gutter);
+ padding:var(--space-xs) var(--space-xs) var(--space-xs) var(--space-l);background:var(--colour-selected);
+ border:var(--size-rule) solid var(--colour-edge);border-radius:var(--radius-control)}
+.snack span{flex:1 1 auto;font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.snack button{min-height:var(--size-target);padding:0 var(--space-l);border:0;background:transparent;
+ font-weight:var(--type-action-weight);text-decoration:underline;text-underline-offset:4px}
+.empty{flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-s);padding:var(--space-l) var(--space-gutter)}
+.empty h2{margin:0;font-size:var(--type-name-size);line-height:var(--type-name-line);font-weight:var(--type-name-weight)}
+.empty p{margin:0;color:var(--colour-sub);font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.note{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-s);margin:var(--space-xs) var(--space-gutter);
+ padding:var(--space-xs) var(--space-xs) var(--space-xs) var(--space-m);border:var(--size-rule) solid var(--colour-edge);
+ border-radius:var(--radius-control)}
+.note span{flex:1 1 100%;font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+
+.screen{max-width:none}
+.win{flex:1 1 auto;min-height:0;display:flex}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;position:relative}
+.pane{flex:0 0 var(--size-pane);min-width:0;border-left:var(--size-rule) solid var(--colour-rule);padding:var(--space-l) var(--space-gutter);
+ display:flex;flex-direction:column;gap:var(--space-m);overflow-y:auto}
+.pane h2{margin:0;font-size:var(--type-title-size);line-height:var(--type-title-line);font-weight:var(--type-title-weight)}
+.pane dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--space-s) var(--space-l)}
+.pane dt{color:var(--colour-sub);font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.pane dd{margin:0}
+.find{max-width:var(--size-content)}
+.grid-head,.row{display:grid;grid-template-columns:var(--size-target) minmax(0,1fr) minmax(0,1fr) var(--size-icon);align-items:center;
+ gap:var(--space-m)}
+.grid-head{padding:var(--space-xs) var(--space-l) var(--space-xs) var(--space-xs);border-bottom:var(--size-rule) solid var(--colour-rule);
+ color:var(--colour-sub);font-size:var(--type-meta-size);line-height:var(--type-meta-line)}
+.row{padding:var(--space-s) var(--space-l) var(--space-s) var(--space-xs)}
+.row.plain{padding-left:var(--space-xs)}
+.row.hover{background:var(--colour-selected)}
+.row.open{box-shadow:inset var(--size-rule-strong) 0 0 var(--colour-ink)}
+.cell{min-width:0;overflow-wrap:anywhere}
+.slot{width:var(--size-target);height:var(--size-target)}
+.wbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-s);padding:var(--space-s) var(--space-gutter);
+ border-bottom:var(--size-rule-strong) solid var(--colour-ink)}
+.wbar .act{flex:0 0 auto}
+.wbar .act.first{min-width:var(--size-primary-min)}
+.pop{position:absolute;width:var(--size-panel);background:var(--colour-bg);border:var(--size-rule) solid var(--colour-edge);
+ border-radius:var(--radius-control);padding:var(--space-m) var(--space-l) var(--space-l)}
+.pop .pop-head{padding:var(--space-xs) 0 var(--space-s)}
+.pop h1{margin:0;font-size:var(--type-name-size);line-height:var(--type-name-line);font-weight:var(--type-name-weight)}
+.drop{position:absolute;left:var(--space-gutter);width:var(--size-panel-wide);background:var(--colour-bg);border:var(--size-rule) solid var(--colour-edge);
+ border-radius:var(--radius-control);padding:0 var(--space-s) var(--space-s)}
+.drop h2{margin:0;padding:var(--space-s) 0 var(--space-xs);font-size:var(--type-meta-strong-size);line-height:var(--type-meta-strong-line);
+ font-weight:var(--type-meta-strong-weight);color:var(--colour-sub)}
+</style></head><body><div class="screen"><header class="bar" data-ctx="top"><h1 class="title" id="top-title">Search</h1><button class="nav" id="nav-tags" data-purpose="nav/tags"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10V4a1 1 0 0 1 1-1h6l7 7-7 7-7-7z"/><circle cx="7" cy="7" r="1.2"/></svg>Tags</button><button class="nav" id="nav-settings" data-purpose="nav/settings"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg>Settings</button></header><div class="win"><div class="main"><div class="find" data-ctx="find"><label class="field"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg><input id="search-field" data-purpose="search/text" placeholder="Find items or tags" title="Ctrl+F" aria-label="Find items or tags"></label><button class="add" id="quick-add" data-purpose="nav/quick-add"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg>New item</button></div><div class="wbar" data-ctx="toolbar"><span class="sel-count" id="sel-count">2 selected</span><button class="ghost" id="select-all" data-purpose="select/all" title="Ctrl+A"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M6.5 10l2.5 2.5 4.5-5"/></svg>Select all 6</button><button class="icon-btn" id="select-clear" data-purpose="select/none" aria-label="Clear selection" title="Esc"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button><button class="act second" id="tag-remove" data-purpose="tag/remove">Remove tag</button><button class="act first" id="tag-add" data-purpose="tag/add" data-primary>Add tag</button></div><p class="count" id="result-count">6 items</p><div class="list" data-ctx="results"><div class="grid-head" aria-hidden="true"><span></span><span>Name</span><span>Tags</span><span></span></div><div class="row sel" data-row role="button" data-purpose="item/open" id="row-0"><button class="box on" id="row-0-select" data-purpose="select/toggle" role="checkbox" aria-checked="true" aria-label="Select Fabric scissors"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/><path d="M7 10l2 2 4-4.5" style="stroke:var(--colour-bg)"/></svg></button><span class="cell name">Fabric scissors</span><span class="cell meta">sewing</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div><div class="row sel open" data-row role="button" data-purpose="item/open" id="row-1"><button class="box on" id="row-1-select" data-purpose="select/toggle" role="checkbox" aria-checked="true" aria-label="Select Pins"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/><path d="M7 10l2 2 4-4.5" style="stroke:var(--colour-bg)"/></svg></button><span class="cell name">Pins</span><span class="cell meta">sewing · red skirt · not placed</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div><div class="row" data-row role="button" data-purpose="item/open" id="row-2"><button class="box" id="row-2-select" data-purpose="select/toggle" role="checkbox" aria-checked="false" aria-label="Select Thread spool"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2"/></svg></button><span class="cell name">Thread spool</span><span class="cell meta">sewing</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div><div class="row" data-row role="button" data-purpose="item/open" id="row-3"><button class="box" id="row-3-select" data-purpose="select/toggle" role="checkbox" aria-checked="false" aria-label="Select Tape measure"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2"/></svg></button><span class="cell name">Tape measure</span><span class="cell meta">sewing · not placed</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div><div class="row" data-row role="button" data-purpose="item/open" id="row-4"><button class="box" id="row-4-select" data-purpose="select/toggle" role="checkbox" aria-checked="false" aria-label="Select Zip, 20 cm"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2"/></svg></button><span class="cell name">Zip, 20 cm</span><span class="cell meta">sewing › red skirt</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div><div class="row" data-row role="button" data-purpose="item/open" id="row-5"><button class="box" id="row-5-select" data-purpose="select/toggle" role="checkbox" aria-checked="false" aria-label="Select Buttons"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="2"/></svg></button><span class="cell name">Buttons</span><span class="cell meta">sewing · not placed</span><svg class="ic chev" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></div></div><section class="pop" data-ctx="popover" role="dialog" aria-label="Add a tag to 2 items" style="top:136px;right:var(--space-gutter)"><div class="sheet-head pop-head"><h1 id="pop-title">Add a tag to 2 items</h1><button class="icon-btn" id="pop-close" data-purpose="sheet/close" aria-label="Close" title="Esc"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><label class="field"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10V4a1 1 0 0 1 1-1h6l7 7-7 7-7-7z"/><circle cx="7" cy="7" r="1.2"/></svg><input id="pop-field" data-purpose="tag/text" value="red" aria-label="Tag name"></label><button class="pick" id="pick-0" data-purpose="tag/pick"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10V4a1 1 0 0 1 1-1h6l7 7-7 7-7-7z"/><circle cx="7" cy="7" r="1.2"/></svg><span class="what">red skirt</span><span class="on">on 1 of 2</span></button><button class="pick" id="pick-new" data-purpose="tag/new"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg><span class="what">Add “red” as a new tag</span></button></section></div><aside class="pane" data-ctx="item" aria-label="Item"><h2 id="pane-title">Pins</h2><dl><dt>Tags</dt><dd>sewing · red skirt · not placed</dd><dt>Quantity</dt><dd>1 box</dd><dt>Notes</dt><dd>Glass-head, 30 mm.</dd></dl><button class="add" id="pane-open" data-purpose="item/open-full">Open item page</button></aside></div></div></body></html>

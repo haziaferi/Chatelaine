@@ -51,6 +51,8 @@ object Tokens {
     val space: Map<String, Dp> = linkedMapOf("xs" to 4.dp, "s" to 8.dp, "m" to 12.dp, "l" to 16.dp, "gutter" to 16.dp)
     val size: Map<String, Dp> = linkedMapOf(
         "target" to 48.dp, "target-min" to 40.dp, "check" to 24.dp, "rule" to 1.dp, "rule-strong" to 2.dp,
+        "icon" to 20.dp, "icon-small" to 16.dp, "primary-min" to 180.dp,
+        "panel" to 360.dp, "pane" to 400.dp, "panel-wide" to 560.dp, "content" to 720.dp,
     )
 
     /** Every token as tokens.css writes it, with the dark colours when [dark]. */

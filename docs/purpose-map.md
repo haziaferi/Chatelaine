@@ -87,7 +87,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 | place map, Places entry, place filter | the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 3 |
 | place contents, photo browsing | two screens, Place page and Photos; open: one place screen showing its photo first, at stage 3 |
 | photo add, settled area | Capture and the Place page; open: one camera flow with two starting points, at stages 3 and 4 |
-| proposal review, bulk tag edit, tag suggestions | proposals on Capture, bulk edits on Search and results; open: one selection toolbar, at stage 2 |
+| proposal review, bulk tag edit, tag suggestions | proposals on Capture, bulk edits on Search and results; one selection toolbar, designed at stage 2, serves both |
 | object of the day, rediscover prompt | two: one passive on the homepage, one opt-in outside the app (R86) |
 | backup, sync | the sync folder in Settings, backups on their own screen; open: one settings entry for both |
 
