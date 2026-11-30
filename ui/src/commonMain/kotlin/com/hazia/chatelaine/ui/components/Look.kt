@@ -1,16 +1,22 @@
 package com.hazia.chatelaine.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
 
 /*
@@ -32,6 +38,21 @@ internal fun type(name: String, color: Color): TextStyle {
 
 @Composable
 internal fun rememberSource() = remember { MutableInteractionSource() }
+
+/**
+ * The focus ring: while the control that reports to [source] has the focus, a `size-rule-strong` border in
+ * `colour-accent` along [shape], over what the control draws. On the accent fill itself the ring is drawn in [color]
+ * `colour-on-accent`, so it still shows. Every clickable component uses it, as their clicks draw no other indication.
+ */
+@Composable
+internal fun Modifier.focusRing(
+    source: InteractionSource,
+    shape: Shape,
+    color: Color = LocalPalette.current.accent,
+): Modifier {
+    val focused by source.collectIsFocusedAsState()
+    return if (focused) border(sizeToken("rule-strong"), color, shape) else this
+}
 
 /** A rule of [width] along the bottom edge, as the rows and the Windows toolbar draw it. */
 internal fun Modifier.bottomRule(width: Dp, color: Color) = drawBehind {

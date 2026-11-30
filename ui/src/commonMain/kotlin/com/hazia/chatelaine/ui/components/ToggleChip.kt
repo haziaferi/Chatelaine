@@ -32,6 +32,7 @@ fun ToggleChip(
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("chip")
+    val source = rememberSource()
     Row(
         modifier
             .testTag(testTag)
@@ -39,7 +40,9 @@ fun ToggleChip(
             .clip(shape)
             .background(if (on) p.selected else Color.Transparent)
             .border(sizeToken("rule"), if (on) p.ink else p.edge, shape)
-            .toggleable(value = on, interactionSource = rememberSource(), indication = null, role = Role.Switch, onValueChange = onToggle)
+            .focusRing(source, shape)
+            // A pressed-or-not button (aria-pressed): a button role with its on/off state, not a switch.
+            .toggleable(value = on, interactionSource = source, indication = null, role = Role.Button, onValueChange = onToggle)
             .padding(horizontal = spaceToken("m")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,

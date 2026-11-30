@@ -36,6 +36,7 @@ fun IconButton(
             .size(sizeToken("target"))
             .clip(shapeToken("control"))
             .background(if (pressed && enabled) p.selected else Color.Transparent)
+            .focusRing(source, shapeToken("control"))
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,

@@ -322,6 +322,21 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return readChunked(ids) { tags.tags(it) }.toTags().sortedWith(compareBy({ it.name }, { it.id }))
     }
 
+    /**
+     * The accepted tags on each of [itemIds] (a suggestion does not count), by name; every asked id is a key, with no
+     * tags for an item that has none or is not here. Reads links and tags in a fixed number of queries, so a list of
+     * results takes one read, not one per row. A tag's [Tag.parentId] gives its place in the tree ([tags] reads it all).
+     */
+    suspend fun tagsOfItems(itemIds: List<String>): Map<String, List<Tag>> {
+        val ids = itemIds.distinct()
+        val accepted = readChunked(ids) { links.linksOfItems(it) }.filter { !it.suggested }
+        val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.toTags().associateBy { it.id }
+        val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
+        return ids.associateWith { id ->
+            byItem[id].orEmpty().mapNotNull { byId[it] }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+        }
+    }
+
     /** The items carrying a tag. */
     suspend fun itemsWith(tagId: String): List<Item> {
         val ids = links.linksOfTag(tagId).map { it.itemId }

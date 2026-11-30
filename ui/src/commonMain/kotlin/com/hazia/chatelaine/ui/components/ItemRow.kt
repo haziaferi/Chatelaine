@@ -18,9 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -61,9 +63,11 @@ fun ItemRow(
     if (wide && open) row = row.startBar(sizeToken("rule-strong"), p.ink)
     // The clickable reports the pointer's hover through [source] as well.
     row = row
+        .focusRing(source, RectangleShape)
         .combinedClickable(
             interactionSource = source, indication = null, role = Role.Button, onLongClick = onLongPress, onClick = onClick,
         )
+        .semantics { this.selected = selected }
     val box = @Composable {
         CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select")
     }
@@ -110,12 +114,14 @@ fun CheckBox(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Box(
         modifier
             .testTag(testTag)
             .size(sizeToken("target"))
+            .focusRing(source, shapeToken("box"))
             .toggleable(
-                value = checked, interactionSource = rememberSource(), indication = null, role = Role.Checkbox,
+                value = checked, interactionSource = source, indication = null, role = Role.Checkbox,
                 onValueChange = { onToggle() },
             )
             .semantics { this.contentDescription = contentDescription },

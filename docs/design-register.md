@@ -19,6 +19,9 @@ rule, in the code for anything else.
 - **Language names.** The Settings language list could show each language in its own name ("English", "Italiano") or
   in the interface language ("Inglese"); own names let someone who switched by mistake find the way back.
   `languageName` uses the interface language for now.
+- **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
+  it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
+  end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
 
 ## Stage 3 (places, photos and fields)
 

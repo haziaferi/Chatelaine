@@ -1,6 +1,8 @@
 package com.hazia.chatelaine.ui
 
 import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -15,9 +17,11 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
 
-/** A fresh app on its own database in a new temporary folder. */
-fun testApp(): LocalAppData {
-    val dir = Files.createTempDirectory("chatelaine-ui").toFile().also { it.deleteOnExit() }
+/** A new temporary folder for one test's app. */
+fun testDir(): File = Files.createTempDirectory("chatelaine-ui").toFile().also { it.deleteOnExit() }
+
+/** A fresh app on its own database in [dir], a new temporary folder unless given. */
+fun testApp(dir: File = testDir()): LocalAppData {
     val file = File(dir, DATABASE_NAME)
     return LocalAppData.open(file, dir, open = { openChatelaineDatabase(file) })
 }
@@ -25,14 +29,27 @@ fun testApp(): LocalAppData {
 /** The first value that meets [p], within five seconds. */
 suspend fun <T> StateFlow<T>.await(p: (T) -> Boolean): T = withTimeout(5_000) { first(p) }
 
-/** Runs [block] with a [testApp] and a real scope; the scope is stopped before the database closes. */
+/**
+ * Runs [block] with a [testApp] and a real scope. The scope is stopped before the database closes, and the app's
+ * folder is deleted after it.
+ */
 fun withApp(block: suspend CoroutineScope.(LocalAppData, CoroutineScope) -> Unit) = runBlocking {
-    val app = testApp()
+    val dir = testDir()
+    val app = testApp(dir)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
         block(app, scope)
     } finally {
         scope.coroutineContext.job.cancelAndJoin()
         app.close()
+        dir.deleteRecursively()
     }
+}
+
+/** [real], except that every use of its inventory fails while [failing]: a read that goes wrong, on demand. */
+class FailingApp(private val real: AppData) : AppData by real {
+    @Volatile var failing = false
+
+    override val inventory: Inventory
+        get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
 }

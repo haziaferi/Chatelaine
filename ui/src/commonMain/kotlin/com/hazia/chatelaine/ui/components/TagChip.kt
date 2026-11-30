@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.i18n.LocalStrings
@@ -33,6 +34,7 @@ fun TagChip(
     val p = LocalPalette.current
     val remove = LocalStrings.current.removeFilter(label)
     val shape = shapeToken("chip")
+    val source = rememberSource()
     Row(
         modifier
             .testTag(testTag)
@@ -40,13 +42,15 @@ fun TagChip(
             .clip(shape)
             .background(p.selected)
             .border(sizeToken("rule-strong"), p.ink, shape)
-            .clickable(interactionSource = rememberSource(), indication = null, role = Role.Button, onClick = onRemove)
+            .focusRing(source, shape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onRemove)
             .semantics { contentDescription = remove }
             .padding(horizontal = spaceToken("m")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(label, style = type("meta", p.ink), maxLines = 1)
+        // Read once: the chip says "Remove filter sewing", so its label is not read again.
+        BasicText(label, Modifier.clearAndSetSemantics {}, style = type("meta", p.ink), maxLines = 1)
         Icon(LineIcons.x, size = sizeToken("icon-small"))
     }
 }

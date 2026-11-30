@@ -11,8 +11,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -151,8 +165,10 @@ class ComponentsTest {
     fun disabledPrimaryHasNoAccentFill() {
         show({
             Column(Modifier.background(LocalPalette.current.bg)) {
-                ActionButton("Add tag", {}, testTag = "on", modifier = Modifier.width(200.dp))
-                ActionButton("Add tag", {}, testTag = "off", enabled = false, modifier = Modifier.width(200.dp))
+                ActionButton("Add tag", {}, testTag = "on", kind = ButtonKind.Primary, modifier = Modifier.width(200.dp))
+                ActionButton(
+                    "Add tag", {}, testTag = "off", kind = ButtonKind.Primary, enabled = false, modifier = Modifier.width(200.dp),
+                )
             }
         }) {
             val inset = (8 * density.density).toInt()
@@ -161,5 +177,121 @@ class ComponentsTest {
             assertNotEquals(Tokens.light.accent, fill("off"))
             assertEquals(Tokens.light.bg, fill("off"))
         }
+    }
+
+    /** The phone's toolbar and rows at their token sizes; R95: no check box on a row until selecting starts. */
+    @Test
+    fun phoneToolbarAndRowsHaveTheirTokenSizes() = show({
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            ItemRow("Pins", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-0", selecting = true, selected = true)
+            ItemRow("Zip", listOf("sewing › red skirt"), notPlaced = false, onClick = {}, testTag = "row-1")
+            ItemRow("Buttons", emptyList(), notPlaced = true, onClick = {}, testTag = "row-2", wide = true)
+            SelectionToolbar(
+                count = 2,
+                actions = listOf(
+                    ToolbarAction("tag-remove", "Remove tag", destructive = false) {},
+                    ToolbarAction("tag-add", "Add tag", destructive = false) {},
+                ),
+                onSelectAll = {}, onClear = {}, resultCount = 6,
+            )
+        }
+    }) {
+        onNodeWithTag("row-0-select").isSquareTarget()
+        onNodeWithTag("row-1-select").assertDoesNotExist()
+        onNodeWithTag("row-2-select").assertDoesNotExist()
+        onNodeWithTag("sel-count").assertExists()
+        onNodeWithTag("select-all").isTarget()
+        onNodeWithTag("select-clear").isSquareTarget()
+        onNodeWithTag("tag-remove").isTarget()
+        onNodeWithTag("tag-add").isTarget()
+    }
+
+    /** A focused control shows a `size-rule-strong` ring: `colour-accent`, or `colour-on-accent` on the accent fill. */
+    @Test
+    fun aFocusedControlShowsItsFocusRing() = show({
+        Column(Modifier.background(LocalPalette.current.bg)) {
+            ActionButton("Remove tag", {}, testTag = "second", kind = ButtonKind.Secondary, modifier = Modifier.width(200.dp))
+            ActionButton("Add tag", {}, testTag = "primary", kind = ButtonKind.Primary, modifier = Modifier.width(200.dp))
+            ItemRow("Pins", emptyList(), notPlaced = false, onClick = {}, testTag = "row-0")
+        }
+    }) {
+        // Inside the ring's 2 dp, outside the 1 dp edge.
+        val x = (1.5f * density.density).toInt()
+        fun edge(tag: String) = onNodeWithTag(tag).captureToImage().toPixelMap().let { it[x, it.height / 2] }
+        assertEquals(Tokens.light.surface, edge("second"))
+        assertEquals(Tokens.light.accent, edge("primary"))
+        assertEquals(Tokens.light.bg, edge("row-0"))
+
+        onNodeWithTag("second").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(Tokens.light.accent, edge("second"))
+
+        onNodeWithTag("primary").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(Tokens.light.onAccent, edge("primary"))
+        assertEquals(Tokens.light.surface, edge("second"), "the ring left with the focus")
+
+        onNodeWithTag("row-0").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(Tokens.light.accent, edge("row-0"))
+    }
+
+    /** The sheet scrolls: the last of 40 tags can be brought into view. */
+    @Test
+    fun aLongSheetScrollsToItsLastRow() {
+        val tags = (0 until 40).map { TagCount(tag("t$it", "tag $it"), 1) }
+        show({
+            Sheet("Remove a tag from 2 items", {}) {
+                TagPicker(mode = TagPickerMode.Remove, selectedCount = 2, tags = tags, onPick = {})
+            }
+        }) {
+            onNodeWithTag("sheet-title").assertIsDisplayed()
+            onNodeWithTag("remove-39").performScrollTo().assertIsDisplayed().isTarget()
+        }
+    }
+
+    @Test
+    fun componentsSayWhatTheyAre() = show({
+        Column {
+            TagChip("sewing", {})
+            ToggleChip("Not placed · 3", on = false, onToggle = {})
+            ItemRow("Pins", emptyList(), notPlaced = false, onClick = {}, testTag = "row-0", selecting = true, selected = true)
+            ItemRow("Zip", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1", selecting = true)
+            UndoBar("Removed “sewing” from 2 items", {})
+        }
+    }) {
+        // The chip reads once: "Remove filter sewing", not that and its label again.
+        onNodeWithTag("filter-tag").assert(hasContentDescription("Remove filter sewing")).assert(!hasText("sewing"))
+        onNodeWithTag("filter-not-placed")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(!SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        onNodeWithTag("row-0").assertIsSelected()
+        onNodeWithTag("row-1").assertIsNotSelected()
+        onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
+    }
+
+    /** Stage 4's slot (accept, delete): a destructive action is never the primary; the last other one is. */
+    @Test
+    fun theLastNonDestructiveActionIsThePrimary() = show({
+        Box(Modifier.background(LocalPalette.current.bg)) {
+            SelectionToolbar(
+                count = 2,
+                actions = listOf(
+                    ToolbarAction("accept", "Accept", destructive = false) {},
+                    ToolbarAction("delete", "Delete", destructive = true) {},
+                ),
+                onSelectAll = {}, onClear = {}, resultCount = 6, wide = true,
+            )
+        }
+    }) {
+        val inset = (8 * density.density).toInt()
+        fun fill(tag: String) = onNodeWithTag(tag).captureToImage().toPixelMap().let { it[inset, it.height / 2] }
+        assertEquals(Tokens.light.accent, fill("accept"))
+        assertEquals(Tokens.light.surface, fill("delete"))
+    }
+
+    @Test
+    fun theSheetNamesItsPane() = show({ Sheet("Add a tag to 2 items", {}) { EmptyState("t", "b") } }) {
+        onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Add a tag to 2 items")).assertExists()
     }
 }

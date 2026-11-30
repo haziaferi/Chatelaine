@@ -15,7 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -29,9 +32,12 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
+    val source = rememberSource()
     Row(
         modifier
             .fillMaxWidth()
+            // Read out when it appears, after what is being read (role="status").
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .clip(shape)
             .background(p.selected)
             .border(sizeToken("rule"), p.edge, shape)
@@ -45,7 +51,8 @@ fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
                 .testTag("undo")
                 .heightIn(min = sizeToken("target"))
                 .clip(shape)
-                .clickable(interactionSource = rememberSource(), indication = null, role = Role.Button, onClick = onUndo)
+                .focusRing(source, shape)
+                .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onUndo)
                 .padding(horizontal = spaceToken("l")),
             contentAlignment = Alignment.Center,
         ) {

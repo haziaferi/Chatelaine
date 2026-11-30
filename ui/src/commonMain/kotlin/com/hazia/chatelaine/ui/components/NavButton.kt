@@ -36,6 +36,7 @@ fun NavButton(
             .heightIn(min = sizeToken("target"))
             .clip(shapeToken("control"))
             .background(if (pressed) p.selected else Color.Transparent)
+            .focusRing(source, shapeToken("control"))
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = spaceToken("m")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),

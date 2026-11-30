@@ -37,8 +37,8 @@ fun ActionButton(
     label: String,
     onClick: () -> Unit,
     testTag: String,
+    kind: ButtonKind,
     modifier: Modifier = Modifier,
-    kind: ButtonKind = ButtonKind.Primary,
     enabled: Boolean = true,
     icon: LineIcon? = null,
 ) {
@@ -79,6 +79,7 @@ fun ActionButton(
             .clip(shape)
             .background(fill)
             .border(sizeToken("rule"), edge, shape)
+            .focusRing(source, shape, if (kind == ButtonKind.Primary && enabled) p.onAccent else p.accent)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = spaceToken(if (ghost) "m" else "l"), vertical = spaceToken(if (ghost) "xs" else "s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken(if (ghost) "s" else "xs"), Alignment.CenterHorizontally),

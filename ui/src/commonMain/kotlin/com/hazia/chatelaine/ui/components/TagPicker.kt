@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.hazia.chatelaine.data.Tag
@@ -111,6 +112,7 @@ fun PickRow(
             .heightIn(min = sizeToken("target"))
             .background(if (pressed) p.selected else Color.Transparent)
             .bottomRule(sizeToken("rule"), p.rule)
+            .focusRing(source, RectangleShape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
