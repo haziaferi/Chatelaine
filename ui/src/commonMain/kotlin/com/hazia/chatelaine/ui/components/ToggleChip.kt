@@ -38,9 +38,10 @@ fun ToggleChip(
             .testTag(testTag)
             .heightIn(min = sizeToken("target-min"))
             .clip(shape)
+            // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
+            .focusRing(source, shape)
             .background(if (on) p.selected else Color.Transparent)
             .border(sizeToken("rule"), if (on) p.ink else p.edge, shape)
-            .focusRing(source, shape)
             // A pressed-or-not button (aria-pressed): a button role with its on/off state, not a switch.
             .toggleable(value = on, interactionSource = source, indication = null, role = Role.Button, onValueChange = onToggle)
             .padding(horizontal = spaceToken("m")),

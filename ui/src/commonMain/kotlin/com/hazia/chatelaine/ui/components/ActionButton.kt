@@ -77,9 +77,10 @@ fun ActionButton(
             .testTag(testTag)
             .heightIn(min = sizeToken("target"))
             .clip(shape)
+            // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
+            .focusRing(source, shape, onAccent = kind == ButtonKind.Primary && enabled)
             .background(fill)
             .border(sizeToken("rule"), edge, shape)
-            .focusRing(source, shape, onAccent = kind == ButtonKind.Primary && enabled)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = spaceToken(if (ghost) "m" else "l"), vertical = spaceToken(if (ghost) "xs" else "s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken(if (ghost) "s" else "xs"), Alignment.CenterHorizontally),

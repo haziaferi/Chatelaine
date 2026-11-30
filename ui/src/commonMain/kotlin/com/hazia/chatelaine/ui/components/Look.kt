@@ -49,6 +49,9 @@ internal fun rememberSource() = remember { MutableInteractionSource() }
  * [onAccent] `colour-on-accent`, drawn `size-rule-strong` in from the edge, so an accent frame stays outside it and the
  * control keeps its outline. Every clickable component uses it, as their clicks draw no other indication. It is
  * always in the modifier chain, drawn transparent while unfocused, and never changes layout.
+ *
+ * Put it after the control's `clip` and before its `background` and `border`: a modifier draws after what it wraps,
+ * so a border placed before the ring would cover it.
  */
 @Composable
 internal fun Modifier.focusRing(source: InteractionSource, shape: Shape, onAccent: Boolean = false): Modifier {

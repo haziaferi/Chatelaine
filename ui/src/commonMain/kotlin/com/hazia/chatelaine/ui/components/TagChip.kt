@@ -40,9 +40,10 @@ fun TagChip(
             .testTag(testTag)
             .heightIn(min = sizeToken("target-min"))
             .clip(shape)
+            // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
+            .focusRing(source, shape)
             .background(p.selected)
             .border(sizeToken("rule-strong"), p.ink, shape)
-            .focusRing(source, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onRemove)
             .semantics { contentDescription = remove }
             .padding(horizontal = spaceToken("m")),

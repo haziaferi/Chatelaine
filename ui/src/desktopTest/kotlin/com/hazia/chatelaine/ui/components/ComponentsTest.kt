@@ -56,9 +56,13 @@ class ComponentsTest {
 
     private fun tag(id: String, name: String) = Tag(id, name, null, null, false, null, null)
 
-    private fun show(content: @Composable () -> Unit, check: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
+    private fun show(
+        content: @Composable () -> Unit,
+        dark: Boolean = false,
+        check: androidx.compose.ui.test.ComposeUiTest.() -> Unit,
+    ) =
         runComposeUiTest {
-            setContent { ChatelaineTheme(AppLanguage.EN, dark = false) { content() } }
+            setContent { ChatelaineTheme(AppLanguage.EN, dark = dark) { content() } }
             waitForIdle()
             check()
         }
@@ -241,25 +245,55 @@ class ComponentsTest {
      * this look, so the line is told apart by this pattern, not by a colour of its own.)
      */
     @Test
-    fun theFocusedPrimaryKeepsAnAccentFrameOutsideItsRing() = show({
+    fun theFocusedPrimaryKeepsAnAccentFrameOutsideItsRing() = primaryFrameLineFill(dark = false)
+
+    @Test
+    fun theFocusedPrimaryKeepsAnAccentFrameOutsideItsRingInTheDark() = primaryFrameLineFill(dark = true)
+
+    private fun primaryFrameLineFill(dark: Boolean) = show({
         Column(Modifier.background(LocalPalette.current.bg)) {
             ActionButton("Add tag", {}, testTag = "primary", kind = ButtonKind.Primary, modifier = Modifier.width(200.dp))
         }
-    }) {
+    }, dark = dark) {
+        val p = if (dark) Tokens.dark else Tokens.light
         fun at(dp: Float) = onNodeWithTag("primary").captureToImage().toPixelMap()
             .let { it[(dp * density.density).toInt(), it.height / 2] }
         val outer = 0.5f // the outermost pixel
         val ring = 3f // in the line, 2 to 4 dp in
         val fill = 5f // past the line
-        assertEquals(listOf(Tokens.light.accent, Tokens.light.accent, Tokens.light.accent), listOf(at(outer), at(ring), at(fill)))
+        assertEquals(listOf(p.accent, p.accent, p.accent), listOf(at(outer), at(ring), at(fill)))
 
         onNodeWithTag("primary").performSemanticsAction(SemanticsActions.RequestFocus)
         waitForIdle()
 
-        assertEquals(Tokens.light.accent, at(outer), "the primary keeps its accent frame")
-        assertEquals(Tokens.light.onAccent, at(ring), "the ring")
+        assertEquals(p.accent, at(outer), "the primary keeps its accent frame")
+        assertEquals(p.onAccent, at(ring), "the ring")
         assertNotEquals(at(fill), at(ring), "the ring differs from the fill beside it")
-        assertEquals(Tokens.light.accent, at(fill), "the fill goes on inside the ring")
+        assertEquals(p.accent, at(fill), "the fill goes on inside the ring")
+    }
+
+    /**
+     * The ring draws above each control's own border: focused, the full `size-rule-strong` accent line shows at the
+     * outer edge (0.5 dp and 1.5 dp in from the straight side), on the chips, a secondary and a ghost alike.
+     */
+    @Test
+    fun theRingDrawsAboveEachControlsBorder() = show({
+        Column(Modifier.background(LocalPalette.current.bg)) {
+            TagChip("sewing", {})
+            ToggleChip("Not placed · 3", on = false, onToggle = {})
+            ToggleChip("Not placed · 3", on = true, onToggle = {}, testTag = "filter-on")
+            ActionButton("Remove tag", {}, testTag = "second", kind = ButtonKind.Secondary, modifier = Modifier.width(200.dp))
+            ActionButton("Select all 6", {}, testTag = "ghost", kind = ButtonKind.Ghost, modifier = Modifier.width(200.dp))
+        }
+    }) {
+        fun at(tag: String, dp: Float) = onNodeWithTag(tag).captureToImage().toPixelMap()
+            .let { it[(dp * density.density).toInt(), it.height / 2] }
+        for (tag in listOf("filter-tag", "filter-not-placed", "filter-on", "second", "ghost")) {
+            onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+            waitForIdle()
+            assertEquals(Tokens.light.accent, at(tag, 0.5f), "$tag: the ring's outer half")
+            assertEquals(Tokens.light.accent, at(tag, 1.5f), "$tag: the ring's inner half")
+        }
     }
 
     /** The sheet scrolls: the last of 40 tags can be brought into view. */
