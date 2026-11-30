@@ -1,0 +1,143 @@
+# Search and results, with the selection toolbar (R93)
+
+**Status:** v1, provisional (owner: picks are temporary until the app is complete). Phone layout approved 2026-11-30;
+Windows layout approved 2026-11-30. Both on the v1 look (`docs/design/look.md`, `design/stage2/tokens.css`).
+
+**Approved pages** (`design/stage2/`, sample data only):
+- Phone: `search-phone-results`, `-selected`, `-typing`, `-add-tag`, `-remove-tag`, `-undo`, `-empty-items`,
+  `-empty-results`, `-empty-unplaced`.
+- Windows: `search-windows-results`, `-selected`, `-typing`, `-add-tag`.
+
+**Stage 2 functions** (purpose map, R100): search items by name or tag, with sub-tags (R81); see items not yet placed
+(the unplaced inbox); add or remove tags on several items at once (R05). Also: the way to Quick add, Tags and Settings;
+each row opens its Item page; the empty states; a one-line pointer to Settings while the recovery notice is due.
+Not drawn: house or floor filter, moving several items, bulk field edits, expiring soon.
+
+## Decisions (owner, 2026-11-30: "If there are no contradictions and it suits real world case scenarios, use default")
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | Where the search field sits on the phone | at the bottom, with the filters and New item: all in thumb reach, typed text right above the keyboard |
+| 2 | How selecting starts on the phone | a long press on a row; the check boxes appear then. A box on every row was the round's default, but it breaks R95 (search is daily, bulk tagging monthly) |
+| 3 | The selection when the search changes | kept; the toolbar and the sheet titles count every selected item, shown or not |
+| 4 | Where Quick add starts | "New item" beside the search field |
+| 5 | The word for unplaced | "Not placed" on the filter and the rows (the SPEC's state stays "unplaced"; the Item page uses the same words) |
+| 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s or until the next action |
+| 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
+| 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
+| 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects |
+| 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `top-title` | the screen's title | type `title` | type `title` |
+| `nav-tags`, `nav-settings` | nav/tags, nav/settings (icon and word) | height `size-target`, type `body` | same |
+| `search-field` | search/text (underline in `colour-accent`) | height `size-target`, type `body`, rule `size-rule-strong` | same |
+| `quick-add` | nav/quick-add | height `size-target`, type `action`, radius `radius-control`, edge `colour-edge` | same |
+| `filter-tag` | filter/remove (a picked tag) | height `size-target-min`, type `meta`, fill `colour-selected`, edge `size-rule-strong` `colour-ink`, radius `radius-chip` | same |
+| `filter-not-placed` | filter/not-placed (toggle, pin icon) | height `size-target-min`, type `meta`, edge `colour-edge`; on: fill `colour-selected`, edge `colour-ink` | same |
+| `result-count` | the number of results | type `meta`, `colour-sub` | same |
+| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub`, padding `space-m`, rule `colour-rule` | a grid row: Name, Tags, Place, › |
+| `row-N-select` | select/toggle (only while selecting) | box `size-target`, drawn `size-check`, radius `radius-box`; on: filled `colour-ink` | also under the pointer |
+| `sel-count` | the selection count | type `meta-strong` | same |
+| `select-all` | select/all | height `size-target`, type `meta`, edge `colour-rule` | same, tooltip Ctrl+A |
+| `select-clear` | select/none (✕) | `size-target` square | same, tooltip Esc |
+| `tag-remove` | tag/remove (opens the list) | height `size-target`, type `action`, edge `colour-edge` | same |
+| `tag-add` | tag/add, the primary | height `size-target`, type `action`, fill `colour-accent`, label `colour-on-accent` | same, at least 180 dp wide |
+| `suggest-tag-N` | search/pick-tag | height `size-target`, type `body`, count `meta` | in a panel under the field |
+| `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag" (`pop-title`, `pop-close`) |
+| `sheet-field` | tag/text | as `search-field` | `pop-field` |
+| `pick-N`, `pick-new` | tag/pick, tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
+| `remove-N` | tag/unassign | height `size-target`, "on 2 of 2" type `meta` | Windows: the same list in a panel |
+| `undo-text`, `undo` | the undo bar, edit/undo | fill `colour-selected`, edge `colour-edge`, type `meta`; Undo type `action` | same |
+| `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
+| `clear-search` | search/clear | as `select-all` | same |
+| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
+| `pane-title`, `pane-open` | Windows: the item beside the results; item/open-full | | type `title`; the button as `quick-add` |
+
+The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
+filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in
+`colour-ink` at 32%, it lightens the screen in the dark theme.
+
+## The selection toolbar, one component
+
+Hidden when nothing is selected. With N selected: the count, "Select all M" (all results), clear, and an action slot.
+In stage 2 the slot holds "Remove tag" and "Add tag". "Add tag" opens a tag picker: type-ahead over `matchingTags`,
+each tag with how many of the selected items carry it, and "Add «text» as a new tag". "Remove tag" lists `tagCounts`
+of the selected items as "on 2 of 3". One pick applies to all selected items in one action (R05). The slot's
+contract, for stage 4's photo proposals (accept, delete):
+
+```kotlin
+data class ToolbarAction(val testTag: String, val label: String, val destructive: Boolean, val onClick: () -> Unit)
+```
+
+## States
+
+Results (no selection); selecting (boxes on every row, the toolbar); typing (matching tags above the field on the
+phone, under it on Windows; matching items in the list); the add-tag picker; the remove-tag list; the undo bar after a
+removal; no items yet (with the recovery pointer while the notice is due); no results; nothing unplaced (the filter on,
+count 0).
+
+## Interactions
+
+**Phone:** tap a row to open its Item page; long-press a row to start selecting (it becomes selected); while selecting,
+tap a row or its box to toggle it; ✕ clears; back clears the selection first, then leaves. Type in the field: matching
+tags show above it; tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the inbox filter.
+**Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
+arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel.
+
+## Strings
+
+| Key | English | Italian |
+|---|---|---|
+| `searchTitle` | Search | Cerca |
+| `navTags` | Tags | Etichette |
+| `navSettings` | Settings | Impostazioni |
+| `searchPlaceholder` | Find items or tags | Trova oggetti o etichette |
+| `newItem` | New item | Nuovo oggetto |
+| `filterNotPlaced` | Not placed · %d | Senza posto · %d |
+| `notPlaced` | not placed | senza posto |
+| `removeFilter` (a11y) | Remove filter %s | Togli il filtro %s |
+| `itemCount` | %d items / 1 item | %d oggetti / 1 oggetto |
+| `selectedCount` | %d selected | %d selezionati / 1 selezionato |
+| `selectAll` | Select all %d | Seleziona tutti (%d) |
+| `clearSelection` (a11y) | Clear selection | Annulla la selezione |
+| `selectItem` (a11y) | Select %s | Seleziona %s |
+| `tagAdd` | Add tag | Aggiungi etichetta |
+| `tagRemove` | Remove tag | Togli etichetta |
+| `addTagTitle` | Add a tag to %d items | Aggiungi un'etichetta a %d oggetti |
+| `removeTagTitle` | Remove a tag from %d items | Togli un'etichetta da %d oggetti |
+| `tagsOnSelected` | Tags on the selected items | Etichette degli oggetti selezionati |
+| `tagName` (a11y) | Tag name | Nome dell'etichetta |
+| `onCount` | on %1$d of %2$d | su %1$d di %2$d |
+| `addAsNewTag` | Add “%s” as a new tag | Aggiungi «%s» come nuova etichetta |
+| `tagsHeading` | Tags | Etichette |
+| `itemsHeading` | Items | Oggetti |
+| `removedTag` | Removed “%1$s” from %2$d items | Tolta «%1$s» da %2$d oggetti |
+| `undo` | Undo | Annulla |
+| `close` (a11y) | Close | Chiudi |
+| `emptyItemsTitle` | No items yet | Ancora nessun oggetto |
+| `emptyItemsBody` | Add your first one by name with New item. | Aggiungi il primo per nome con Nuovo oggetto. |
+| `emptyResultsTitle` | Nothing matches “%s” | Nessun risultato per «%s» |
+| `emptyResultsBody` | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
+| `clearSearch` | Clear search | Cancella la ricerca |
+| `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
+| `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
+| `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
+| `colName`, `colTags`, `colPlace` (Windows) | Name, Tags, Place | Nome, Etichette, Posto |
+| `openItemPage` (Windows) | Open item page | Apri la pagina dell'oggetto |
+
+## Checks
+
+```
+Approved pages (design/stage2/search-*), light and dark:
+look-alikes 0, size outliers 0, contrast fails 0, phone targets under 40 dp 0
+```
+
+Layout (`ck layout`): phone at 320 and 412 dp, normal and twice the text size, keyboard up; Windows at 1280 and 1920.
+No fit errors. Kept: rows (two lines) are taller than the 48 dp buttons; one glyph keeps one meaning (› opens, ✕ clears
+or closes); open panels and sheets cover what is under them while open; the Windows item panel is two-thirds empty until
+the Item page is designed. Made with visual-craft's measures and the v1 tokens; this screen's critique was one quick
+pass (v1, short rounds).
