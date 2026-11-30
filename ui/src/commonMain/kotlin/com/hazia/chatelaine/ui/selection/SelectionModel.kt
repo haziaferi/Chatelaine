@@ -37,8 +37,9 @@ data class SelectionState(
 /**
  * Several items at once (R05): one pick tags or untags every selected item in one write. The selection is kept when
  * the search changes (record decision 3): it counts every selected item, shown or not. A deleted item leaves it.
- * Tags here are the accepted ones, as the counts show them; a suggestion is never removed or accepted by these
- * actions. A read that fails leaves the last state as it was, and the next change reads again.
+ * Tags here are the accepted ones, as the counts show them: Remove takes off accepted tags only, leaving a suggestion
+ * alone; Add and Undo put the tag on as accepted, which accepts a suggestion of it (`Inventory.tag`). A read that
+ * fails leaves the last state as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
 class SelectionModel(private val app: AppData, scope: CoroutineScope) {
@@ -110,8 +111,8 @@ class SelectionModel(private val app: AppData, scope: CoroutineScope) {
     }
 
     /**
-     * Puts the last removed tag back on exactly the items it was taken from, those still here; an item that has a link
-     * to the tag again (a new suggestion, say) is left as it is.
+     * Puts the last removed tag back, accepted, on exactly the items it was taken from that are still here; one that
+     * got a suggestion of the tag meanwhile has it accepted, as it had before the removal.
      */
     suspend fun undoRemoval() {
         val removal = _state.value.lastRemoval ?: return
@@ -119,8 +120,7 @@ class SelectionModel(private val app: AppData, scope: CoroutineScope) {
         val inventory = app.inventory
         if (inventory.getTag(removal.tagId) == null) return
         val here = inventory.items().mapTo(HashSet()) { it.id }
-        val linked = inventory.itemsWith(removal.tagId).mapTo(HashSet()) { it.id }
-        val back = removal.itemIds.filter { it in here && it !in linked }
+        val back = removal.itemIds.filter { it in here }
         if (back.isNotEmpty()) inventory.tag(back, removal.tagId)
     }
 

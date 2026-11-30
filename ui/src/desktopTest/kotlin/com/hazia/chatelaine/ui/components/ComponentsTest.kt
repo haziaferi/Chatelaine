@@ -206,7 +206,7 @@ class ComponentsTest {
         onNodeWithTag("tag-add").isTarget()
     }
 
-    /** A focused control shows a `size-rule-strong` ring: `colour-accent`, or `colour-on-accent` on the accent fill. */
+    /** A focused control shows a `size-rule-strong` ring in `colour-accent` along its edge. */
     @Test
     fun aFocusedControlShowsItsFocusRing() = show({
         Column(Modifier.background(LocalPalette.current.bg)) {
@@ -219,7 +219,6 @@ class ComponentsTest {
         val x = (1.5f * density.density).toInt()
         fun edge(tag: String) = onNodeWithTag(tag).captureToImage().toPixelMap().let { it[x, it.height / 2] }
         assertEquals(Tokens.light.surface, edge("second"))
-        assertEquals(Tokens.light.accent, edge("primary"))
         assertEquals(Tokens.light.bg, edge("row-0"))
 
         onNodeWithTag("second").performSemanticsAction(SemanticsActions.RequestFocus)
@@ -228,12 +227,39 @@ class ComponentsTest {
 
         onNodeWithTag("primary").performSemanticsAction(SemanticsActions.RequestFocus)
         waitForIdle()
-        assertEquals(Tokens.light.onAccent, edge("primary"))
         assertEquals(Tokens.light.surface, edge("second"), "the ring left with the focus")
 
         onNodeWithTag("row-0").performSemanticsAction(SemanticsActions.RequestFocus)
         waitForIdle()
         assertEquals(Tokens.light.accent, edge("row-0"))
+    }
+
+    /**
+     * On the primary the ring cannot be the accent, which is its fill. It is a `colour-on-accent` line drawn
+     * `size-rule-strong` inside an accent frame: accent at the very edge, then the line, then the accent fill again. So
+     * a focused primary keeps its outline instead of looking 2 dp smaller. (`colour-on-accent` is the page colour in
+     * this look, so the line is told apart by this pattern, not by a colour of its own.)
+     */
+    @Test
+    fun theFocusedPrimaryKeepsAnAccentFrameOutsideItsRing() = show({
+        Column(Modifier.background(LocalPalette.current.bg)) {
+            ActionButton("Add tag", {}, testTag = "primary", kind = ButtonKind.Primary, modifier = Modifier.width(200.dp))
+        }
+    }) {
+        fun at(dp: Float) = onNodeWithTag("primary").captureToImage().toPixelMap()
+            .let { it[(dp * density.density).toInt(), it.height / 2] }
+        val outer = 0.5f // the outermost pixel
+        val ring = 3f // in the line, 2 to 4 dp in
+        val fill = 5f // past the line
+        assertEquals(listOf(Tokens.light.accent, Tokens.light.accent, Tokens.light.accent), listOf(at(outer), at(ring), at(fill)))
+
+        onNodeWithTag("primary").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+
+        assertEquals(Tokens.light.accent, at(outer), "the primary keeps its accent frame")
+        assertEquals(Tokens.light.onAccent, at(ring), "the ring")
+        assertNotEquals(at(fill), at(ring), "the ring differs from the fill beside it")
+        assertEquals(Tokens.light.accent, at(fill), "the fill goes on inside the ring")
     }
 
     /** The sheet scrolls: the last of 40 tags can be brought into view. */
@@ -257,9 +283,12 @@ class ComponentsTest {
             ToggleChip("Not placed · 3", on = false, onToggle = {})
             ItemRow("Pins", emptyList(), notPlaced = false, onClick = {}, testTag = "row-0", selecting = true, selected = true)
             ItemRow("Zip", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1", selecting = true)
+            ItemRow("Buttons", emptyList(), notPlaced = false, onClick = {}, testTag = "row-2")
             UndoBar("Removed “sewing” from 2 items", {})
         }
     }) {
+        // Outside selecting, a row has no selected state to read out ("not selected" on every row).
+        onNodeWithTag("row-2").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
         // The chip reads once: "Remove filter sewing", not that and its label again.
         onNodeWithTag("filter-tag").assert(hasContentDescription("Remove filter sewing")).assert(!hasText("sewing"))
         onNodeWithTag("filter-not-placed")

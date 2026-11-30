@@ -67,7 +67,8 @@ fun ItemRow(
         .combinedClickable(
             interactionSource = source, indication = null, role = Role.Button, onLongClick = onLongPress, onClick = onClick,
         )
-        .semantics { this.selected = selected }
+        // Selected or not only while selecting; otherwise a reader would say "not selected" on every row.
+        .semantics { if (selecting) this.selected = selected }
     val box = @Composable {
         CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select")
     }

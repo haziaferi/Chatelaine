@@ -12,6 +12,7 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -188,6 +189,24 @@ class SelectionModelTest {
         model.undoRemoval()
         assertTrue(app.inventory.tagsOf(pins).any { it.id == sewing })
         assertTrue(app.inventory.isSuggested(zip, sewing), "Undo does not accept the suggestion")
+    }
+
+    /** A suggestion of the tag made after the removal does not stop Undo: the item gets the tag back, accepted. */
+    @Test
+    fun undoPutsTheTagBackOverASuggestionMadeMeanwhile() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val pins = app.inventory.addItem("pins")
+        val zip = app.inventory.addItem("zip")
+        app.inventory.tag(listOf(pins, zip), sewing)
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(pins, zip))
+        model.removeTag(sewing)
+
+        app.inventory.suggestTag(pins, "sewing")
+        model.undoRemoval()
+
+        assertFalse(app.inventory.isSuggested(pins, sewing), "accepted again")
+        assertEquals(setOf(pins, zip), app.inventory.tagsOfItems(listOf(pins, zip)).filterValues { tags -> tags.any { it.id == sewing } }.keys)
     }
 
     /** Nothing was removed, so there is nothing to undo. */
