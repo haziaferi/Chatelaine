@@ -34,7 +34,6 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
-import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -429,11 +428,12 @@ class QuickAddWindowsTest {
         Thread.sleep(500)
         waitForIdle()
         kotlin.test.assertSame(shown, f.session.quickAddOpen.value, "the visit on screen is still the open one")
-        shown.state.await { s -> s.added.any { it.name == "Thimble" } }
+        // (waitUntil, not await: the test's coroutines run on virtual time.)
+        waitUntil(timeoutMillis = 5_000) { shown.state.value.added.any { it.name == "Thimble" } }
         // An outside change still reaches it.
         val id = runBlocking { f.app.inventory.items() }.first { it.name == "Thimble" }.id
         runBlocking { f.app.inventory.deleteItem(id) }
-        shown.state.await { it.added.isEmpty() }
+        waitUntil(timeoutMillis = 5_000) { shown.state.value.added.isEmpty() }
     }
 
     /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */
