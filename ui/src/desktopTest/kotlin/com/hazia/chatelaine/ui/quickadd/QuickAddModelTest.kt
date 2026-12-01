@@ -270,6 +270,43 @@ class QuickAddModelTest {
         }
     }
 
+    /**
+     * Round 4, A by explicit steps and no timing: back (an end that would show Quick add again), the visit taken up
+     * again (that end called off), then an end that would not (Windows' Esc). When the gated save fails, only the
+     * current end acts: the visit is kept and nothing reopens.
+     */
+    @Test
+    fun aCalledOffEndDoesNotComeBackToLife() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            session.search.state.await { !it.loading }
+            val m = session.quickAdd()
+            m.setText("Thimble")
+            app.failing = true
+            val gate = java.util.concurrent.CountDownLatch(1)
+            // The save's write is the next use of the inventory: it waits for the gate.
+            app.nextUseGate = gate
+            m.submit()
+            assertTrue(m.savePending)
+            session.endQuickAdd(m, reopen = true) // back: its waiter waits for the save
+            assertSame(m, session.quickAdd()) // taken up again: that end is called off
+            session.endQuickAdd(m) // Esc, which does not reopen: its waiter waits too
+            assertTrue(m.savePending, "both ends were asked for while the save was pending")
+            gate.countDown()
+            m.state.await { it.failedName == "Thimble" && !m.savePending }
+            // The current end has acted once its token is gone (no timing). The called-off waiter cannot act; the short
+            // pause only gives it the chance to, so the test would see it if it did.
+            withTimeout(5_000) { while (session.quickAddEnding) kotlinx.coroutines.delay(10) }
+            kotlinx.coroutines.delay(300)
+            assertSame(m, session.quickAddOpen.value, "the visit is kept")
+            assertEquals(listOf<com.hazia.chatelaine.ui.nav.Route>(com.hazia.chatelaine.ui.nav.Route.Search), session.nav.stack.value)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     /** Round 4, a stale count: an end asked for before a failure seen on screen does not reopen after a later save. */
     @Test
     fun anEndCalledOffBeforeAFailureDoesNotReopenLater() = withApp { real, scope ->

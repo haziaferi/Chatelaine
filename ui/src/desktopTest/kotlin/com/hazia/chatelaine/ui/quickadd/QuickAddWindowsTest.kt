@@ -425,7 +425,8 @@ class QuickAddWindowsTest {
         val shown = assertNotNull(f.session.quickAddOpen.value)
         waitUntil(timeoutMillis = 10_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
         f.failing.delayMillis = 0
-        // The save has ended, and no end of the visit is pending any more (the waiters have had their turn).
+        // The save has ended and no end of the visit is current (New item's quickAdd() called it off). A waiter that
+        // has not run yet may still run, but with its token no longer current it can neither close nor reopen.
         waitUntil(timeoutMillis = 10_000) { !shown.savePending && !f.session.quickAddEnding }
         waitForIdle()
         kotlin.test.assertSame(shown, f.session.quickAddOpen.value, "the visit on screen is still the open one")
