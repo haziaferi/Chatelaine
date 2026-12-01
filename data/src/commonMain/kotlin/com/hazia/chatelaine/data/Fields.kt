@@ -109,7 +109,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     /** Every field, hidden ones included, by name. */
     suspend fun allDefs(): List<FieldDef> =
-        defs.allDefs().map { it.toFieldDef() }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+        defs.allDefs().map { it.toFieldDef() }.sortedWith(byName { it.name to it.id })
 
     /** The choices of a choice list, in order. */
     suspend fun options(defId: String): List<FieldOption> {
@@ -245,7 +245,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         return readChunked(ids) { defs.defs(it) }
             .filter { !it.hidden }
             .map { it.toFieldDef() }
-            .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+            .sortedWith(byName { it.name to it.id })
     }
 
     // ---- values ----

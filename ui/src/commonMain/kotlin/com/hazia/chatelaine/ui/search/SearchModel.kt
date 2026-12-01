@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.SearchQuery
 import com.hazia.chatelaine.data.TAG
+import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.selection.SelectionModel
@@ -199,7 +200,7 @@ private fun pathOf(tag: Tag, tree: Map<String, Tag>): List<String> {
 
 private fun comparePaths(a: List<String>, b: List<String>): Int {
     for (i in 0 until minOf(a.size, b.size)) {
-        val c = a[i].lowercase().compareTo(b[i].lowercase())
+        val c = compareNames(a[i], b[i])
         if (c != 0) return c
     }
     return a.size - b.size
