@@ -26,6 +26,10 @@ kotlin {
             // Navigator exposes StateFlow.
             api(libs.kotlinx.coroutines.core)
         }
+        androidMain.dependencies {
+            // The phone's back (BackHandler).
+            implementation(libs.androidx.activity.compose)
+        }
         getByName("desktopTest").dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)

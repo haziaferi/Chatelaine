@@ -29,7 +29,8 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
  * (design register, "Sheet and toolbar rules").
  *
  * On the phone it sits under the list with the actions on a row of their own, below a `size-rule-strong` ink rule;
- * [wide] (Windows) is one row above the list over the same rule, the primary at least `size-primary-min` wide.
+ * [wide] (Windows) is one row above the list over the same rule, the primary at least `size-primary-min` wide, and
+ * "Select all" and clear carry their keys as tooltips ([selectAllTip], [clearTip]).
  */
 @Composable
 fun SelectionToolbar(
@@ -40,6 +41,8 @@ fun SelectionToolbar(
     resultCount: Int,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
+    selectAllTip: String? = null,
+    clearTip: String? = null,
 ) {
     if (count <= 0) return
     val p = LocalPalette.current
@@ -49,8 +52,10 @@ fun SelectionToolbar(
 
     val selection: @Composable RowScope.() -> Unit = {
         BasicText(s.selectedCount(count), Modifier.testTag("sel-count").weight(1f), style = type("meta-strong", p.ink))
-        ActionButton(s.selectAll(resultCount), onSelectAll, testTag = "select-all", kind = ButtonKind.Ghost, icon = LineIcons.selectAll)
-        IconButton(LineIcons.x, s.clearSelection, onClear, testTag = "select-clear")
+        Tip(selectAllTip) {
+            ActionButton(s.selectAll(resultCount), onSelectAll, testTag = "select-all", kind = ButtonKind.Ghost, icon = LineIcons.selectAll)
+        }
+        Tip(clearTip) { IconButton(LineIcons.x, s.clearSelection, onClear, testTag = "select-clear") }
     }
 
     @Composable

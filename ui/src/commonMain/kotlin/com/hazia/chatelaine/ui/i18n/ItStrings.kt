@@ -46,4 +46,12 @@ object ItStrings : Strings {
     override val colName = "Nome"
     override val colTags = "Etichette"
     override val openItemPage = "Apri la pagina dell'oggetto"
+    override val notesHeading = "Note"
+    override val keyFind = "Ctrl+F"
+    override val keySelectAll = "Ctrl+A"
+    override val keyEscape = "Esc"
+    override val back = "Indietro"
+    override val itemTitle = "Oggetto"
+    override val comesLater = "Questa pagina arriva in una versione successiva."
+    override val alreadyOpen = "Chatelaine è già aperta."
 }

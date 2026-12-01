@@ -1,0 +1,519 @@
+package com.hazia.chatelaine.ui.search
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import com.hazia.chatelaine.data.Item
+import com.hazia.chatelaine.ui.components.ActionButton
+import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.ItemRow
+import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.Notice
+import com.hazia.chatelaine.ui.components.Panel
+import com.hazia.chatelaine.ui.components.PickRow
+import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.components.SelectionToolbar
+import com.hazia.chatelaine.ui.components.TagChip
+import com.hazia.chatelaine.ui.components.TagPicker
+import com.hazia.chatelaine.ui.components.TagPickerMode
+import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.ToggleChip
+import com.hazia.chatelaine.ui.components.ToolbarAction
+import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.shapeToken
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.ui.unit.max
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
+private class PressModifiers {
+    var last: PointerKeyboardModifiers? = null
+}
+
+/**
+ * The Windows layout (record decisions 7 to 10): the search row (at most `size-content` wide), the filters or, while
+ * selecting, the toolbar in their place, the results as a grid, and the item beside them (`size-pane`). The box shows
+ * under the pointer and on every row while selecting; a click shows the row beside the results, Ctrl-click toggles it,
+ * Shift-click selects the run from the last one; a long press (touch) starts selecting. Keys: Ctrl+F the field,
+ * Ctrl+A every result, Esc closes a panel or clears the selection, the arrows move between rows, Enter opens the
+ * item, Space selects it. Typed text shows the matching tags in a panel under the field; "Add tag" and "Remove tag"
+ * open a panel under their button, closed by Esc or a click outside.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+actual fun SearchScreen(model: SearchModel, nav: Navigator) {
+    val state by model.state.collectAsState()
+    val sel by model.selection.state.collectAsState()
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val selection = model.selection
+    val results = state.results
+
+    var picker by remember { mutableStateOf(TagPanel.None) }
+    var pickText by remember { mutableStateOf("") }
+    var removedName by remember { mutableStateOf("") }
+    var openId by remember { mutableStateOf<String?>(null) }
+    var anchorId by remember { mutableStateOf<String?>(null) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    var suggestFocused by remember { mutableStateOf(false) }
+    var ctrlHeld by remember { mutableStateOf(false) }
+    var shiftHeld by remember { mutableStateOf(false) }
+    val press = remember { PressModifiers() }
+    val rootFocus = remember { FocusRequester() }
+    val fieldFocus = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+
+    // Where the panels go, in the screen's coordinates.
+    var origin by remember { mutableStateOf(Rect.Zero) }
+    var findRow by remember { mutableStateOf(Rect.Zero) }
+    var field by remember { mutableStateOf(Rect.Zero) }
+    var toolbar by remember { mutableStateOf(Rect.Zero) }
+
+    val selecting = sel.selected.isNotEmpty()
+    val count = sel.selected.size
+    val panel = if (selecting) picker else TagPanel.None
+    val openIndex = results.indexOfFirst { it.id == openId }
+    val removal = sel.lastRemoval
+    val undo = undoShowing(removal)
+    // While typing in the field: the panel covers the rows under it, so it goes when the field is left.
+    val suggestions = if (!(fieldFocused || suggestFocused) || state.text.isBlank()) {
+        emptyList()
+    } else {
+        state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }
+    }
+
+    fun openRow(index: Int) {
+        if (index !in results.indices) return
+        openId = results[index].id
+        anchorId = openId
+    }
+
+    fun clickRow(index: Int, id: String) {
+        rootFocus.requestFocus()
+        val mods = press.last
+        val ctrl = ctrlHeld || mods?.isCtrlPressed == true
+        val shift = shiftHeld || mods?.isShiftPressed == true
+        val anchor = results.indexOfFirst { it.id == anchorId }
+        when {
+            shift && anchor >= 0 -> selection.selectAll(results.subList(minOf(anchor, index), maxOf(anchor, index) + 1).map { it.id })
+            ctrl -> {
+                selection.toggle(id)
+                anchorId = id
+            }
+            else -> openRow(index)
+        }
+    }
+
+    fun onKey(e: KeyEvent): Boolean {
+        when (e.key) {
+            Key.CtrlLeft, Key.CtrlRight -> ctrlHeld = e.type == KeyEventType.KeyDown
+            Key.ShiftLeft, Key.ShiftRight -> shiftHeld = e.type == KeyEventType.KeyDown
+        }
+        if (e.type != KeyEventType.KeyDown) return false
+        val ctrl = e.isCtrlPressed || ctrlHeld
+        if (e.key == Key.Escape) {
+            return when {
+                panel != TagPanel.None -> {
+                    picker = TagPanel.None
+                    rootFocus.requestFocus()
+                    true
+                }
+                selecting -> {
+                    selection.clear()
+                    true
+                }
+                else -> false
+            }
+        }
+        // While a panel is open, its field takes the keys.
+        if (panel != TagPanel.None) return false
+        return when {
+            ctrl && e.key == Key.F -> {
+                fieldFocus.requestFocus()
+                true
+            }
+            ctrl && e.key == Key.A && !fieldFocused -> {
+                selection.selectAll(results.map { it.id })
+                true
+            }
+            e.key == Key.DirectionDown -> {
+                openRow(if (openIndex < 0) 0 else minOf(openIndex + 1, results.lastIndex))
+                true
+            }
+            e.key == Key.DirectionUp -> {
+                openRow(if (openIndex < 0) 0 else max(openIndex - 1, 0))
+                true
+            }
+            fieldFocused -> false
+            (e.key == Key.Enter || e.key == Key.NumPadEnter) && openIndex >= 0 -> {
+                nav.open(Route.Item(results[openIndex].id))
+                true
+            }
+            e.key == Key.Spacebar && openIndex >= 0 -> {
+                selection.toggle(results[openIndex].id)
+                anchorId = results[openIndex].id
+                true
+            }
+            else -> false
+        }
+    }
+
+    LaunchedEffect(Unit) { rootFocus.requestFocus() }
+    LaunchedEffect(openIndex) {
+        if (openIndex < 0) return@LaunchedEffect
+        val visible = listState.layoutInfo.visibleItemsInfo
+        if (visible.none { it.index == openIndex && it.offset >= 0 && it.offset + it.size <= listState.layoutInfo.viewportEndOffset }) {
+            listState.scrollToItem(openIndex)
+        }
+    }
+
+    Box(
+        Modifier
+            .testTag("search-screen")
+            .fillMaxSize()
+            .background(p.bg)
+            .onGloballyPositioned { origin = it.boundsInRoot() }
+            .onPreviewKeyEvent(::onKey)
+            .focusRequester(rootFocus)
+            .focusable(),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            SearchTopBar(nav)
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    if (state.recoveryDue) {
+                        Notice(
+                            { nav.open(Route.Settings) },
+                            Modifier.widthIn(max = sizeToken("content"))
+                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("xs")),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .testTag("find-row")
+                            .widthIn(max = sizeToken("content"))
+                            .fillMaxWidth()
+                            .onGloballyPositioned { findRow = it.boundsInRoot() }
+                            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                    ) {
+                        Box(Modifier.weight(1f).onGloballyPositioned { field = it.boundsInRoot() }) {
+                            Tip(s.keyFind) {
+                                SearchField(
+                                    state.text,
+                                    model::setText,
+                                    Modifier.focusRequester(fieldFocus).onFocusChanged { fieldFocused = it.isFocused },
+                                )
+                            }
+                        }
+                        ActionButton(s.newItem, { nav.open(Route.QuickAdd) }, testTag = "quick-add", kind = ButtonKind.Secondary, icon = LineIcons.plus)
+                    }
+
+                    if (selecting) {
+                        SelectionToolbar(
+                            count = count,
+                            actions = listOf(
+                                ToolbarAction("tag-remove", s.tagRemove, destructive = false) { picker = TagPanel.Remove },
+                                ToolbarAction("tag-add", s.tagAdd, destructive = false) {
+                                    pickText = ""
+                                    selection.setPickText("")
+                                    picker = TagPanel.Add
+                                },
+                            ),
+                            onSelectAll = { selection.selectAll(results.map { it.id }) },
+                            onClear = selection::clear,
+                            resultCount = results.size,
+                            wide = true,
+                            selectAllTip = s.keySelectAll,
+                            clearTip = s.keyEscape,
+                            // The actions end the bar, at its gutter: the panels open under them from there.
+                            modifier = Modifier.onGloballyPositioned { toolbar = it.boundsInRoot() },
+                        )
+                    } else {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(
+                                start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"), bottom = spaceToken("s"),
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                            verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                        ) {
+                            state.filters.forEach { tag -> TagChip(tag.name, { model.removeTagFilter(tag.id) }) }
+                            ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
+                        }
+                    }
+
+                    when {
+                        state.loading -> Spacer(Modifier.weight(1f))
+                        results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
+                        else -> Column(Modifier.weight(1f)) {
+                            ResultCount(results.size)
+                            GridHead()
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                                itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
+                                    val id = item.id
+                                    ItemRow(
+                                        name = item.name,
+                                        tags = state.rowTags[id].orEmpty(),
+                                        notPlaced = notPlaced(item),
+                                        onClick = { clickRow(i, id) },
+                                        testTag = "row-$i",
+                                        modifier = Modifier.pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                                    if (e.type == PointerEventType.Press) press.last = e.keyboardModifiers
+                                                }
+                                            }
+                                        },
+                                        selecting = selecting,
+                                        selected = id in sel.selected,
+                                        onToggle = {
+                                            selection.toggle(id)
+                                            anchorId = id
+                                        },
+                                        onLongPress = { if (id !in sel.selected) selection.toggle(id) },
+                                        wide = true,
+                                        open = id == openId,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (undo && removal != null) {
+                        UndoBar(
+                            s.removedTag(removedName, removal.itemIds.size),
+                            { scope.write { selection.undoRemoval() } },
+                            Modifier.widthIn(max = sizeToken("content"))
+                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        )
+                    }
+                }
+
+                val shown = results.firstOrNull { it.id == openId } ?: results.firstOrNull { it.id in sel.selected }
+                ItemPane(shown, state.rowTags[shown?.id].orEmpty(), nav)
+            }
+        }
+
+        // The matching tags, in a panel under the field (decision 10's type-ahead).
+        if (suggestions.isNotEmpty() && panel == TagPanel.None) {
+            DisposableEffect(Unit) { onDispose { suggestFocused = false } }
+            Column(
+                Modifier
+                    .offset { IntOffset((field.left - origin.left).roundToInt(), (findRow.bottom - origin.top).roundToInt()) }
+                    .testTag("suggest-panel")
+                    // A pressed tag takes the focus from the field; the panel stays for its click.
+                    .onFocusChanged { suggestFocused = it.hasFocus }
+                    .width(sizeToken("panel-wide"))
+                    .clip(shapeToken("control"))
+                    .background(p.bg)
+                    .border(sizeToken("rule"), p.edge, shapeToken("control"))
+                    .padding(start = spaceToken("s"), end = spaceToken("s"), bottom = spaceToken("s")),
+            ) {
+                BasicText(
+                    s.tagsHeading,
+                    Modifier.padding(top = spaceToken("s"), bottom = spaceToken("xs")),
+                    style = type("meta-strong", p.sub),
+                )
+                suggestions.forEachIndexed { i, tag ->
+                    PickRow(
+                        LineIcons.tag, tag.name,
+                        {
+                            model.pickTag(tag.id)
+                            fieldFocus.requestFocus()
+                        },
+                        testTag = "suggest-tag-$i",
+                        count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
+                    )
+                }
+            }
+        }
+
+        if (panel != TagPanel.None) {
+            // A click outside the panel closes it.
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    detectTapGestures { picker = TagPanel.None }
+                },
+            )
+            val panelWidth = sizeToken("panel")
+            val widthPx = with(density) { panelWidth.toPx() }
+            val gap = with(density) { spaceToken("xs").toPx() }
+            val bar = toolbar
+            val x =(bar.right - origin.left - with(density) { spaceToken("gutter").toPx() } - widthPx).coerceAtLeast(0f)
+            val y = bar.bottom - origin.top + gap
+            // Down to the window's bottom gutter at most; the list scrolls inside.
+            val room = with(density) { (origin.height - y - spaceToken("gutter").toPx()).coerceAtLeast(0f).toDp() }
+            Panel(
+                title = if (panel == TagPanel.Add) s.addTagTitle(count) else s.removeTagTitle(count),
+                onClose = { picker = TagPanel.None },
+                modifier = Modifier
+                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .heightIn(max = max(room, sizeToken("target") * 3))
+                    .testTag("tag-panel")
+                    // Clicks on the panel stay on it.
+                    .pointerInput(Unit) { detectTapGestures { } },
+                width = panelWidth,
+                closeTip = s.keyEscape,
+            ) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    if (panel == TagPanel.Add) {
+                        TagPicker(
+                            mode = TagPickerMode.Add,
+                            selectedCount = count,
+                            tags = sel.pickMatches,
+                            onPick = { tag ->
+                                picker = TagPanel.None
+                                scope.write { selection.addTag(tag.id) }
+                            },
+                            text = pickText,
+                            onText = {
+                                pickText = it
+                                selection.setPickText(it)
+                            },
+                            onNewTag = { name ->
+                                picker = TagPanel.None
+                                scope.write { selection.addNewTag(name) }
+                            },
+                            fieldTestTag = "pop-field",
+                        )
+                    } else {
+                        TagPicker(
+                            mode = TagPickerMode.Remove,
+                            selectedCount = count,
+                            tags = sel.tagCounts,
+                            onPick = { tag ->
+                                picker = TagPanel.None
+                                removedName = tag.name
+                                scope.write { selection.removeTag(tag.id) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The grid's column heads (Name, Tags) over the rows, in `meta` `colour-sub`. */
+@Composable
+private fun GridHead() {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    Row(
+        Modifier.fillMaxWidth().bottomRule(sizeToken("rule"), p.rule)
+            .padding(start = spaceToken("xs"), end = spaceToken("l"), top = spaceToken("xs"), bottom = spaceToken("xs")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(sizeToken("target")))
+        BasicText(s.colName, Modifier.weight(1f), style = type("meta", p.sub))
+        BasicText(s.colTags, Modifier.weight(1f), style = type("meta", p.sub))
+        Spacer(Modifier.size(sizeToken("icon")))
+    }
+}
+
+/**
+ * The item beside the results (`size-pane`, decision 7): its name (`pane-title`), tags and notes, and "Open item page"
+ * (`pane-open`). A stand-in until the Item page's Windows layout (Task 12) fills it.
+ */
+@Composable
+private fun ItemPane(item: Item?, tags: List<String>, nav: Navigator) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    Column(
+        Modifier
+            .testTag("item-pane")
+            .width(sizeToken("pane"))
+            .fillMaxHeight()
+            .startBar(sizeToken("rule"), p.rule)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
+        verticalArrangement = Arrangement.spacedBy(spaceToken("m")),
+    ) {
+        if (item == null) return@Column
+        BasicText(item.name, Modifier.testTag("pane-title"), style = type("title", p.ink))
+        val meta = (if (notPlaced(item)) tags + s.notPlaced else tags).joinToString(" · ")
+        if (meta.isNotEmpty()) PaneField(s.tagsHeading, meta)
+        if (item.notes.isNotBlank()) PaneField(s.notesHeading, item.notes)
+        ActionButton(s.openItemPage, { nav.open(Route.Item(item.id)) }, testTag = "pane-open", kind = ButtonKind.Secondary)
+    }
+}
+
+/** One line of the pane: its [label] in `meta` `colour-sub`, its [value] in `body`. */
+@Composable
+private fun PaneField(label: String, value: String) {
+    val p = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("l"))) {
+        BasicText(label, style = type("meta", p.sub))
+        BasicText(value, Modifier.weight(1f), style = type("body", p.ink))
+    }
+}

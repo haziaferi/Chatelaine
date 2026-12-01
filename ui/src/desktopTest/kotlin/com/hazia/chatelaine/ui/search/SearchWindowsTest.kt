@@ -1,0 +1,312 @@
+package com.hazia.chatelaine.ui.search
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Search and results, the Windows layout (docs/design/search.md, decisions 7 to 10), in the app over a real database. */
+@OptIn(ExperimentalTestApi::class)
+class SearchWindowsTest {
+
+    private val target = Tokens.size.getValue("target")
+    private val targetMin = Tokens.size.getValue("target-min")
+
+    private class Fixture(val app: LocalAppData, val session: AppSession, val dir: File)
+
+    /** The app over a fresh database, seeded by [seed] before the window shows; everything is closed afterwards. */
+    private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+        val dir = testDir()
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking { seed(app) }
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            runComposeUiTest {
+                setContent { ChatelaineApp(session) }
+                check(Fixture(app, session, dir))
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Four sewing things and two others, none placed. */
+    private suspend fun sewingSet(app: LocalAppData) {
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val ids = listOf("Fabric scissors", "Pins", "Thread spool", "Zip").map { inv.addItem(it) }
+        inv.tag(ids, sewing)
+        inv.addItem("Tape measure")
+        inv.addItem("Hammer")
+    }
+
+    private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) {
+        onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun ComposeUiTest.waitGone(tag: String) = waitUntil(timeoutMillis = 5_000) {
+        onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty()
+    }
+
+    /** Waits until exactly [n] result rows show. */
+    private fun ComposeUiTest.waitRows(n: Int) = waitUntil(timeoutMillis = 5_000) {
+        rowCount() == n
+    }
+
+    private fun ComposeUiTest.rowCount(): Int {
+        var n = 0
+        while (onAllNodes(hasTestTag("row-$n")).fetchSemanticsNodes().isNotEmpty()) n++
+        return n
+    }
+
+    private fun ComposeUiTest.keys(block: androidx.compose.ui.test.KeyInjectionScope.() -> Unit) =
+        onNodeWithTag("search-screen").performKeyInput(block)
+
+    private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
+    private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
+
+    @Test
+    fun opensOnSearch() = withSession { f ->
+        // R84: until the homepage exists, the app opens on Search.
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        waitFor("top-title")
+        onNodeWithTag("top-title").assertTextEquals("Search")
+        onNodeWithTag("search-field").assertExists()
+        onNodeWithTag("quick-add").assertExists()
+        onNodeWithTag("nav-tags").assertExists()
+        onNodeWithTag("nav-settings").assertExists()
+    }
+
+    @Test
+    fun projectFromATag() = withSession(::sewingSet) { f ->
+        // R05: a project made from a tag, on several items at once.
+        waitRows(6)
+        onNodeWithTag("search-field").performTextInput("sewing")
+        waitRows(4)
+
+        // Ctrl-click the first row, then tick the second's box, now on every row.
+        keys { keyDown(Key.CtrlLeft) }
+        onNodeWithTag("row-0").performClick()
+        keys { keyUp(Key.CtrlLeft) }
+        waitFor("sel-count")
+        onNodeWithTag("sel-count").assertTextEquals("1 selected")
+        onNodeWithTag("row-1-select").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 2 }
+        onNodeWithTag("sel-count").assertTextEquals("2 selected")
+        val picked = f.session.search.selection.state.value.selected
+        val names = runBlocking { picked.map { f.app.inventory.getItem(it)!!.name } }.toSet()
+
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-title").assertTextEquals("Add a tag to 2 items")
+        onNodeWithTag("pop-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        onNodeWithTag("pick-new").performClick()
+        waitGone("pop-field")
+
+        onNodeWithTag("search-field").performTextReplacement("red skirt")
+        waitRows(2)
+        val shown = (0..1).map { i -> names.first { onNodeWithTag("row-$i").rowHas(it) } }.toSet()
+        assertEquals(names, shown)
+    }
+
+    private fun SemanticsNodeInteraction.rowHas(name: String): Boolean = try {
+        assertTextContains(name, substring = false)
+        true
+    } catch (_: AssertionError) {
+        false
+    }
+
+    @Test
+    fun unplacedFilterShowsTheInbox() = withSession({ app ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        inv.placeItem(inv.addItem("Fabric scissors"), shelf)
+        inv.addItem("Pins")
+        inv.addItem("Thread spool")
+    }) {
+        waitRows(3)
+        onNodeWithTag("filter-not-placed").assertTextEquals("Not placed · 2")
+        onNodeWithTag("filter-not-placed").performClick()
+        waitRows(2)
+        onNodeWithTag("filter-not-placed").assertIsOn()
+        onNodeWithTag("result-count").assertTextEquals("2 items")
+        assertTrue((0..1).all { i -> !onNodeWithTag("row-$i").rowHas("Fabric scissors") })
+    }
+
+    @Test
+    fun sizesMatchTheDesign() = withSession(::sewingSet) {
+        val tokens = Tokens.size
+        waitRows(6)
+        onNodeWithTag("nav-tags").isTarget()
+        onNodeWithTag("nav-settings").isTarget()
+        onNodeWithTag("search-field").isTarget()
+        onNodeWithTag("quick-add").isTarget()
+        onNodeWithTag("filter-not-placed").assertHeightIsEqualTo(targetMin)
+        onNodeWithTag("item-pane").assertWidthIsEqualTo(tokens.getValue("pane"))
+        assertTrue(onNodeWithTag("find-row").fetchSemanticsNode().size.width <= tokens.getValue("content").value * density.density)
+
+        // Typing: the tag suggestions in a panel under the field.
+        onNodeWithTag("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        onNodeWithTag("suggest-tag-0").isTarget()
+        onNodeWithTag("suggest-panel").assertWidthIsEqualTo(tokens.getValue("panel-wide"))
+        onNodeWithTag("suggest-tag-0").performClick()
+        waitFor("filter-tag")
+        onNodeWithTag("filter-tag").assertHeightIsEqualTo(targetMin)
+
+        // Opening a row shows it beside the results.
+        waitRows(4)
+        onNodeWithTag("row-0").performClick()
+        waitFor("pane-title")
+        onNodeWithTag("pane-open").isTarget()
+
+        // Selecting: the box, the toolbar and the add-tag panel.
+        onNodeWithTag("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        onNodeWithTag("row-0-select").isSquareTarget()
+        onNodeWithTag("row-1-select").isSquareTarget()
+        onNodeWithTag("select-all").isTarget()
+        onNodeWithTag("select-clear").isSquareTarget()
+        onNodeWithTag("tag-remove").isTarget()
+        onNodeWithTag("tag-add").isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("tag-panel").assertWidthIsEqualTo(tokens.getValue("panel"))
+        onNodeWithTag("pop-field").isTarget()
+        onNodeWithTag("pop-close").isSquareTarget()
+        onNodeWithTag("pop-field").performTextInput("sew")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").isTarget()
+    }
+
+    @Test
+    fun languageSwitchesWithoutRestart() = withSession { f ->
+        waitFor("search-field")
+        onNodeWithText("Find items or tags", useUnmergedTree = true).assertExists()
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        // The record's Italian text, at once and without a restart.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodes(hasText("Trova oggetti o etichette"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag("top-title").assertTextEquals("Cerca")
+    }
+
+    @Test
+    fun ctrlASelectsAllAndEscClears() = withSession(::sewingSet) { f ->
+        // Decisions 8 and 9: Ctrl+A selects every result, Esc clears the selection, and only then goes back.
+        waitRows(6)
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.A)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("sel-count")
+        onNodeWithTag("sel-count").assertTextEquals("6 selected")
+        keys { pressKey(Key.Escape) }
+        waitGone("sel-count")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    @Test
+    fun escClosesTheAddTagPanel() = withSession(::sewingSet) {
+        waitRows(6)
+        onNodeWithTag("row-0").performTouchInput { longClick() }
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Escape) }
+        waitGone("pop-field")
+        // The selection stays: Esc closed the panel only.
+        onNodeWithTag("sel-count").assertTextEquals("1 selected")
+    }
+
+    @Test
+    fun arrowsMoveSpaceSelectsEnterOpens() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("pane-title")
+        keys { pressKey(Key.DirectionDown) }
+        keys { pressKey(Key.Spacebar) }
+        waitFor("sel-count")
+        onNodeWithTag("sel-count").assertTextEquals("1 selected")
+        onNodeWithTag("row-1").assertIsSelected()
+        keys { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() is Route.Item }
+    }
+
+    @Test
+    fun escOnAnotherScreenGoesBack() = withSession { f ->
+        waitFor("nav-tags")
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("placeholder-title")
+        assertEquals(Route.Tags, f.session.nav.stack.value.last())
+        onNodeWithTag("placeholder-screen").performKeyInput { pressKey(Key.Escape) }
+        waitFor("search-field")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    @Test
+    fun emptyStatesAndTheRecoveryPointer() = withSession { f ->
+        // No items yet.
+        waitFor("empty-title")
+        onNodeWithTag("empty-title").assertTextEquals("No items yet")
+        // A kept unopenable file beside the database makes the notice due: the pointer to Settings shows.
+        File(f.dir, "$DATABASE_NAME$UNOPENABLE_SUFFIX-1").writeText("x")
+        runBlocking { f.app.inventory.addItem("Pins") }
+        waitFor("recovery-note")
+        // Nothing matching, and Clear search.
+        onNodeWithTag("search-field").performTextInput("zzz")
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodes(hasText("Nothing matches “zzz”")).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithTag("clear-search").performClick()
+        waitRows(1)
+        onNodeWithTag("recovery-settings").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+    }
+}
