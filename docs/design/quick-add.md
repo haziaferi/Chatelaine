@@ -88,3 +88,6 @@ R96 with the recorded exception. One design review (design-critique-plus); its f
 - Windows: an editable new row at the top of the results (File Explorer's way), sketched on 2026-12-01; it needs a rule
   for new items under a tag filter they don't carry.
 - The same-name note could name the other item's tags, or open it; or a suggestion while typing.
+- Windows: Esc or ✕ right after Enter waits for that save before the pane closes. Text typed into the field in that
+  short wait is dropped when the save succeeds and the pane closes (a v1 choice; a failed save keeps the pane open,
+  the name back in the field).

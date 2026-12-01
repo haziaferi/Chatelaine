@@ -73,7 +73,7 @@ fun ChatelaineApp(session: AppSession) {
                         onDispose {
                             if (Route.QuickAdd !in nav.stack.value) {
                                 // A pending save that fails brings the screen back, with its bar and the name.
-                                session.endQuickAdd(model) { nav.open(Route.QuickAdd) }
+                                session.endQuickAdd(model, reopen = true)
                             }
                         }
                     }

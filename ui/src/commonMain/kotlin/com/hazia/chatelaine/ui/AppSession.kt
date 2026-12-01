@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -60,16 +61,37 @@ class AppSession(
      * or (on Windows) a result shown in the pane keeps the visit's list. The visit ends with [endQuickAdd]; on the
      * phone, when Quick add's screen leaves the back stack (`ChatelaineApp`, by the screen's own model).
      */
+    /*
+     * How a visit ends. Each end asked for makes its own [EndToken] and puts it in the model's `endToken`: the newest
+     * one is current, and an older one's waiter does nothing. [quickAdd] takes the visit up again by clearing the token
+     * (one compare-and-set), and a waiter ends the visit only by turning its own token into [Closing] (one
+     * compare-and-set), so the two never both win. [Closing] is final: a quickAdd that meets it helps clear the visit
+     * and starts a new one, never returning a model that is being closed.
+     */
+
+    /** One end of a visit: the failures counted when it was asked for, and whether a late failure shows Quick add again. */
+    private class EndToken(val failuresBefore: Int, val reopen: Boolean)
+
+    /** The token of a visit whose end has won: it is being closed. */
+    private object Closing
+
     override fun quickAdd(): QuickAddModel {
-        quickAddVisit.value?.let {
-            // Taken up again while its end waits for a save: the visit goes on, and that end is called off.
-            ending.compareAndSet(it, null)
-            return it
-        }
-        val made = QuickAddModel(app, scope, undoMillis)
-        return if (quickAddVisit.compareAndSet(null, made)) made else {
-            made.close()
-            quickAddVisit.value ?: quickAdd()
+        while (true) {
+            val open = quickAddVisit.value
+            if (open == null) {
+                val made = QuickAddModel(app, scope, undoMillis)
+                if (quickAddVisit.compareAndSet(null, made)) return made
+                made.close()
+                continue
+            }
+            val token = open.endToken.value
+            if (token === Closing) {
+                // Its end is under way: clear it (the waiter may not have yet), then start a new visit.
+                quickAddVisit.compareAndSet(open, null)
+                continue
+            }
+            // Taken up again: a pending end (the phone's New item within a save's time) is called off.
+            if (open.endToken.compareAndSet(token, null)) return open
         }
     }
 
@@ -81,36 +103,45 @@ class AppSession(
     /**
      * Ends the visit of [model] only: a newer visit, opened since, stays open. A save still pending (Esc or ✕ right
      * after Enter) is waited for first; if it fails, the visit stays open with the failure bar and the name back in the
-     * field, as for any failure, and [onKeptOpen] runs (the phone shows Quick add again). A [quickAdd] meanwhile takes
-     * the visit up again (the phone's New item within the save's time): that end is called off and the visit stays
-     * live, with its list.
+     * field, as for any failure, and when any end of it came from leaving Quick add's route ([reopen], the phone), that
+     * screen shows again. A [quickAdd] meanwhile takes the visit up again and calls the end off.
      */
-    fun endQuickAdd(model: QuickAddModel, onKeptOpen: () -> Unit = {}) {
+    fun endQuickAdd(model: QuickAddModel, reopen: Boolean = false) {
         // Read before the pending check: a save failing between the two reads is then seen as a failure.
         val failuresBefore = model.state.value.failures
+        var token: EndToken
+        while (true) {
+            val previous = model.endToken.value
+            if (previous === Closing) return
+            // Once an end of this visit asked to show the screen again, a later one does too.
+            token = EndToken(failuresBefore, reopen || (previous as? EndToken)?.reopen == true)
+            if (model.endToken.compareAndSet(previous, token)) break
+        }
         if (!model.savePending) {
-            if (model.state.value.failures == failuresBefore) {
-                if (quickAddVisit.compareAndSet(model, null)) model.close()
-            } else if (quickAddVisit.value === model) {
-                onKeptOpen()
-            }
+            finishEnd(model, token)
             return
         }
-        ending.value = model
         scope.launch {
             model.awaitSaves()
-            // Called off by a quickAdd() since, or by a newer end of the same visit: nothing to do here.
-            if (!ending.compareAndSet(model, null)) return@launch
-            if (model.state.value.failures != failuresBefore) {
-                if (quickAddVisit.value === model) onKeptOpen()
-            } else if (quickAddVisit.compareAndSet(model, null)) {
-                model.close()
-            }
+            finishEnd(model, token)
         }
     }
 
-    /** The visit whose end waits for a pending save, until it ends or is taken up again. */
-    private val ending = MutableStateFlow<QuickAddModel?>(null)
+    /** What [token]'s end does once no save is pending, if it is still the current one. */
+    private fun finishEnd(model: QuickAddModel, token: EndToken) {
+        if (model.state.value.failures != token.failuresBefore) {
+            // A failure since: the visit stays open, its bar and the name in the field.
+            if (model.endToken.compareAndSet(token, null) && token.reopen && quickAddVisit.value === model) {
+                nav.open(Route.QuickAdd)
+            }
+        } else if (model.endToken.compareAndSet(token, Closing)) {
+            quickAddVisit.compareAndSet(model, null)
+            model.close()
+        }
+    }
+
+    /** Whether the open visit has an end waiting for a pending save (tests wait for it). */
+    val quickAddEnding: Boolean get() = quickAddVisit.value?.endToken?.value is EndToken
 
     /**
      * For tests only: ends the open visit, if any, and starts a new one with [model], such as one over a write that

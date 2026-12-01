@@ -425,7 +425,8 @@ class QuickAddWindowsTest {
         val shown = assertNotNull(f.session.quickAddOpen.value)
         waitUntil(timeoutMillis = 10_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
         f.failing.delayMillis = 0
-        Thread.sleep(500)
+        // The save has ended, and no end of the visit is pending any more (the waiters have had their turn).
+        waitUntil(timeoutMillis = 10_000) { !shown.savePending && !f.session.quickAddEnding }
         waitForIdle()
         kotlin.test.assertSame(shown, f.session.quickAddOpen.value, "the visit on screen is still the open one")
         // (waitUntil, not await: the test's coroutines run on virtual time.)
@@ -434,6 +435,67 @@ class QuickAddWindowsTest {
         val id = runBlocking { f.app.inventory.items() }.first { it.name == "Thimble" }.id
         runBlocking { f.app.inventory.deleteItem(id) }
         waitUntil(timeoutMillis = 5_000) { shown.state.value.added.isEmpty() }
+    }
+
+    // ---- Fix round 4 ----
+
+    /**
+     * Scenario A: Enter (a slow save that will fail), back, New item, back again, then the save fails: Quick add is on
+     * top again, with the bar and the name, whatever the ends called off in between asked for.
+     */
+    @Test
+    fun aLateFailureAfterNewItemAndBackAgainShowsQuickAdd() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 2_000
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        f.session.nav.back()
+        waitFor("search-screen")
+        // New item, as the phone does it.
+        f.session.endQuickAdd()
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        // Back again, the save still pending.
+        f.session.nav.back()
+        waitFor("search-screen")
+        assertTrue(f.session.quickAddOpen.value!!.savePending, "the steps ran within the save's time")
+        waitUntil(timeoutMillis = 10_000) { f.session.nav.stack.value.last() == Route.QuickAdd }
+        f.failing.delayMillis = 0
+        waitFor("save-failed-text")
+        assertEquals("Thimble", text(f))
+        f.failing.failing = false
+    }
+
+    /** A stale count: after a failure seen on screen, a slow save that succeeds, then back, ends the visit. */
+    @Test
+    fun aSaveAfterAFailureSeenOnScreenEndsTheVisitOnBack() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        // A slow failure, back, New item: the failure is then seen on screen.
+        f.failing.delayMillis = 1_000
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        f.session.nav.back()
+        waitFor("search-screen")
+        f.session.endQuickAdd()
+        f.session.nav.open(Route.QuickAdd)
+        waitUntil(timeoutMillis = 10_000) { exists("save-failed-text") }
+        assertEquals("Thimble", text(f))
+        // Now a slow save that succeeds, and back.
+        f.failing.failing = false
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitUntil(timeoutMillis = 10_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
+        f.failing.delayMillis = 0
+        waitUntil(timeoutMillis = 10_000) { f.session.quickAddOpen.value == null }
+        waitForIdle()
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value, "no reopen after a save that succeeded")
     }
 
     /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */

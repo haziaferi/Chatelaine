@@ -244,6 +244,60 @@ class QuickAddModelTest {
         }
     }
 
+    /** Round 4, scenario A by explicit steps: the newest end decides, and a late failure shows Quick add again. */
+    @Test
+    fun theNewestEndDecidesAndALateFailureReopens() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val m = session.quickAdd()
+            m.setText("Thimble")
+            app.delayMillis = 800
+            app.failing = true
+            m.submit()
+            session.endQuickAdd(m, reopen = true) // back
+            session.endQuickAdd() // New item...
+            assertSame(m, session.quickAdd()) // ...takes the visit up again
+            session.endQuickAdd(m, reopen = true) // back again
+            session.nav.stack.await { it.last() == com.hazia.chatelaine.ui.nav.Route.QuickAdd }
+            assertEquals("Thimble", m.state.value.failedName)
+            assertEquals("Thimble", m.state.value.text)
+            assertSame(m, session.quickAddOpen.value)
+        } finally {
+            app.delayMillis = 0
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Round 4, a stale count: an end asked for before a failure seen on screen does not reopen after a later save. */
+    @Test
+    fun anEndCalledOffBeforeAFailureDoesNotReopenLater() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val m = session.quickAdd()
+            m.setText("Thimble")
+            app.delayMillis = 500
+            app.failing = true
+            m.submit()
+            session.endQuickAdd(m, reopen = true) // back
+            assertSame(m, session.quickAdd()) // taken up again
+            m.state.await { it.failedName == "Thimble" } // seen on screen
+            app.failing = false
+            m.submit() // a slow save that succeeds
+            session.endQuickAdd(m, reopen = true) // back
+            session.quickAddOpen.await { it == null }
+            kotlinx.coroutines.delay(1_200)
+            assertEquals(listOf<com.hazia.chatelaine.ui.nav.Route>(com.hazia.chatelaine.ui.nav.Route.Search), session.nav.stack.value)
+            assertTrue(real.inventory.items().any { it.name == "Thimble" })
+        } finally {
+            app.delayMillis = 0
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun anItemDeletedElsewhereLeavesTheList() = withApp { app, scope ->
         val model = QuickAddModel(app, scope)

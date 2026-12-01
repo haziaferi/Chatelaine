@@ -100,6 +100,12 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
         }
     }
 
+    /**
+     * The session's mark for how this visit's end stands (`AppSession`): null while the visit simply goes on, the
+     * current end's token while it waits for a pending save, or the final "closing" mark. Only the session changes it.
+     */
+    internal val endToken = MutableStateFlow<Any?>(null)
+
     /** Saves asked for by [submit] and not ended yet. */
     private val pending = MutableStateFlow(0)
 
