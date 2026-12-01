@@ -339,7 +339,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                         ) {
                             state.filters.forEach { tag -> TagChip(tag.name, { model.removeTagFilter(tag.id) }) }
-                            ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
+                            if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                         }
                     }
 

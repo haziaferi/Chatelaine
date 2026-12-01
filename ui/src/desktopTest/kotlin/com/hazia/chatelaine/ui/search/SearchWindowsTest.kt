@@ -318,10 +318,13 @@ class SearchWindowsTest {
         // No items yet.
         waitFor("empty-title")
         onNodeWithTag("empty-title").assertTextEquals("No items yet")
+        // With nothing to filter, the "Not placed" filter is left out (as drawn).
+        assertTrue(onAllNodes(hasTestTag("filter-not-placed")).fetchSemanticsNodes().isEmpty())
         // A kept unopenable file beside the database makes the notice due: the pointer to Settings shows.
         File(f.dir, "$DATABASE_NAME$UNOPENABLE_SUFFIX-1").writeText("x")
         runBlocking { f.app.inventory.addItem("Pins") }
         waitFor("recovery-note")
+        waitFor("filter-not-placed")
         // Nothing matching, and Clear search.
         onNodeWithTag("search-field").performTextInput("zzz")
         waitUntil(timeoutMillis = 5_000) {

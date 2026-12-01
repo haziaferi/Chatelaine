@@ -63,6 +63,10 @@ internal fun ResultCount(n: Int) {
     )
 }
 
+/** No items at all: nothing typed or filtered, and still no results. The "Not placed" filter is left out then. */
+internal fun SearchState.noItems(): Boolean =
+    !loading && results.isEmpty() && text.isBlank() && resultsText.isBlank() && filters.isEmpty() && !unplacedOnly
+
 /**
  * The empty states: no items yet (nothing typed or filtered), nothing unplaced (only the inbox filter on), or nothing
  * matching, with "Clear search", which drops the text and every filter.

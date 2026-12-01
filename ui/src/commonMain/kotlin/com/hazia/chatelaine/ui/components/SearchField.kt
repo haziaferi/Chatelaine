@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -54,7 +55,9 @@ fun SearchField(
             ) {
                 Icon(icon, color = p.sub)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) BasicText(placeholder, style = type("body", p.sub), maxLines = 1)
+                    if (value.isEmpty() && placeholder.isNotEmpty()) {
+                        BasicText(placeholder, style = type("body", p.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     inner()
                 }
             }
