@@ -319,7 +319,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** The tags on an item, by name. */
     suspend fun tagsOf(itemId: String): List<Tag> {
         val ids = links.linksOfItem(itemId).map { it.tagId }
-        return readChunked(ids) { tags.tags(it) }.toTags().sortedWith(compareBy({ it.name }, { it.id }))
+        return readChunked(ids) { tags.tags(it) }.toTags().sortedWith(byName { it.name to it.id })
     }
 
     /**
@@ -333,7 +333,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.toTags().associateBy { it.id }
         val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
         return ids.associateWith { id ->
-            byItem[id].orEmpty().mapNotNull { byId[it] }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+            byItem[id].orEmpty().mapNotNull { byId[it] }.sortedWith(byName { it.name to it.id })
         }
     }
 
@@ -365,7 +365,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             (text.isEmpty() || item.name.contains(text, ignoreCase = true) || carried.any { it in byText }) &&
                 byFilter.values.all { tree -> carried.any { it in tree } } &&
                 (!query.unplacedOnly || (item.placeId == null && !item.away))
-        }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+        }.sortedWith(byName { it.name to it.id })
     }
 
     /**
@@ -381,7 +381,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val needle = text.trim()
         if (needle.isEmpty()) return emptyList()
         return tags.allTags().toTags().filter { it.name.contains(needle, ignoreCase = true) }
-            .sortedWith(compareBy({ !it.name.startsWith(needle, ignoreCase = true) }, { it.name.lowercase() }, { it.id }))
+            .sortedWith(compareBy<Tag> { !it.name.startsWith(needle, ignoreCase = true) }.then(byName { it.name to it.id }))
             .take(limit)
     }
 
@@ -405,7 +405,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             .groupingBy { it.tagId }.eachCount()
         return readChunked(counts.keys.toList()) { tags.tags(it) }.toTags()
             .map { TagCount(it, counts.getValue(it.id)) }
-            .sortedWith(compareBy({ -it.items }, { it.tag.name.lowercase() }, { it.tag.id }))
+            .sortedWith(compareBy<TagCount> { -it.items }.then(byName { it.tag.name to it.tag.id }))
     }
 
     /** Gives the tag a new name (R151): one edit of its name, so its parent, kind, links and module stay. */
@@ -638,7 +638,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** The tags on a place, by name. */
     suspend fun tagsOfPlace(placeId: String): List<Tag> {
         val ids = placeLinks.linksOfPlace(placeId).map { it.tagId }
-        return readChunked(ids) { tags.tags(it) }.toTags().sortedWith(compareBy({ it.name }, { it.id }))
+        return readChunked(ids) { tags.tags(it) }.toTags().sortedWith(byName { it.name to it.id })
     }
 
     /**

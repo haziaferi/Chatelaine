@@ -53,6 +53,35 @@ class SearchTest {
         assertFalse(sameItemName("pins", "pin"))
     }
 
+    /** Names with numbers sort as people count: "box 2" before "box 10", case ignored, ties by id. */
+    @Test
+    fun resultsSortNumbersInNamesByValue() = run {
+        val names = listOf("Box 10", "box 2", "Box 1", "Thimble", "box 02", "A10", "a2", "A1", "Box 2b")
+        names.forEach { inventory.addItem(it) }
+        assertEquals(
+            listOf("A1", "a2", "A10", "Box 1", "box 2", "box 02", "Box 2b", "Box 10", "Thimble"),
+            inventory.search(SearchQuery()).map { it.name },
+        )
+    }
+
+    @Test
+    fun nameOrderComparesDigitRunsByValue() {
+        val sorted = listOf("pin 100", "pin 9", "pin", "pin 9a", "pin 09", "99999999999999999999 pins", "1 pin")
+            .sortedWith(nameOrder())
+        assertEquals(listOf("1 pin", "99999999999999999999 pins", "pin", "pin 9", "pin 09", "pin 9a", "pin 100"), sorted)
+        assertEquals(0, compareNames("Pins", "pins"))
+    }
+
+    /** Italian names: an accented letter sorts with its plain letter; equal but for an accent, the plain one first. */
+    @Test
+    fun accentedLettersSortWithTheirPlainLetter() = run {
+        listOf("Forbici", "Èlica", "ditale", "Àncora", "perché", "perchi", "perche", "Zip").forEach { inventory.addItem(it) }
+        assertEquals(
+            listOf("Àncora", "ditale", "Èlica", "Forbici", "perche", "perché", "perchi", "Zip"),
+            inventory.search(SearchQuery()).map { it.name },
+        )
+    }
+
     @Test
     fun searchIgnoresCaseAndOuterSpaces() = run {
         val scale = inventory.addItem("scale remover")

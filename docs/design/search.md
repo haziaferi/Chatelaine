@@ -31,6 +31,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | 12 | Windows: what the item pane shows (build) | the name, tags and notes; Quantity comes with the Item page (Task 12) |
 | 13 | The search field's focus (Quick add's WCAG pass, owner 2026-12-01) | the build's focus ring, as on the buttons (the always-on underline shows no change on focus) |
 | 14 | Windows: the pane while adding (`docs/design/quick-add.md` decision 9) | "New item" or Ctrl+N puts Quick add in the pane; a click on a result shows that item there; "New item" or Ctrl+N brings Quick add back with its list |
+| 15 | The order of results and tags (owner 2026-12-02, after the Quick add walk) | by name: case ignored, a common accented letter with its plain letter ("Èlica" among the E's), numbers by value ("box 2" before "box 10"); equal but for an accent, the plain one first; then by id. The same order everywhere a list is by name |
 
 ## Elements
 
