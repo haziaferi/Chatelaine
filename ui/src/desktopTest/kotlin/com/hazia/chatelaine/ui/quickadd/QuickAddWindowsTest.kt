@@ -34,6 +34,7 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -364,6 +365,75 @@ class QuickAddWindowsTest {
         assertEquals("Thimble", text(f))
         f.failing.delayMillis = 0
         f.failing.failing = false
+    }
+
+    // ---- Fix round 3 ----
+
+    /** After Esc during a pending save that then fails, the field has the focus again, so Enter retries there. */
+    @Test
+    fun aLateFailureGivesTheFieldTheFocus() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 600
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Escape)
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("save-failed-text") }
+        f.failing.delayMillis = 0
+        waitUntil(timeoutMillis = 5_000) { focused("quick-field") }
+        f.failing.failing = false
+    }
+
+    /** The phone's way (Quick add as a route, in the common app): a late failure after back shows Quick add again. */
+    @Test
+    fun aLateFailureAfterBackShowsQuickAddAgain() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 600
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitUntil(timeoutMillis = 10_000) { f.session.nav.stack.value.last() == Route.QuickAdd }
+        f.failing.delayMillis = 0
+        waitFor("save-failed-text")
+        assertEquals("Thimble", text(f))
+        f.failing.failing = false
+    }
+
+    /**
+     * Finding 1's sequence on the phone's way: Enter, back, New item within the save's time. The visit is taken up
+     * again (kept, with its list), and after the save it is still the live one: open, and fed by outside changes.
+     */
+    @Test
+    fun newItemDuringAPendingSaveKeepsTheShownVisitAlive() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 600
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        f.session.nav.back()
+        waitFor("search-screen")
+        // What the phone's New item does.
+        f.session.endQuickAdd()
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        val shown = assertNotNull(f.session.quickAddOpen.value)
+        waitUntil(timeoutMillis = 10_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
+        f.failing.delayMillis = 0
+        Thread.sleep(500)
+        waitForIdle()
+        kotlin.test.assertSame(shown, f.session.quickAddOpen.value, "the visit on screen is still the open one")
+        shown.state.await { s -> s.added.any { it.name == "Thimble" } }
+        // An outside change still reaches it.
+        val id = runBlocking { f.app.inventory.items() }.first { it.name == "Thimble" }.id
+        runBlocking { f.app.inventory.deleteItem(id) }
+        shown.state.await { it.added.isEmpty() }
     }
 
     /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */

@@ -61,7 +61,11 @@ class AppSession(
      * phone, when Quick add's screen leaves the back stack (`ChatelaineApp`, by the screen's own model).
      */
     override fun quickAdd(): QuickAddModel {
-        quickAddVisit.value?.let { return it }
+        quickAddVisit.value?.let {
+            // Taken up again while its end waits for a save: the visit goes on, and that end is called off.
+            ending.compareAndSet(it, null)
+            return it
+        }
         val made = QuickAddModel(app, scope, undoMillis)
         return if (quickAddVisit.compareAndSet(null, made)) made else {
             made.close()
@@ -77,16 +81,26 @@ class AppSession(
     /**
      * Ends the visit of [model] only: a newer visit, opened since, stays open. A save still pending (Esc or ✕ right
      * after Enter) is waited for first; if it fails, the visit stays open with the failure bar and the name back in the
-     * field, as for any failure, and [onKeptOpen] runs (the phone shows Quick add again).
+     * field, as for any failure, and [onKeptOpen] runs (the phone shows Quick add again). A [quickAdd] meanwhile takes
+     * the visit up again (the phone's New item within the save's time): that end is called off and the visit stays
+     * live, with its list.
      */
     fun endQuickAdd(model: QuickAddModel, onKeptOpen: () -> Unit = {}) {
+        // Read before the pending check: a save failing between the two reads is then seen as a failure.
+        val failuresBefore = model.state.value.failures
         if (!model.savePending) {
-            if (quickAddVisit.compareAndSet(model, null)) model.close()
+            if (model.state.value.failures == failuresBefore) {
+                if (quickAddVisit.compareAndSet(model, null)) model.close()
+            } else if (quickAddVisit.value === model) {
+                onKeptOpen()
+            }
             return
         }
-        val failuresBefore = model.state.value.failures
+        ending.value = model
         scope.launch {
             model.awaitSaves()
+            // Called off by a quickAdd() since, or by a newer end of the same visit: nothing to do here.
+            if (!ending.compareAndSet(model, null)) return@launch
             if (model.state.value.failures != failuresBefore) {
                 if (quickAddVisit.value === model) onKeptOpen()
             } else if (quickAddVisit.compareAndSet(model, null)) {
@@ -94,6 +108,9 @@ class AppSession(
             }
         }
     }
+
+    /** The visit whose end waits for a pending save, until it ends or is taken up again. */
+    private val ending = MutableStateFlow<QuickAddModel?>(null)
 
     /**
      * For tests only: ends the open visit, if any, and starts a new one with [model], such as one over a write that

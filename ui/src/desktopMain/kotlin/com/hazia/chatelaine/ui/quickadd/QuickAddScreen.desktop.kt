@@ -77,6 +77,9 @@ internal fun QuickAddPane(
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(focusTick) { focus.requestFocus() }
+    // A failed save (also one that comes back after Esc, which kept the visit open) puts the focus in the field, where
+    // Enter tries again; the name is back in the field, and anything typed there meanwhile stays.
+    LaunchedEffect(state.failures) { if (state.failures > 0) focus.requestFocus() }
 
     /** The pane's keys, wherever the focus is in it. */
     fun onPaneKey(e: KeyEvent): Boolean {
