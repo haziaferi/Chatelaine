@@ -4,7 +4,7 @@
         android:name=".ChatelaineApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Chatelaine"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Chatelaine">
         <!-- adjustResize: edge to edge, the app places itself above the keyboard through the IME insets. -->
         <activity
             android:name=".MainActivity"

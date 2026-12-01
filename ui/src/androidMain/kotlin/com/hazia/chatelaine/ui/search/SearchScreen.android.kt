@@ -20,10 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -54,7 +57,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * the field and New item, the matching tags just above the field while typing, and the selection toolbar under them
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then leaves. "Add tag" and "Remove tag"
- * open a sheet; a removal leaves the Undo bar for 10 s or until the next action.
+ * open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
+ * (the model keeps both, so leaving Search or a rotation does not restart the time).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,23 +67,24 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
     val sel by model.selection.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val scope = rememberCoroutineScope()
     val selection = model.selection
+    val fieldFocus = remember { FocusRequester() }
 
     var picker by rememberSaveable { mutableStateOf(TagPanel.None) }
     var pickText by rememberSaveable { mutableStateOf("") }
-    var removedName by rememberSaveable { mutableStateOf("") }
     val selecting = sel.selected.isNotEmpty()
     val count = sel.selected.size
-    // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it has nothing to show.
+    // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None
+    LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
+    // The Add sheet's field takes the focus, so the keyboard comes up with it.
+    LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
 
     SystemBack(enabled = panel != TagPanel.None || selecting) {
         if (panel != TagPanel.None) picker = TagPanel.None else selection.clear()
     }
 
     val removal = sel.lastRemoval
-    val undo = undoShowing(removal)
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
@@ -117,10 +122,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                 }
             }
 
-            if (undo && removal != null) {
+            if (removal != null) {
                 UndoBar(
-                    s.removedTag(removedName, removal.itemIds.size),
-                    { scope.write { selection.undoRemoval() } },
+                    s.removedTag(removal.tagName, removal.itemIds.size),
+                    { selection.write { undoRemoval() } },
                     Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                 )
             }
@@ -185,7 +190,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                     tags = sel.pickMatches,
                     onPick = { tag ->
                         picker = TagPanel.None
-                        scope.write { selection.addTag(tag.id) }
+                        selection.write { addTag(tag.id) }
                     },
                     text = pickText,
                     onText = {
@@ -194,9 +199,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                     },
                     onNewTag = { name ->
                         picker = TagPanel.None
-                        scope.write { selection.addNewTag(name) }
+                        selection.write { addNewTag(name) }
                     },
                     fieldTestTag = "sheet-field",
+                    fieldModifier = Modifier.focusRequester(fieldFocus),
                 )
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
@@ -206,8 +212,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                     tags = sel.tagCounts,
                     onPick = { tag ->
                         picker = TagPanel.None
-                        removedName = tag.name
-                        scope.write { selection.removeTag(tag.id) }
+                        selection.write { removeTag(tag.id) }
                     },
                 )
             }

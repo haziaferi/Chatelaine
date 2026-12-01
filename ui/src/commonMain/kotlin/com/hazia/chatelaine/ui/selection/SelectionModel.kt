@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.app.AppData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,12 +20,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
-/** A tag taken off some selected items, so Undo can put it back on exactly those (record decision 6). */
-data class Removal(val tagId: String, val itemIds: List<String>)
+/**
+ * A tag taken off some selected items, so Undo can put it back on exactly those (record decision 6). [tagName] is the
+ * tag's name as it was taken off, for the Undo bar.
+ */
+data class Removal(val tagId: String, val itemIds: List<String>, val tagName: String = "")
+
+/** Decision 6: the Undo bar stays this long after a removal, or until the next action. */
+const val UNDO_MILLIS = 10_000L
 
 /**
  * The selected items and the accepted tags they carry, each with how many of them carry it. [lastRemoval] is the last
- * "Remove tag", until the next action; the screen keeps its Undo bar up for 10 s at most. [pickMatches] are the tag
+ * "Remove tag", until the next action or for [UNDO_MILLIS] at most (kept here, so leaving Search or a rotation does not
+ * restart it). [pickMatches] are the tag
  * picker's type-ahead ([SelectionModel.setPickText]): the matching tags, each with how many selected items carry it.
  */
 data class SelectionState(
@@ -42,7 +50,7 @@ data class SelectionState(
  * fails leaves the last state as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SelectionModel(private val app: AppData, scope: CoroutineScope) {
+class SelectionModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
     private val selected = MutableStateFlow<Set<String>>(emptySet())
     private val pickText = MutableStateFlow("")
     private val _state = MutableStateFlow(SelectionState())
@@ -62,6 +70,23 @@ class SelectionModel(private val app: AppData, scope: CoroutineScope) {
                         // The last good state stays; the next change reads again.
                     }
                 }
+        }
+    }
+
+    /**
+     * Runs a tag write ([addTag], [addNewTag], [removeTag], [undoRemoval]) in the model's scope, so it ends even when
+     * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction); the
+     * models read again on the next change.
+     */
+    fun write(block: suspend SelectionModel.() -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Nothing half done; the screen stays as it is.
+            }
         }
     }
 
@@ -106,8 +131,15 @@ class SelectionModel(private val app: AppData, scope: CoroutineScope) {
             endUndo()
             return
         }
+        val name = app.inventory.getTag(tagId)?.name.orEmpty()
         app.inventory.untag(carriers, tagId)
-        _state.update { it.copy(lastRemoval = Removal(tagId, carriers)) }
+        val removal = Removal(tagId, carriers, name)
+        _state.update { it.copy(lastRemoval = removal) }
+        scope.launch {
+            delay(undoMillis)
+            // Only this removal's chance ends; a later one keeps its own time.
+            _state.update { if (it.lastRemoval === removal) it.copy(lastRemoval = null) else it }
+        }
     }
 
     /**

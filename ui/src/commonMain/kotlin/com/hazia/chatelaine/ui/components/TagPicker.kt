@@ -35,7 +35,8 @@ enum class TagPickerMode {
  * The body of the "Add tag" and "Remove tag" sheet (phone) or panel (Windows). [tags] are the matching tags in [Add]
  * mode and the selected items' `tagCounts` in [Remove] mode, each with how many of the [selectedCount] selected items
  * carry it ("on 1 of 2"; nothing when none does). "Add as a new tag" shows while [text] is not blank and no listed tag
- * has that very name. [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows.
+ * has that very name. [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [fieldModifier] lets the
+ * screen give the field the focus when the picker opens.
  */
 @Composable
 fun TagPicker(
@@ -48,12 +49,13 @@ fun TagPicker(
     onText: (String) -> Unit = {},
     onNewTag: (String) -> Unit = {},
     fieldTestTag: String = "sheet-field",
+    fieldModifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
     Column(modifier.fillMaxWidth()) {
         when (mode) {
             TagPickerMode.Add -> {
-                SearchField(text, onText, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName)
+                SearchField(text, onText, fieldModifier, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName)
                 if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
                 tags.forEachIndexed { i, c ->
                     PickRow(

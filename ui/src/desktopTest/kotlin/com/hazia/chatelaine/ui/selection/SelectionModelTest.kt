@@ -282,4 +282,31 @@ class SelectionModelTest {
         real.inventory.rename(pins, "glass pins")
         assertEquals(1, model.state.await { it.tagCounts.isNotEmpty() }.tagCounts.single().items)
     }
+
+    /** Decision 6, kept in the model so it holds across screens: the tag's name, and the end after its time. */
+    @Test
+    fun removalKeepsTheTagNameAndEndsAfterItsTime() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val ids = listOf("fabric scissors", "pins").map { app.inventory.addItem(it) }
+        app.inventory.tag(ids, sewing)
+        val model = SelectionModel(app, scope, undoMillis = 300)
+        ids.forEach(model::toggle)
+
+        model.removeTag(sewing)
+
+        assertEquals("sewing", model.state.value.lastRemoval?.tagName)
+        assertNull(model.state.await { it.lastRemoval == null }.lastRemoval)
+    }
+
+    /** The tag writes run in the model's scope, so they finish even when the screen that asked has gone. */
+    @Test
+    fun aWriteAskedForFinishesInTheModelsScope() = withApp { app, scope ->
+        val ids = listOf("fabric scissors", "pins").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        ids.forEach(model::toggle)
+        model.write { addNewTag("red skirt") }
+        withTimeout(5_000) {
+            while (app.inventory.tags().none { it.name == "red skirt" }) delay(20)
+        }
+    }
 }

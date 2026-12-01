@@ -45,9 +45,9 @@ class ChatelaineApplication : Application() {
             data = app
             val settings = FileSettingsStore(File(filesDir, "$LOCAL_DIR/settings.json"))
             ensureActive()
-            opened.value = AppSession(app, settings, scope, Locale.getDefault().toLanguageTag()) { tree ->
+            opened.value = AppSession(app, settings, scope, Locale.getDefault().toLanguageTag(), syncFolderOf = { tree ->
                 SafSyncFolder(this@ChatelaineApplication, Uri.parse(tree))
-            }
+            })
         }
     }
 

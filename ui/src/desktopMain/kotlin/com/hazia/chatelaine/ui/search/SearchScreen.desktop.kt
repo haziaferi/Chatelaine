@@ -33,7 +33,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,22 +112,23 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     val selection = model.selection
     val results = state.results
 
     var picker by remember { mutableStateOf(TagPanel.None) }
     var pickText by remember { mutableStateOf("") }
-    var removedName by remember { mutableStateOf("") }
     var openId by remember { mutableStateOf<String?>(null) }
     var anchorId by remember { mutableStateOf<String?>(null) }
     var fieldFocused by remember { mutableStateOf(false) }
-    var suggestFocused by remember { mutableStateOf(false) }
-    var ctrlHeld by remember { mutableStateOf(false) }
-    var shiftHeld by remember { mutableStateOf(false) }
+    var suggestFocused by remember { mutableStateOf(-1) }
+    var rootFocused by remember { mutableStateOf(false) }
+    // Esc closes the type-ahead until the text changes.
+    var typeAheadClosed by remember(state.text) { mutableStateOf(false) }
     val press = remember { PressModifiers() }
     val rootFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
+    val popFieldFocus = remember { FocusRequester() }
+    val suggestFocus = remember { List(MAX_SUGGESTIONS) { FocusRequester() } }
     val listState = rememberLazyListState()
 
     // Where the panels go, in the screen's coordinates.
@@ -139,15 +139,21 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
 
     val selecting = sel.selected.isNotEmpty()
     val count = sel.selected.size
+    // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None
     val openIndex = results.indexOfFirst { it.id == openId }
     val removal = sel.lastRemoval
-    val undo = undoShowing(removal)
     // While typing in the field: the panel covers the rows under it, so it goes when the field is left.
-    val suggestions = if (!(fieldFocused || suggestFocused) || state.text.isBlank()) {
+    val suggestions = if (!(fieldFocused || suggestFocused >= 0) || typeAheadClosed || state.text.isBlank()) {
         emptyList()
     } else {
-        state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }
+        state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }.take(MAX_SUGGESTIONS)
+    }
+
+    /** Closes the tag panel, by a pick, Esc or a click outside, and gives the keys back to the screen. */
+    fun closePanel() {
+        picker = TagPanel.None
+        rootFocus.requestFocus()
     }
 
     fun openRow(index: Int) {
@@ -159,8 +165,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
     fun clickRow(index: Int, id: String) {
         rootFocus.requestFocus()
         val mods = press.last
-        val ctrl = ctrlHeld || mods?.isCtrlPressed == true
-        val shift = shiftHeld || mods?.isShiftPressed == true
+        val ctrl = mods?.isCtrlPressed == true
+        val shift = mods?.isShiftPressed == true
         val anchor = results.indexOfFirst { it.id == anchorId }
         when {
             shift && anchor >= 0 -> selection.selectAll(results.subList(minOf(anchor, index), maxOf(anchor, index) + 1).map { it.id })
@@ -172,18 +178,22 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         }
     }
 
+    /**
+     * The screen's keys, seen before the focused control (preview). Esc, Ctrl+F and Ctrl+A act wherever the focus is
+     * (Ctrl+A not in a text field); the arrows act from the screen, the field and the type-ahead; Enter and Space act
+     * on the open row only while the screen itself holds the focus, so a focused button or box takes its own keys.
+     */
     fun onKey(e: KeyEvent): Boolean {
-        when (e.key) {
-            Key.CtrlLeft, Key.CtrlRight -> ctrlHeld = e.type == KeyEventType.KeyDown
-            Key.ShiftLeft, Key.ShiftRight -> shiftHeld = e.type == KeyEventType.KeyDown
-        }
         if (e.type != KeyEventType.KeyDown) return false
-        val ctrl = e.isCtrlPressed || ctrlHeld
         if (e.key == Key.Escape) {
             return when {
                 panel != TagPanel.None -> {
-                    picker = TagPanel.None
-                    rootFocus.requestFocus()
+                    closePanel()
+                    true
+                }
+                suggestions.isNotEmpty() -> {
+                    typeAheadClosed = true
+                    fieldFocus.requestFocus()
                     true
                 }
                 selecting -> {
@@ -195,15 +205,25 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         }
         // While a panel is open, its field takes the keys.
         if (panel != TagPanel.None) return false
+        val inTypeAhead = suggestions.isNotEmpty() && (fieldFocused || suggestFocused >= 0)
         return when {
-            ctrl && e.key == Key.F -> {
+            e.isCtrlPressed && e.key == Key.F -> {
                 fieldFocus.requestFocus()
                 true
             }
-            ctrl && e.key == Key.A && !fieldFocused -> {
+            e.isCtrlPressed && e.key == Key.A && !fieldFocused -> {
                 selection.selectAll(results.map { it.id })
                 true
             }
+            inTypeAhead && e.key == Key.DirectionDown -> {
+                suggestFocus[minOf(suggestFocused + 1, suggestions.lastIndex)].requestFocus()
+                true
+            }
+            inTypeAhead && e.key == Key.DirectionUp -> {
+                if (suggestFocused <= 0) fieldFocus.requestFocus() else suggestFocus[suggestFocused - 1].requestFocus()
+                true
+            }
+            !(rootFocused || fieldFocused) -> false
             e.key == Key.DirectionDown -> {
                 openRow(if (openIndex < 0) 0 else minOf(openIndex + 1, results.lastIndex))
                 true
@@ -212,7 +232,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                 openRow(if (openIndex < 0) 0 else max(openIndex - 1, 0))
                 true
             }
-            fieldFocused -> false
+            !rootFocused -> false
             (e.key == Key.Enter || e.key == Key.NumPadEnter) && openIndex >= 0 -> {
                 nav.open(Route.Item(results[openIndex].id))
                 true
@@ -226,6 +246,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         }
     }
 
+    LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
+    // The Add panel's field takes the focus as the panel opens.
+    LaunchedEffect(panel) { if (panel == TagPanel.Add) popFieldFocus.requestFocus() }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     LaunchedEffect(openIndex) {
         if (openIndex < 0) return@LaunchedEffect
@@ -243,6 +266,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onKey)
             .focusRequester(rootFocus)
+            .onFocusChanged { rootFocused = it.isFocused }
             .focusable(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -348,10 +372,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                         }
                     }
 
-                    if (undo && removal != null) {
+                    if (removal != null) {
                         UndoBar(
-                            s.removedTag(removedName, removal.itemIds.size),
-                            { scope.write { selection.undoRemoval() } },
+                            s.removedTag(removal.tagName, removal.itemIds.size),
+                            { selection.write { undoRemoval() } },
                             Modifier.widthIn(max = sizeToken("content"))
                                 .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                         )
@@ -365,13 +389,11 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
 
         // The matching tags, in a panel under the field (decision 10's type-ahead).
         if (suggestions.isNotEmpty() && panel == TagPanel.None) {
-            DisposableEffect(Unit) { onDispose { suggestFocused = false } }
+            DisposableEffect(Unit) { onDispose { suggestFocused = -1 } }
             Column(
                 Modifier
                     .offset { IntOffset((field.left - origin.left).roundToInt(), (findRow.bottom - origin.top).roundToInt()) }
                     .testTag("suggest-panel")
-                    // A pressed tag takes the focus from the field; the panel stays for its click.
-                    .onFocusChanged { suggestFocused = it.hasFocus }
                     .width(sizeToken("panel-wide"))
                     .clip(shapeToken("control"))
                     .background(p.bg)
@@ -391,6 +413,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                             fieldFocus.requestFocus()
                         },
                         testTag = "suggest-tag-$i",
+                        // A tag pressed or reached by Down takes the focus from the field; the panel stays for it.
+                        modifier = Modifier.focusRequester(suggestFocus[i]).onFocusChanged {
+                            if (it.isFocused) suggestFocused = i else if (suggestFocused == i) suggestFocused = -1
+                        },
                         count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
                     )
                 }
@@ -401,7 +427,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
             // A click outside the panel closes it.
             Box(
                 Modifier.matchParentSize().pointerInput(Unit) {
-                    detectTapGestures { picker = TagPanel.None }
+                    detectTapGestures { closePanel() }
                 },
             )
             val panelWidth = sizeToken("panel")
@@ -414,7 +440,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
             val room = with(density) { (origin.height - y - spaceToken("gutter").toPx()).coerceAtLeast(0f).toDp() }
             Panel(
                 title = if (panel == TagPanel.Add) s.addTagTitle(count) else s.removeTagTitle(count),
-                onClose = { picker = TagPanel.None },
+                onClose = ::closePanel,
                 modifier = Modifier
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                     .heightIn(max = max(room, sizeToken("target") * 3))
@@ -431,8 +457,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                             selectedCount = count,
                             tags = sel.pickMatches,
                             onPick = { tag ->
-                                picker = TagPanel.None
-                                scope.write { selection.addTag(tag.id) }
+                                closePanel()
+                                selection.write { addTag(tag.id) }
                             },
                             text = pickText,
                             onText = {
@@ -440,10 +466,11 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                                 selection.setPickText(it)
                             },
                             onNewTag = { name ->
-                                picker = TagPanel.None
-                                scope.write { selection.addNewTag(name) }
+                                closePanel()
+                                selection.write { addNewTag(name) }
                             },
                             fieldTestTag = "pop-field",
+                            fieldModifier = Modifier.focusRequester(popFieldFocus),
                         )
                     } else {
                         TagPicker(
@@ -451,9 +478,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                             selectedCount = count,
                             tags = sel.tagCounts,
                             onPick = { tag ->
-                                picker = TagPanel.None
-                                removedName = tag.name
-                                scope.write { selection.removeTag(tag.id) }
+                                closePanel()
+                                selection.write { removeTag(tag.id) }
                             },
                         )
                     }
@@ -462,6 +488,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         }
     }
 }
+
+/** As many tags as `matchingTags` gives the type-ahead. */
+private const val MAX_SUGGESTIONS = 8
 
 /** The grid's column heads (Name, Tags) over the rows, in `meta` `colour-sub`. */
 @Composable

@@ -94,7 +94,7 @@ private fun StandIn(title: String, nav: Navigator) {
             horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(LineIcons.x, s.back, { nav.back() }, testTag = "placeholder-back")
+            IconButton(LineIcons.x, s.close, { nav.back() }, testTag = "placeholder-back")
             BasicText(title, Modifier.testTag("placeholder-title").weight(1f), style = type("title", p.ink))
         }
         BasicText(

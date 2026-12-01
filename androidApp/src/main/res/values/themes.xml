@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Until the first frame, the window shows the look's page colour (colour-bg, light), so the start does not flash. -->
+    <style name="Theme.Chatelaine" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/chatelaine_bg</item>
+    </style>
+    <color name="chatelaine_bg">#fafafa</color>
+</resources>

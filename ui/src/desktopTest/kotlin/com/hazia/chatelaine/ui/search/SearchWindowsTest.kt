@@ -3,6 +3,13 @@ package com.hazia.chatelaine.ui.search
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -31,6 +38,7 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -55,14 +63,19 @@ class SearchWindowsTest {
     private class Fixture(val app: LocalAppData, val session: AppSession, val dir: File)
 
     /** The app over a fresh database, seeded by [seed] before the window shows; everything is closed afterwards. */
-    private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+    private fun withSession(
+        seed: suspend (LocalAppData) -> Unit = {},
+        undoMillis: Long = UNDO_MILLIS,
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
         val dir = testDir()
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val session = AppSession(app, settings, scope, deviceTag = "en-GB", undoMillis = undoMillis)
+            this.session = session
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 check(Fixture(app, session, dir))
@@ -106,6 +119,18 @@ class SearchWindowsTest {
     private fun ComposeUiTest.keys(block: androidx.compose.ui.test.KeyInjectionScope.() -> Unit) =
         onNodeWithTag("search-screen").performKeyInput(block)
 
+    /** A mouse click on [tag] with [modifier] held, in one gesture: the pointer event carries the modifier. */
+    private fun ComposeUiTest.modifiedClick(tag: String, modifier: Key) =
+        onNodeWithTag(tag).performMultiModalInput {
+            key { keyDown(modifier) }
+            mouse { click(center) }
+            key { keyUp(modifier) }
+        }
+
+    private fun ComposeUiTest.selected() = session.search.selection.state.value.selected
+
+    private lateinit var session: AppSession
+
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
     private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
 
@@ -128,10 +153,8 @@ class SearchWindowsTest {
         onNodeWithTag("search-field").performTextInput("sewing")
         waitRows(4)
 
-        // Ctrl-click the first row, then tick the second's box, now on every row.
-        keys { keyDown(Key.CtrlLeft) }
-        onNodeWithTag("row-0").performClick()
-        keys { keyUp(Key.CtrlLeft) }
+        // Ctrl-click the first row (the click carries the modifier), then tick the second's box, now on every row.
+        modifiedClick("row-0", Key.CtrlLeft)
         waitFor("sel-count")
         onNodeWithTag("sel-count").assertTextEquals("1 selected")
         onNodeWithTag("row-1-select").performClick()
@@ -308,5 +331,177 @@ class SearchWindowsTest {
         waitRows(1)
         onNodeWithTag("recovery-settings").performClick()
         waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+    }
+
+    // ---- Fix round 1 ----
+
+    @Test
+    fun keysGoToTheFocusedControl() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("pane-title")
+        val openName = onNodeWithTag("pane-title").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+        keys { pressKey(Key.Spacebar) }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 1 }
+        val first = selected().single()
+
+        // Space on a focused check box ticks that box; the open row stays as it was.
+        onNodeWithTag("row-1-select").requestFocus()
+        onNodeWithTag("row-1-select").performKeyInput { pressKey(Key.Spacebar) }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        assertTrue(first in selected())
+
+        // Enter on a focused "Select all" selects all; it opens no item page.
+        onNodeWithTag("select-all").requestFocus()
+        onNodeWithTag("select-all").performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        onNodeWithTag("pane-title").assertTextEquals(openName)
+    }
+
+    @Test
+    fun shiftClickSelectsARange() = withSession(::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { selected().size == 1 }
+        modifiedClick("row-4", Key.ShiftLeft)
+        // Rows 1 to 4, from the last one clicked.
+        waitUntil(timeoutMillis = 5_000) { selected().size == 4 }
+        onNodeWithTag("row-0").assertIsNotSelected()
+        onNodeWithTag("row-5").assertIsNotSelected()
+        // A plain click while selecting shows the row beside the results and changes nothing else.
+        onNodeWithTag("row-0").performClick()
+        waitFor("pane-title")
+        assertEquals(4, selected().size)
+    }
+
+    /** Narrows to the four sewing things, selects the first two and removes "sewing" from them. */
+    private fun ComposeUiTest.removeSewingFromTwo() {
+        waitRows(6)
+        onNodeWithTag("search-field").performTextInput("sewing")
+        waitRows(4)
+        modifiedClick("row-0", Key.CtrlLeft)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        onNodeWithTag("tag-remove").performClick()
+        waitFor("remove-0")
+        onNodeWithTag("remove-0").performClick()
+        waitFor("undo-text")
+    }
+
+    @Test
+    fun undoBarAfterARemovalAndItsUndo() = withSession(::sewingSet) {
+        val picked = run { removeSewingFromTwo(); selected().toList() }
+        onNodeWithTag("undo-text").assertTextEquals("Removed “sewing” from 2 items")
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) {
+            runBlocking { session.app.inventory.tagsOfItems(picked).values.all { tags -> tags.any { it.name == "sewing" } } }
+        }
+    }
+
+    @Test
+    fun undoBarKeepsItsNameAcrossNavigationAndEndsOnTime() = withSession(::sewingSet, undoMillis = 3_000) { f ->
+        removeSewingFromTwo()
+        // Away and back within the time: the same bar, with the tag's name.
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("placeholder-screen")
+        onNodeWithTag("placeholder-screen").performKeyInput { pressKey(Key.Escape) }
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextEquals("Removed “sewing” from 2 items")
+        // Away past the time: gone when Search shows again.
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("placeholder-screen")
+        Thread.sleep(3_500)
+        f.session.nav.back()
+        waitFor("search-field")
+        waitRows(2)
+        assertTrue(onAllNodes(hasTestTag("undo-text")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun undoBarEndsOnTheNextAction() = withSession(::sewingSet) {
+        removeSewingFromTwo()
+        waitRows(2)
+        onNodeWithTag("row-0-select").performClick()
+        waitGone("undo-text")
+    }
+
+    @Test
+    fun tagPanelTakesTheFocusAndGivesItBack() = withSession(::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        // The panel's field has the focus: typed keys land in it.
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("pop-field").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+        }
+        onNodeWithTag("pop-field").assertIsFocused()
+        keys { pressKey(Key.Escape) }
+        waitGone("pop-field")
+        // The keys come back to the screen: Ctrl+A selects every result.
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.A)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
+    }
+
+    @Test
+    fun typeAheadByKeyboard() = withSession(::sewingSet) {
+        waitRows(6)
+        onNodeWithTag("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        // Esc closes the type-ahead and keeps the text.
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.Escape) }
+        waitGone("suggest-panel")
+        onNodeWithTag("search-field").assertTextContains("sew")
+        // More text brings it back; Down from the field moves into the matching tags; Enter picks.
+        onNodeWithTag("search-field").performTextInput("i")
+        waitFor("suggest-tag-0")
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("suggest-tag-0").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+        }
+        onNodeWithTag("suggest-tag-0").performKeyInput { pressKey(Key.Enter) }
+        waitFor("filter-tag")
+    }
+
+    @Test
+    fun tooltipShowsOnKeyboardFocus() = withSession(::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("select-all")
+        onNodeWithTag("select-all").requestFocus()
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodes(hasText("Ctrl+A"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun pickerClosesWhenTheSelectionEmpties() = withSession(::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        session.search.selection.clear()
+        waitGone("pop-field")
+        // Selecting again does not bring the old panel back.
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("sel-count")
+        assertTrue(onAllNodes(hasTestTag("pop-field")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theStandInClosesWithClose() = withSession {
+        waitFor("nav-tags")
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("placeholder-back")
+        onNodeWithTag("placeholder-back").assert(hasContentDescription("Close"))
     }
 }

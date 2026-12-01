@@ -27,6 +27,8 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
 | 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects |
 | 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone |
+| 11 | Windows: a click while selecting (build, owner kept the default) | a plain click shows the row in the item pane; Ctrl-click toggles it; Shift-click selects the range from the last row clicked (File Explorer's way) |
+| 12 | Windows: what the item pane shows (build) | the name, tags and notes; Quantity comes with the Item page (Task 12) |
 
 ## Elements
 
@@ -55,6 +57,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
 | `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
+| `placeholder-screen`, `placeholder-title`, `placeholder-back`, `placeholder-text` | the stand-in for a screen not built yet (Item page, Quick add, Tags, Settings): its title, close (✕, read "Close"), one line | type `title`; ✕ `size-target`; the line `meta` `colour-sub` | same |
 | `pane-title`, `pane-open` | Windows: the item beside the results; item/open-full | | the panel `size-pane`; type `title`; the button as `quick-add` |
 
 On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
@@ -130,6 +133,14 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `openItemPage` (Windows) | Open item page | Apri la pagina dell'oggetto |
+| `notesHeading` (Windows) | Notes | Note |
+| `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
+| `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
+| `keyEscape` (Windows tooltip) | Esc | Esc |
+| `itemTitle` (stand-in) | Item | Oggetto |
+| `comesLater` (stand-in) | This page comes in a later version. | Questa pagina arriva in una versione successiva. |
+| `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
+| `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
 
 ## Checks
 

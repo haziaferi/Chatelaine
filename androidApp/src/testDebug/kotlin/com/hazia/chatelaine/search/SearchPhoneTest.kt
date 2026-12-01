@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.search
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsOn
@@ -221,6 +222,20 @@ class SearchPhoneTest {
         waitGone("sel-count")
         assertEquals(0, selected().size)
         assertFalse(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun theAddTagSheetFocusesItsField() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("tag-add")
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        // The field has the focus, so the keyboard comes up with the sheet.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            node("sheet-field").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        }
     }
 
     @Test

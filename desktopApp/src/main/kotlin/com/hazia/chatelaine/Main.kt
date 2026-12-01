@@ -22,6 +22,7 @@ import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -39,43 +40,48 @@ import java.util.Locale
 private val WINDOW = DpSize(1280.dp, 800.dp)
 
 /**
- * The Windows app. The data folder is [desktopDataDir]'s; one app per folder ([lockSingleInstance], taken before the
- * database opens, since two opening at once would each renew the device id). A second start shows one line saying
- * Chatelaine is already open, and ends when that window closes.
+ * The Windows app. The data folder is [desktopDataDir]'s; one app per folder ([startIn], the lock taken before the
+ * database opens, since two opening at once would each renew the device id). A second start, or a folder that cannot
+ * be used, shows one line saying so, and ends when that window closes.
  */
 fun main() {
     val deviceTag = Locale.getDefault().toLanguageTag()
     val dir = desktopDataDir(System.getenv(), System.getProperty("user.home"))
-    val lock = lockSingleInstance(dir)
-    if (lock == null) {
-        alreadyOpen(deviceTag)
-        return
-    }
-    lock.use {
-        val dbFile = File(dir, DATABASE_NAME)
-        LocalAppData.shared(dbFile, dir, open = { openChatelaineDatabase(dbFile) }).use { app ->
-            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            val session = AppSession(app, settings, scope, deviceTag) { folder -> DirectorySyncFolder(Path.of(folder)) }
-            application {
-                Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
-                    ChatelaineApp(session)
-                }
-            }
-            // The rounds stop before the database closes.
-            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
-        }
+    when (val start = startIn(dir)) {
+        Start.AlreadyOpen -> oneLine(deviceTag) { alreadyOpen }
+        is Start.Unusable -> oneLine(deviceTag) { dataFolderUnusable(start.folder) }
+        is Start.Open -> start.lock.use { run(dir, deviceTag) }
     }
 }
 
-/** The one-line window of a second start. */
-private fun alreadyOpen(deviceTag: String) = application {
+/**
+ * Opens the data and shows the app until its window closes. `exitProcessOnExit = false`: closing the window returns
+ * here, so the sync rounds stop, then the database closes, then the caller lets go of the lock.
+ */
+private fun run(dir: File, deviceTag: String) {
+    val dbFile = File(dir, DATABASE_NAME)
+    LocalAppData.shared(dbFile, dir, open = { openChatelaineDatabase(dbFile) }).use { app ->
+        val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = AppSession(app, settings, scope, deviceTag, syncFolderOf = { folder -> DirectorySyncFolder(Path.of(folder)) })
+        application(exitProcessOnExit = false) {
+            Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
+                ChatelaineApp(session)
+            }
+        }
+        // The rounds stop before the database closes.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+    }
+}
+
+/** A one-line window: a second start, or a data folder that cannot be used. */
+private fun oneLine(deviceTag: String, text: Strings.() -> String) = application(exitProcessOnExit = false) {
     Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, 160.dp))) {
         ChatelaineTheme(AppLanguage.resolve(null, deviceTag), isSystemInDarkTheme()) {
             val p = LocalPalette.current
             val body = Tokens.type.getValue("body")
             BasicText(
-                LocalStrings.current.alreadyOpen,
+                LocalStrings.current.text(),
                 Modifier.fillMaxSize().background(p.bg).padding(Tokens.space.getValue("gutter")),
                 style = TextStyle(color = p.ink, fontSize = body.size, lineHeight = body.line, fontWeight = body.weight),
             )

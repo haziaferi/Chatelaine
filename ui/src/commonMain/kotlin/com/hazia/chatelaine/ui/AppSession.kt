@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchModel
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,7 @@ class AppSession(
     scope: CoroutineScope,
     deviceTag: String,
     private val syncFolderOf: (String) -> SyncFolder? = { null },
+    undoMillis: Long = UNDO_MILLIS,
 ) {
     val nav = Navigator()
 
@@ -39,7 +41,7 @@ class AppSession(
         .map { AppLanguage.resolve(it.language, deviceTag) }
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
 
-    val search = SearchModel(app, scope)
+    val search = SearchModel(app, scope, undoMillis)
 
     private var folder: Pair<String, SyncFolder?>? = null
 

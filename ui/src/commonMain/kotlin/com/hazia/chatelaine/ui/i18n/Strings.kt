@@ -67,8 +67,6 @@ interface Strings {
 
     // ---- Stand-ins until their screens are designed and built (Item page, Quick add, Tags, Settings) ----
 
-    /** Accessibility: the stand-in's back control. */
-    val back: String
     /** The Item page's stand-in title. */
     val itemTitle: String
     /** The one line a stand-in shows. */
@@ -77,6 +75,8 @@ interface Strings {
     // ---- Windows: a second start while the app is open ----
 
     val alreadyOpen: String
+    /** Windows: the data [folder] cannot be made or written. */
+    fun dataFolderUnusable(folder: String): String
 }
 
 fun stringsFor(l: AppLanguage): Strings = when (l) {

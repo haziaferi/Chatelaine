@@ -6,6 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import java.util.concurrent.TimeUnit
 
 /** Where the Windows app keeps its data, and one app per data folder. */
 class DesktopDirsTest {
@@ -41,5 +43,54 @@ class DesktopDirsTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun anotherProcessHoldingTheLockRefusesThisOne() {
+        val dir = Files.createTempDirectory("chatelaine-lock").toFile()
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        val child = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), LockHolder::class.java.name, dir.path)
+            .redirectErrorStream(true)
+            .start()
+        try {
+            val said = child.inputStream.bufferedReader().readLine()
+            assertEquals(LockHolder.HOLDING, said)
+            assertTrue(startIn(dir) is Start.AlreadyOpen)
+            child.outputStream.close() // the holder lets go and ends
+            assertTrue(child.waitFor(30, TimeUnit.SECONDS))
+            val start = startIn(dir)
+            assertTrue(start is Start.Open)
+            start.lock.close()
+        } finally {
+            child.destroyForcibly()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun anUnusableDataFolderIsSaidNotThrown() {
+        val file = Files.createTempFile("chatelaine-not-a-folder", ".txt").toFile()
+        try {
+            // A folder that cannot be made: its parent is a file.
+            val start = startIn(File(file, "data"))
+            assertTrue(start is Start.Unusable)
+            assertTrue(start.folder.endsWith("data"))
+        } finally {
+            file.delete()
+        }
+    }
+}
+
+/** A second process for [DesktopDirsTest]: takes the lock on args[0], says so, and holds it until stdin closes. */
+object LockHolder {
+    const val HOLDING = "holding"
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val lock = lockSingleInstance(File(args[0])) ?: error("not taken")
+        println(HOLDING)
+        System.out.flush()
+        System.`in`.read()
+        lock.close()
     }
 }

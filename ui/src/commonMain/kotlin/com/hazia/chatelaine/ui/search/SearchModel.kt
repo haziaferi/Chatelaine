@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.selection.SelectionModel
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -50,8 +51,8 @@ data class SearchState(
  * as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SearchModel(private val app: AppData, scope: CoroutineScope) {
-    val selection = SelectionModel(app, scope)
+class SearchModel(private val app: AppData, scope: CoroutineScope, undoMillis: Long = UNDO_MILLIS) {
+    val selection = SelectionModel(app, scope, undoMillis)
 
     private val text = MutableStateFlow("")
     private val filterIds = MutableStateFlow<List<String>>(emptyList())
