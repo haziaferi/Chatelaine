@@ -1,0 +1,265 @@
+package com.hazia.chatelaine.search
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import com.hazia.chatelaine.ChatelaineApplication
+import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Search and results, the phone layout (docs/design/search.md, decisions 1 to 6), in the app as it starts: the
+ * session the application opens, and MainActivity.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp")
+// Real text measuring: the legacy mode's made-up font metrics would give text another height than the phone's.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SearchPhoneTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val target = Tokens.size.getValue("target")
+    private val targetMin = Tokens.size.getValue("target-min")
+
+    private val session: AppSession by lazy {
+        val app = ApplicationProvider.getApplicationContext<ChatelaineApplication>()
+        runBlocking { withTimeout(10_000) { app.session.filterNotNull().first() } }
+    }
+
+    /** Four sewing things and two others, none placed. */
+    private fun sewingSet() = runBlocking {
+        val inv = session.app.inventory
+        val sewing = inv.addTag("sewing")
+        val ids = listOf("Fabric scissors", "Pins", "Thread spool", "Zip").map { inv.addItem(it) }
+        inv.tag(ids, sewing)
+        inv.addItem("Tape measure")
+        inv.addItem("Hammer")
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { exists(tag) }
+
+    private fun waitGone(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+
+    private fun rowCount(): Int {
+        var n = 0
+        while (exists("row-$n")) n++
+        return n
+    }
+
+    private fun waitRows(n: Int) = compose.waitUntil(timeoutMillis = 5_000) { rowCount() == n }
+
+    private fun node(tag: String) = compose.onNodeWithTag(tag)
+
+    private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
+    private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
+
+    private fun SemanticsNodeInteraction.has(name: String): Boolean = try {
+        assertTextContains(name)
+        true
+    } catch (_: AssertionError) {
+        false
+    }
+
+    private fun selected(): Set<String> = session.search.selection.state.value.selected
+
+    @Test
+    fun projectFromATag() {
+        sewingSet()
+        waitRows(6)
+        node("search-field").performTextInput("sewing")
+        waitRows(4)
+
+        // Decision 2: a long press starts selecting; then a tap toggles.
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        node("row-1").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        node("sel-count").assertTextEquals("2 selected")
+        val names = runBlocking { selected().map { session.app.inventory.getItem(it)!!.name } }.toSet()
+
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-title").assertTextEquals("Add a tag to 2 items")
+        node("sheet-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        node("pick-new").performClick()
+        waitGone("sheet-field")
+
+        node("search-field").performTextReplacement("red skirt")
+        waitRows(2)
+        val shown = (0..1).map { i -> names.first { node("row-$i").has(it) } }.toSet()
+        assertEquals(names, shown)
+    }
+
+    @Test
+    fun sizesMatchTheDesign() {
+        sewingSet()
+        waitRows(6)
+        node("nav-tags").isTarget()
+        node("nav-settings").isTarget()
+        node("search-field").isTarget()
+        node("quick-add").isTarget()
+        node("filter-not-placed").assertHeightIsEqualTo(targetMin)
+
+        node("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        node("suggest-tag-0").isTarget()
+        node("suggest-tag-0").performClick()
+        waitFor("filter-tag")
+        node("filter-tag").assertHeightIsEqualTo(targetMin)
+
+        waitRows(4)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        node("row-0-select").isSquareTarget()
+        node("select-all").isTarget()
+        node("select-clear").isSquareTarget()
+        node("tag-remove").isTarget()
+        node("tag-add").isTarget()
+
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-field").isTarget()
+        node("sheet-close").isSquareTarget()
+        node("sheet-field").performTextInput("sew")
+        waitFor("pick-0")
+        node("pick-0").isTarget()
+        node("sheet-close").performClick()
+        waitGone("sheet-field")
+
+        node("tag-remove").performClick()
+        waitFor("remove-0")
+        node("remove-0").isTarget()
+        node("remove-0").performClick()
+        waitFor("undo")
+        node("undo").isTarget()
+    }
+
+    @Test
+    fun queryAndSelectionSurviveRotation() {
+        sewingSet()
+        waitRows(6)
+        node("filter-not-placed").performClick()
+        node("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        node("suggest-tag-0").performClick()
+        waitFor("filter-tag")
+        node("search-field").performTextInput("pins")
+        waitRows(1)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+
+        RuntimeEnvironment.setQualifiers("+land")
+        compose.activityRule.scenario.recreate()
+
+        waitRows(1)
+        node("search-field").assertTextContains("pins")
+        node("filter-tag").assertExists()
+        node("filter-not-placed").assertIsOn()
+        node("sel-count").assertTextEquals("1 selected")
+        assertEquals(1, selected().size)
+    }
+
+    @Test
+    fun longPressStartsSelectingAndShowsTheBoxes() {
+        sewingSet()
+        waitRows(6)
+        // R95: no boxes until selecting starts.
+        assertFalse(exists("row-0-select"))
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        waitFor("row-5-select")
+        node("sel-count").assertTextEquals("1 selected")
+    }
+
+    @Test
+    fun aTapOpensTheItemWhenNotSelecting() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performClick()
+        waitFor("placeholder-title")
+        assertEquals(com.hazia.chatelaine.ui.nav.Route.Item::class, session.nav.stack.value.last()::class)
+    }
+
+    @Test
+    fun backClearsTheSelectionFirst() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitGone("sel-count")
+        assertEquals(0, selected().size)
+        assertFalse(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun theAddTagSheetFocusesItsField() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("tag-add")
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        // The field has the focus, so the keyboard comes up with the sheet.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            node("sheet-field").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        }
+    }
+
+    @Test
+    fun removingATagShowsTheUndoBar() {
+        sewingSet()
+        waitRows(6)
+        node("search-field").performTextInput("sewing")
+        waitRows(4)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        node("row-1").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        val picked = selected().toList()
+
+        node("tag-remove").performClick()
+        waitFor("remove-0")
+        node("remove-0").performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Removed “sewing” from 2 items")
+
+        node("undo").performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { session.app.inventory.tagsOfItems(picked).values.all { tags -> tags.any { it.name == "sewing" } } }
+        }
+    }
+}

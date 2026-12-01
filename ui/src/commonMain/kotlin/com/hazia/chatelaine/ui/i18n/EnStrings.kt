@@ -45,4 +45,12 @@ object EnStrings : Strings {
     override val colName = "Name"
     override val colTags = "Tags"
     override val openItemPage = "Open item page"
+    override val notesHeading = "Notes"
+    override val keyFind = "Ctrl+F"
+    override val keySelectAll = "Ctrl+A"
+    override val keyEscape = "Esc"
+    override val itemTitle = "Item"
+    override val comesLater = "This page comes in a later version."
+    override val alreadyOpen = "Chatelaine is already open."
+    override fun dataFolderUnusable(folder: String) = "Chatelaine cannot use its data folder: $folder"
 }

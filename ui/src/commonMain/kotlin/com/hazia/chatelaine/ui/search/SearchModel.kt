@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.selection.SelectionModel
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -26,7 +27,8 @@ import kotlinx.coroutines.launch
  * [resultsText] is the text those results belong to (the empty state names it, not a text still being read).
  * [rowTags] are each result's tag labels for its row ([rowLabels]); [tagMatchCounts] how many items each of
  * [tagMatches] would show as a filter, sub-tags included; [unplacedCount] how many of [results] have no place and are
- * not away. [loading] until the first results are read.
+ * not away. [loading] until the first results are read. [recoveryDue] while the recovery notice is due
+ * (`RecoveryState.due`), read again with the results: the screen then points to Settings.
  */
 data class SearchState(
     val text: String = "",
@@ -39,6 +41,7 @@ data class SearchState(
     val rowTags: Map<String, List<String>> = emptyMap(),
     val tagMatchCounts: Map<String, Int> = emptyMap(),
     val resultsText: String = "",
+    val recoveryDue: Boolean = false,
 )
 
 /**
@@ -48,8 +51,8 @@ data class SearchState(
  * as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SearchModel(private val app: AppData, scope: CoroutineScope) {
-    val selection = SelectionModel(app, scope)
+class SearchModel(private val app: AppData, scope: CoroutineScope, undoMillis: Long = UNDO_MILLIS) {
+    val selection = SelectionModel(app, scope, undoMillis)
 
     private val text = MutableStateFlow("")
     private val filterIds = MutableStateFlow<List<String>>(emptyList())
@@ -104,6 +107,7 @@ class SearchModel(private val app: AppData, scope: CoroutineScope) {
         val rows = inventory.tagsOfItems(results.map { it.id }).mapValues { (_, tags) -> rowLabels(tags, tree) }
         val matches = inventory.matchingTags(pass.text)
         val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
+        val recoveryDue = app.recovery().due
         _state.update {
             it.copy(
                 filters = pass.filterIds.map(tree::getValue),
@@ -114,6 +118,7 @@ class SearchModel(private val app: AppData, scope: CoroutineScope) {
                 unplacedCount = results.count { item -> item.placeId == null && !item.away },
                 resultsText = pass.text,
                 loading = false,
+                recoveryDue = recoveryDue,
             )
         }
     }

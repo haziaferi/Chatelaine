@@ -58,6 +58,25 @@ interface Strings {
     val colTags: String
     /** Windows: the item panel's button. */
     val openItemPage: String
+    /** Windows: the item panel's notes, beside the tags ([tagsHeading]). */
+    val notesHeading: String
+    /** Windows tooltips: the keys of Ctrl+F (the field), Ctrl+A (select all) and Esc (clear, close). */
+    val keyFind: String
+    val keySelectAll: String
+    val keyEscape: String
+
+    // ---- Stand-ins until their screens are designed and built (Item page, Quick add, Tags, Settings) ----
+
+    /** The Item page's stand-in title. */
+    val itemTitle: String
+    /** The one line a stand-in shows. */
+    val comesLater: String
+
+    // ---- Windows: a second start while the app is open ----
+
+    val alreadyOpen: String
+    /** Windows: the data [folder] cannot be made or written. */
+    fun dataFolderUnusable(folder: String): String
 }
 
 fun stringsFor(l: AppLanguage): Strings = when (l) {

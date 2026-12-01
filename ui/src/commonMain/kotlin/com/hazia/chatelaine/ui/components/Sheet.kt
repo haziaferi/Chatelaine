@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +31,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 /**
  * The phone's bottom sheet: over a `colour-scrim` layer that keeps what it covers dimmed and inert (a tap on it
  * closes the sheet), a page-coloured sheet under a `size-rule-strong` ink rule, its [title] (`sheet-title`) and a
- * close ✕ (`sheet-close`), then [content]. The sheet sits above the keyboard and leaves at least `size-target` of the
+ * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
+ * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
  * screen above it; a [content] taller than the room left scrolls under the title.
  */
 @Composable
@@ -50,7 +51,8 @@ fun Sheet(
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.ime)
+                // Edge to edge: clear of the keyboard, the navigation bar and the status bar.
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = sizeToken("target"))
                 .fillMaxWidth()
                 .semantics { paneTitle = title }
