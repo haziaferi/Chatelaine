@@ -91,3 +91,6 @@ R96 with the recorded exception. One design review (design-critique-plus); its f
 - Windows: Esc or ✕ right after Enter waits for that save before the pane closes. Text typed into the field in that
   short wait is dropped when the save succeeds and the pane closes (a v1 choice; a failed save keeps the pane open,
   the name back in the field).
+- Phone: back right after Add leaves at once; if that save then fails, Quick add opens again with the failure bar and
+  the name, wherever the user is (a v1 choice, so a failed save is never lost). "New item" tapped while that save is
+  still running takes the same visit up again, its list included, instead of starting an empty one.
