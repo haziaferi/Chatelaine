@@ -1,0 +1,182 @@
+package com.hazia.chatelaine.ui.search
+
+import com.hazia.chatelaine.data.ITEM
+import com.hazia.chatelaine.data.ITEM_TAG
+import com.hazia.chatelaine.data.Item
+import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.SearchQuery
+import com.hazia.chatelaine.data.TAG
+import com.hazia.chatelaine.data.Tag
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.selection.SelectionModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * What Search shows. [text] is what the field holds, at once; the rest follows 150 ms after the last keystroke, and
+ * [resultsText] is the text those results belong to (the empty state names it, not a text still being read).
+ * [rowTags] are each result's tag labels for its row ([rowLabels]); [tagMatchCounts] how many items each of
+ * [tagMatches] would show as a filter, sub-tags included; [unplacedCount] how many of [results] have no place and are
+ * not away. [loading] until the first results are read.
+ */
+data class SearchState(
+    val text: String = "",
+    val filters: List<Tag> = emptyList(),
+    val unplacedOnly: Boolean = false,
+    val results: List<Item> = emptyList(),
+    val tagMatches: List<Tag> = emptyList(),
+    val unplacedCount: Int = 0,
+    val loading: Boolean = true,
+    val rowTags: Map<String, List<String>> = emptyMap(),
+    val tagMatchCounts: Map<String, Int> = emptyMap(),
+    val resultsText: String = "",
+)
+
+/**
+ * Search and its results (docs/design/search.md): text over item and tag names with sub-tags (R81), tag filters, the
+ * unplaced inbox, and the [selection]. Results are read again after every change to items, tags, their links or
+ * places, made here or elsewhere; a filter whose tag was deleted is dropped. A read that fails leaves the last state
+ * as it was, and the next change reads again.
+ */
+@OptIn(FlowPreview::class)
+class SearchModel(private val app: AppData, scope: CoroutineScope) {
+    val selection = SelectionModel(app, scope)
+
+    private val text = MutableStateFlow("")
+    private val filterIds = MutableStateFlow<List<String>>(emptyList())
+    private val unplacedOnly = MutableStateFlow(false)
+    private val _state = MutableStateFlow(SearchState())
+    val state: StateFlow<SearchState> = _state.asStateFlow()
+
+    private class Pass(val text: String, val filterIds: List<String>, val unplacedOnly: Boolean)
+
+    init {
+        var first = true
+        val typed = text.debounce { if (first) 0L.also { first = false } else TYPING_PAUSE_MS }
+        scope.launch {
+            combine(typed, filterIds, unplacedOnly, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE)) { t, f, u, _ ->
+                Pass(t, f, u)
+            }.collectLatest { pass ->
+                try {
+                    read(pass)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The last good state stays; the next change reads again.
+                }
+            }
+        }
+    }
+
+    fun setText(text: String) {
+        this.text.value = text
+        _state.update { it.copy(text = text) }
+    }
+
+    fun addTagFilter(tagId: String) = filterIds.update { if (tagId in it) it else it + tagId }
+
+    fun removeTagFilter(tagId: String) = filterIds.update { it - tagId }
+
+    fun setUnplacedOnly(on: Boolean) {
+        unplacedOnly.value = on
+        _state.update { it.copy(unplacedOnly = on) }
+    }
+
+    private suspend fun read(pass: Pass) {
+        val inventory = app.inventory
+        val tree = inventory.tags().associateBy { it.id }
+        val gone = pass.filterIds.filter { it !in tree }
+        if (gone.isNotEmpty()) {
+            // The new list comes back through [filterIds], and this pass is cancelled for it.
+            filterIds.update { it - gone.toSet() }
+            return
+        }
+        val results = inventory.search(SearchQuery(pass.text, pass.filterIds.toSet(), pass.unplacedOnly))
+        val rows = inventory.tagsOfItems(results.map { it.id }).mapValues { (_, tags) -> rowLabels(tags, tree) }
+        val matches = inventory.matchingTags(pass.text)
+        val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
+        _state.update {
+            it.copy(
+                filters = pass.filterIds.map(tree::getValue),
+                results = results,
+                rowTags = rows,
+                tagMatches = matches,
+                tagMatchCounts = counts,
+                unplacedCount = results.count { item -> item.placeId == null && !item.away },
+                resultsText = pass.text,
+                loading = false,
+            )
+        }
+    }
+
+    /** For each of [matches], the items carrying it or one of its sub-tags (accepted), as its filter would show. */
+    private suspend fun filterCounts(matches: List<Tag>, tree: Map<String, Tag>): Map<String, Int> {
+        val children = tree.values.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
+        val carried = app.inventory.tagsOfItems(app.inventory.items().map { it.id }).values
+            .map { tags -> tags.mapTo(HashSet()) { it.id } }
+        return matches.associate { tag ->
+            val subtree = subTree(tag.id, children)
+            tag.id to carried.count { ids -> ids.any { it in subtree } }
+        }
+    }
+
+    private fun subTree(rootId: String, children: Map<String, List<String>>): Set<String> {
+        val seen = mutableSetOf<String>()
+        val todo = ArrayDeque(listOf(rootId))
+        while (todo.isNotEmpty()) {
+            val id = todo.removeLast()
+            if (seen.add(id)) todo += children[id].orEmpty()
+        }
+        return seen
+    }
+
+    private companion object {
+        const val TYPING_PAUSE_MS = 150L
+    }
+}
+
+/** Between the names of a sub-tag's path on a row: "sewing › red skirt". */
+const val TAG_PATH_SEPARATOR = " › "
+
+/**
+ * The labels of the tags [onItem] carries, for its row: a tag whose parent the item also carries shows its own name;
+ * any other sub-tag shows its path from the root ("sewing › red skirt"). Parents come before their sub-tags, then
+ * by name. [tree] holds every tag by id.
+ */
+fun rowLabels(onItem: List<Tag>, tree: Map<String, Tag>): List<String> {
+    val here = onItem.mapTo(HashSet()) { it.id }
+    return onItem.map { tag ->
+        val path = pathOf(tag, tree)
+        val label = if (tag.parentId != null && tag.parentId in here) tag.name else path.joinToString(TAG_PATH_SEPARATOR)
+        path to label
+    }.sortedWith { a, b -> comparePaths(a.first, b.first) }.map { it.second }
+}
+
+/** The names from the root down to [tag]; a parent not here, or a loop, ends the walk. */
+private fun pathOf(tag: Tag, tree: Map<String, Tag>): List<String> {
+    val names = ArrayDeque<String>()
+    val seen = mutableSetOf<String>()
+    var at: Tag? = tag
+    while (at != null && seen.add(at.id)) {
+        names.addFirst(at.name)
+        at = at.parentId?.let(tree::get)
+    }
+    return names
+}
+
+private fun comparePaths(a: List<String>, b: List<String>): Int {
+    for (i in 0 until minOf(a.size, b.size)) {
+        val c = a[i].lowercase().compareTo(b[i].lowercase())
+        if (c != 0) return c
+    }
+    return a.size - b.size
+}

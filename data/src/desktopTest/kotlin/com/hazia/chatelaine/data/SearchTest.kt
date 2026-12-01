@@ -169,4 +169,30 @@ class SearchTest {
         inventory.tag(items.take(2), red)
         assertEquals(items.take(2).toSet(), ids(SearchQuery("red skirt")).toSet())
     }
+
+    /** The rows' tags line in one read: each asked item's accepted tags by name, a suggestion left out. */
+    @Test
+    fun tagsOfItemsReadsAcceptedTagsPerItem() = run {
+        val sewing = inventory.addTag("sewing")
+        val red = inventory.addTag("red skirt", sewing)
+        val garden = inventory.addTag("garden")
+        val pins = inventory.addItem("pins")
+        val zip = inventory.addItem("zip")
+        val rake = inventory.addItem("rake")
+        val bare = inventory.addItem("buttons")
+        inventory.tag(listOf(pins), sewing)
+        inventory.tag(listOf(pins, zip), red)
+        inventory.tag(listOf(rake), garden)
+        inventory.suggestTag(zip, "garden")
+
+        val found = inventory.tagsOfItems(listOf(pins, zip, bare, "no such item"))
+
+        assertEquals(setOf(pins, zip, bare, "no such item"), found.keys)
+        assertEquals(listOf("red skirt", "sewing"), found.getValue(pins).map { it.name })
+        assertEquals(listOf(red), found.getValue(zip).map { it.id }, "the suggested garden is not on the row")
+        assertEquals(sewing, found.getValue(zip).single().parentId)
+        assertEquals(emptyList(), found.getValue(bare))
+        assertEquals(emptyList(), found.getValue("no such item"))
+        assertFalse(rake in found)
+    }
 }
