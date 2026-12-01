@@ -85,6 +85,8 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddPane
+import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import androidx.compose.ui.unit.max
 import kotlin.math.max
@@ -102,13 +104,16 @@ private class PressModifiers {
  * Shift-click selects the run from the last one; a long press (touch) starts selecting. Keys: Ctrl+F the field,
  * Ctrl+A every result, Esc closes a panel or clears the selection, the arrows move between rows, Enter opens the
  * item, Space selects it. Typed text shows the matching tags in a panel under the field; "Add tag" and "Remove tag"
- * open a panel under their button, closed by Esc or a click outside.
+ * open a panel under their button, closed by Esc or a click outside. "New item" or Ctrl+N puts the [quickAdd] visit in
+ * the pane (decision 14), "New item" shown pressed meanwhile; a click on a result shows that item there instead, and
+ * "New item" or Ctrl+N brings the visit back with its list. Esc or ✕ ends the visit (Esc clears a typed name first).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator) {
+actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
+    val quick by quickAdd.quickAddOpen.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
     val density = LocalDensity.current
@@ -117,11 +122,17 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
 
     var picker by remember { mutableStateOf(TagPanel.None) }
     var pickText by remember { mutableStateOf("") }
-    var openId by remember { mutableStateOf<String?>(null) }
-    var anchorId by remember { mutableStateOf<String?>(null) }
+    // The pane's choice lives in the model, so the Item page and back leave it as it was (decisions 7 and 14).
+    val pane by model.pane.collectAsState()
+    val openId = pane.openId
+    // Shift-click's range starts from the last row clicked; back from another screen, from the item the pane shows.
+    var anchorId by remember { mutableStateOf(model.pane.value.openId) }
     var fieldFocused by remember { mutableStateOf(false) }
     var suggestFocused by remember { mutableStateOf(-1) }
     var rootFocused by remember { mutableStateOf(false) }
+    var quickFocused by remember { mutableStateOf(false) }
+    var quickFieldFocused by remember { mutableStateOf(false) }
+    var quickFocusTick by remember { mutableStateOf(0) }
     // Esc closes the type-ahead until the text changes.
     var typeAheadClosed by remember(state.text) { mutableStateOf(false) }
     val press = remember { PressModifiers() }
@@ -156,10 +167,28 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         rootFocus.requestFocus()
     }
 
+    // Quick add's visit is open; the pane shows it unless a result was clicked or reached since (decision 14).
+    val quickShown = quick != null && !pane.overQuickAdd
+    val quickHasFocus = quickShown && quickFocused
+
     fun openRow(index: Int) {
         if (index !in results.indices) return
-        openId = results[index].id
-        anchorId = openId
+        val id = results[index].id
+        model.showInPane(id)
+        anchorId = id
+    }
+
+    /** "New item" or Ctrl+N: Quick add in the pane, this visit's list kept, its field focused. */
+    fun openQuick() {
+        quickAdd.quickAdd()
+        model.showQuickAddInPane()
+        quickFocusTick++
+    }
+
+    /** ✕ or Esc: the visit ends, and the keys come back to the screen. */
+    fun closeQuick() {
+        quickAdd.endQuickAdd()
+        rootFocus.requestFocus()
     }
 
     fun clickRow(index: Int, id: String) {
@@ -187,7 +216,27 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
      */
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
+        if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
+            openQuick()
+            return true
+        }
+        if (quickHasFocus) {
+            // Search's keys that act wherever the focus is: Ctrl+F, and Ctrl+A outside a text field.
+            return when {
+                e.isCtrlPressed && e.key == Key.F -> {
+                    fieldFocus.requestFocus()
+                    true
+                }
+                e.isCtrlPressed && e.key == Key.A && !quickFieldFocused -> {
+                    selection.selectAll(results.map { it.id })
+                    true
+                }
+                // The rest are Quick add's own.
+                else -> false
+            }
+        }
         if (e.key == Key.Escape) {
+            val open = quick
             return when {
                 panel != TagPanel.None -> {
                     closePanel()
@@ -200,6 +249,11 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                 }
                 selecting -> {
                     selection.clear()
+                    true
+                }
+                quickShown && open != null -> {
+                    // A typed name is not lost by one press: the first Esc clears it, the next ends the visit.
+                    if (open.state.value.text.isNotEmpty()) open.setText("") else closeQuick()
                     true
                 }
                 else -> false
@@ -307,7 +361,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                                 )
                             }
                         }
-                        ActionButton(s.newItem, { nav.open(Route.QuickAdd) }, testTag = "quick-add", kind = ButtonKind.Secondary, icon = LineIcons.plus)
+                        Tip(s.keyNew) {
+                            ActionButton(
+                                s.newItem, ::openQuick, testTag = "quick-add", kind = ButtonKind.Secondary,
+                                icon = LineIcons.plus, on = quickShown,
+                            )
+                        }
                     }
 
                     if (selecting) {
@@ -391,8 +450,18 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                     }
                 }
 
-                val shown = results.firstOrNull { it.id == openId } ?: results.firstOrNull { it.id in sel.selected }
-                ItemPane(shown, state.rowTags[shown?.id].orEmpty(), nav)
+                val visit = quick
+                if (quickShown && visit != null) {
+                    Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
+                        QuickAddPane(
+                            visit, nav, onClose = ::closeQuick, focusTick = quickFocusTick,
+                            onFieldFocus = { quickFieldFocused = it },
+                        )
+                    }
+                } else {
+                    val shown = results.firstOrNull { it.id == openId } ?: results.firstOrNull { it.id in sel.selected }
+                    ItemPane(shown, state.rowTags[shown?.id].orEmpty(), nav)
+                }
             }
         }
 

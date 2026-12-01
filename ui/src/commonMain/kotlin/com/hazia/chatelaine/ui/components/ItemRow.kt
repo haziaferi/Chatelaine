@@ -28,8 +28,8 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
- * One result (`row-N`, item/open): the item's [name], its [tags] line with "not placed" after them when [notPlaced],
- * and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
+ * One result (`row-N`, item/open): the item's [name], its [tags] line with "not placed" after them when [notPlaced]
+ * and then any [notes] (Quick add's same-name note), and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
  * `colour-selected` fill. [wide] is the Windows grid row (Name, Tags, ›), whose box also shows under the pointer and
  * whose [open] row carries a `size-rule-strong` ink bar. The screen decides what [onClick] does (open, or toggle while
  * selecting on the phone) and when [onLongPress] starts selecting.
@@ -48,12 +48,13 @@ fun ItemRow(
     onLongPress: (() -> Unit)? = null,
     wide: Boolean = false,
     open: Boolean = false,
+    notes: List<String> = emptyList(),
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = rememberSource()
     val hovered by source.collectIsHoveredAsState()
-    val meta = (if (notPlaced) tags + s.notPlaced else tags).joinToString(" · ")
+    val meta = ((if (notPlaced) tags + s.notPlaced else tags) + notes).joinToString(" · ")
     val showBox = selecting || (wide && hovered)
     var row = modifier
         .testTag(testTag)

@@ -368,6 +368,14 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }.sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
     }
 
+    /**
+     * Those of [itemIds] whose name another item also has, compared as [search] compares names: case ignored, accented
+     * letters included, outer spaces ignored ("pins " matches "Pins"). An id that is no item is left out. One read;
+     * a caller that has read [items] already uses the pure [com.hazia.chatelaine.data.withSharedName] instead.
+     */
+    suspend fun withSharedName(itemIds: Collection<String>): Set<String> =
+        if (itemIds.isEmpty()) emptySet() else withSharedName(items(), itemIds)
+
     /** Tags whose name contains [text], ignoring case; those starting with it first, then by name. Nothing for blank [text]. */
     suspend fun matchingTags(text: String, limit: Int = 8): List<Tag> {
         val needle = text.trim()

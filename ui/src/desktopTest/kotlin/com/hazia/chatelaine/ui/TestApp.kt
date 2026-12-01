@@ -46,10 +46,21 @@ fun withApp(block: suspend CoroutineScope.(LocalAppData, CoroutineScope) -> Unit
     }
 }
 
-/** [real], except that every use of its inventory fails while [failing]: a read that goes wrong, on demand. */
+/**
+ * [real], except that every use of its inventory fails while [failing]: a read that goes wrong, on demand. Each use
+ * first waits [delayMillis] (a slow disk), so a test can act while a write is still pending.
+ */
 class FailingApp(private val real: AppData) : AppData by real {
     @Volatile var failing = false
+    @Volatile var delayMillis = 0L
+
+    /** When set, the next use of the inventory (and only that one) waits until it is counted down. */
+    @Volatile var nextUseGate: java.util.concurrent.CountDownLatch? = null
 
     override val inventory: Inventory
-        get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
+        get() {
+            synchronized(this) { nextUseGate.also { nextUseGate = null } }?.await()
+            if (delayMillis > 0) Thread.sleep(delayMillis)
+            return if (failing) throw IllegalStateException("a forced failure") else real.inventory
+        }
 }

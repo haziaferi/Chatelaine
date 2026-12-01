@@ -65,7 +65,28 @@ interface Strings {
     val keySelectAll: String
     val keyEscape: String
 
-    // ---- Stand-ins until their screens are designed and built (Item page, Quick add, Tags, Settings) ----
+    // ---- Quick add (docs/design/quick-add.md) ----
+
+    /** The title, which also names the field. */
+    val quickAddTitle: String
+    /** The field's placeholder. */
+    val itemName: String
+    val add: String
+    val quickEmptyTitle: String
+    val quickEmptyBody: String
+    val quickEmptyBodyWindows: String
+    fun addedCount(n: Int): String
+    /** On an added item's row, after "not placed". */
+    val sameName: String
+    /** The undo bar after an add. */
+    fun addedItem(name: String): String
+    fun saveFailed(name: String): String
+    fun saveFailedWindows(name: String): String
+    /** Windows tooltips: the keys of Ctrl+N (New item) and Ctrl+Z (Undo). */
+    val keyNew: String
+    val keyUndo: String
+
+    // ---- Stand-ins until their screens are designed and built (Item page, Tags, Settings) ----
 
     /** The Item page's stand-in title. */
     val itemTitle: String

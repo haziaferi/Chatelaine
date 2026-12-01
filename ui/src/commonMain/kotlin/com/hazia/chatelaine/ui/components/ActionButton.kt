@@ -17,6 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -30,7 +33,8 @@ enum class ButtonKind { Primary, Secondary, Ghost }
 /**
  * A labelled button, at least `size-target` tall, with an optional [icon] before the label. Pressed: the primary
  * takes `colour-accent-pressed`, the others `colour-selected`. Disabled: the primary loses its fill for an edge outline;
- * every kind's label turns `colour-sub`.
+ * every kind's label turns `colour-sub`. A secondary that stays [on] (Windows' "New item" while the pane holds Quick
+ * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
  */
 @Composable
 fun ActionButton(
@@ -41,6 +45,7 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: LineIcon? = null,
+    on: Boolean? = null,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -60,8 +65,8 @@ fun ActionButton(
             ink = p.sub
         }
         ButtonKind.Secondary -> {
-            fill = if (down) p.selected else p.surface
-            edge = p.edge
+            fill = if (down || on == true) p.selected else p.surface
+            edge = if (on == true) p.ink else p.edge
             ink = if (enabled) p.ink else p.sub
         }
         ButtonKind.Ghost -> {
@@ -82,6 +87,7 @@ fun ActionButton(
             .background(fill)
             .border(sizeToken("rule"), edge, shape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { if (on != null) toggleableState = ToggleableState(on) }
             .padding(horizontal = spaceToken(if (ghost) "m" else "l"), vertical = spaceToken(if (ghost) "xs" else "s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken(if (ghost) "s" else "xs"), Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

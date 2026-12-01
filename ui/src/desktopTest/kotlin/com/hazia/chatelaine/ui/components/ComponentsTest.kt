@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -236,6 +237,75 @@ class ComponentsTest {
         onNodeWithTag("row-0").performSemanticsAction(SemanticsActions.RequestFocus)
         waitForIdle()
         assertEquals(Tokens.light.accent, edge("row-0"))
+    }
+
+    /** Quick add's decision 10, Search's 13: the text field shows the same ring while it has the focus. */
+    @Test
+    fun aFocusedFieldShowsTheFocusRing() = show({
+        Column(Modifier.background(LocalPalette.current.bg).width(300.dp)) {
+            SearchField("", {})
+            SearchField("", {}, testTag = "quick-field", icon = null, placeholder = "Item name", label = "New item")
+        }
+    }) {
+        val x = (1.5f * density.density).toInt()
+        fun edge(tag: String) = onNodeWithTag(tag).captureToImage().toPixelMap().let { it[x, it.height / 2] }
+        assertEquals(Tokens.light.bg, edge("search-field"))
+        onNodeWithTag("search-field").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(Tokens.light.accent, edge("search-field"))
+        onNodeWithTag("quick-field").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(Tokens.light.bg, edge("search-field"), "the ring left with the focus")
+        assertEquals(Tokens.light.accent, edge("quick-field"))
+        onNodeWithTag("quick-field").assert(hasContentDescription("New item"))
+    }
+
+    /**
+     * Windows' "New item" while the pane holds Quick add: pressed (`colour-selected` fill, ink edge), read as on; the
+     * failure bar: an ink edge, unlike the undo bar's `colour-edge`, and read out at once.
+     */
+    @Test
+    fun thePressedNewItemAndTheFailureBar() = show({
+        Column(Modifier.background(LocalPalette.current.bg).width(300.dp)) {
+            ActionButton("New item", {}, testTag = "quick-add", kind = ButtonKind.Secondary, on = true)
+            ActionButton("New item", {}, testTag = "quick-add-off", kind = ButtonKind.Secondary, on = false)
+            FailureBar("Couldn’t save “Thimble”. Press Enter to try again.", Modifier.testTag("fail"))
+            UndoBar("Added “Thimble”", {}, Modifier.testTag("undo-bar"))
+        }
+    }) {
+        fun at(tag: String, dp: Float) = onNodeWithTag(tag).captureToImage().toPixelMap()
+            .let { it[(dp * density.density).toInt(), it.height / 2] }
+        val p = Tokens.light
+        assertEquals(listOf(p.ink, p.selected), listOf(at("quick-add", 0.5f), at("quick-add", 4f)))
+        assertEquals(listOf(p.edge, p.surface), listOf(at("quick-add-off", 0.5f), at("quick-add-off", 4f)))
+        onNodeWithTag("quick-add").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        onNodeWithTag("quick-add-off").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        assertEquals(p.ink, at("fail", 0.5f))
+        assertEquals(p.edge, at("undo-bar", 0.5f))
+        onNodeWithTag("fail").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
+        onNodeWithTag("save-failed-text").assertIsDisplayed()
+    }
+
+    /** Decision 12's bar: the warning icon at `size-icon`, padding `space-m` above and below, `space-l` at the sides. */
+    @Test
+    fun theFailureBarsSizes() = show({
+        Column(Modifier.background(LocalPalette.current.bg).width(300.dp)) {
+            FailureBar("Couldn’t save “Thimble”.", Modifier.testTag("fail"))
+        }
+    }) {
+        val icon = Tokens.size.getValue("icon")
+        val m = Tokens.space.getValue("m")
+        val l = Tokens.space.getValue("l")
+        val bar = onNodeWithTag("fail").getUnclippedBoundsInRoot()
+        val mark = onNodeWithTag("save-failed-icon").getUnclippedBoundsInRoot()
+        val text = onNodeWithTag("save-failed-text").getUnclippedBoundsInRoot()
+        onNodeWithTag("save-failed-icon").assertWidthIsEqualTo(icon).assertHeightIsEqualTo(icon)
+        val values = "bar $bar icon $mark text $text"
+        assertEquals(l, mark.left - bar.left, "the start padding; $values")
+        // From the taller of the two (the icon, where the text's line measures a little less).
+        assertEquals(m, minOf(mark.top, text.top) - bar.top, "the top padding; $values")
+        assertEquals(m, bar.bottom - maxOf(mark.bottom, text.bottom), "the bottom padding; $values")
+        assertEquals(l, bar.right - text.right, "the end padding; $values")
     }
 
     /**
