@@ -1,0 +1,301 @@
+package com.hazia.chatelaine.ui.quickadd
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Quick add on Windows (docs/design/quick-add.md, decision 9): in Search's item pane, in the app over a real database. */
+@OptIn(ExperimentalTestApi::class)
+class QuickAddWindowsTest {
+
+    private val size = Tokens.size
+    private val target = size.getValue("target")
+
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
+
+    /** The app over a fresh database (through a [FailingApp]), seeded by [seed]; everything is closed afterwards. */
+    private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+        val dir = testDir()
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking { seed(app) }
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val failing = FailingApp(app)
+            val session = AppSession(failing as AppData, settings, scope, deviceTag = "en-GB")
+            runComposeUiTest {
+                setContent { ChatelaineApp(session) }
+                check(Fixture(app, session, failing))
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Four sewing things and two others, none placed. */
+    private suspend fun sewingSet(app: LocalAppData) {
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val ids = listOf("Fabric scissors", "Pins", "Thread spool", "Zip").map { inv.addItem(it) }
+        inv.tag(ids, sewing)
+        inv.addItem("Tape measure")
+        inv.addItem("Hammer")
+    }
+
+    private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) { exists(tag) }
+
+    private fun ComposeUiTest.waitGone(tag: String) = waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+
+    private fun ComposeUiTest.ctrl(key: Key, tag: String = "search-screen") = onNodeWithTag(tag).performKeyInput {
+        keyDown(Key.CtrlLeft)
+        pressKey(key)
+        keyUp(Key.CtrlLeft)
+    }
+
+    /** Ctrl+N from Search, and waits for the field. */
+    private fun ComposeUiTest.openQuickAdd() {
+        waitFor("search-screen")
+        ctrl(Key.N)
+        waitFor("quick-field")
+    }
+
+    /** Types [name] in the field and presses Enter; waits for its row. */
+    private fun ComposeUiTest.addByEnter(name: String) {
+        onNodeWithTag("quick-field").performTextInput(name)
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) {
+            exists("added-0") && runCatching { onNodeWithTag("added-0").assertTextContains(name.trim(), substring = true) }.isSuccess
+        }
+    }
+
+    private fun ComposeUiTest.focused(tag: String) =
+        onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+
+    private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
+
+    private fun SemanticsNodeInteraction.isOn(on: Boolean) =
+        assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState(on)))
+
+    @Test
+    fun threeNamesInARow() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-empty-body")
+            .assertTextEquals("Press Enter after each name. New items go to Not placed until they have a place.")
+        listOf("Seam ripper", "Pins", "Chalk pencil").forEach { addByEnter(it) }
+        waitFor("added-2")
+        onNodeWithTag("added-count").assertTextEquals("Added just now · 3")
+        // Newest first, each "not placed".
+        onNodeWithTag("added-0").assertTextContains("Chalk pencil", substring = true)
+        onNodeWithTag("added-2").assertTextContains("Seam ripper", substring = true)
+        (0..2).forEach { onNodeWithTag("added-$it").assertTextContains("not placed", substring = true) }
+        // The field is empty again and keeps the focus.
+        assertEquals("", f.session.quickAddOpen.value!!.state.value.text)
+        assertTrue(focused("quick-field"))
+        // Search's inbox, beside the pane, counts them.
+        waitUntil(timeoutMillis = 5_000) {
+            exists("filter-not-placed") &&
+                runCatching { onNodeWithTag("filter-not-placed").assertTextEquals("Not placed · 3") }.isSuccess
+        }
+        assertEquals(3, f.session.search.state.value.unplacedCount)
+    }
+
+    /** Decision 4: a name another item has gets its own item, and its row says so. */
+    @Test
+    fun aSecondPinsSaysAnotherItemHasThisName() = withSession(::sewingSet) {
+        openQuickAdd()
+        addByEnter("pins ")
+        onNodeWithTag("added-0").assertTextContains("not placed · another item has this name", substring = true)
+        addByEnter("Thimble")
+        onNodeWithTag("added-0").assertTextContains("not placed", substring = true)
+        assertTrue(runCatching {
+            onNodeWithTag("added-0").assertTextContains("another item has this name", substring = true)
+        }.isFailure)
+    }
+
+    @Test
+    fun sizesMatchTheDesign() = withSession(::sewingSet) {
+        openQuickAdd()
+        onNodeWithTag("quick-pane").assertWidthIsEqualTo(size.getValue("pane"))
+        onNodeWithTag("quick-close").isTarget().assertWidthIsEqualTo(target)
+        onNodeWithTag("quick-field").isTarget()
+        onNodeWithTag("quick-add-item").isTarget().assertWidthIsAtLeast(QUICK_ADD_MIN_WIDTH_PANE).assertIsNotEnabled()
+        onNodeWithTag("quick-add").isTarget().isOn(true)
+        addByEnter("Thimble")
+        // The rows are the pane's width (the record's size exception).
+        onNodeWithTag("added-0").assertWidthIsEqualTo(size.getValue("pane"))
+        onNodeWithTag("undo").isTarget()
+        onNodeWithTag("undo-text").assertTextEquals("Added “Thimble”")
+    }
+
+    @Test
+    fun theFieldIsNamedByTheTitleAndFocusedOnOpen() = withSession {
+        waitFor("quick-add")
+        onNodeWithTag("quick-add").isOn(false)
+        onNodeWithTag("quick-add").performClick()
+        waitFor("quick-field")
+        onNodeWithTag("quick-title").assertTextEquals("New item")
+        onNodeWithTag("quick-field").assert(hasContentDescription("New item"))
+        waitUntil(timeoutMillis = 5_000) { focused("quick-field") }
+        onNodeWithTag("quick-field").assertIsFocused()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        onNodeWithTag("quick-add-item").assertIsEnabled()
+        onNodeWithTag("quick-add-item").performClick()
+        waitFor("added-0")
+    }
+
+    @Test
+    fun aResultClickAndBackKeepsTheList() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        // A plain click on a result shows it in the pane; the results, the text and the filters stay.
+        waitFor("row-0")
+        onNodeWithTag("row-0").performClick()
+        waitFor("pane-title")
+        assertTrue(!exists("quick-field"))
+        onNodeWithTag("quick-add").isOn(false)
+        assertNotNull(f.session.quickAddOpen.value, "the visit goes on")
+        // New item brings Quick add back with this visit's list.
+        onNodeWithTag("quick-add").performClick()
+        waitFor("added-0")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        onNodeWithTag("quick-add").isOn(true)
+        // So does Ctrl+N after another result.
+        onNodeWithTag("row-1").performClick()
+        waitGone("quick-field")
+        ctrl(Key.N)
+        waitFor("added-0")
+        waitUntil(timeoutMillis = 5_000) { focused("quick-field") }
+    }
+
+    @Test
+    fun escClearsTheFieldThenCloses() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimb")
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { f.session.quickAddOpen.value?.state?.value?.text == "" }
+        assertTrue(exists("quick-field"), "the first Esc keeps the pane")
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Escape) }
+        waitGone("quick-field")
+        assertNull(f.session.quickAddOpen.value)
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        // A new visit starts with an empty list.
+        ctrl(Key.N)
+        waitFor("quick-empty-body")
+    }
+
+    @Test
+    fun closeEndsTheVisit() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("quick-close").performClick()
+        waitGone("quick-field")
+        assertNull(f.session.quickAddOpen.value)
+        onNodeWithTag("quick-add").performClick()
+        waitFor("quick-empty-body")
+    }
+
+    @Test
+    fun ctrlZTakesBackTheLastAddOnlyWithAnEmptyField() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Pins")
+        addByEnter("Thimble")
+        // With text in the field, Ctrl+Z belongs to the field: the add stays.
+        onNodeWithTag("quick-field").performTextInput("ab")
+        ctrl(Key.Z, "quick-field")
+        waitFor("undo-text")
+        assertTrue(runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" })
+        // With the field empty, it takes back the last add.
+        onNodeWithTag("quick-field").performTextReplacement("")
+        ctrl(Key.Z, "quick-field")
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.none { it.name == "Thimble" } }
+        waitUntil(timeoutMillis = 5_000) { !exists("added-1") }
+        onNodeWithTag("added-0").assertTextContains("Pins", substring = true)
+    }
+
+    @Test
+    fun undoDeletesTheItemAndItsRow() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("undo").performClick()
+        waitGone("added-0")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.isEmpty() }
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheTextAndShowsTheBar() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitFor("save-failed-text")
+        onNodeWithTag("save-failed-text").assertTextEquals("Couldn’t save “Thimble”. Press Enter to try again.")
+        onNodeWithTag("quick-field").assertTextContains("Thimble")
+        assertTrue(!exists("undo"), "the bar has no button")
+        // Enter tries again.
+        f.failing.failing = false
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitFor("added-0")
+        waitGone("save-failed-text")
+        waitFor("undo-text")
+    }
+
+    @Test
+    fun aRowOpensItsItemPage() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("added-0").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() is Route.Item }
+        // Back on Search, the visit is in the pane again.
+        f.session.nav.back()
+        waitFor("added-0")
+    }
+}

@@ -54,6 +54,11 @@ object LineIcons {
     )
     val pin = LineIcon(listOf("M10 17s5-4.6 5-8.5a5 5 0 0 0-10 0C5 12.4 10 17 10 17z", circle(10f, 8.5f, 1.6f)))
     val find = LineIcon(listOf(circle(9f, 9f, 5f), "M13 13l4 4"))
+    /** Quick add's failed save (decision 12): a triangle with a mark; the dot is filled and stroked, as drawn. */
+    val warning = LineIcon(
+        strokes = listOf("M10 3l8 14H2z", "M10 8v4", circle(10f, 14.6f, 0.6f)),
+        fills = listOf(circle(10f, 14.6f, 0.6f)),
+    )
 
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"

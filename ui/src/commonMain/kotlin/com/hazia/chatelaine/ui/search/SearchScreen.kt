@@ -22,14 +22,16 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * Search and results with the selection toolbar (docs/design/search.md). The phone and Windows layouts are designed
  * and approved apart: the phone's in `androidMain`, Windows' in `desktopMain`. Both draw the record's test tags.
+ * "New item" opens Quick add: on the phone its own screen, on Windows the [quickAdd] visit in the item pane.
  */
 @Composable
-expect fun SearchScreen(model: SearchModel, nav: Navigator)
+expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits)
 
 /* What both layouts share: the record's elements whose look and behaviour are the same on both. */
 

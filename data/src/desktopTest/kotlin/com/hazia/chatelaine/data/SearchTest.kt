@@ -35,6 +35,22 @@ class SearchTest {
         assertEquals(listOf(id), ids(SearchQuery("scale")))
     }
 
+    /** Quick add's same-name note: names compare as Search compares them, case and outer spaces ignored. */
+    @Test
+    fun sharedNamesIgnoreCaseAndOuterSpaces() = run {
+        val pins = inventory.addItem("Pins")
+        val pinsAgain = inventory.addItem("pins ")
+        val thimble = inventory.addItem("thimble")
+        val perche = inventory.addItem("perché")
+        val percheUpper = inventory.addItem("PERCHÉ")
+        val perche2 = inventory.addItem("perche")
+        assertEquals(setOf(pins, pinsAgain), inventory.withSharedName(listOf(pins, pinsAgain, thimble)))
+        assertEquals(setOf(perche, percheUpper), inventory.withSharedName(listOf(perche, percheUpper, perche2)))
+        assertEquals(emptySet(), inventory.withSharedName(listOf(thimble, "no such item")))
+        assertTrue(sameItemName(" Pins", "pins "))
+        assertFalse(sameItemName("pins", "pin"))
+    }
+
     @Test
     fun searchIgnoresCaseAndOuterSpaces() = run {
         val scale = inventory.addItem("scale remover")

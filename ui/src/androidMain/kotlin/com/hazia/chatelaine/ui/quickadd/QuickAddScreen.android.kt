@@ -1,0 +1,122 @@
+package com.hazia.chatelaine.ui.quickadd
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import com.hazia.chatelaine.ui.components.EmptyState
+import com.hazia.chatelaine.ui.components.FailureBar
+import com.hazia.chatelaine.ui.components.IconButton
+import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.topRule
+import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+/**
+ * The phone layout (decisions 1, 3, 5, 8, 11, 12): the title and ✕ at the top, this visit's items under them (or the
+ * first-visit hint), the undo or failure bar, and at the bottom, above the keyboard, the field and Add. The field has
+ * the focus on open; the keyboard's action key adds, and the keyboard stays up for the next name. Back closes the
+ * keyboard first (Android's own order), then leaves.
+ */
+@Composable
+actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
+    val state by model.state.collectAsState()
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    Column(
+        Modifier.testTag("quick-screen").fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
+                .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                s.quickAddTitle,
+                Modifier.testTag("quick-title").weight(1f).semantics { heading() },
+                style = type("title", p.ink),
+            )
+            IconButton(LineIcons.x, s.close, { nav.back() }, testTag = "quick-close")
+        }
+
+        if (state.added.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                EmptyState(s.quickEmptyTitle, s.quickEmptyBody, titleTag = "quick-empty-title", bodyTag = "quick-empty-body")
+            }
+        } else {
+            BasicText(
+                s.addedCount(state.added.size),
+                Modifier.testTag("added-count").fillMaxWidth().semantics { heading() }
+                    .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"), bottom = spaceToken("xs")),
+                style = type("meta-strong", p.sub),
+            )
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) { addedRows(state, nav) }
+        }
+
+        val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
+        val failed = state.failedName
+        val last = state.lastAdd
+        when {
+            failed != null -> FailureBar(s.saveFailed(failed), bar)
+            last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
+        }
+
+        // The dock: the field and Add, above the keyboard.
+        Row(
+            Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
+                .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("s") * 2),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+        ) {
+            SearchField(
+                state.text,
+                model::setText,
+                Modifier.weight(1f).focusRequester(focus),
+                testTag = "quick-field",
+                placeholder = s.itemName,
+                icon = null,
+                // Decision 11: the title names the field; the placeholder stays.
+                label = s.quickAddTitle,
+                // Not Done, which would close the keyboard: an action that adds and leaves it up.
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { model.submit() }),
+            )
+            AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PHONE))
+        }
+    }
+}

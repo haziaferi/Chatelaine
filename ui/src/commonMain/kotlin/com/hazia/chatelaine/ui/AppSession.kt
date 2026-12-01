@@ -6,13 +6,20 @@ import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddModel
+import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** The table the database's triggers fill with each local change waiting for export: what starts a sync. */
@@ -21,7 +28,8 @@ private const val SYNC_OUTBOX = "sync_outbox"
 /**
  * What the app holds while its process lives (on the phone, in the Application), so a rotation or a new window keeps
  * the query, the filters and the selection: the [nav]igation, the [language] (the stored choice, else the device's
- * [deviceTag]), the screens' models, and the folder [sync], started here. Later screens add their models here.
+ * [deviceTag]), the screens' models (Quick add's for the length of a visit), and the folder [sync], started here.
+ * Later screens add their models here.
  *
  * [syncFolderOf] turns the stored `settings.syncFolder` (a path on Windows, a tree URI on the phone) into the folder
  * the sync uses; one object per folder name, so the sync keeps what it read with it. [scope] should allow blocking
@@ -30,11 +38,11 @@ private const val SYNC_OUTBOX = "sync_outbox"
 class AppSession(
     val app: AppData,
     val settings: SettingsStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     deviceTag: String,
     private val syncFolderOf: (String) -> SyncFolder? = { null },
-    undoMillis: Long = UNDO_MILLIS,
-) {
+    private val undoMillis: Long = UNDO_MILLIS,
+) : QuickAddVisits {
     val nav = Navigator()
 
     val language: StateFlow<AppLanguage> = settings.settings
@@ -42,6 +50,41 @@ class AppSession(
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
 
     val search = SearchModel(app, scope, undoMillis)
+
+    private val quickAddVisit = MutableStateFlow<QuickAddModel?>(null)
+
+    /** Quick add's model while a visit lasts, else null: on Windows, whether the visit is open in Search's pane. */
+    override val quickAddOpen: StateFlow<QuickAddModel?> = quickAddVisit.asStateFlow()
+
+    /**
+     * This visit's Quick add model: a fresh one when no visit is open, else the same one, so a rotation, the Item page
+     * or (on Windows) a result shown in the pane keeps the visit's list. The visit ends with [endQuickAdd], and on the
+     * phone when Quick add's screen leaves the back stack.
+     */
+    override fun quickAdd(): QuickAddModel {
+        quickAddVisit.value?.let { return it }
+        val made = QuickAddModel(app, scope, undoMillis)
+        return if (quickAddVisit.compareAndSet(null, made)) made else {
+            made.close()
+            quickAddVisit.value ?: quickAdd()
+        }
+    }
+
+    /** Ends the Quick add visit, if one is open: the next [quickAdd] starts an empty list. */
+    override fun endQuickAdd() {
+        quickAddVisit.getAndUpdate { null }?.close()
+    }
+
+    init {
+        scope.launch {
+            var shown = false
+            nav.stack.collect { stack ->
+                val now = Route.QuickAdd in stack
+                if (shown && !now) endQuickAdd()
+                shown = now
+            }
+        }
+    }
 
     private var folder: Pair<String, SyncFolder?>? = null
 

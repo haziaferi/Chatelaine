@@ -50,6 +50,7 @@ import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -58,11 +59,12 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then leaves. "Add tag" and "Remove tag"
  * open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
- * (the model keeps both, so leaving Search or a rotation does not restart the time).
+ * (the model keeps both, so leaving Search or a rotation does not restart the time). New item starts a new [quickAdd]
+ * visit on Quick add's own screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator) {
+actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val p = LocalPalette.current
@@ -161,7 +163,17 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                     horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 ) {
                     SearchField(state.text, model::setText, Modifier.weight(1f))
-                    ActionButton(s.newItem, { nav.open(Route.QuickAdd) }, testTag = "quick-add", kind = ButtonKind.Secondary, icon = LineIcons.plus)
+                    ActionButton(
+                        s.newItem,
+                        {
+                            // A new visit starts with an empty list.
+                            quickAdd.endQuickAdd()
+                            nav.open(Route.QuickAdd)
+                        },
+                        testTag = "quick-add",
+                        kind = ButtonKind.Secondary,
+                        icon = LineIcons.plus,
+                    )
                 }
             }
 

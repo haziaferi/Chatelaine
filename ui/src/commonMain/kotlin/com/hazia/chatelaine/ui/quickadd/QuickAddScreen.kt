@@ -1,0 +1,72 @@
+package com.hazia.chatelaine.ui.quickadd
+
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.hazia.chatelaine.ui.components.ActionButton
+import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.ItemRow
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.search.notPlaced
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Quick add (docs/design/quick-add.md): items by name only, several in a row. The phone's layout is a screen of its
+ * own, in `androidMain`; Windows' lives in Search's item pane (decision 9), in `desktopMain`, where this function
+ * draws that pane's content on its own. Both draw the record's test tags.
+ */
+@Composable
+expect fun QuickAddScreen(model: QuickAddModel, nav: Navigator)
+
+/* What both layouts share. */
+
+/**
+ * Where the Quick add visit is kept ([com.hazia.chatelaine.ui.AppSession]): [quickAddOpen] is the open visit's model
+ * or null, [quickAdd] opens one (or gives the open one), [endQuickAdd] ends it. Windows' Search uses it for its pane.
+ */
+interface QuickAddVisits {
+    val quickAddOpen: StateFlow<QuickAddModel?>
+    fun quickAdd(): QuickAddModel
+    fun endQuickAdd()
+}
+
+/** The phone's Add at least this wide (the record: not a token on purpose; Search's toolbar buttons wrap below it). */
+val QUICK_ADD_MIN_WIDTH_PHONE = 120.dp
+
+/** Windows' Add in the pane at least this wide (the pane's width allows no more beside the field). */
+val QUICK_ADD_MIN_WIDTH_PANE = 96.dp
+
+/** Add (`quick-add-item`): the primary, disabled while the field is blank (look.md "Control states"). */
+@Composable
+internal fun AddButton(model: QuickAddModel, text: String, modifier: Modifier = Modifier, then: () -> Unit = {}) {
+    ActionButton(
+        LocalStrings.current.add,
+        {
+            model.submit()
+            then()
+        },
+        testTag = "quick-add-item",
+        kind = ButtonKind.Primary,
+        modifier = modifier,
+        enabled = text.isNotBlank(),
+    )
+}
+
+/** This visit's items (`added-N`), newest first: Search's phone row, "not placed" and the same-name note. */
+internal fun LazyListScope.addedRows(state: QuickAddState, nav: Navigator) {
+    itemsIndexed(state.added, key = { _, item -> item.id }) { i, item ->
+        val s = LocalStrings.current
+        ItemRow(
+            name = item.name,
+            tags = emptyList(),
+            notPlaced = notPlaced(item),
+            onClick = { nav.open(Route.Item(item.id)) },
+            testTag = "added-$i",
+            notes = if (item.id in state.sameName) listOf(s.sameName) else emptyList(),
+        )
+    }
+}

@@ -19,6 +19,8 @@ fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    titleTag: String = "empty-title",
+    bodyTag: String = "empty-body",
     action: (@Composable () -> Unit)? = null,
 ) {
     val p = LocalPalette.current
@@ -26,8 +28,8 @@ fun EmptyState(
         modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
     ) {
-        BasicText(title, Modifier.testTag("empty-title"), style = type("name", p.ink))
-        BasicText(body, Modifier.testTag("empty-body"), style = type("meta", p.sub))
+        BasicText(title, Modifier.testTag(titleTag), style = type("name", p.ink))
+        BasicText(body, Modifier.testTag(bodyTag), style = type("meta", p.sub))
         action?.invoke()
     }
 }

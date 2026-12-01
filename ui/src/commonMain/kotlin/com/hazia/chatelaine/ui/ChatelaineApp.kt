@@ -36,6 +36,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
 import com.hazia.chatelaine.ui.search.SearchScreen
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -61,8 +62,8 @@ fun ChatelaineApp(session: AppSession) {
         ) {
             val s = LocalStrings.current
             when (stack.last()) {
-                Route.Search -> SearchScreen(session.search, nav)
-                Route.QuickAdd -> StandIn(s.newItem, nav)
+                Route.Search -> SearchScreen(session.search, nav, session)
+                Route.QuickAdd -> QuickAddScreen(session.quickAdd(), nav)
                 is Route.Item -> StandIn(s.itemTitle, nav)
                 Route.Tags -> StandIn(s.navTags, nav)
                 Route.Settings -> StandIn(s.navSettings, nav)
@@ -73,7 +74,7 @@ fun ChatelaineApp(session: AppSession) {
 
 /**
  * A screen not designed yet (R93: no screen without an approved design): its [title], a back control and one line.
- * The Item page, Quick add, Tags and Settings show this until their tasks build them.
+ * The Item page, Tags and Settings show this until their tasks build them.
  */
 @Composable
 private fun StandIn(title: String, nav: Navigator) {

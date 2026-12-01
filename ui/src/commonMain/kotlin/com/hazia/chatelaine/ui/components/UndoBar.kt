@@ -26,10 +26,10 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 /**
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
- * action.
+ * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z").
  */
 @Composable
-fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier, undoTip: String? = null) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
     val source = rememberSource()
@@ -46,21 +46,48 @@ fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(text, Modifier.testTag("undo-text").weight(1f), style = type("meta", p.ink))
-        Box(
-            Modifier
-                .testTag("undo")
-                .heightIn(min = sizeToken("target"))
-                .clip(shape)
-                .focusRing(source, shape)
-                .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onUndo)
-                .padding(horizontal = spaceToken("l")),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                LocalStrings.current.undo,
-                style = type("action", p.ink).copy(textDecoration = TextDecoration.Underline),
-                maxLines = 1,
-            )
+        Tip(undoTip) {
+            Box(
+                Modifier
+                    .testTag("undo")
+                    .heightIn(min = sizeToken("target"))
+                    .clip(shape)
+                    .focusRing(source, shape)
+                    .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onUndo)
+                    .padding(horizontal = spaceToken("l")),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    LocalStrings.current.undo,
+                    style = type("action", p.ink).copy(textDecoration = TextDecoration.Underline),
+                    maxLines = 1,
+                )
+            }
         }
+    }
+}
+
+/**
+ * The bar after a failed save, where the undo bar sits (Quick add's decision 12): the warning icon and [text]
+ * (`save-failed-text`) in `meta`, on `colour-selected` inside a `colour-ink` edge, so it does not look like the undo
+ * bar; no button (the screen's own action tries again). Read out at once (role="alert").
+ */
+@Composable
+fun FailureBar(text: String, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val shape = shapeToken("control")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Assertive }
+            .clip(shape)
+            .background(p.selected)
+            .border(sizeToken("rule"), p.ink, shape)
+            .padding(horizontal = spaceToken("l"), vertical = spaceToken("m")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LineIcons.warning, Modifier.testTag("save-failed-icon"), color = p.ink)
+        BasicText(text, Modifier.testTag("save-failed-text").weight(1f), style = type("meta", p.ink))
     }
 }
