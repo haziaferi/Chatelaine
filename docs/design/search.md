@@ -29,6 +29,8 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone |
 | 11 | Windows: a click while selecting (build, owner kept the default) | a plain click shows the row in the item pane; Ctrl-click toggles it; Shift-click selects the range from the last row clicked (File Explorer's way) |
 | 12 | Windows: what the item pane shows (build) | the name, tags and notes; Quantity comes with the Item page (Task 12) |
+| 13 | The search field's focus (Quick add's WCAG pass, owner 2026-12-01) | the build's focus ring, as on the buttons (the always-on underline shows no change on focus) |
+| 14 | Windows: the pane while adding (`docs/design/quick-add.md` decision 9) | "New item" or Ctrl+N puts Quick add in the pane; a click on a result shows that item there; "New item" or Ctrl+N brings Quick add back with its list |
 
 ## Elements
 

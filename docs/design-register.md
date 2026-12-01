@@ -14,7 +14,8 @@ rule, in the code for anything else.
 - **Daily backup.** `BackupWorker` is not scheduled yet. It must build its folder from a stored URI.
 - **Status colours.** The v1 look has no error, warning or success colour. Settings' design pass (Task 16) picks them
   for a failed sync and the recovery notice, each fitted to the look's floors (7:1 for text, 3:1 for marks) and each
-  with a cue that is not colour (an icon or the wording).
+  with a cue that is not colour (an icon or the wording). Quick add's failed-save bar (`docs/design/quick-add.md`, decision 12) waits for the same
+  pick: a warning icon and an ink edge for now.
 - **Roll back.** A roll back leaves one history entry per value, with no single undo.
 - **Language names.** The Settings language list could show each language in its own name ("English", "Italiano") or
   in the interface language ("Inglese"); own names let someone who switched by mistake find the way back.
