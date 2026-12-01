@@ -1,6 +1,9 @@
 package com.hazia.chatelaine.ui.quickadd
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -54,6 +57,19 @@ internal fun AddButton(model: QuickAddModel, text: String, modifier: Modifier = 
         modifier = modifier,
         enabled = text.isNotBlank(),
     )
+}
+
+/**
+ * The scroll of this visit's list. Decision 1: the item just added is the one to check, so whenever the newest item
+ * changes (an add, or Undo of the last add) the list goes back to its top, the newest row fully in view under the
+ * heading. (A lazy list otherwise keeps the rows it shows in place, and a row added above them lands out of view.)
+ */
+@Composable
+internal fun rememberAddedListState(state: QuickAddState): LazyListState {
+    val list = rememberLazyListState()
+    val newest = state.added.firstOrNull()?.id
+    LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
+    return list
 }
 
 /** This visit's items (`added-N`), newest first: Search's phone row, "not placed" and the same-name note. */

@@ -156,7 +156,7 @@ internal fun QuickAddPane(
                     style = type("meta-strong", p.sub),
                 )
                 // The rows run the pane's full width (the record's size exception, R96).
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) { addedRows(state, nav) }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, nav) }
             }
         }
 

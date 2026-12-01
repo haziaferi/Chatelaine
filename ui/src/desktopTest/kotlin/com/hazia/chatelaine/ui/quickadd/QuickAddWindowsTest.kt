@@ -22,7 +22,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performMultiModalInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -436,6 +438,37 @@ class QuickAddWindowsTest {
         val id = runBlocking { f.app.inventory.items() }.first { it.name == "Thimble" }.id
         runBlocking { f.app.inventory.deleteItem(id) }
         waitUntil(timeoutMillis = 5_000) { shown.state.value.added.isEmpty() }
+    }
+
+    // ---- Device walk ----
+
+    /**
+     * Decision 1: after each add the newest row is fully in view, under the heading, also once the list is longer
+     * than the pane; and after Undo the list is at the top again.
+     */
+    @Test
+    fun theNewestRowStaysInViewUnderTheHeading() = withSession { f ->
+        openQuickAdd()
+        val model = f.session.quickAddOpen.value!!
+        fun newestInView(name: String) {
+            waitUntil(timeoutMillis = 5_000) { model.state.value.added.firstOrNull()?.name == name }
+            waitForIdle()
+            assertTrue(exists("added-0"), "$name: the newest row is composed")
+            onNodeWithTag("added-0").assertIsDisplayed().assertTextContains(name, substring = true)
+            val heading = onNodeWithTag("added-count").getUnclippedBoundsInRoot()
+            val row = onNodeWithTag("added-0").getUnclippedBoundsInRoot()
+            val pane = onNodeWithTag("quick-pane").getUnclippedBoundsInRoot()
+            assertTrue(row.top >= heading.bottom, "$name: the row starts under the heading ($row, $heading)")
+            assertTrue(row.bottom <= pane.bottom, "$name: the row ends inside the pane")
+            assertTrue(row.bottom - row.top >= target, "$name: the whole row shows (at least size-target tall)")
+        }
+        (1..14).forEach { i ->
+            onNodeWithTag("quick-field").performTextInput("A$i")
+            onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+            newestInView("A$i")
+        }
+        onNodeWithTag("undo").performClick()
+        newestInView("A13")
     }
 
     // ---- Fix round 4 ----

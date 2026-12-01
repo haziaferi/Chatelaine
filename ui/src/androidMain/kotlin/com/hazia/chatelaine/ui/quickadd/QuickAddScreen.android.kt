@@ -87,7 +87,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
                     .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"), bottom = spaceToken("xs")),
                 style = type("meta-strong", p.sub),
             )
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) { addedRows(state, nav) }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, nav) }
         }
 
         val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))

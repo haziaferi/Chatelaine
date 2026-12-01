@@ -4,7 +4,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -160,6 +162,32 @@ class QuickAddPhoneTest {
         compose.waitUntil(timeoutMillis = 5_000) {
             runBlocking { session.app.inventory.items() }.map { it.name } == listOf("Pins")
         }
+    }
+
+    // ---- Device walk ----
+
+    /** Decision 1: after each add the newest row is fully in view under the heading, past a screenful; Undo too. */
+    @Test
+    fun theNewestRowStaysInViewUnderTheHeading() {
+        openQuickAdd()
+        val model = session.quickAddOpen.value!!
+        fun newestInView(name: String) {
+            compose.waitUntil(timeoutMillis = 5_000) { model.state.value.added.firstOrNull()?.name == name }
+            compose.waitForIdle()
+            assertTrue("$name: the newest row is composed", exists("added-0"))
+            node("added-0").assertIsDisplayed().assertTextContains(name, substring = true)
+            val heading = node("added-count").getUnclippedBoundsInRoot()
+            val row = node("added-0").getUnclippedBoundsInRoot()
+            assertTrue("$name: the row starts under the heading ($row, $heading)", row.top >= heading.bottom)
+            assertTrue("$name: the whole row shows", row.bottom - row.top >= target)
+        }
+        (1..14).forEach { i ->
+            node("quick-field").performTextInput("A$i")
+            node("quick-field").performImeAction()
+            newestInView("A$i")
+        }
+        node("undo").performClick()
+        newestInView("A13")
     }
 
     // ---- Fix round 1 ----
