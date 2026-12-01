@@ -16,11 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -59,10 +61,17 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
  * Quick add in Search's item pane (`size-pane`, decision 9): the title and ✕ (Esc), the field and Add, this visit's
  * items at the pane's width, and the undo or failure bar at the pane's foot. The field takes the focus as the pane
  * opens and whenever [focusTick] changes (Ctrl+N again). Keys in the pane: Enter adds; Esc clears the field, then
- * [onClose]s; Ctrl+Z with the field empty takes back the last add, with text in it undoes typing.
+ * [onClose]s; Ctrl+Z with the field empty takes back the last add, with text in it undoes typing. [onFieldFocus]
+ * tells Search whether the field has the focus (Ctrl+A then belongs to the field).
  */
 @Composable
-internal fun QuickAddPane(model: QuickAddModel, nav: Navigator, onClose: () -> Unit, focusTick: Int = 0) {
+internal fun QuickAddPane(
+    model: QuickAddModel,
+    nav: Navigator,
+    onClose: () -> Unit,
+    focusTick: Int = 0,
+    onFieldFocus: (Boolean) -> Unit = {},
+) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -122,7 +131,8 @@ internal fun QuickAddPane(model: QuickAddModel, nav: Navigator, onClose: () -> U
             SearchField(
                 state.text,
                 model::setText,
-                Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent(::onFieldKey),
+                Modifier.weight(1f).focusRequester(focus).onFocusChanged { onFieldFocus(it.isFocused) }
+                    .onPreviewKeyEvent(::onFieldKey),
                 testTag = "quick-field",
                 placeholder = s.itemName,
                 icon = null,
@@ -150,7 +160,8 @@ internal fun QuickAddPane(model: QuickAddModel, nav: Navigator, onClose: () -> U
         val failed = state.failedName
         val last = state.lastAdd
         when {
-            failed != null -> FailureBar(s.saveFailedWindows(failed), inset)
+            // A new bar for each failed attempt, so a repeated failure is announced again.
+            failed != null -> key(state.failures) { FailureBar(s.saveFailedWindows(failed), inset) }
             last != null -> UndoBar(s.addedItem(last.name), model::undo, inset, undoTip = s.keyUndo)
         }
     }

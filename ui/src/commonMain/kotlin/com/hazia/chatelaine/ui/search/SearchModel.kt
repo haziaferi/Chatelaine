@@ -45,6 +45,12 @@ data class SearchState(
 )
 
 /**
+ * Windows' item pane (search.md decisions 7 and 14): [openId] is the result shown there; [overQuickAdd] while it is
+ * shown in place of an open Quick add visit.
+ */
+data class PaneChoice(val openId: String? = null, val overQuickAdd: Boolean = false)
+
+/**
  * Search and its results (docs/design/search.md): text over item and tag names with sub-tags (R81), tag filters, the
  * unplaced inbox, and the [selection]. Results are read again after every change to items, tags, their links or
  * places, made here or elsewhere; a filter whose tag was deleted is dropped. A read that fails leaves the last state
@@ -79,6 +85,19 @@ class SearchModel(private val app: AppData, scope: CoroutineScope, undoMillis: L
             }
         }
     }
+
+    private val _pane = MutableStateFlow(PaneChoice())
+
+    /** Windows: what the item pane shows; kept here, so the Item page and back leave the pane as it was. */
+    val pane: StateFlow<PaneChoice> = _pane.asStateFlow()
+
+    /** Windows: a result clicked or reached by the arrows shows in the pane, over an open Quick add visit. */
+    fun showInPane(itemId: String) {
+        _pane.value = PaneChoice(itemId, overQuickAdd = true)
+    }
+
+    /** Windows: "New item" or Ctrl+N gives the pane back to the Quick add visit. */
+    fun showQuickAddInPane() = _pane.update { it.copy(overQuickAdd = false) }
 
     fun setText(text: String) {
         this.text.value = text

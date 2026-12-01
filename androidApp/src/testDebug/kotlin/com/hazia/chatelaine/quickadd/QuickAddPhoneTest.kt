@@ -20,10 +20,17 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QUICK_ADD_MIN_WIDTH_PHONE
+import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -151,6 +159,60 @@ class QuickAddPhoneTest {
         node("added-0").assertTextContains("Pins", substring = true)
         compose.waitUntil(timeoutMillis = 5_000) {
             runBlocking { session.app.inventory.items() }.map { it.name } == listOf("Pins")
+        }
+    }
+
+    // ---- Fix round 1 ----
+
+    @Test
+    fun rotationKeepsTheFieldTextAndTheList() {
+        openQuickAdd()
+        addByKeyboard("Pins")
+        node("quick-field").performTextInput("Thimb")
+
+        RuntimeEnvironment.setQualifiers("+land")
+        compose.activityRule.scenario.recreate()
+
+        waitFor("added-0")
+        node("added-0").assertTextContains("Pins", substring = true)
+        node("quick-field").assertTextContains("Thimb")
+        node("added-count").assertTextEquals("Added just now · 1")
+    }
+
+    /** [real], except that every use of its inventory fails while [failing]. */
+    private class FailingAppData(private val real: AppData) : AppData by real {
+        @Volatile var failing = false
+
+        override val inventory: Inventory
+            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
+    }
+
+    /** Decision 12 on the phone: the name stays, the bar says "Tap Add", and Add tries again. */
+    @Test
+    fun aFailedSaveKeepsTheTextAndShowsTheBar() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            waitFor("quick-add")
+            // The visit the phone screen uses, over a write that fails on demand.
+            session.startQuickAdd(QuickAddModel(app, scope))
+            compose.runOnUiThread { session.nav.open(Route.QuickAdd) }
+            waitFor("quick-field")
+            node("quick-field").performTextInput("Thimble")
+            app.failing = true
+            node("quick-add-item").performClick()
+            waitFor("save-failed-text")
+            node("save-failed-text").assertTextEquals("Couldn’t save “Thimble”. Tap Add to try again.")
+            node("quick-field").assertTextContains("Thimble")
+            assertTrue(!exists("undo"))
+
+            app.failing = false
+            node("quick-add-item").performClick()
+            waitFor("added-0")
+            waitGone("save-failed-text")
+            waitFor("undo-text")
+        } finally {
+            scope.cancel()
         }
     }
 

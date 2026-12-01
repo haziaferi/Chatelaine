@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,8 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
         val failed = state.failedName
         val last = state.lastAdd
         when {
-            failed != null -> FailureBar(s.saveFailed(failed), bar)
+            // A new bar for each failed attempt, so a repeated failure is announced again.
+            failed != null -> key(state.failures) { FailureBar(s.saveFailed(failed), bar) }
             last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
         }
 

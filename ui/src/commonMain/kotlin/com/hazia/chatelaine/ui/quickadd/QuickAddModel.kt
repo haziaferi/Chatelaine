@@ -3,11 +3,15 @@ package com.hazia.chatelaine.ui.quickadd
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.withSharedName
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +27,8 @@ import kotlinx.coroutines.sync.withLock
  * What Quick add shows (docs/design/quick-add.md). [added] are this visit's items, newest first, as they are now (one
  * deleted elsewhere leaves the list); [sameName] the ids among them whose name another item also has (decision 4).
  * [lastAdd] is the add the undo bar offers to take back, for [UNDO_MILLIS] or until the next add (decision 5).
- * [failedName] is the name whose save failed, while the failure bar shows (decision 12). [text] is what the field holds.
+ * [failedName] is the name whose save failed, while the failure bar shows (decision 12); [failures] counts the failed
+ * attempts, so each one is announced anew. [text] is what the field holds.
  */
 data class QuickAddState(
     val added: List<Item> = emptyList(),
@@ -31,6 +36,7 @@ data class QuickAddState(
     val lastAdd: Item? = null,
     val failedName: String? = null,
     val text: String = "",
+    val failures: Int = 0,
 )
 
 /**
@@ -38,7 +44,7 @@ data class QuickAddState(
  * after every change to items, here or elsewhere; a read that fails leaves the last state. [close] ends the visit's
  * own work (the reads and the undo timer).
  */
-class QuickAddModel(private val app: AppData, scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
+class QuickAddModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
     private val _state = MutableStateFlow(QuickAddState())
@@ -69,17 +75,38 @@ class QuickAddModel(private val app: AppData, scope: CoroutineScope, private val
     /**
      * Adds an item named [name], trimmed, and returns its id; a blank name adds nothing and returns null. The item is
      * listed first and offered for undo; the field is cleared when it still holds that name. A save that fails keeps
-     * the field as it is and reports [name] in [QuickAddState.failedName]; null then.
+     * the field as it is, reports [name] in [QuickAddState.failedName] and counts the attempt; null then. The save
+     * itself is not cancelled with the visit (F2): an item asked for is an item kept.
      */
-    suspend fun add(name: String = _state.value.text): String? {
+    suspend fun add(name: String = _state.value.text): String? = save(name, fromField = false)
+
+    /**
+     * Enter or Add: takes the field's text and empties the field at once, so a second Enter adds nothing and what is
+     * typed next starts afresh; then saves it in the session's scope, so neither leaving the screen nor ending the
+     * visit loses it. A failed save puts the name back into the field, if the field is still empty.
+     */
+    fun submit() {
+        val before = _state.getAndUpdate { if (it.text.isBlank()) it else it.copy(text = "") }
+        if (before.text.isBlank()) return
+        scope.launch { save(before.text, fromField = true) }
+    }
+
+    private suspend fun save(name: String, fromField: Boolean): String? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         val id = try {
-            app.inventory.addItem(trimmed)
+            withContext(NonCancellable) { app.inventory.addItem(trimmed) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            _state.update { it.copy(lastAdd = null, failedName = trimmed) }
+            _state.update {
+                it.copy(
+                    lastAdd = null,
+                    failedName = trimmed,
+                    failures = it.failures + 1,
+                    text = if (fromField && it.text.isEmpty()) name else it.text,
+                )
+            }
             return null
         }
         lock.withLock {
@@ -93,14 +120,12 @@ class QuickAddModel(private val app: AppData, scope: CoroutineScope, private val
             }
         }
         val item = _state.value.added.firstOrNull { it.id == id }
-        _state.update { s -> s.copy(lastAdd = item, failedName = null, text = if (s.text == name) "" else s.text) }
+        // Through submit the field was emptied already; what is in it now was typed since.
+        _state.update { s ->
+            s.copy(lastAdd = item, failedName = null, text = if (!fromField && s.text == name) "" else s.text)
+        }
         if (item != null) endUndoLater(item)
         return id
-    }
-
-    /** [add]s what the field holds, in the model's scope, so it ends even when the screen goes. */
-    fun submit() {
-        own.launch { add() }
     }
 
     /** Deletes the last add's item and drops its row (decision 5); nothing when there is no add to take back. */
@@ -120,12 +145,12 @@ class QuickAddModel(private val app: AppData, scope: CoroutineScope, private val
         }
     }
 
-    /** [undoLast] in the model's scope. */
+    /** [undoLast] in the session's scope, so a visit ended meanwhile still takes the add back. */
     fun undo() {
-        own.launch { undoLast() }
+        scope.launch { undoLast() }
     }
 
-    /** Ends the visit's reads and timers. */
+    /** Ends the visit's reads and timers; a save or undo already asked for still ends. */
     fun close() = job.cancel()
 
     private fun endUndoLater(item: Item) {
@@ -143,10 +168,11 @@ class QuickAddModel(private val app: AppData, scope: CoroutineScope, private val
             _state.update { it.copy(added = emptyList(), sameName = emptySet(), lastAdd = null) }
             return
         }
-        val inventory = app.inventory
-        val byId = inventory.items().filter { it.id in wanted }.associateBy { it.id }
+        // One read of the items per change: the rows and the same-name flags both come from it.
+        val all = app.inventory.items()
+        val byId = all.filter { it.id in wanted }.associateBy { it.id }
         val added = wanted.mapNotNull(byId::get)
-        val shared = inventory.withSharedName(byId.keys)
+        val shared = withSharedName(all, byId.keys)
         _state.update { s ->
             s.copy(added = added, sameName = shared, lastAdd = s.lastAdd?.takeIf { it.id in byId })
         }

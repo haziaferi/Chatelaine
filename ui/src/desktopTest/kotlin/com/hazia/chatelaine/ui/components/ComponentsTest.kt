@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -283,6 +284,28 @@ class ComponentsTest {
         assertEquals(p.edge, at("undo-bar", 0.5f))
         onNodeWithTag("fail").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
         onNodeWithTag("save-failed-text").assertIsDisplayed()
+    }
+
+    /** Decision 12's bar: the warning icon at `size-icon`, padding `space-m` above and below, `space-l` at the sides. */
+    @Test
+    fun theFailureBarsSizes() = show({
+        Column(Modifier.background(LocalPalette.current.bg).width(300.dp)) {
+            FailureBar("Couldn’t save “Thimble”.", Modifier.testTag("fail"))
+        }
+    }) {
+        val icon = Tokens.size.getValue("icon")
+        val m = Tokens.space.getValue("m")
+        val l = Tokens.space.getValue("l")
+        val bar = onNodeWithTag("fail").getUnclippedBoundsInRoot()
+        val mark = onNodeWithTag("save-failed-icon").getUnclippedBoundsInRoot()
+        val text = onNodeWithTag("save-failed-text").getUnclippedBoundsInRoot()
+        onNodeWithTag("save-failed-icon").assertWidthIsEqualTo(icon).assertHeightIsEqualTo(icon)
+        val values = "bar $bar icon $mark text $text"
+        assertEquals(l, mark.left - bar.left, "the start padding; $values")
+        // From the taller of the two (the icon, where the text's line measures a little less).
+        assertEquals(m, minOf(mark.top, text.top) - bar.top, "the top padding; $values")
+        assertEquals(m, bar.bottom - maxOf(mark.bottom, text.bottom), "the bottom padding; $values")
+        assertEquals(l, bar.right - text.right, "the end padding; $values")
     }
 
     /**

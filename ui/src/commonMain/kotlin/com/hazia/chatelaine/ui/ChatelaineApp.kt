@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,7 +64,15 @@ fun ChatelaineApp(session: AppSession) {
             val s = LocalStrings.current
             when (stack.last()) {
                 Route.Search -> SearchScreen(session.search, nav, session)
-                Route.QuickAdd -> QuickAddScreen(session.quickAdd(), nav)
+                Route.QuickAdd -> {
+                    val model = session.quickAdd()
+                    QuickAddScreen(model, nav)
+                    // The visit ends when its route leaves the stack (not for a rotation or the Item page on top);
+                    // by its own model, so a newer visit is never ended by an older screen.
+                    DisposableEffect(model) {
+                        onDispose { if (Route.QuickAdd !in nav.stack.value) session.endQuickAdd(model) }
+                    }
+                }
                 is Route.Item -> StandIn(s.itemTitle, nav)
                 Route.Tags -> StandIn(s.navTags, nav)
                 Route.Settings -> StandIn(s.navSettings, nav)

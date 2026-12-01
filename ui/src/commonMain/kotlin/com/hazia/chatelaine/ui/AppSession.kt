@@ -6,7 +6,6 @@ import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.nav.Navigator
-import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** The table the database's triggers fill with each local change waiting for export: what starts a sync. */
@@ -58,8 +56,8 @@ class AppSession(
 
     /**
      * This visit's Quick add model: a fresh one when no visit is open, else the same one, so a rotation, the Item page
-     * or (on Windows) a result shown in the pane keeps the visit's list. The visit ends with [endQuickAdd], and on the
-     * phone when Quick add's screen leaves the back stack.
+     * or (on Windows) a result shown in the pane keeps the visit's list. The visit ends with [endQuickAdd]; on the
+     * phone, when Quick add's screen leaves the back stack (`ChatelaineApp`, by the screen's own model).
      */
     override fun quickAdd(): QuickAddModel {
         quickAddVisit.value?.let { return it }
@@ -75,15 +73,15 @@ class AppSession(
         quickAddVisit.getAndUpdate { null }?.close()
     }
 
-    init {
-        scope.launch {
-            var shown = false
-            nav.stack.collect { stack ->
-                val now = Route.QuickAdd in stack
-                if (shown && !now) endQuickAdd()
-                shown = now
-            }
-        }
+    /** Ends the visit of [model] only: a newer visit, opened since, stays open. */
+    fun endQuickAdd(model: QuickAddModel) {
+        if (quickAddVisit.compareAndSet(model, null)) model.close()
+    }
+
+    /** Ends the open visit, if any, and starts a new one with [model] (a test gives its own). */
+    fun startQuickAdd(model: QuickAddModel = QuickAddModel(app, scope, undoMillis)): QuickAddModel {
+        quickAddVisit.getAndUpdate { model }?.close()
+        return model
     }
 
     private var folder: Pair<String, SyncFolder?>? = null

@@ -47,6 +47,8 @@ class SearchTest {
         assertEquals(setOf(pins, pinsAgain), inventory.withSharedName(listOf(pins, pinsAgain, thimble)))
         assertEquals(setOf(perche, percheUpper), inventory.withSharedName(listOf(perche, percheUpper, perche2)))
         assertEquals(emptySet(), inventory.withSharedName(listOf(thimble, "no such item")))
+        // The same answer from items read once.
+        assertEquals(setOf(pins, pinsAgain), withSharedName(inventory.items(), listOf(pins, pinsAgain, thimble)))
         assertTrue(sameItemName(" Pins", "pins "))
         assertFalse(sameItemName("pins", "pin"))
     }

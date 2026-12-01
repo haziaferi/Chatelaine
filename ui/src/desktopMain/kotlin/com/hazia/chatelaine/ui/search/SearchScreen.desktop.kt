@@ -122,14 +122,15 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
     var picker by remember { mutableStateOf(TagPanel.None) }
     var pickText by remember { mutableStateOf("") }
-    var openId by remember { mutableStateOf<String?>(null) }
+    // The pane's choice lives in the model, so the Item page and back leave it as it was (decisions 7 and 14).
+    val pane by model.pane.collectAsState()
+    val openId = pane.openId
     var anchorId by remember { mutableStateOf<String?>(null) }
     var fieldFocused by remember { mutableStateOf(false) }
     var suggestFocused by remember { mutableStateOf(-1) }
     var rootFocused by remember { mutableStateOf(false) }
-    // Quick add's visit is open; the pane shows it unless a result was clicked since (decision 14).
-    var itemInPane by remember { mutableStateOf(false) }
     var quickFocused by remember { mutableStateOf(false) }
+    var quickFieldFocused by remember { mutableStateOf(false) }
     var quickFocusTick by remember { mutableStateOf(0) }
     // Esc closes the type-ahead until the text changes.
     var typeAheadClosed by remember(state.text) { mutableStateOf(false) }
@@ -165,20 +166,21 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
         rootFocus.requestFocus()
     }
 
-    val quickShown = quick != null && !itemInPane
+    // Quick add's visit is open; the pane shows it unless a result was clicked or reached since (decision 14).
+    val quickShown = quick != null && !pane.overQuickAdd
     val quickHasFocus = quickShown && quickFocused
 
     fun openRow(index: Int) {
         if (index !in results.indices) return
-        openId = results[index].id
-        anchorId = openId
-        itemInPane = true
+        val id = results[index].id
+        model.showInPane(id)
+        anchorId = id
     }
 
     /** "New item" or Ctrl+N: Quick add in the pane, this visit's list kept, its field focused. */
     fun openQuick() {
         quickAdd.quickAdd()
-        itemInPane = false
+        model.showQuickAddInPane()
         quickFocusTick++
     }
 
@@ -217,8 +219,21 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             openQuick()
             return true
         }
-        // Quick add's pane takes its own keys while it holds the focus.
-        if (quickHasFocus) return false
+        if (quickHasFocus) {
+            // Search's keys that act wherever the focus is: Ctrl+F, and Ctrl+A outside a text field.
+            return when {
+                e.isCtrlPressed && e.key == Key.F -> {
+                    fieldFocus.requestFocus()
+                    true
+                }
+                e.isCtrlPressed && e.key == Key.A && !quickFieldFocused -> {
+                    selection.selectAll(results.map { it.id })
+                    true
+                }
+                // The rest are Quick add's own.
+                else -> false
+            }
+        }
         if (e.key == Key.Escape) {
             val open = quick
             return when {
@@ -437,7 +452,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 val visit = quick
                 if (quickShown && visit != null) {
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
-                        QuickAddPane(visit, nav, onClose = ::closeQuick, focusTick = quickFocusTick)
+                        QuickAddPane(
+                            visit, nav, onClose = ::closeQuick, focusTick = quickFocusTick,
+                            onFieldFocus = { quickFieldFocused = it },
+                        )
                     }
                 } else {
                     val shown = results.firstOrNull { it.id == openId } ?: results.firstOrNull { it.id in sel.selected }

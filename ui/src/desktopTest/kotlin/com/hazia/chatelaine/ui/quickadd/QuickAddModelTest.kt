@@ -1,14 +1,21 @@
 package com.hazia.chatelaine.ui.quickadd
 
 import com.hazia.chatelaine.data.SearchQuery
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.withTimeout
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class QuickAddModelTest {
@@ -122,6 +129,89 @@ class QuickAddModelTest {
         assertNull(model.state.value.failedName)
         assertEquals("", model.state.value.text)
         assertEquals(listOf(id), model.state.value.added.map { it.id })
+    }
+
+    // ---- Fix round 1 ----
+
+    /** F1: the field empties as Enter is pressed, so what is typed next is not prefixed by the old name. */
+    @Test
+    fun typingRightAfterEnterIsNotPrefixed() = withApp { app, scope ->
+        val model = QuickAddModel(app, scope)
+        model.setText("Pins")
+        model.submit()
+        assertEquals("", model.state.value.text)
+        model.setText("Thimble")
+        model.state.await { s -> s.added.map { it.name } == listOf("Pins") }
+        assertEquals("Thimble", model.state.value.text)
+    }
+
+    /** F1: a double Enter, or a held one, adds once. */
+    @Test
+    fun doubleEnterAddsOnce() = withApp { app, scope ->
+        val model = QuickAddModel(app, scope)
+        model.setText("Pins")
+        repeat(3) { model.submit() }
+        model.state.await { it.added.isNotEmpty() }
+        kotlinx.coroutines.delay(300)
+        assertEquals(listOf("Pins"), app.inventory.items().map { it.name })
+    }
+
+    /** F1: a failed submit puts the name back, but not over a name typed since. */
+    @Test
+    fun aFailedSubmitPutsTheNameBackOnlyIntoAnEmptyField() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val model = QuickAddModel(app, scope)
+        app.failing = true
+        model.setText("Thimble")
+        model.submit()
+        model.state.await { it.failedName == "Thimble" }
+        assertEquals("Thimble", model.state.value.text)
+
+        model.setText("Pins")
+        model.submit()
+        model.setText("Chalk")
+        model.state.await { it.failedName == "Pins" }
+        assertEquals("Chalk", model.state.value.text)
+    }
+
+    /** F2: ending the visit right after Add still saves the item. */
+    @Test
+    fun closeDuringSaveKeepsTheItem() = withApp { app, scope ->
+        repeat(20) { i ->
+            val model = QuickAddModel(app, scope)
+            model.setText("Pins $i")
+            model.submit()
+            model.close()
+        }
+        withTimeout(5_000) { while (app.inventory.items().size < 20) kotlinx.coroutines.delay(20) }
+        assertEquals(20, app.inventory.items().size)
+    }
+
+    /** F7: each failed attempt counts, so the bar is announced again. */
+    @Test
+    fun eachFailedAttemptCounts() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val model = QuickAddModel(app, scope)
+        app.failing = true
+        assertNull(model.add("Thimble"))
+        val first = model.state.value.failures
+        assertNull(model.add("Thimble"))
+        assertEquals(first + 1, model.state.value.failures)
+    }
+
+    /** F6: ending an old visit by its model leaves a newer visit open. */
+    @Test
+    fun endingAnOldVisitKeepsTheNewOne() = withApp { app, scope ->
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        val old = session.quickAdd()
+        session.endQuickAdd()
+        val now = session.quickAdd()
+        session.endQuickAdd(old)
+        assertSame(now, session.quickAddOpen.value)
+        session.endQuickAdd(now)
+        assertNull(session.quickAddOpen.value)
+        dir.deleteRecursively()
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -247,13 +248,20 @@ class QuickAddWindowsTest {
         openQuickAdd()
         addByEnter("Pins")
         addByEnter("Thimble")
-        // With text in the field, Ctrl+Z belongs to the field: the add stays.
+        // With text in the field, Ctrl+Z belongs to the field: the typing is undone, the add stays.
+        val model = f.session.quickAddOpen.value!!
         onNodeWithTag("quick-field").performTextInput("ab")
+        waitUntil(timeoutMillis = 5_000) { model.state.value.text == "ab" }
         ctrl(Key.Z, "quick-field")
+        // Back to its earlier text: empty, as the add left it.
+        waitUntil(timeoutMillis = 5_000) { model.state.value.text == "" }
+        assertEquals(
+            "",
+            onNodeWithTag("quick-field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text,
+        )
         waitFor("undo-text")
         assertTrue(runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" })
         // With the field empty, it takes back the last add.
-        onNodeWithTag("quick-field").performTextReplacement("")
         ctrl(Key.Z, "quick-field")
         waitGone("undo-text")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.none { it.name == "Thimble" } }
@@ -286,6 +294,145 @@ class QuickAddWindowsTest {
         waitFor("added-0")
         waitGone("save-failed-text")
         waitFor("undo-text")
+    }
+
+    // ---- Fix round 1 ----
+
+    private fun ComposeUiTest.text(f: Fixture) = f.session.quickAddOpen.value?.state?.value?.text
+
+    @Test
+    fun doubleEnterAddsOnce() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        onNodeWithTag("quick-field").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Enter)
+            pressKey(Key.Enter)
+        }
+        waitFor("added-0")
+        waitForIdle()
+        Thread.sleep(300)
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+        assertTrue(!exists("added-1"))
+    }
+
+    @Test
+    fun typingRightAfterEnterIsNotPrefixed() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Pins")
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        waitFor("added-0")
+        waitForIdle()
+        assertEquals("Thimble", text(f))
+        onNodeWithTag("quick-field").assertTextEquals("Thimble")
+        assertEquals(listOf("Pins"), runBlocking { f.app.inventory.items() }.map { it.name })
+    }
+
+    /** Enter, Esc, Esc at once: the visit ends, and the item is saved all the same. */
+    @Test
+    fun closeDuringSaveKeepsTheItem() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        onNodeWithTag("quick-field").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Escape)
+            pressKey(Key.Escape)
+        }
+        waitGone("quick-field")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
+    }
+
+    @Test
+    fun ctrlFWorksFromQuickAdd() = withSession {
+        openQuickAdd()
+        waitUntil(timeoutMillis = 5_000) { focused("quick-field") }
+        ctrl(Key.F, "quick-field")
+        waitUntil(timeoutMillis = 5_000) { focused("search-field") }
+        // The visit stays in the pane.
+        assertTrue(exists("quick-field"))
+    }
+
+    @Test
+    fun ctrlAFromQuickAddsCloseSelectsTheResults() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-close").requestFocus()
+        ctrl(Key.A, "quick-close")
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 6 }
+    }
+
+    @Test
+    fun ctrlAInQuickAddsFieldSelectsNoResults() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        ctrl(Key.A, "quick-field")
+        waitForIdle()
+        assertEquals(0, f.session.search.selection.state.value.selected.size)
+    }
+
+    /** Decision 3: Esc with the focus outside the pane clears the typed name, then ends the visit. */
+    @Test
+    fun escOutsideThePaneClearsThenCloses() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimb")
+        onNodeWithTag("search-field").requestFocus()
+        waitUntil(timeoutMillis = 5_000) { focused("search-field") }
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { text(f) == "" }
+        assertTrue(exists("quick-field"), "the first Esc keeps the pane")
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.Escape) }
+        waitGone("quick-field")
+        assertNull(f.session.quickAddOpen.value)
+    }
+
+    /** Decision 9: the arrows in Search, like a click, show the row's item in the pane. */
+    @Test
+    fun arrowsInSearchHandThePaneToTheRow() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        onNodeWithTag("search-field").requestFocus()
+        waitUntil(timeoutMillis = 5_000) { focused("search-field") }
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
+        waitFor("pane-title")
+        waitGone("quick-field")
+        onNodeWithTag("quick-add").isOn(false)
+        assertNotNull(f.session.quickAddOpen.value, "the visit goes on")
+    }
+
+    /** F5: an Item page visit from the pane comes back to the pane as it was left. */
+    @Test
+    fun theItemPageKeepsThePanesChoice() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        waitFor("row-1")
+        onNodeWithTag("row-1").performClick()
+        waitFor("pane-title")
+        val name = f.session.search.state.value.results[1].name
+        onNodeWithTag("pane-title").assertTextEquals(name)
+        onNodeWithTag("pane-open").performClick()
+        // The Item page shows, so Search leaves the screen.
+        waitFor("placeholder-title")
+        f.session.nav.back()
+        waitFor("pane-title")
+        onNodeWithTag("pane-title").assertTextEquals(name)
+        assertTrue(!exists("quick-field"))
+    }
+
+    /** F6: going back from a Quick add route ends that visit by its model only. */
+    @Test
+    fun theRoutesVisitEndsWithTheRoute() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        val first = assertNotNull(f.session.quickAddOpen.value)
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitUntil(timeoutMillis = 5_000) { f.session.quickAddOpen.value == null }
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        val second = assertNotNull(f.session.quickAddOpen.value)
+        assertTrue(first !== second)
+        waitForIdle()
+        kotlin.test.assertSame(second, f.session.quickAddOpen.value)
     }
 
     @Test
