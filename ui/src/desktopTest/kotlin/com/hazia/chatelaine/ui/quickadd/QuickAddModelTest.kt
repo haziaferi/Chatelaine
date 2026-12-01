@@ -214,6 +214,36 @@ class QuickAddModelTest {
         dir.deleteRecursively()
     }
 
+    /** N1: ending the visit waits for a pending save; one that fails then keeps the visit open, the name back. */
+    @Test
+    fun endingTheVisitWaitsForAPendingSave() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val failed = session.quickAdd()
+            failed.setText("Thimble")
+            app.delayMillis = 400
+            app.failing = true
+            failed.submit()
+            session.endQuickAdd()
+            failed.state.await { it.failedName == "Thimble" }
+            kotlinx.coroutines.delay(100)
+            assertSame(failed, session.quickAddOpen.value, "the visit stays open")
+            assertEquals("Thimble", failed.state.value.text)
+
+            app.failing = false
+            failed.setText("Pins")
+            failed.submit()
+            session.endQuickAdd()
+            session.quickAddOpen.await { it == null }
+            assertTrue(real.inventory.items().any { it.name == "Pins" })
+        } finally {
+            app.delayMillis = 0
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun anItemDeletedElsewhereLeavesTheList() = withApp { app, scope ->
         val model = QuickAddModel(app, scope)

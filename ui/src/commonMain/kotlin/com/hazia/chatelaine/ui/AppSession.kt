@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** The table the database's triggers fill with each local change waiting for export: what starts a sync. */
@@ -68,17 +69,36 @@ class AppSession(
         }
     }
 
-    /** Ends the Quick add visit, if one is open: the next [quickAdd] starts an empty list. */
+    /** Ends the Quick add visit, if one is open, as [endQuickAdd] (model) does: the next [quickAdd] starts empty. */
     override fun endQuickAdd() {
-        quickAddVisit.getAndUpdate { null }?.close()
+        quickAddVisit.value?.let { endQuickAdd(it) }
     }
 
-    /** Ends the visit of [model] only: a newer visit, opened since, stays open. */
-    fun endQuickAdd(model: QuickAddModel) {
-        if (quickAddVisit.compareAndSet(model, null)) model.close()
+    /**
+     * Ends the visit of [model] only: a newer visit, opened since, stays open. A save still pending (Esc or ✕ right
+     * after Enter) is waited for first; if it fails, the visit stays open with the failure bar and the name back in the
+     * field, as for any failure, and [onKeptOpen] runs (the phone shows Quick add again).
+     */
+    fun endQuickAdd(model: QuickAddModel, onKeptOpen: () -> Unit = {}) {
+        if (!model.savePending) {
+            if (quickAddVisit.compareAndSet(model, null)) model.close()
+            return
+        }
+        val failuresBefore = model.state.value.failures
+        scope.launch {
+            model.awaitSaves()
+            if (model.state.value.failures != failuresBefore) {
+                if (quickAddVisit.value === model) onKeptOpen()
+            } else if (quickAddVisit.compareAndSet(model, null)) {
+                model.close()
+            }
+        }
     }
 
-    /** Ends the open visit, if any, and starts a new one with [model] (a test gives its own). */
+    /**
+     * For tests only: ends the open visit, if any, and starts a new one with [model], such as one over a write that
+     * fails on demand. The app itself opens visits with [quickAdd].
+     */
     fun startQuickAdd(model: QuickAddModel = QuickAddModel(app, scope, undoMillis)): QuickAddModel {
         quickAddVisit.getAndUpdate { model }?.close()
         return model

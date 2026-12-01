@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performMultiModalInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -341,6 +343,61 @@ class QuickAddWindowsTest {
         }
         waitGone("quick-field")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
+    }
+
+    // ---- Fix round 2 ----
+
+    /** N1: Enter then Esc on a slow save that fails: the visit stays open with the bar, the name back in the field. */
+    @Test
+    fun aSlowFailedSaveKeepsTheVisitOpen() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 600
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Escape)
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("save-failed-text") }
+        onNodeWithTag("save-failed-text").assertTextEquals("Couldn’t save “Thimble”. Press Enter to try again.")
+        assertNotNull(f.session.quickAddOpen.value, "the visit stays open")
+        assertEquals("Thimble", text(f))
+        f.failing.delayMillis = 0
+        f.failing.failing = false
+    }
+
+    /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */
+    @Test
+    fun aSlowSaveThenEscKeepsTheItemAndCloses() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.delayMillis = 600
+        onNodeWithTag("quick-field").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Escape)
+        }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Thimble" } }
+        f.failing.delayMillis = 0
+        waitUntil(timeoutMillis = 10_000) { f.session.quickAddOpen.value == null }
+        waitGone("quick-field")
+    }
+
+    /** N2: back from the Item page, Shift-click selects the run from the item the pane shows. */
+    @Test
+    fun shiftClickAfterTheItemPageSelectsFromThePanesItem() = withSession(::sewingSet) { f ->
+        waitFor("row-1")
+        onNodeWithTag("row-1").performClick()
+        waitFor("pane-open")
+        onNodeWithTag("pane-open").performClick()
+        waitFor("placeholder-title")
+        f.session.nav.back()
+        waitFor("row-4")
+        onNodeWithTag("row-4").performMultiModalInput {
+            key { keyDown(Key.ShiftLeft) }
+            mouse { click(center) }
+            key { keyUp(Key.ShiftLeft) }
+        }
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 4 }
     }
 
     @Test

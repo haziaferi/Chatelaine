@@ -70,7 +70,12 @@ fun ChatelaineApp(session: AppSession) {
                     // The visit ends when its route leaves the stack (not for a rotation or the Item page on top);
                     // by its own model, so a newer visit is never ended by an older screen.
                     DisposableEffect(model) {
-                        onDispose { if (Route.QuickAdd !in nav.stack.value) session.endQuickAdd(model) }
+                        onDispose {
+                            if (Route.QuickAdd !in nav.stack.value) {
+                                // A pending save that fails brings the screen back, with its bar and the name.
+                                session.endQuickAdd(model) { nav.open(Route.QuickAdd) }
+                            }
+                        }
                     }
                 }
                 is Route.Item -> StandIn(s.itemTitle, nav)

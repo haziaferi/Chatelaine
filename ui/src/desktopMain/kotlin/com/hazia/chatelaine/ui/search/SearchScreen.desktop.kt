@@ -125,7 +125,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     // The pane's choice lives in the model, so the Item page and back leave it as it was (decisions 7 and 14).
     val pane by model.pane.collectAsState()
     val openId = pane.openId
-    var anchorId by remember { mutableStateOf<String?>(null) }
+    // Shift-click's range starts from the last row clicked; back from another screen, from the item the pane shows.
+    var anchorId by remember { mutableStateOf(model.pane.value.openId) }
     var fieldFocused by remember { mutableStateOf(false) }
     var suggestFocused by remember { mutableStateOf(-1) }
     var rootFocused by remember { mutableStateOf(false) }

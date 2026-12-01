@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -88,7 +89,26 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     fun submit() {
         val before = _state.getAndUpdate { if (it.text.isBlank()) it else it.copy(text = "") }
         if (before.text.isBlank()) return
-        scope.launch { save(before.text, fromField = true) }
+        // Counted before the save starts, so a close asked for right after sees it.
+        pending.update { it + 1 }
+        scope.launch {
+            try {
+                save(before.text, fromField = true)
+            } finally {
+                pending.update { it - 1 }
+            }
+        }
+    }
+
+    /** Saves asked for by [submit] and not ended yet. */
+    private val pending = MutableStateFlow(0)
+
+    /** Whether a [submit]ted save is still pending. */
+    val savePending: Boolean get() = pending.value > 0
+
+    /** Waits until every [submit]ted save has ended, saved or failed. */
+    suspend fun awaitSaves() {
+        pending.first { it == 0 }
     }
 
     private suspend fun save(name: String, fromField: Boolean): String? {
