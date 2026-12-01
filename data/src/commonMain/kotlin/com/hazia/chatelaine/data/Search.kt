@@ -20,15 +20,17 @@ data class TagCount(val tag: Tag, val items: Int)
 fun sameItemName(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
 
 /**
- * The order names are listed in: case ignored, and a run of digits compared by its value, so "box 2" comes before
- * "box 10". Names equal but for leading zeros put fewer zeros first ("box 2", then "box 02"); names equal but for case
- * compare as 0, so a caller breaks the tie (by id).
+ * The order names are listed in: case ignored, a common accented letter read as its plain letter ("Èlica" among the
+ * E's), and a run of digits compared by its value, so "box 2" comes before "box 10". Names equal but for accents put
+ * the plain letter first ("perche", then "perché"), then those equal but for leading zeros put fewer zeros first
+ * ("box 2", then "box 02"); names equal but for case compare as 0, so a caller breaks the tie (by id).
  */
 fun compareNames(a: String, b: String): Int {
     val x = a.lowercase()
     val y = b.lowercase()
     var i = 0
     var j = 0
+    var accent = 0
     var zeros = 0
     while (i < x.length && j < y.length) {
         if (x[i].isDigit() && y[j].isDigit()) {
@@ -43,14 +45,27 @@ fun compareNames(a: String, b: String): Int {
             if (c != 0) return c
             if (zeros == 0) zeros = (i - si) - (j - sj)
         } else {
-            if (x[i] != y[j]) return x[i].compareTo(y[j])
+            val p = plainLetter(x[i])
+            val q = plainLetter(y[j])
+            if (p != q) return p.compareTo(q)
+            if (accent == 0 && x[i] != y[j]) accent = x[i].compareTo(y[j])
             i++
             j++
         }
     }
     val rest = (x.length - i) - (y.length - j)
-    return if (rest != 0) rest else zeros
+    return when {
+        rest != 0 -> rest
+        accent != 0 -> accent
+        else -> zeros
+    }
 }
+
+private const val ACCENTED = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ"
+private const val PLAIN = "aaaaaaceeeeiiiinooooouuuuyy"
+
+/** A lower-case letter with a common Latin accent as its plain letter ("è" as "e"); any other character as it is. */
+private fun plainLetter(c: Char): Char = ACCENTED.indexOf(c).let { if (it < 0) c else PLAIN[it] }
 
 /** [compareNames] as a comparator, for names themselves. */
 fun nameOrder(): Comparator<String> = Comparator(::compareNames)

@@ -72,6 +72,16 @@ class SearchTest {
         assertEquals(0, compareNames("Pins", "pins"))
     }
 
+    /** Italian names: an accented letter sorts with its plain letter; equal but for an accent, the plain one first. */
+    @Test
+    fun accentedLettersSortWithTheirPlainLetter() = run {
+        listOf("Forbici", "Èlica", "ditale", "Àncora", "perché", "perchi", "perche", "Zip").forEach { inventory.addItem(it) }
+        assertEquals(
+            listOf("Àncora", "ditale", "Èlica", "Forbici", "perche", "perché", "perchi", "Zip"),
+            inventory.search(SearchQuery()).map { it.name },
+        )
+    }
+
     @Test
     fun searchIgnoresCaseAndOuterSpaces() = run {
         val scale = inventory.addItem("scale remover")
