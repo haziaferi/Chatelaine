@@ -63,14 +63,17 @@ private fun run(dir: File, deviceTag: String) {
     LocalAppData.shared(dbFile, dir, open = { openChatelaineDatabase(dbFile) }).use { app ->
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val session = AppSession(app, settings, scope, deviceTag, syncFolderOf = { folder -> DirectorySyncFolder(Path.of(folder)) })
-        application(exitProcessOnExit = false) {
-            Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
-                ChatelaineApp(session)
+        try {
+            val session = AppSession(app, settings, scope, deviceTag, syncFolderOf = { folder -> DirectorySyncFolder(Path.of(folder)) })
+            application(exitProcessOnExit = false) {
+                Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
+                    ChatelaineApp(session)
+                }
             }
+        } finally {
+            // The rounds stop before the database closes, also when the window ends by an error.
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
-        // The rounds stop before the database closes.
-        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
     }
 }
 

@@ -295,6 +295,9 @@ class SelectionModelTest {
         model.removeTag(sewing)
 
         assertEquals("sewing", model.state.value.lastRemoval?.tagName)
+        // Still there before its time runs out.
+        delay(100)
+        assertEquals("sewing", model.state.value.lastRemoval?.tagName)
         assertNull(model.state.await { it.lastRemoval == null }.lastRemoval)
     }
 

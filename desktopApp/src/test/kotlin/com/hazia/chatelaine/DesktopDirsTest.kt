@@ -7,7 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** Where the Windows app keeps its data, and one app per data folder. */
 class DesktopDirsTest {
@@ -53,8 +55,8 @@ class DesktopDirsTest {
             .redirectErrorStream(true)
             .start()
         try {
-            val said = child.inputStream.bufferedReader().readLine()
-            assertEquals(LockHolder.HOLDING, said)
+            // Lines the JVM may print first (such as "Picked up JAVA_TOOL_OPTIONS") are skipped; 30 s at most.
+            assertTrue(saysHolding(child), "the child never said it holds the lock")
             assertTrue(startIn(dir) is Start.AlreadyOpen)
             child.outputStream.close() // the holder lets go and ends
             assertTrue(child.waitFor(30, TimeUnit.SECONDS))
@@ -64,6 +66,24 @@ class DesktopDirsTest {
         } finally {
             child.destroyForcibly()
             dir.deleteRecursively()
+        }
+    }
+
+    /** Reads [child]'s lines until [LockHolder.HOLDING], for 30 s at most; false when it ends or the time runs out. */
+    private fun saysHolding(child: Process): Boolean {
+        val lines = LinkedBlockingQueue<String>()
+        thread(isDaemon = true) {
+            child.inputStream.bufferedReader().forEachLine { lines.put(it) }
+            lines.put(END_OF_OUTPUT)
+        }
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+        while (true) {
+            val left = until - System.nanoTime()
+            if (left <= 0) return false
+            when (lines.poll(left, TimeUnit.NANOSECONDS)) {
+                null, END_OF_OUTPUT -> return false
+                LockHolder.HOLDING -> return true
+            }
         }
     }
 
@@ -80,6 +100,9 @@ class DesktopDirsTest {
         }
     }
 }
+
+/** Put after the child's last line; no line it prints looks like this. */
+private const val END_OF_OUTPUT = "<end of output>"
 
 /** A second process for [DesktopDirsTest]: takes the lock on args[0], says so, and holds it until stdin closes. */
 object LockHolder {

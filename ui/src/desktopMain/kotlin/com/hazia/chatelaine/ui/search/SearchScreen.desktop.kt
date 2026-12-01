@@ -164,7 +164,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
 
     fun clickRow(index: Int, id: String) {
         rootFocus.requestFocus()
+        // The modifiers of the press that made this click; none for a click made by keyboard (Enter on a row).
         val mods = press.last
+        press.last = null
         val ctrl = mods?.isCtrlPressed == true
         val shift = mods?.isShiftPressed == true
         val anchor = results.indexOfFirst { it.id == anchorId }
@@ -246,9 +248,15 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
         }
     }
 
-    LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
-    // The Add panel's field takes the focus as the panel opens.
-    LaunchedEffect(panel) { if (panel == TagPanel.Add) popFieldFocus.requestFocus() }
+    LaunchedEffect(selecting) {
+        // With the selection gone, an open panel closes, and the keys come back to the screen.
+        if (!selecting && picker != TagPanel.None) closePanel()
+    }
+    // As a panel opens: the Add panel's field takes the focus, the Remove panel's first tag (once it is listed).
+    val removeListed = sel.tagCounts.isNotEmpty()
+    LaunchedEffect(panel, removeListed) {
+        if (panel == TagPanel.Add || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
+    }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     LaunchedEffect(openIndex) {
         if (openIndex < 0) return@LaunchedEffect
@@ -290,7 +298,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                     ) {
                         Box(Modifier.weight(1f).onGloballyPositioned { field = it.boundsInRoot() }) {
-                            Tip(s.keyFind) {
+                            // The field shows its key on the pointer only: a focus tip would cover the type-ahead.
+                            Tip(s.keyFind, onFocus = false) {
                                 SearchField(
                                     state.text,
                                     model::setText,
@@ -470,13 +479,14 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                                 selection.write { addNewTag(name) }
                             },
                             fieldTestTag = "pop-field",
-                            fieldModifier = Modifier.focusRequester(popFieldFocus),
+                            focusModifier = Modifier.focusRequester(popFieldFocus),
                         )
                     } else {
                         TagPicker(
                             mode = TagPickerMode.Remove,
                             selectedCount = count,
                             tags = sel.tagCounts,
+                            focusModifier = Modifier.focusRequester(popFieldFocus),
                             onPick = { tag ->
                                 closePanel()
                                 selection.write { removeTag(tag.id) }

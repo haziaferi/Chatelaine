@@ -477,8 +477,50 @@ class SearchWindowsTest {
         modifiedClick("row-0", Key.CtrlLeft)
         waitFor("select-all")
         onNodeWithTag("select-all").requestFocus()
+        // One tip, and only that one.
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasText("Ctrl+A"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasText("Ctrl+A"), useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
+        assertTrue(onAllNodes(hasText("Ctrl+F"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun noTooltipOnTheFieldWhileTyping() = withSession(::sewingSet) {
+        waitRows(6)
+        onNodeWithTag("search-field").requestFocus()
+        onNodeWithTag("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        waitForIdle()
+        // The field's key is in its hover tip only; a focus tip would cover the type-ahead's heading.
+        assertTrue(onAllNodes(hasText("Ctrl+F"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aRowActivatedByKeyboardOpens() = withSession(::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { selected().size == 1 }
+        // Enter on a focused row opens it beside the results; the last mouse press's Ctrl is not reused.
+        onNodeWithTag("row-2").requestFocus()
+        onNodeWithTag("row-2").performKeyInput { pressKey(Key.Enter) }
+        val name = session.search.state.value.results[2].name
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodes(hasTestTag("pane-title") and hasText(name)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, selected().size)
+    }
+
+    @Test
+    fun theRemovePanelFocusesItsFirstRow() = withSession(::sewingSet) {
+        waitRows(6)
+        onNodeWithTag("search-field").performTextInput("sewing")
+        waitRows(4)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("tag-remove")
+        onNodeWithTag("tag-remove").performClick()
+        waitFor("remove-0")
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("remove-0").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
         }
     }
 
@@ -491,8 +533,13 @@ class SearchWindowsTest {
         waitFor("pop-field")
         session.search.selection.clear()
         waitGone("pop-field")
-        // Selecting again does not bring the old panel back.
-        modifiedClick("row-1", Key.CtrlLeft)
+        // The keys come back to the screen: Ctrl+A selects every result, and the old panel does not come back.
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.A)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
         waitFor("sel-count")
         assertTrue(onAllNodes(hasTestTag("pop-field")).fetchSemanticsNodes().isEmpty())
     }

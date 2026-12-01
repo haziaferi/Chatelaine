@@ -202,7 +202,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator) {
                         selection.write { addNewTag(name) }
                     },
                     fieldTestTag = "sheet-field",
-                    fieldModifier = Modifier.focusRequester(fieldFocus),
+                    focusModifier = Modifier.focusRequester(fieldFocus),
                 )
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
