@@ -206,7 +206,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
      * (Quick add's decision 9); the keys come back to the screen (W1).
      */
     fun closeItem() {
-        model.closePane(backToQuickAdd = true)
+        model.closePane()
         rootFocus.requestFocus()
     }
 
@@ -383,7 +383,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     }
     // As a panel opens: the Add panel's field takes the focus, the Remove panel's first tag (once it is listed).
     val removeListed = sel.tagCounts.isNotEmpty()
-    PickerOpen(selection, panel == TagPanel.Add)
+    PickerOpen(selection, panel != TagPanel.None)
     LaunchedEffect(panel, removeListed) {
         if (panel == TagPanel.Add || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
     }
@@ -528,7 +528,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
                         QuickAddPane(
                             visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = quickFocusTick,
-                            onFieldFocus = { quickFieldFocused = it }, notice = notice,
+                            onFieldFocus = { quickFieldFocused = it },
+                            notice = if (pane.backFromGone) notice else null,
                         )
                     }
                 } else if (itemModel != null) {
@@ -641,6 +642,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                             mode = TagPickerMode.Remove,
                             selectedCount = count,
                             tags = sel.tagCounts,
+                            labels = sel.pickLabels,
                             focusModifier = Modifier.focusRequester(popFieldFocus),
                             onPick = { tag ->
                                 closePanel()

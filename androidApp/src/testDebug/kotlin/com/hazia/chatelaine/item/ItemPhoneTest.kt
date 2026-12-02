@@ -225,8 +225,12 @@ class ItemPhoneTest {
 
     /** A tap on the row showing [name]: its page. */
     private fun openRow(name: String) {
-        waitFor("row-1")
-        val row = (0..1).first { runCatching { node("row-$it").assertTextContains(name, substring = true) }.isSuccess }
+        var row = -1
+        compose.waitUntil(timeoutMillis = 5_000) {
+            row = generateSequence(0) { it + 1 }.takeWhile { exists("row-$it") }
+                .firstOrNull { runCatching { node("row-$it").assertTextContains(name, substring = true) }.isSuccess } ?: -1
+            row >= 0
+        }
         node("row-$row").performClick()
         waitFor("item-name")
         compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals(name) }.isSuccess }

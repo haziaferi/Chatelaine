@@ -392,8 +392,8 @@ class ItemModel(
     }
 
     /**
-     * Makes a tag named [name] and puts it on the item: one action for the person. A tag of that name made meanwhile
-     * (another device's, read since the picker showed) is put on instead (`tagNamed`: a top-level one first).
+     * Makes a top-level tag named [name] and puts it on the item: one action for the person. A top-level tag of that name
+     * (made meanwhile, on another device) is put on instead (`tagNamed`); a sub-tag of that name is not.
      */
     suspend fun addNewTag(name: String) {
         endUndo()

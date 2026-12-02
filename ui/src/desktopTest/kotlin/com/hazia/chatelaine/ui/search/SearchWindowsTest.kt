@@ -660,13 +660,16 @@ class SearchWindowsTest {
         f.failing.failing = false
     }
 
-    /** A sub-tag in the add picker shows its path, as Search's rows write it: "sewing › buttons". */
+    /**
+     * A sub-tag in the add picker shows its path, as Search's rows write it: "sewing › buttons". A name is its own
+     * under its parent, and the picker makes a top-level tag, so "Add “buttons” as a new tag" is offered beside it.
+     */
     @Test
-    fun thePickerShowsASubTagsPath() = withSession({ app ->
+    fun thePickerShowsASubTagsPathAndOffersATopLevelTag() = withSession({ app ->
         sewingSet(app)
         val sewing = app.inventory.tags().first { it.name == "sewing" }.id
         app.inventory.addTag("buttons", parentId = sewing)
-    }) {
+    }) { f ->
         waitRows(6)
         modifiedClick("row-1", Key.CtrlLeft)
         waitFor("tag-add")
@@ -675,7 +678,32 @@ class SearchWindowsTest {
         onNodeWithTag("pop-field").performTextInput("buttons")
         waitFor("pick-0")
         onNodeWithTag("pick-0").assertTextContains("sewing › buttons", substring = true)
-        assertTrue(onAllNodes(hasTestTag("pick-new")).fetchSemanticsNodes().isEmpty())
+        waitFor("pick-new")
+        onNodeWithTag("pick-new").assertTextContains("Add “buttons” as a new tag", substring = true)
+        onNodeWithTag("pick-new").performClick()
+        waitGone("pop-field")
+        waitUntil(timeoutMillis = 5_000) {
+            runBlocking { f.app.inventory.tags() }.count { it.name == "buttons" && it.parentId == null } == 1
+        }
+        assertEquals(3, runBlocking { f.app.inventory.tags() }.size)
+    }
+
+    /** The Remove picker's rows show a sub-tag's path too. */
+    @Test
+    fun theRemovePickerShowsPaths() = withSession({ app ->
+        sewingSet(app)
+        val sewing = app.inventory.tags().first { it.name == "sewing" }.id
+        val buttons = app.inventory.addTag("buttons", parentId = sewing)
+        app.inventory.tag(listOf(app.inventory.items().first { it.name == "Hammer" }.id), buttons)
+    }) {
+        waitRows(6)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("tag-remove")
+        onNodeWithTag("tag-remove").performClick()
+        waitFor("remove-0")
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("remove-0").assertTextContains("sewing › buttons", substring = true) }.isSuccess
+        }
     }
 
     @Test

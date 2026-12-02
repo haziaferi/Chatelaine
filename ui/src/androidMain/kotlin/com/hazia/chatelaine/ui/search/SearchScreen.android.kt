@@ -81,7 +81,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
     // The Add sheet's field takes the focus, so the keyboard comes up with it.
     LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
-    PickerOpen(selection, panel == TagPanel.Add)
+    PickerOpen(selection, panel != TagPanel.None)
 
     SystemBack(enabled = panel != TagPanel.None || selecting) {
         if (panel != TagPanel.None) picker = TagPanel.None else selection.clear()
@@ -220,6 +220,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     mode = TagPickerMode.Remove,
                     selectedCount = count,
                     tags = sel.tagCounts,
+                    labels = sel.pickLabels,
                     onPick = { tag ->
                         picker = TagPanel.None
                         selection.write { removeTag(tag.id) }

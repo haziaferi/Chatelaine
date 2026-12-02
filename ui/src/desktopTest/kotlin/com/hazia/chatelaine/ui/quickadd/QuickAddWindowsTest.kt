@@ -748,6 +748,22 @@ class QuickAddWindowsTest {
         onNodeWithTag("added-0").assertTextContains("senza posto", substring = true)
     }
 
+    /** The line after a delete shows only in a Quick add pane that came back from that item, not in one opened later. */
+    @Test
+    fun aDeleteLineDoesNotFollowIntoALaterQuickAdd() = withSession(::sewingSet) { f ->
+        waitFor("row-2")
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.search.notice.value != null }
+        onNodeWithTag("quick-add").performClick()
+        waitFor("quick-field")
+        waitForIdle()
+        assertTrue(!exists("undo-text"))
+    }
+
     /** A row shows its item in the pane (item.md W1: Windows has no Item screen); New item brings the visit back. */
     @Test
     fun aRowShowsItsItemInThePane() = withSession { f ->

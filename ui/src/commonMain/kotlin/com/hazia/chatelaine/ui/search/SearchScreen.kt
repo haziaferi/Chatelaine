@@ -174,7 +174,7 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     }
 }
 
-/** Tells [selection] whether its add picker is [open] while this shows; closed again when it goes. */
+/** Tells [selection] whether one of its pickers (Add, Remove) is [open] while this shows; closed again when it goes. */
 @Composable
 internal fun PickerOpen(selection: SelectionModel, open: Boolean) {
     DisposableEffect(selection, open) {

@@ -55,13 +55,13 @@ class AppSession(
         .map { AppLanguage.resolve(it.language, deviceTag) }
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
 
+    private val quickAddVisit = MutableStateFlow<QuickAddModel?>(null)
+
     /**
      * Search's model. An item shown in Windows' pane, by any way (a result, the arrows, a row of the list), ends the
      * open Quick add visit's undo of it (quick-add.md decision 5): Undo never deletes an item opened since.
      */
     val search = SearchModel(app, scope, undoMillis) { id -> quickAddVisit.value?.opening(id) }
-
-    private val quickAddVisit = MutableStateFlow<QuickAddModel?>(null)
 
     /** Quick add's model while a visit lasts, else null: on Windows, whether the visit is open in Search's pane. */
     override val quickAddOpen: StateFlow<QuickAddModel?> = quickAddVisit.asStateFlow()
@@ -304,7 +304,7 @@ class AppSession(
                     if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )
                 // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).
-                search.closePane(itemId, backToQuickAdd = true)
+                search.paneItemGone(itemId)
                 return
             }
             if (!h.unsaved) return // being ended: its finish sees it gone, and ends it

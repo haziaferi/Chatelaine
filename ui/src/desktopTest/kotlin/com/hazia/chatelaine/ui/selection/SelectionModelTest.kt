@@ -95,27 +95,58 @@ class SelectionModelTest {
         model.setPickerOpen(true)
         val open = model.state.await { it.pickLabels.isNotEmpty() }
         assertEquals(mapOf(buttons to "sewing › buttons"), open.pickLabels)
-        assertEquals(setOf("sewing", "buttons"), open.tagNames.orEmpty().toSet())
+        // The add picker makes top-level tags: only the top-level names count as taken.
+        assertEquals(listOf("sewing"), open.tagNames)
         model.setPickerOpen(false)
         model.state.await { it.tagNames == null && it.pickLabels.isEmpty() }
     }
 
     /**
-     * Two tags of a name (a rename or a sync can make them): a new tag of that name puts the top-level one on, before
-     * a sub-tag written exactly so.
+     * A name is refused only among siblings, and the picker makes a top-level tag: a sub-tag of the name is not reused
+     * (a new top-level tag is made), a top-level one is.
      */
     @Test
-    fun aTakenNamePrefersTheTopLevelTag() = withApp { app, scope ->
+    fun aNewTagReusesOnlyATopLevelTag() = withApp { app, scope ->
         val sewing = app.inventory.addTag("sewing")
         val sub = app.inventory.addTag("buttons", parentId = sewing)
-        val top = app.inventory.addTag("Buttons box")
-        app.inventory.renameTag(top, "Buttons")
         val pins = app.inventory.addItem("pins")
         val model = SelectionModel(app, scope)
         model.toggle(pins)
-        assertEquals(top, model.addNewTag("buttons"))
+        val top = model.addNewTag("buttons")
+        assertTrue(top != sub)
+        assertEquals(null, app.inventory.getTag(top)?.parentId)
         assertEquals(listOf(top), app.inventory.tagsOf(pins).map { it.id })
-        assertEquals(sub, tagNamed(app.inventory.tags().filter { it.id != top }, "buttons")?.id)
+        assertEquals(top, model.addNewTag(" Buttons"))
+        assertEquals(3, app.inventory.tags().size)
+        assertEquals(null, tagNamed(app.inventory.tags().filter { it.id != top }, "buttons"))
+    }
+
+    /** The Remove picker's rows show paths too: the selected items' tags are labelled while a picker is open. */
+    @Test
+    fun theSelectedItemsTagsHavePaths() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val buttons = app.inventory.addTag("buttons", parentId = sewing)
+        val pins = app.inventory.addItem("pins")
+        app.inventory.tag(listOf(pins), buttons)
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        model.setPickerOpen(true)
+        assertEquals("sewing › buttons", model.state.await { buttons in it.pickLabels }.pickLabels[buttons])
+    }
+
+    /** A names read that fails while a picker is open is tried again shortly, with no change to read for. */
+    @Test
+    fun aFailedNamesReadIsTriedAgain() = withApp { real, scope ->
+        real.inventory.addTag("sewing")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope)
+        model.state.await { it.tagNames == null }
+        app.failing = true
+        model.setPickerOpen(true)
+        delay(300)
+        assertEquals(null, model.state.value.tagNames)
+        app.failing = false
+        assertEquals(listOf("sewing"), model.state.await { it.tagNames != null }.tagNames)
     }
 
     /** A new tag named as one that exists (one made since the picker read the names) puts that tag on: one name, one tag. */
