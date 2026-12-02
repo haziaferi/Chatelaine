@@ -4,7 +4,9 @@
 (owner, 2026-12-01). Phone approved 2026-12-02 ("If there are no contradictions and they suit real world case
 scenarios, use the defaults for all 8 Tags decisions"), decision 4 changed because its default contradicted the sibling
 rule; Windows and the new decision 4 approved 2026-12-02 ("If there are no contradictions, use the defaults"). On the v1
-look (`docs/design/look.md`, `design/stage2/tokens.css`); no new token.
+look (`docs/design/look.md`, `design/stage2/tokens.css`); no new token. Gap check before merging (2026-12-03, owner: "Fix
+all"): decisions 9 and 10, the zero and singular counts, a delete with several sub-tags and a rename, the Delete key's
+target, the path line, and two same-name siblings after a sync; none needs a new page.
 
 **Pages** (`design/stage2/`, sample data only): phone `tags-phone`, `tags-phone-tag`, `tags-phone-move`,
 `tags-phone-kind`, `tags-phone-new`, `tags-phone-new-taken`, `tags-phone-delete`, `tags-phone-delete-clash`,
@@ -25,10 +27,12 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | 2 | Moving a tag | "Move under…" opens a picker of tag paths with "Top level" first. Where the tag is now is marked "now" and not offered; its own sub-tags are not offered (R35); a tag that already has a child of the same name is shown, not offered, with "has a “sewing”" |
 | 3 | Where kinds are edited | an "Edit kinds" section at the end of the Tags list, under a strong rule: each kind with Rename (pencil) and Remove (✕), then "Add a kind" |
 | 4 | A sub-tag that a delete would put next to one of the same name | it is renamed "red (fabric)" (its name, then the deleted parent's in brackets) and the delete question says so before it acts. A name taken that way too gets a number ("red (fabric) 2", build). Tag names stay unique among siblings (`docs/design/search.md`, "A new tag's name"); the default ("both stay, told apart by where they sit") was dropped because both would sit at the same level (owner, 2026-12-02) |
-| 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152) |
+| 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152), and with none that sentence goes too. Several sub-tags where one is renamed (decision 4): "Its 2 sub-tags move up to the top level; “red” becomes “red (fabric)” because a top-level “red” is already there." |
 | 6 | Removing a kind | "Remove the kind “Function”?" / "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." / "Keep it" and "Remove". A kind no tag carries is removed without a question |
 | 7 | A new tag | "New tag" makes a top-level tag with no kind; "New sub-tag" on a tag's page makes one under that tag, with the parent's kind. A name a sibling has is refused: "A top-level tag called “gifts” exists already." (or "“sewing” has a sub-tag called “…” already."), and Add is disabled |
 | 8 | Anything to change | none |
+| 9 | Renaming a tag or a kind, adding a kind (gap check, 2026-12-03) | New tag's sheet (phone) or panel (Windows, under the button that opened it), with the field filled with the current name and "Save" as its primary: "Rename “sewing”", "New kind" (Add), "Rename the kind “Function”". Save and Add stay disabled while the field is blank or unchanged. A tag's name follows the sibling rule (decision 7's messages); a kind's name is its own among the kinds, compared the same way (case and outer spaces ignored): "A kind called “Project” exists already." |
+| 10 | Moving a tag and its kind (gap check) | a moved tag keeps its kind; moving changes where it sits, not what kind it is. Moved to the top level, it shows under its kind's heading |
 
 ### Windows
 
@@ -38,7 +42,7 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | W2 | The tag's commands | in the pane's header, under the title: Rename, Move under…, Kind: …, Delete… (last, the phone's order) | the Item page's W1 (commands in the pane's header) |
 | W3 | A sub-tag in the pane | a back arrow left of its title returns to its parent (Alt+Left); ✕ still closes the pane | the phone's back; conventions |
 | W4 | Panels and questions | Move, Kind and New tag open Search's panels (New tag under its button in the top bar); the two questions are dialogs over the window, Keep it focused | Search's and the Item page's panels and dialog (approved) |
-| W5 | Keys | Ctrl+N new tag; F2 rename; Ctrl+M move; Delete asks to delete when no text field has the focus; arrows and Enter in the list; Esc closes a panel or dialog first, then the pane, then goes back to Search; Alt+Left to the parent | Windows conventions; WCAG 2.1.1 |
+| W5 | Keys | Ctrl+N new tag; F2 rename; Ctrl+M move; Delete asks to delete the tag open in the pane when no text field has the focus (with no pane open, it does nothing); arrows and Enter in the list; Esc closes a panel or dialog first, then the pane, then goes back to Search; Alt+Left to the parent | Windows conventions; WCAG 2.1.1 |
 | W6 | One recorded look-alike (R96) | the taken name in New tag's field and the same tag's row in the list; the checker counts the shared word | the checker's rule (an inherent pair, as the Item page's W5) |
 | W7 | Anything to change | none | owner |
 
@@ -58,8 +62,9 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `tag-title` | the open tag's name | the page's title | the pane's title |
 | `tag-up` | nav/back to the parent tag | — (the bar's back) | `size-target` square, tooltip Alt+Left |
 | `tag-close` | nav/close (✕) | — | `size-target` square, tooltip Esc |
-| `tag-path` | "Top level" or "Under sewing" | type `meta`, `colour-sub` | same |
-| `tag-items` | tag/show-items, the page's one primary | Search's primary, height `size-target` | same |
+| `tag-path` | "Top level" or "Under sewing" (the parent's full path: "Under crafts › sewing") | type `meta`, `colour-sub` | same |
+| `tag-items` | tag/show-items, the page's one primary (not drawn when no item carries the tag or its sub-tags; `tag-count` then reads "No items carry it yet.") | Search's primary, height `size-target` | same |
+| `rename-title`, `rename-field`, `rename-error`, `rename-save` | Rename a tag or a kind, and New kind (decision 9): title, field, taken-name message, Save (New kind's button: `kind-add`) | New tag's sheet | New tag's panel |
 | `tag-count` | "4 carry “sewing”, 2 more through its sub-tags" | type `meta`, `colour-sub` | same |
 | `subtags-heading`, `subtags-none` | "Sub-tags"; "None yet." | as `kind-group-N`; type `meta` | same |
 | `tag-new-sub` | tag/new-sub | full-width outlined button | same |
@@ -78,15 +83,16 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `tagsTitle` | Tags | Etichette |
 | `kindNone` | No kind | Nessun tipo |
 | `kindName` (defaults, R38; R82: they follow the language until renamed) | Function / Project / Season / Place-like / Other | Funzione / Progetto / Stagione / Tipo luogo / Altro |
-| `tagMeta` | %d items · %d sub-tags (1: "1 item", "1 sub-tag") | %d oggetti · %d sottoetichette (1: "1 oggetto", "1 sottoetichetta") |
+| `tagMeta` | %d items · %d sub-tags (1: "1 item", "1 sub-tag"; no sub-tags: "4 items") | %d oggetti · %d sottoetichette (1: "1 oggetto", "1 sottoetichetta"; senza: "4 oggetti") |
 | `newTag` | New tag | Nuova etichetta |
 | `editKinds` | Edit kinds | Modifica i tipi |
 | `addKind` | Add a kind | Aggiungi un tipo |
 | `renameKindNamed`, `removeKindNamed` (a11y) | Rename %s / Remove %s | Rinomina %s / Rimuovi %s |
 | `tagTopLevel` | Top level | Primo livello |
-| `tagUnder` | Under %s | Sotto «%s» |
+| `tagUnder` | Under %s (the parent's path, unquoted) | Sotto %s |
 | `showItems` | Show its %d items (1: "Show its item") | Mostra i suoi %d oggetti (1: "Mostra il suo oggetto") |
-| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”") | %d hanno «%s», altri %d tramite le sue sottoetichette (senza: "%d hanno «%s»") |
+| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d hanno «%s», altri %d tramite le sue sottoetichette (senza: "%d hanno «%s»"; 1: "1 ha «%s»", "un altro") |
+| `noItemsYet` | No items carry it yet. | Nessun oggetto ha ancora questa etichetta. |
 | `subTags` | Sub-tags | Sottoetichette |
 | `noneYet` | None yet. | Ancora nessuna. |
 | `newSubTag` | New sub-tag | Nuova sottoetichetta |
@@ -107,10 +113,16 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `tagTakenTop` | A top-level tag called “%s” exists already. | Esiste già un’etichetta di primo livello «%s». |
 | `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sottoetichetta «%s». |
 | `add` | Add | Aggiungi |
+| `renameTagTitle` | Rename “%s” | Rinomina «%s» |
+| `newKindTitle` | New kind | Nuovo tipo |
+| `renameKindTitle` | Rename the kind “%s” | Rinomina il tipo «%s» |
+| `save` | Save | Salva |
+| `kindTaken` | A kind called “%s” exists already. | Esiste già un tipo «%s». |
 | `deleteTagTitle` | Delete “%s”? | Eliminare «%s»? |
 | `deleteTagSubsTop` | Its %d sub-tags move up to the top level. (1: "Its sub-tag “%s” moves up to the top level.") | Le sue %d sottoetichette salgono al primo livello. (1: "La sua sottoetichetta «%s» sale al primo livello.") |
 | `deleteTagSubsUnder` | Its %d sub-tags move up under “%s”. (1: "Its sub-tag “%s” moves up under “%s”.") | Le sue %d sottoetichette salgono sotto «%s». (1: "La sua sottoetichetta «%s» sale sotto «%s».") |
 | `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sottoetichetta «%s» sale al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…sale sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
+| `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") | Le sue %d sottoetichette salgono al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…salgono sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") |
 | `deleteTagItems` | %d items lose this tag; nothing else changes. (1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”.") | %d oggetti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s».") |
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
@@ -130,6 +142,9 @@ picker; the kind picker; New tag, and its taken-name message; the delete questio
 - **No tags yet.** The list shows "New tag" and Edit kinds only (build).
 - **A tag deleted or moved on another device while its page is open.** The page closes and the list shows the tree as
   it is now (build; as the Item page's decision 10, without a line).
+- **Two sibling tags of one name** (a sync can bring them together, `docs/design/search.md`). Both rows show, told
+  apart by their counts; Rename fixes it; Move marks their parent "has a “…”" as for any taken name (build).
+- **A tag with no items.** No "Show its items"; the count line reads "No items carry it yet." (`tag-items`).
 - **A write that fails.** The Item page's `itemActionFailed` line where the undo bar sits (build).
 
 ## Interactions
