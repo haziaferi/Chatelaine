@@ -77,6 +77,25 @@ class HistoryTest {
         assertTrue(history.overwritten(ITEM, id, NOTES).isEmpty())
     }
 
+    /** Task 13, as above for How many: a count typed over an unseen synced count keeps that count in history. */
+    @Test
+    fun aCountOverAnUnseenSyncedCountKeepsIt() = run {
+        val id = inventory.addItem("pins")
+        inventory.setQuantity(id, 3, approx = false)
+        assertTrue(history.groupsWithOverwritten(ITEM, id).isEmpty())
+        val theirs = Row(ITEM, id, mapOf(
+            QUANTITY to Group(Stamp(now + 5_000, "device-b"), mapOf("count" to 20L, "approx" to true)),
+        ))
+        writes.write(mapOf(ITEM to listOf(id))) { store -> writes.merger.import(store, listOf(theirs), emptyMap()) }
+
+        inventory.setQuantity(id, 12, approx = false, seen = 3L to false)
+
+        assertEquals(12L, inventory.getItem(id)?.count)
+        val kept = history.overwritten(ITEM, id, QUANTITY).map { it.values["count"] }
+        assertTrue(20L in kept)
+        assertEquals(setOf(QUANTITY), history.groupsWithOverwritten(ITEM, id))
+    }
+
     /** R55: every group of every synced table keeps the version it loses; no group is left out. */
     @Test
     fun everyUserVisibleGroupKeepsItsLoser() = run {

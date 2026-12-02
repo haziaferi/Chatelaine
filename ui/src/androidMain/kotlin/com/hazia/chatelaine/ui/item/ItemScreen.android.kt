@@ -39,7 +39,6 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Sheet
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -112,14 +111,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                 }
             }
 
-            val undo = state.undo
-            if (undo != null) {
-                UndoBar(
-                    undoText(s, undo),
-                    { model.save { undo() } },
-                    Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                )
-            }
+            ItemFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
         }
 
         val name = state.item?.name.orEmpty()

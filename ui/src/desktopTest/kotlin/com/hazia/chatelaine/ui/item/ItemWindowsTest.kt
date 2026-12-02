@@ -26,6 +26,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -49,7 +50,7 @@ class ItemWindowsTest {
     private val size = Tokens.size
     private val target = size.getValue("target")
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
 
     private fun withSession(seed: suspend (LocalAppData) -> Unit = ::sewingSet, check: suspend ComposeUiTest.(Fixture) -> Unit) {
         val dir = testDir()
@@ -58,10 +59,11 @@ class ItemWindowsTest {
         try {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val failing = FailingApp(app)
+            val session = AppSession(failing as com.hazia.chatelaine.data.app.AppData, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
-                check(Fixture(app, session))
+                check(Fixture(app, session, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -224,7 +226,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-delete").performClick()
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(androidx.compose.ui.unit.Dp(120f))
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
         onNodeWithTag("delete-confirm").isTarget()
     }
 
@@ -375,7 +377,7 @@ class ItemWindowsTest {
         onNodeWithTag("pop-title").assertTextEquals("Earlier names")
         onNodeWithTag("earlier-now").assertTextEquals("Now: “Dressmaker pins”")
         onNodeWithTag("earlier-0").assertTextContains("Glass head pins", substring = true)
-        onNodeWithTag("earlier-0").assertTextContains("replaced on ", substring = true)
+        onNodeWithTag("earlier-0").assertTextContains("from ", substring = true)
         onNodeWithTag("earlier-0-restore").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
         // The list is read again: the name the restore replaced is the earlier one now.
@@ -384,6 +386,28 @@ class ItemWindowsTest {
             runCatching { onNodeWithTag("earlier-0").assertTextContains("Dressmaker pins", substring = true) }.isSuccess
         }
         shared.deleteRecursively()
+    }
+
+    /**
+     * Fix H1: a save that fails shows the bar where the undo bar sits and keeps the draft; ✕ waits for the saves, and
+     * as one fails, the pane keeps the item. Once saving works, ✕ closes it, the notes saved.
+     */
+    @Test
+    fun aFailedSaveOnCloseKeepsTheItemInThePane() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("item-notes").requestFocus()
+        onNodeWithTag("item-notes").performTextReplacement("In the blue tin")
+        f.failing.failing = true
+        onNodeWithTag("item-close").performClick()
+        waitText("save-failed-text", "Couldn’t save this change. It’s still here: try again.")
+        waitUntil(timeoutMillis = 5_000) { f.session.search.pane.value.openId == id && !f.session.itemPageClosing(id) }
+        waitText("item-notes", "In the blue tin")
+        assertTrue(exists("save-failed-icon"))
+        f.failing.failing = false
+        onNodeWithTag("item-close").performClick()
+        waitGone("item-name")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the blue tin" }
     }
 
     /** Decision 10: deleted on the other device, the pane empties and says so. */

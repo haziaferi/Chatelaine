@@ -21,7 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +66,7 @@ import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
+import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.shapeToken
@@ -115,9 +116,21 @@ internal class FieldFocus {
     var quantity by mutableStateOf(false)
     var notes by mutableStateOf(false)
     val any: Boolean get() = name || quantity || notes
+}
 
-    /** Esc while editing How many puts its stored value back; the field sets this. */
-    var revertQuantity: () -> Boolean = { false }
+/**
+ * What sits at the page's foot (the screen's on the phone, the pane's on Windows): the failure bar after a write that
+ * failed (Quick add's decision 12 pattern: warning icon, ink edge, read out at once, a new bar for each failure), else
+ * the undo bar. [undoTip] is Undo's Windows tooltip.
+ */
+@Composable
+internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modifier, undoTip: String? = null) {
+    val s = LocalStrings.current
+    val undo = state.undo
+    when {
+        state.saveFailed -> key(state.failures) { FailureBar(s.itemSaveFailed, modifier) }
+        undo != null -> UndoBar(undoText(s, undo), { model.save { undo() } }, modifier, undoTip = undoTip)
+    }
 }
 
 /** A field's label row (`name-label` …): a heading in `meta-strong` `colour-sub`, `size-target` tall, and [trailing]. */
@@ -359,32 +372,8 @@ internal fun earlierPrefix(group: ItemGroup) = when (group) {
 private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocus, modifier: Modifier) {
     val item = state.item ?: return
     val s = LocalStrings.current
-    val stored = item.count?.toString() ?: ""
-    var text by remember { mutableStateOf(stored) }
-    var typing by remember { mutableStateOf(false) }
     var had by remember { mutableStateOf(false) }
-    // A field not being typed in shows the stored count (a sync, −, + or a restore).
-    LaunchedEffect(stored, typing) { if (!typing) text = stored }
-
-    fun commit() {
-        if (!typing) return
-        typing = false
-        val count = text.toLongOrNull()
-        model.save { setQuantity(count, item.approx) }
-    }
-    focus.revertQuantity = {
-        if (typing) {
-            typing = false
-            text = stored
-            true
-        } else {
-            false
-        }
-    }
-    // Leaving the page while typing saves the number, as leaving the field does.
-    val latestCommit by androidx.compose.runtime.rememberUpdatedState(::commit)
-    DisposableEffect(Unit) { onDispose { latestCommit() } }
-
+    // The draft lives in the model: a synced count does not replace it while typed, and closing the page saves it.
     val count = item.count
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
@@ -394,34 +383,27 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
         StepButton(
             LineIcons.minus, s.oneLess,
             {
-                typing = false
                 val now = item.count ?: 0
                 if (now > 0) model.save { setQuantity(now - 1, item.approx) }
             },
             testTag = "qty-less", enabled = (count ?: 0) > 0,
         )
         NumberField(
-            text,
-            {
-                typing = true
-                text = it
-            },
+            state.draftCount,
+            model::editCount,
             QUANTITY_FIELD_WIDTH,
             testTag = "item-quantity",
             label = s.quantityLabel,
-            onDone = ::commit,
+            onDone = { model.save { commitCount() } },
             modifier = modifier.onFocusChanged {
                 focus.quantity = it.isFocused
-                if (had && !it.isFocused) commit()
+                if (had && !it.isFocused) model.save { commitCount() }
                 had = it.isFocused
             },
         )
         StepButton(
             LineIcons.plus, s.oneMore,
-            {
-                typing = false
-                model.save { setQuantity((item.count ?: 0) + 1, item.approx) }
-            },
+            { model.save { setQuantity((item.count ?: 0) + 1, item.approx) } },
             testTag = "qty-more",
         )
         if (count != null && count > 0) {
@@ -590,7 +572,7 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, group: ItemGrou
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
                 BasicText(lostText(s, group, lost), style = type("name", p.ink))
-                BasicText(s.replacedOn(shortDate(s, lost.stamp.hlc)), style = type("meta", p.sub))
+                BasicText(s.valueFrom(shortDate(s, lost.stamp.hlc)), style = type("meta", p.sub))
             }
             ActionButton(
                 s.restore,
@@ -630,13 +612,14 @@ internal fun shortDate(s: Strings, millis: Long): String {
 /** Search's tag picker for this one item (decision 5): the type-ahead, a pick, or a new tag; [onDone] after either. */
 @Composable
 internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: String, focusModifier: Modifier) {
-    val picks by model.tagPicker.state.collectAsState()
+    val picker by model.tagPicker.collectAsState()
+    val matches = picker?.state?.collectAsState()?.value?.pickMatches.orEmpty()
     var text by remember { mutableStateOf("") }
     TagPicker(
         mode = TagPickerMode.Add,
         selectedCount = 1,
         // Tags the item has already are not offered again.
-        tags = picks.pickMatches.filter { it.items == 0 },
+        tags = matches.filter { it.items == 0 },
         onPick = { tag ->
             onDone()
             model.save { addTag(tag.id) }
@@ -644,7 +627,7 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
         text = text,
         onText = {
             text = it
-            model.tagPicker.setPickText(it)
+            picker?.setPickText(it)
         },
         onNewTag = { name ->
             onDone()

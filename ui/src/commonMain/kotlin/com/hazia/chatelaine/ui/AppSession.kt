@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -161,28 +162,76 @@ class AppSession(
     /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
     val itemPageOpen: StateFlow<ItemModel?> = openItem.asStateFlow()
 
+    /** Pages being closed, by item id: each waits for its saves; one whose save fails is taken up again. */
+    private val closing = MutableStateFlow<Map<String, ItemModel>>(emptyMap())
+
+    /** Takes [itemId]'s closing page out, if any: it is open again. */
+    private fun resume(itemId: String): ItemModel? {
+        var taken: ItemModel? = null
+        closing.update {
+            taken = it[itemId]
+            it - itemId
+        }
+        return taken
+    }
+
+    /** Takes [model] out of the closing pages if it is still there; whether it was. */
+    private fun ended(model: ItemModel): Boolean {
+        var was = false
+        closing.update {
+            was = it[model.itemId] === model
+            if (was) it - model.itemId else it
+        }
+        return was
+    }
+
     /**
-     * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane),
-     * else a new one, and the page open before it ends (its drafts saved first).
+     * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane, or a
+     * recomposition after it was deleted, so its notice stays), the one still closing for it, else a new one; the page
+     * open before it closes ([closeItemPage]'s way).
      */
     override fun itemPage(itemId: String): ItemModel {
         while (true) {
             val open = openItem.value
-            if (open != null && open.itemId == itemId && !open.state.value.gone) return open
-            val made = ItemModel(app, itemId, scope, undoMillis) { gone -> itemGone(itemId, gone) }
+            if (open != null && open.itemId == itemId) return open
+            val resumed = resume(itemId)
+            val made = resumed ?: ItemModel(app, itemId, scope, undoMillis) { gone -> itemGone(itemId, gone) }
             if (openItem.compareAndSet(open, made)) {
-                open?.close()
+                open?.let(::endPage)
                 return made
             }
-            made.close()
+            if (resumed != null) closing.update { it + (itemId to resumed) } else made.close()
         }
     }
 
     override fun closeItemPage(itemId: String?) {
         val open = openItem.value ?: return
         if (itemId != null && open.itemId != itemId) return
-        if (openItem.compareAndSet(open, null)) open.close()
+        if (openItem.compareAndSet(open, null)) endPage(open)
     }
+
+    /**
+     * Closes [model]'s page once its saves are done and its drafts saved (as Quick add's end waits for its save). If a
+     * write fails, the page stays with its failure bar and drafts: the phone shows its Item screen again, Windows
+     * shows the item in the pane again. A page taken up again meanwhile ([itemPage]) is left open.
+     */
+    private fun endPage(model: ItemModel) {
+        closing.update { it + (model.itemId to model) }
+        scope.launch {
+            val ok = model.finish()
+            if (closing.value[model.itemId] !== model) return@launch
+            if (ok || model.state.value.gone) {
+                if (ended(model)) model.close()
+            } else if (itemOpensInPane) {
+                search.showInPane(model.itemId)
+            } else {
+                nav.open(Route.Item(model.itemId))
+            }
+        }
+    }
+
+    /** Whether a page closing for [itemId] still waits for its saves (tests wait for it). */
+    fun itemPageClosing(itemId: String): Boolean = itemId in closing.value
 
     /**
      * The open item was deleted (item.md decisions 7 and 10): Search says so where its undo bar sits, and Windows' pane

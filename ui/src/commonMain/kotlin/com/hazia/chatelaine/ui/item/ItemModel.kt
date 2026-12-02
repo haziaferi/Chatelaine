@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,13 +49,21 @@ sealed interface ItemSheet {
 }
 
 /**
+ * A field being edited: while [dirty], its draft is kept over synced values; [seen] is the stored value it is edited
+ * from (a synced value it never showed goes to history on saving, `Inventory.rename`'s `seen`).
+ */
+data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
+
+/**
  * What the Item page shows (docs/design/item.md). [item] is the item as stored (the last one read, kept once it is
- * [gone], for its name); [draftName] and [draftNotes] what the fields hold. [tags] are its tags by name and [tagLabels]
- * their paths from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups that have values
- * another device's later edit replaced. [confirmingDelete] while the delete question shows; [gone] once the item is
- * deleted anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what
- * the undo bar takes back. [loading] until the first read. [sheet] is the sheet or panel open over the page (kept here,
- * so a rotation, or Windows' keys from Search, find it).
+ * [gone], for its name); [draftName], [draftNotes] and [draftCount] what the fields hold, and [nameEdit], [notesEdit]
+ * and [countEdit] whether each is being edited and from what. [tags] are its tags by name and [tagLabels] their paths
+ * from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups that have values another
+ * device's later edit replaced. [confirmingDelete] while the delete question shows; [gone] once the item is deleted
+ * anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what the undo
+ * bar takes back. [saveFailed] while the last write failed (its bar shows where the undo bar sits; [failures] counts
+ * the failed writes, so each one is announced anew). [loading] until the first read. [sheet] is the sheet or panel open
+ * over the page (kept here, so a rotation, or Windows' keys from Search, find it).
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -70,6 +79,12 @@ data class ItemPageState(
     val deletedHere: Boolean = false,
     val loading: Boolean = true,
     val sheet: ItemSheet? = null,
+    val draftCount: String = "",
+    val nameEdit: FieldEdit<String> = FieldEdit(),
+    val notesEdit: FieldEdit<String> = FieldEdit(),
+    val countEdit: FieldEdit<Pair<Long?, Boolean>> = FieldEdit(),
+    val saveFailed: Boolean = false,
+    val failures: Int = 0,
 ) {
     /** Decision 6: Split shows while there is something to split: a count of 2 or more, an "about" count, or none. */
     val canSplit: Boolean
@@ -81,16 +96,24 @@ data class ItemPageState(
 
     /** Whether a split takes the count as it is (an exact count), or a picked number (none, or "about"). */
     val splitsIntoCount: Boolean get() = item.let { it != null && it.count != null && !it.approx }
+
+    /** Whether any field holds a draft not saved yet. */
+    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty
 }
+
+/** How a count reads in its field: digits, or empty when not counted. */
+private fun Item.countText() = count?.toString() ?: ""
 
 /**
  * One item's page (R25, R26, R28, R54, R152). The item is read again after every change to items, tags or their
  * links, here or elsewhere; a read that fails leaves the last state. A field being edited keeps its draft when a sync
  * changes it (the other fields take the synced values); saving makes the draft the newest edit, and the value the sync
- * brought goes to history (`Inventory.rename`'s `seen`).
+ * brought goes to history.
  *
- * Saves and deletes run in [scope], the session's, so they outlive the page; [close] ends the page's reads and
- * timers, saving the drafts first. [onGone] is called once, when the item is deleted, here or elsewhere.
+ * Saves and deletes run in [scope], the session's, so they outlive the page ([save]). A write that fails keeps the draft
+ * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
+ * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
+ * timers. [onGone] is called once, when the item is deleted, here or elsewhere.
  */
 class ItemModel(
     private val app: AppData,
@@ -104,21 +127,20 @@ class ItemModel(
     private val _state = MutableStateFlow(ItemPageState())
     val state: StateFlow<ItemPageState> = _state.asStateFlow()
 
+    private val _tagPicker = MutableStateFlow<SelectionModel?>(null)
+
     /**
-     * The tag picker for this one item (decision 5): Search's selection model, holding only this item, so its
-     * type-ahead counts what the item carries. Made when Add tag first opens, so a page that adds no tag does not
-     * read for it on every change.
+     * The tag picker for this one item while Add tag is open (decision 5): Search's selection model, holding only this
+     * item, so its type-ahead counts what the item carries. It reads only while open.
      */
-    val tagPicker: SelectionModel by lazy { SelectionModel(app, own, undoMillis).also { it.toggle(itemId) } }
-
-    /** A field being edited: its draft is kept over synced values, and [seen] is the stored value it was edited from. */
-    private class Edit(var dirty: Boolean = false, var seen: String? = null)
-
-    private val name = Edit()
-    private val notes = Edit()
+    val tagPicker: StateFlow<SelectionModel?> = _tagPicker.asStateFlow()
+    private var pickerJob: Job? = null
 
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
     private val saves = Mutex()
+
+    /** Saves asked for by [save] and not ended yet. */
+    private val pending = MutableStateFlow(0)
 
     init {
         own.launch {
@@ -145,16 +167,19 @@ class ItemModel(
         val tags = inventory.tagsOf(itemId)
         val tree = if (tags.isEmpty()) emptyMap() else inventory.tags().associateBy { it.id }
         val labelled = tags.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }
-        val earlier = ItemGroup.entries.filter { app.history.overwritten(ITEM, itemId, it.key).isNotEmpty() }.toSet()
-        // A field not being edited takes the stored value, and is edited from it next.
-        if (!name.dirty) name.seen = item.name
-        if (!notes.dirty) notes.seen = item.notes
+        val groups = app.history.groupsWithOverwritten(ITEM, itemId)
+        val earlier = ItemGroup.entries.filter { it.key in groups }.toSet()
         _state.update { s ->
             if (s.gone) return@update s
+            // A field not being edited takes the stored value, and is edited from it next.
             s.copy(
                 item = item,
-                draftName = if (name.dirty) s.draftName else item.name,
-                draftNotes = if (notes.dirty) s.draftNotes else item.notes,
+                draftName = if (s.nameEdit.dirty) s.draftName else item.name,
+                nameEdit = if (s.nameEdit.dirty) s.nameEdit else FieldEdit(seen = item.name),
+                draftNotes = if (s.notesEdit.dirty) s.draftNotes else item.notes,
+                notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = item.notes),
+                draftCount = if (s.countEdit.dirty) s.draftCount else item.countText(),
+                countEdit = if (s.countEdit.dirty) s.countEdit else FieldEdit(seen = item.count to item.approx),
                 tags = labelled.map { it.first },
                 tagLabels = labelled.map { it.second },
                 hasEarlier = earlier,
@@ -165,13 +190,12 @@ class ItemModel(
 
     /** The item is gone: the page's state says so once, and [onGone] hears of it once. */
     private fun markGone(deletedHere: Boolean) {
-        name.dirty = false
-        notes.dirty = false
         while (true) {
             val s = _state.value
             if (s.gone) return
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
+                nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), saveFailed = false,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -182,10 +206,8 @@ class ItemModel(
 
     // ---- Name and notes (decisions 1 and 2) ----
 
-    fun editName(text: String) {
-        name.dirty = true
-        _state.update { it.copy(draftName = text, nameRefused = false) }
-    }
+    fun editName(text: String) =
+        _state.update { it.copy(draftName = text, nameRefused = false, nameEdit = it.nameEdit.copy(dirty = true)) }
 
     /**
      * Saves the name being edited (Enter, leaving the field or the page). A blank name is refused: false, the stored
@@ -193,87 +215,111 @@ class ItemModel(
      * keeps the draft for the next try: false.
      */
     suspend fun commitName(): Boolean = saves.withLock {
-        if (!name.dirty) return true
         val s = _state.value
+        if (!s.nameEdit.dirty) return true
         val stored = s.item ?: return false
         val draft = s.draftName
         val trimmed = draft.trim()
         if (trimmed.isEmpty()) {
-            name.dirty = false
-            _state.update { it.copy(draftName = stored.name, nameRefused = true) }
+            _state.update {
+                if (it.draftName != draft) it
+                else it.copy(draftName = stored.name, nameRefused = true, nameEdit = FieldEdit(seen = stored.name))
+            }
             return false
         }
-        val seen = name.seen
-        if (trimmed == stored.name && seen == stored.name) {
-            name.dirty = false
-            _state.update { if (it.draftName == draft) it.copy(draftName = trimmed) else it }
-            return true
+        val seen = s.nameEdit.seen
+        if (!(trimmed == stored.name && seen == stored.name) && !write { app.inventory.rename(itemId, trimmed, seen) }) {
+            return false
         }
-        if (!write { app.inventory.rename(itemId, trimmed, seen) }) return false
-        afterSave(name, trimmed) { st, v -> if (st.draftName == draft) st.copy(draftName = v) else null }
+        // Clean unless typed into since; what was saved is what any further edit starts from.
+        _state.update {
+            if (it.draftName == draft) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
+        }
         true
     }
 
-    fun editNotes(text: String) {
-        notes.dirty = true
-        _state.update { it.copy(draftNotes = text) }
-    }
+    fun editNotes(text: String) = _state.update { it.copy(draftNotes = text, notesEdit = it.notesEdit.copy(dirty = true)) }
 
     /** Saves the notes being edited (leaving the field or the page); a failed save keeps the draft. */
     suspend fun commitNotes(): Boolean = saves.withLock {
-        if (!notes.dirty) return true
         val s = _state.value
+        if (!s.notesEdit.dirty) return true
         val stored = s.item ?: return false
         val draft = s.draftNotes
-        val seen = notes.seen
-        if (draft == stored.notes && seen == stored.notes) {
-            notes.dirty = false
-            return true
+        val seen = s.notesEdit.seen
+        if (!(draft == stored.notes && seen == stored.notes) && !write { app.inventory.setNotes(itemId, draft, seen) }) {
+            return false
         }
-        if (!write { app.inventory.setNotes(itemId, draft, seen) }) return false
-        afterSave(notes, draft) { st, v -> if (st.draftNotes == draft) st.copy(draftNotes = v) else null }
+        _state.update {
+            if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
+            else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
+        }
+        true
+    }
+
+    /** Puts back the stored name (Esc while editing it); nothing is saved. */
+    fun revertName() = _state.update {
+        val item = it.item ?: return@update it
+        it.copy(draftName = item.name, nameRefused = false, nameEdit = FieldEdit(seen = item.name))
+    }
+
+    /** Puts back the stored notes (Esc while editing them); nothing is saved. */
+    fun revertNotes() = _state.update {
+        val item = it.item ?: return@update it
+        it.copy(draftNotes = item.notes, notesEdit = FieldEdit(seen = item.notes))
+    }
+
+    // ---- How many (decision 3, R26) ----
+
+    /** Typing in How many's field: only digits are kept. */
+    fun editCount(text: String) = _state.update {
+        it.copy(draftCount = text.filter(Char::isDigit), countEdit = it.countEdit.copy(dirty = true))
+    }
+
+    /** Puts back the stored count (Esc while typing it); false when nothing was being typed. */
+    fun revertCount(): Boolean {
+        var reverted = false
+        _state.update {
+            val item = it.item
+            reverted = it.countEdit.dirty && item != null
+            if (!reverted || item == null) it
+            else it.copy(draftCount = item.countText(), countEdit = FieldEdit(seen = item.count to item.approx))
+        }
+        return reverted
+    }
+
+    /**
+     * Saves the count typed (the keyboard's action key or Enter, leaving the field or the page): empty is not counted;
+     * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
+     */
+    suspend fun commitCount(): Boolean = saves.withLock {
+        val s = _state.value
+        if (!s.countEdit.dirty) return true
+        val stored = s.item ?: return false
+        val draft = s.draftCount
+        val count = draft.toLongOrNull()
+        val about = stored.approx && count != null && count > 0
+        val seen = s.countEdit.seen
+        val same = stored.count == count && stored.approx == about && seen == (stored.count to stored.approx)
+        if (!same && !write { app.inventory.setQuantity(itemId, count, about, seen) }) return false
+        _state.update {
+            if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
+            else it.copy(countEdit = it.countEdit.copy(seen = count to about))
+        }
         true
     }
 
     /**
-     * After [edit]'s save of [value]: the field is clean unless typed into since ([change] gives null then), and the
-     * saved value is what any further edit starts from.
+     * Sets how many at once (−, +, About); a count being typed is dropped for it. About needs a number above 0, so it
+     * goes off at 0 or with no number.
      */
-    private inline fun afterSave(edit: Edit, value: String, change: (ItemPageState, String) -> ItemPageState?) {
-        edit.seen = value
-        var clean = false
-        _state.update { st ->
-            val next = change(st, value)
-            clean = next != null
-            next ?: st
-        }
-        if (clean) edit.dirty = false
-    }
-
-    /** Puts back the stored name (Esc while editing it); nothing is saved. */
-    fun revertName() {
-        name.dirty = false
-        _state.update { it.copy(draftName = it.item?.name ?: it.draftName, nameRefused = false) }
-    }
-
-    /** Puts back the stored notes (Esc while editing them); nothing is saved. */
-    fun revertNotes() {
-        notes.dirty = false
-        _state.update { it.copy(draftNotes = it.item?.notes ?: it.draftNotes) }
-    }
-
-    /** Whether the name or the notes have a draft not saved yet. */
-    val nameEdited: Boolean get() = name.dirty
-    val notesEdited: Boolean get() = notes.dirty
-
-    // ---- How many (decision 3, R26) ----
-
-    /** Sets how many; About needs a number above 0, so it goes off at 0 or with no number. */
     suspend fun setQuantity(count: Long?, approx: Boolean) {
         val c = count?.coerceAtLeast(0)
         val about = approx && c != null && c > 0
-        val now = _state.value.item
-        if (now != null && now.count == c && now.approx == about) return
+        val now = _state.value.item ?: return
+        _state.update { it.copy(countEdit = it.countEdit.copy(dirty = false)) }
+        if (now.count == c && now.approx == about) return
         endUndo()
         write { app.inventory.setQuantity(itemId, c, about) }
     }
@@ -282,17 +328,12 @@ class ItemModel(
 
     /**
      * Splits the item into [parts] items of 1; the undo bar offers to take it back. The item's id first, then the
-     * copies'; nothing when the split is refused.
+     * copies'; nothing when the split failed (its bar shows).
      */
     suspend fun split(parts: Int): List<String> {
         val before = _state.value.item ?: return emptyList()
-        val ids = try {
-            withContext(NonCancellable) { app.inventory.splitItem(itemId, parts) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return emptyList()
-        }
+        var ids = emptyList<String>()
+        if (!write { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
         offerUndo(ItemUndo.Split(before.name, parts, ids.drop(1), before.count, before.approx))
         return ids
     }
@@ -320,16 +361,17 @@ class ItemModel(
         if (write { app.inventory.untag(listOf(itemId), tagId) }) offerUndo(ItemUndo.TagRemoved(tagId, label))
     }
 
-    /** The undo bar's Undo: the tag back on, or the split taken back (one write). */
+    /** The undo bar's Undo: the tag back on, or the split taken back (one write). A failed one offers Undo again. */
     suspend fun undo() {
         val u = _state.value.undo ?: return
         endUndo()
-        when (u) {
+        val done = when (u) {
             is ItemUndo.TagRemoved -> write {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
             }
             is ItemUndo.Split -> write { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
+        if (!done) offerUndo(u)
     }
 
     private fun offerUndo(u: ItemUndo) {
@@ -349,39 +391,73 @@ class ItemModel(
     suspend fun earlier(group: ItemGroup): List<LostValue> = app.history.overwritten(ITEM, itemId, group.key)
 
     /**
-     * Makes [lost] current again, everywhere. False when the data layer refuses it (restored already, or the item
-     * gone): nothing changes then.
+     * Makes [lost] current again, everywhere; the field takes the restored value. False when the data layer refuses it
+     * (restored already, or the item gone): nothing changes then, and the sheet closes (no failure bar: nothing to retry).
      */
     suspend fun restore(lost: LostValue): Boolean {
-        when (lost.group) {
-            ItemGroup.NAME.key -> name.dirty = false
-            ItemGroup.NOTES.key -> notes.dirty = false
+        _state.update {
+            when (lost.group) {
+                ItemGroup.NAME.key -> it.copy(nameEdit = it.nameEdit.copy(dirty = false))
+                ItemGroup.NOTES.key -> it.copy(notesEdit = it.notesEdit.copy(dirty = false))
+                ItemGroup.QUANTITY.key -> it.copy(countEdit = it.countEdit.copy(dirty = false))
+                else -> it
+            }
         }
-        return write { app.history.restore(lost) }
+        return try {
+            withContext(NonCancellable) { app.history.restore(lost) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     // ---- Sheets and panels ----
 
     /** Opens [sheet] over the page: Split only while there is something to split; the tag picker's text starts empty. */
     fun openSheet(sheet: ItemSheet) {
-        if (sheet == ItemSheet.AddTag) tagPicker.setPickText("")
-        _state.update { if (it.gone || (sheet == ItemSheet.Split && !it.canSplit)) it else it.copy(sheet = sheet) }
+        var opened = false
+        _state.update {
+            opened = !(it.gone || (sheet == ItemSheet.Split && !it.canSplit))
+            if (opened) it.copy(sheet = sheet) else it
+        }
+        if (opened) {
+            if (sheet == ItemSheet.AddTag) openPicker() else closePicker()
+        }
     }
 
-    fun closeSheet() = _state.update { it.copy(sheet = null) }
+    fun closeSheet() {
+        _state.update { it.copy(sheet = null) }
+        closePicker()
+    }
+
+    private fun openPicker() {
+        if (_tagPicker.value != null) return
+        val pj = SupervisorJob(job)
+        pickerJob = pj
+        _tagPicker.value = SelectionModel(app, CoroutineScope(own.coroutineContext + pj), undoMillis).also { it.toggle(itemId) }
+    }
+
+    private fun closePicker() {
+        pickerJob?.cancel()
+        pickerJob = null
+        _tagPicker.value = null
+    }
 
     // ---- Delete (decisions 7 and 10, R152) ----
 
-    fun requestDelete() = _state.update { if (it.gone) it else it.copy(confirmingDelete = true, sheet = null) }
+    fun requestDelete() {
+        _state.update { if (it.gone) it else it.copy(confirmingDelete = true, sheet = null) }
+        closePicker()
+    }
 
     fun cancelDelete() = _state.update { it.copy(confirmingDelete = false) }
 
-    /** Deletes the item for good; the page then closes ([ItemPageState.gone]). */
+    /** Deletes the item for good; the page then closes ([ItemPageState.gone]). A failed delete keeps everything. */
     suspend fun confirmDelete() {
         if (_state.value.gone) return
         _state.update { it.copy(confirmingDelete = false) }
-        name.dirty = false
-        notes.dirty = false
         if (write { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true)
     }
 
@@ -389,30 +465,49 @@ class ItemModel(
 
     /** Runs [block] (a save or an undo the page asked for) in the session's scope, so it ends after the page has gone. */
     fun save(block: suspend ItemModel.() -> Unit) {
-        scope.launch { block() }
+        // Counted before it starts, so a close asked for right after waits for it.
+        pending.update { it + 1 }
+        scope.launch {
+            try {
+                block()
+            } finally {
+                pending.update { it - 1 }
+            }
+        }
     }
 
     /**
-     * Ends the page: the drafts are saved first (in the session's scope), then its reads and timers stop. A blank name
-     * is not saved.
+     * What a closing page does first: waits for the saves under way, then saves the drafts. True when nothing failed
+     * meanwhile (the page may close); false when a write failed: the page stays, with its bar and its drafts. A blank
+     * name is refused, not failed: the stored name stays, and the page may close.
      */
-    fun close() {
-        if (name.dirty || notes.dirty) {
-            scope.launch {
-                commitName()
-                commitNotes()
-            }
-        }
-        job.cancel()
+    suspend fun finish(): Boolean {
+        val before = _state.value.failures
+        pending.first { it == 0 }
+        if (_state.value.gone) return true
+        commitName()
+        commitNotes()
+        commitCount()
+        return _state.value.failures == before
     }
 
-    /** One write, not cancelled with the page; false when it failed (one transaction: nothing half done). */
-    private suspend fun write(block: suspend () -> Unit): Boolean = try {
-        withContext(NonCancellable) { block() }
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false
+    /** Ends the page's reads and timers. Call after [finish]. */
+    fun close() = job.cancel()
+
+    /**
+     * One write, not cancelled with the page; false when it failed (one transaction: nothing half done), which shows
+     * the failure bar and counts the failure; a write that succeeds takes the bar away.
+     */
+    private suspend fun write(block: suspend () -> Unit): Boolean {
+        val ok = try {
+            withContext(NonCancellable) { block() }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        _state.update { if (ok) it.copy(saveFailed = false) else it.copy(saveFailed = true, failures = it.failures + 1) }
+        return ok
     }
 }

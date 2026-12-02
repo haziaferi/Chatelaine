@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.item
 
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -11,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -27,7 +29,7 @@ class ItemModelTest {
     private suspend fun ItemModel.loaded() = state.await { !it.loading }
 
     /** A model over [app]'s item [id], with a short undo time for the bar's end. */
-    private suspend fun page(app: LocalAppData, id: String, scope: CoroutineScope, undoMillis: Long = 10_000) =
+    private suspend fun page(app: com.hazia.chatelaine.data.app.AppData, id: String, scope: CoroutineScope, undoMillis: Long = 10_000) =
         ItemModel(app, id, scope, undoMillis).also { it.loaded() }
 
     @Test
@@ -247,12 +249,94 @@ class ItemModelTest {
         val id = app.inventory.addItem("Pins")
         val m = page(app, id, scope)
         m.editNotes("In the tin with the red lid.")
+        m.editCount("7")
+        assertTrue(m.finish())
         m.close()
-        val deadline = System.currentTimeMillis() + 5_000
-        while (app.inventory.getItem(id)?.notes != "In the tin with the red lid." && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
-        }
         assertEquals("In the tin with the red lid.", app.inventory.getItem(id)?.notes)
+        assertEquals(7L, app.inventory.getItem(id)?.count)
+    }
+
+    /** Fix H1: a failed save shows the bar and keeps the draft; the same save again tries again. */
+    @Test
+    fun aFailedNameSaveShowsTheBarAndKeepsTheDraft() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editName("Glass head pins")
+        app.failing = true
+        assertFalse(m.commitName())
+        val failed = m.state.value
+        assertTrue(failed.saveFailed)
+        assertEquals(1, failed.failures)
+        assertEquals("Glass head pins", failed.draftName)
+        assertTrue(failed.nameEdit.dirty)
+        assertEquals("Pins", real.inventory.getItem(id)?.name)
+        // A second failure is counted, so its bar is announced again.
+        assertFalse(m.commitName())
+        assertEquals(2, m.state.value.failures)
+        app.failing = false
+        assertTrue(m.commitName())
+        assertFalse(m.state.value.saveFailed)
+        assertEquals("Glass head pins", real.inventory.getItem(id)?.name)
+    }
+
+    /** Fix H1: a closing page whose save fails stays, with its draft; it may close once the save succeeds. */
+    @Test
+    fun aFailedSaveOnCloseKeepsThePage() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editNotes("In the tin")
+        app.failing = true
+        assertFalse(m.finish())
+        assertEquals("In the tin", m.state.value.draftNotes)
+        assertTrue(m.state.value.saveFailed)
+        app.failing = false
+        assertTrue(m.finish())
+        assertEquals("In the tin", real.inventory.getItem(id)?.notes)
+    }
+
+    /** Fix M1: a keystroke made while a save is under way survives it, and is saved next. */
+    @Test
+    fun aKeystrokeDuringAnInFlightCommitSurvives() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editName("Pins one")
+        app.delayMillis = 400
+        val saving = scope.launch { m.commitName() }
+        Thread.sleep(150)
+        m.editName("Pins two")
+        saving.join()
+        app.delayMillis = 0
+        assertEquals("Pins one", real.inventory.getItem(id)?.name)
+        val s = m.state.value
+        assertEquals("Pins two", s.draftName)
+        assertTrue(s.nameEdit.dirty)
+        assertTrue(m.commitName())
+        assertEquals("Pins two", real.inventory.getItem(id)?.name)
+    }
+
+    /** Fix M2: typing How many while a synced count arrives: the typed count wins, the synced one goes to history. */
+    @Test
+    fun typedCountWinsOverASyncedOne() = twoDevices { a, b, folder, scope ->
+        val id = a.inventory.addItem("Pins")
+        a.inventory.setQuantity(id, 3, approx = false)
+        a.sync(folder)
+        b.sync(folder)
+        val m = page(a, id, scope)
+        m.editCount("12")
+        b.inventory.setQuantity(id, 20, approx = false)
+        b.sync(folder)
+        a.sync(folder)
+        val synced = m.state.await { it.item?.count == 20L }
+        assertEquals("12", synced.draftCount)
+
+        assertTrue(m.commitCount())
+
+        assertEquals(12L, a.inventory.getItem(id)?.count)
+        assertTrue(m.earlier(ItemGroup.QUANTITY).any { it.values["count"] == 20L })
+        m.state.await { ItemGroup.QUANTITY in it.hasEarlier }
     }
 
     /** Two devices on one sync folder, and a real scope; everything closed afterwards. */

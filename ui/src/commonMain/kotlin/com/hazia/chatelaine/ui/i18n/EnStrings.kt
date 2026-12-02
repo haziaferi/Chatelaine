@@ -44,8 +44,6 @@ object EnStrings : Strings {
     override val recoveryPointer = "Your data was set aside after damage and is being read back. Details are in Settings."
     override val colName = "Name"
     override val colTags = "Tags"
-    override val openItemPage = "Open item page"
-    override val notesHeading = "Notes"
     override val keyFind = "Ctrl+F"
     override val keySelectAll = "Ctrl+A"
     override val keyEscape = "Esc"
@@ -92,7 +90,8 @@ object EnStrings : Strings {
     override val earlierCounts = "Earlier counts"
     override fun earlierNow(value: String) = "Now: “$value”"
     override val earlierWhy = "Values another device’s later edit replaced. Restoring one makes it current again, everywhere."
-    override fun replacedOn(date: String) = "replaced on $date"
+    override fun valueFrom(date: String) = "from $date"
+    override val itemSaveFailed = "Couldn’t save this change. It’s still here: try again."
     private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

@@ -56,10 +56,6 @@ interface Strings {
     /** Windows: the results grid's column heads. */
     val colName: String
     val colTags: String
-    /** Windows: the item panel's button. */
-    val openItemPage: String
-    /** Windows: the item panel's notes, beside the tags ([tagsHeading]). */
-    val notesHeading: String
     /** Windows tooltips: the keys of Ctrl+F (the field), Ctrl+A (select all) and Esc (clear, close). */
     val keyFind: String
     val keySelectAll: String
@@ -125,8 +121,10 @@ interface Strings {
     val earlierCounts: String
     fun earlierNow(value: String): String
     val earlierWhy: String
-    /** When a value was replaced; [date] from [shortDate]. */
-    fun replacedOn(date: String): String
+    /** The date of a replaced value: when it was written ("from 1 Dec, 18:40"); [date] from [shortDate]. */
+    fun valueFrom(date: String): String
+    /** A write of the Item page failed; the change stays on the page, to try again. */
+    val itemSaveFailed: String
     /** A day and time as this language writes it short: "1 Dec, 18:40". [month] is 1 to 12. */
     fun shortDate(day: Int, month: Int, hour: Int, minute: Int): String
     val restore: String

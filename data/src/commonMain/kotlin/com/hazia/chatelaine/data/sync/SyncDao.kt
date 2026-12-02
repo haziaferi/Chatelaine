@@ -130,6 +130,9 @@ internal interface SyncDao {
     @Query("SELECT * FROM sync_lost WHERE tbl = :table AND row_id = :rowId AND grp = :group ORDER BY id")
     suspend fun lostFor(table: String, rowId: String, group: String): List<LostEntity>
 
+    @Query("SELECT DISTINCT grp FROM sync_lost WHERE tbl = :table AND row_id = :rowId")
+    suspend fun lostGroups(table: String, rowId: String): List<String>
+
     @Query("SELECT * FROM sync_lost WHERE id = :id")
     suspend fun lostById(id: Long): LostEntity?
 

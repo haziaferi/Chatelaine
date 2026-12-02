@@ -49,11 +49,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun setNotes(itemId: String, notes: String, seen: String? = null) =
         editItem(itemId, NOTES, mapOf("notes" to notes), seen?.let { mapOf("notes" to it) })
 
-    /** How many; [approx] makes it "about N" (R26). A null [count] is not counted. */
-    suspend fun setQuantity(itemId: String, count: Long?, approx: Boolean) {
+    /**
+     * How many; [approx] makes it "about N" (R26). A null [count] is not counted. [seen] is the count and About the
+     * person was editing from, as for [rename].
+     */
+    suspend fun setQuantity(itemId: String, count: Long?, approx: Boolean, seen: Pair<Long?, Boolean>? = null) {
         require(count == null || count >= 0) { "a quantity is not negative" }
         require(count != null || !approx) { "\"about\" needs a number" }
-        editItem(itemId, QUANTITY, mapOf("count" to count, "approx" to approx))
+        editItem(
+            itemId, QUANTITY, mapOf("count" to count, "approx" to approx),
+            seen?.let { mapOf("count" to it.first, "approx" to it.second) },
+        )
     }
 
     /**

@@ -45,8 +45,6 @@ object ItStrings : Strings {
         "I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni."
     override val colName = "Nome"
     override val colTags = "Etichette"
-    override val openItemPage = "Apri la pagina dell'oggetto"
-    override val notesHeading = "Note"
     override val keyFind = "Ctrl+F"
     override val keySelectAll = "Ctrl+A"
     override val keyEscape = "Esc"
@@ -97,7 +95,8 @@ object ItStrings : Strings {
     override fun earlierNow(value: String) = "Ora: «$value»"
     override val earlierWhy =
         "Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque."
-    override fun replacedOn(date: String) = "sostituito il $date"
+    override fun valueFrom(date: String) = "del $date"
+    override val itemSaveFailed = "Non è stato possibile salvare questa modifica. È ancora qui: riprova."
     private val months = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

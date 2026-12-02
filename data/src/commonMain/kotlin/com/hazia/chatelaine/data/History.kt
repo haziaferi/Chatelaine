@@ -28,6 +28,9 @@ class History internal constructor(private val db: ChatelaineDatabase, private v
             LostValue(it.id, it.tbl, it.rowId, it.grp, g.values, g.stamp)
         }
 
+    /** The groups of the row [id] in [table] that hold a replaced version, in one query (the Item page's buttons). */
+    suspend fun groupsWithOverwritten(table: String, id: String): Set<String> = sync.lostGroups(table, id).toSet()
+
     /**
      * Writes [lost] back as a new local edit, so it wins everywhere. The version it replaces is kept in turn, and
      * [lost] stops being listed, in the same transaction. An entry already restored is refused

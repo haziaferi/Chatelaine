@@ -62,7 +62,6 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -138,9 +137,9 @@ internal fun ItemPane(
         return when {
             e.key == Key.Escape && e.plain() -> {
                 when {
-                    focus.name && model.nameEdited -> model.revertName()
-                    focus.notes && model.notesEdited -> model.revertNotes()
-                    focus.quantity && focus.revertQuantity() -> Unit
+                    focus.name && st.nameEdit.dirty -> model.revertName()
+                    focus.notes && st.notesEdit.dirty -> model.revertNotes()
+                    focus.quantity && model.revertCount() -> Unit
                     else -> onClose()
                 }
                 true
@@ -232,15 +231,9 @@ internal fun ItemPane(
                 }
             }
 
-            val undo = state.undo
-            if (undo != null) {
-                UndoBar(
-                    undoText(s, undo),
-                    { model.save { undo() } },
-                    Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                    undoTip = s.keyUndo,
-                )
-            }
+            ItemFootBar(
+                model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo,
+            )
         }
 
         if (sheet != null && loaded) {
@@ -339,4 +332,4 @@ internal fun ItemDeleteDialog(model: ItemModel) {
  * The dialog's buttons are at least this wide: the approved page's 120, not a token on purpose (the width below which
  * Search's toolbar buttons wrap, as for Quick add's Add).
  */
-private val DIALOG_BUTTON_MIN = 120.dp
+internal val DIALOG_BUTTON_MIN = 120.dp
