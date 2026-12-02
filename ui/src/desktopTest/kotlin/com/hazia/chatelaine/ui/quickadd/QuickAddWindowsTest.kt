@@ -203,7 +203,7 @@ class QuickAddWindowsTest {
         // A plain click on a result shows it in the pane; the results, the text and the filters stay.
         waitFor("row-0")
         onNodeWithTag("row-0").performClick()
-        waitFor("pane-title")
+        waitFor("item-name")
         assertTrue(!exists("quick-field"))
         onNodeWithTag("quick-add").isOn(false)
         assertNotNull(f.session.quickAddOpen.value, "the visit goes on")
@@ -548,13 +548,13 @@ class QuickAddWindowsTest {
         waitGone("quick-field")
     }
 
-    /** N2: back from the Item page, Shift-click selects the run from the item the pane shows. */
+    /** N2: back from another screen, Shift-click selects the run from the item the pane shows. */
     @Test
-    fun shiftClickAfterTheItemPageSelectsFromThePanesItem() = withSession(::sewingSet) { f ->
+    fun shiftClickAfterAnotherScreenSelectsFromThePanesItem() = withSession(::sewingSet) { f ->
         waitFor("row-1")
         onNodeWithTag("row-1").performClick()
-        waitFor("pane-open")
-        onNodeWithTag("pane-open").performClick()
+        waitFor("item-name")
+        onNodeWithTag("nav-tags").performClick()
         waitFor("placeholder-title")
         f.session.nav.back()
         waitFor("row-4")
@@ -615,28 +615,28 @@ class QuickAddWindowsTest {
         onNodeWithTag("search-field").requestFocus()
         waitUntil(timeoutMillis = 5_000) { focused("search-field") }
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
-        waitFor("pane-title")
+        waitFor("item-name")
         waitGone("quick-field")
         onNodeWithTag("quick-add").isOn(false)
         assertNotNull(f.session.quickAddOpen.value, "the visit goes on")
     }
 
-    /** F5: an Item page visit from the pane comes back to the pane as it was left. */
+    /** F5: a visit to another screen comes back to the pane as it was left. */
     @Test
-    fun theItemPageKeepsThePanesChoice() = withSession(::sewingSet) { f ->
+    fun anotherScreenKeepsThePanesChoice() = withSession(::sewingSet) { f ->
         openQuickAdd()
         addByEnter("Thimble")
         waitFor("row-1")
         onNodeWithTag("row-1").performClick()
-        waitFor("pane-title")
+        waitFor("item-name")
         val name = f.session.search.state.value.results[1].name
-        onNodeWithTag("pane-title").assertTextEquals(name)
-        onNodeWithTag("pane-open").performClick()
-        // The Item page shows, so Search leaves the screen.
+        onNodeWithTag("item-name").assertTextEquals(name)
+        onNodeWithTag("nav-tags").performClick()
+        // Tags shows, so Search leaves the screen.
         waitFor("placeholder-title")
         f.session.nav.back()
-        waitFor("pane-title")
-        onNodeWithTag("pane-title").assertTextEquals(name)
+        waitFor("item-name")
+        onNodeWithTag("item-name").assertTextEquals(name)
         assertTrue(!exists("quick-field"))
     }
 
@@ -658,14 +658,16 @@ class QuickAddWindowsTest {
         kotlin.test.assertSame(second, f.session.quickAddOpen.value)
     }
 
+    /** A row shows its item in the pane (item.md W1: Windows has no Item screen); New item brings the visit back. */
     @Test
-    fun aRowOpensItsItemPage() = withSession { f ->
+    fun aRowShowsItsItemInThePane() = withSession { f ->
         openQuickAdd()
         addByEnter("Thimble")
         onNodeWithTag("added-0").performClick()
-        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() is Route.Item }
-        // Back on Search, the visit is in the pane again.
-        f.session.nav.back()
+        waitFor("item-name")
+        onNodeWithTag("item-name").assertTextEquals("Thimble")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        onNodeWithTag("quick-add").performClick()
         waitFor("added-0")
     }
 }

@@ -35,25 +35,39 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
-    suspend fun rename(itemId: String, name: String) {
+    /**
+     * Gives the item the name [name]. [seen] is the name the person was editing from, when known: if another device's
+     * edit replaced it meanwhile (a sync while typing), that replaced value is kept in history (R54), as a merge keeps
+     * the version it replaces.
+     */
+    suspend fun rename(itemId: String, name: String, seen: String? = null) {
         require(name.isNotBlank()) { "an item needs a name" }
-        editItem(itemId, NAME, mapOf("name" to name))
+        editItem(itemId, NAME, mapOf("name" to name), seen?.let { mapOf("name" to it) })
     }
 
-    suspend fun setNotes(itemId: String, notes: String) = editItem(itemId, NOTES, mapOf("notes" to notes))
+    /** The item's notes; [seen] as for [rename]. */
+    suspend fun setNotes(itemId: String, notes: String, seen: String? = null) =
+        editItem(itemId, NOTES, mapOf("notes" to notes), seen?.let { mapOf("notes" to it) })
 
-    /** How many; [approx] makes it "about N" (R26). A null [count] is not counted. */
-    suspend fun setQuantity(itemId: String, count: Long?, approx: Boolean) {
+    /**
+     * How many; [approx] makes it "about N" (R26). A null [count] is not counted. [seen] is the count and About the
+     * person was editing from, as for [rename].
+     */
+    suspend fun setQuantity(itemId: String, count: Long?, approx: Boolean, seen: Pair<Long?, Boolean>? = null) {
         require(count == null || count >= 0) { "a quantity is not negative" }
         require(count != null || !approx) { "\"about\" needs a number" }
-        editItem(itemId, QUANTITY, mapOf("count" to count, "approx" to approx))
+        editItem(
+            itemId, QUANTITY, mapOf("count" to count, "approx" to approx),
+            seen?.let { mapOf("count" to it.first, "approx" to it.second) },
+        )
     }
 
     /**
      * Changes [group] of the item, in one write with its "photo outdated" flag: an edit that changes something on an
-     * item with a photo raises it (R31).
+     * item with a photo raises it (R31). With [seen] (what the edit was made from), a stored version that differs from
+     * it and from the edit is kept in history: another device's edit the person had not seen.
      */
-    private suspend fun editItem(itemId: String, group: String, changes: Map<String, Any?>) {
+    private suspend fun editItem(itemId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>? = null) {
         var photographed = false
         writes.write({
             requireNotNull(items.item(itemId)) { "no item $itemId" }
@@ -63,7 +77,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val s = writes.clock.tick()
             val row = requireNotNull(store.row(itemId)) { "no $ITEM row $itemId" }
             val edited = row.edit(group, s, changes)
-            val changed = edited.groups.getValue(group).values != row.groups.getValue(group).values
+            val before = row.groups.getValue(group)
+            val after = edited.groups.getValue(group)
+            val changed = after.values != before.values
+            if (seen != null && changed && before.values != before.values + seen) store.lost(row, group, before)
             store.put(if (photographed && changed) edited.raisedOutdated(s) else edited)
         }
     }
@@ -71,7 +88,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /**
      * Turns one item that stands for [parts] identical things into [parts] items of one each (R28): the item
      * itself is the first, the others copy its name, notes, place, state and tags. The quantity must be
-     * [parts] or not counted.
+     * [parts], not counted, or an "about" count (any number of parts then: the count was a guess).
      */
     suspend fun splitItem(itemId: String, parts: Int): List<String> {
         require(parts >= 2) { "splitting makes at least two items" }
@@ -80,7 +97,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         var photographed = false
         writes.write({
             val item = requireNotNull(items.item(itemId)) { "no item $itemId" }
-            require(item.quantityCount == null || item.quantityCount == parts.toLong()) {
+            require(item.quantityCount == null || item.quantityApprox || item.quantityCount == parts.toLong()) {
                 "the quantity ${item.quantityCount} does not split into $parts"
             }
             photographed = photos.itemIdsWithPhotos(listOf(itemId)).isNotEmpty()
@@ -117,31 +134,68 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /** Removes the item, its tag links, its photos with their regions, and the regions that point to it, for good (R152). */
     suspend fun deleteItem(itemId: String) {
+        val doomed = ItemPurge()
+        writes.write({
+            requireNotNull(items.item(itemId)) { "no item $itemId" }
+            doomed.collect(listOf(itemId))
+        }) { store, _ -> doomed.purge(store) }
+    }
+
+    /**
+     * Takes back a [splitItem] of [itemId] (Task 13's undo): in one write, deletes the [copies] it made that are still
+     * here (as [deleteItem] does) and gives the item back its quantity, [count] and [approx], as before the split.
+     */
+    suspend fun undoSplit(itemId: String, copies: List<String>, count: Long?, approx: Boolean) {
+        require(count == null || count >= 0) { "a quantity is not negative" }
+        require(count != null || !approx) { "\"about\" needs a number" }
+        val doomed = ItemPurge()
+        writes.write({
+            requireNotNull(items.item(itemId)) { "no item $itemId" }
+            val here = readChunked(copies.distinct().filter { it != itemId }) { items.items(it) }.map { it.id }
+            doomed.collect(here) + mapOf(ITEM to here + itemId)
+        }) { store, _ ->
+            doomed.purge(store)
+            val s = writes.clock.tick()
+            val row = requireNotNull(store.row(itemId)) { "no $ITEM row $itemId" }
+            store.put(row.edit(QUANTITY, s, mapOf("count" to count, "approx" to approx)))
+        }
+    }
+
+    /** What deleting some items purges: the items, their links, values, attaches, photos and regions. */
+    private inner class ItemPurge {
+        val itemIds = mutableListOf<String>()
         val linkIds = mutableListOf<String>()
         val photoIds = mutableListOf<String>()
         val regionIds = mutableSetOf<String>()
         val valueIds = mutableListOf<String>()
         val attachIds = mutableListOf<String>()
-        writes.write({
-            requireNotNull(items.item(itemId)) { "no item $itemId" }
-            valueIds += fieldValues.valuesOfOwner(itemId).map { it.id }
-            attachIds += fieldAttaches.attachesToItem(itemId).map { it.id }
-            linkIds += links.linksOfItem(itemId).map { it.id }
-            photoIds += photos.photosOfItem(itemId).map { it.id }
-            photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
-            regionIds += regions.regionsOfItem(itemId).map { it.id }
-            mapOf(
-                ITEM to listOf(itemId), ITEM_TAG to linkIds.toList(), PHOTO to photoIds.toList(),
+
+        /** Finds what deleting [ids] purges (inside the write's transaction); the rows the write touches. */
+        suspend fun collect(ids: List<String>): Map<String, List<String>> {
+            for (itemId in ids) {
+                itemIds += itemId
+                valueIds += fieldValues.valuesOfOwner(itemId).map { it.id }
+                attachIds += fieldAttaches.attachesToItem(itemId).map { it.id }
+                linkIds += links.linksOfItem(itemId).map { it.id }
+                val own = photos.photosOfItem(itemId).map { it.id }
+                photoIds += own
+                own.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
+                regionIds += regions.regionsOfItem(itemId).map { it.id }
+            }
+            return mapOf(
+                ITEM to itemIds.toList(), ITEM_TAG to linkIds.toList(), PHOTO to photoIds.toList(),
                 PHOTO_REGION to regionIds.toList(),
                 FIELD_VALUE to valueIds.toList(), FIELD_ATTACH to attachIds.toList(),
             )
-        }) { store, _ ->
+        }
+
+        fun purge(store: StagedStore) {
             valueIds.forEach { writes.merger.purge(store, it) }
             attachIds.forEach { writes.merger.purge(store, it) }
             regionIds.forEach { writes.merger.purge(store, it) }
             photoIds.forEach { writes.merger.purge(store, it) }
             linkIds.forEach { writes.merger.purge(store, it) }
-            writes.merger.purge(store, itemId)
+            itemIds.forEach { writes.merger.purge(store, it) }
         }
     }
 

@@ -43,6 +43,10 @@ import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.search.SearchNotice
+import com.hazia.chatelaine.ui.search.noticeText
+import kotlinx.coroutines.flow.StateFlow
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -52,7 +56,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * keyboard first (Android's own order), then leaves.
  */
 @Composable
-actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
+actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -87,16 +91,20 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
                     .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"), bottom = spaceToken("xs")),
                 style = type("meta-strong", p.sub),
             )
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, nav) }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state) { nav.open(Route.Item(it)) } }
         }
 
         val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
         val failed = state.failedName
         val last = state.lastAdd
+        // Back from an item opened from the list and deleted there: "Deleted “Pins”", nothing to take back.
+        val deleted by notice.collectAsState()
+        val shownNotice = deleted
         when {
             // A new bar for each failed attempt, so a repeated failure is announced again.
             failed != null -> key(state.failures) { FailureBar(s.saveFailed(failed), bar) }
             last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
+            shownNotice != null -> UndoBar(noticeText(s, shownNotice), null, bar)
         }
 
         // The dock: the field and Add, above the keyboard.

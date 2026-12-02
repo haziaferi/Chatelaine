@@ -64,3 +64,36 @@ class FailingApp(private val real: AppData) : AppData by real {
             return if (failing) throw IllegalStateException("a forced failure") else real.inventory
         }
 }
+
+/**
+ * [real], with each use of its inventory held at the current [gate] while one is set: the use counts [Gate.entered]
+ * down, waits for [Gate.open], then fails when the gate says so ([Gate.fail]), else when [failing]. A test can so hold a
+ * write where it is, and decide its outcome, without sleeps.
+ */
+class GatedApp(private val real: AppData) : AppData by real {
+    class Gate(val fail: Boolean) {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val open = java.util.concurrent.CountDownLatch(1)
+
+        /** How many uses have reached this gate. */
+        val entries = java.util.concurrent.atomic.AtomicInteger()
+
+        /** Waits until a use has reached this gate. */
+        fun awaitEntered() = check(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)) { "no use reached the gate" }
+    }
+
+    @Volatile var gate: Gate? = null
+    @Volatile var failing = false
+
+    override val inventory: Inventory
+        get() {
+            val g = gate
+            if (g != null) {
+                g.entries.incrementAndGet()
+                g.entered.countDown()
+                g.open.await()
+            }
+            if (g?.fail ?: failing) throw IllegalStateException("a forced failure")
+            return real.inventory
+        }
+}

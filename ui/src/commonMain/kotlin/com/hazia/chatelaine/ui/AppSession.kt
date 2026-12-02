@@ -5,11 +5,16 @@ import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
+import com.hazia.chatelaine.ui.item.ItemModel
+import com.hazia.chatelaine.ui.item.ItemPageState
+import com.hazia.chatelaine.ui.item.ItemPages
+import com.hazia.chatelaine.ui.item.UnsavedItem
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
+import com.hazia.chatelaine.ui.search.SearchNotice
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -42,7 +48,7 @@ class AppSession(
     deviceTag: String,
     private val syncFolderOf: (String) -> SyncFolder? = { null },
     private val undoMillis: Long = UNDO_MILLIS,
-) : QuickAddVisits {
+) : QuickAddVisits, ItemPages {
     val nav = Navigator()
 
     val language: StateFlow<AppLanguage> = settings.settings
@@ -150,6 +156,158 @@ class AppSession(
     fun startQuickAdd(model: QuickAddModel = QuickAddModel(app, scope, undoMillis)): QuickAddModel {
         quickAddVisit.getAndUpdate { model }?.close()
         return model
+    }
+
+    /*
+     * The Item pages, as one small state machine ([Pages], changed only by compare-and-set). A page is open (at most
+     * one), held, or ended. Opening an item ends the open page; ending a page holds it under a fresh token while its
+     * saves finish ([ItemModel.finish]). Only the finish holding the current token decides (an older one, from before
+     * the page was taken up again, does nothing): saved, the page ends. Failed, it comes back where items open, once:
+     * only when it has not come back since its last successful save, and only when nothing is open or about to open
+     * there (no page open, Windows' pane free and not holding Quick add, the phone's top not an Item screen), so an
+     * automatic reopen never ends or overrides a page the person opened, and a page whose saves keep failing can still
+     * be left. Otherwise it stays held, unsaved, and Search offers it with "Open". Taking a held page up again
+     * ([itemPage]) drops its token.
+     *
+     * Held unsaved pages stay until their item is saved through "Open" (the page then ends saved), or the item is
+     * deleted. Nothing drops their drafts.
+     */
+
+    /** A page being ended ([unsaved] false: its finish runs) or held unsaved; [token] names its current end. */
+    private class Held(val model: ItemModel, val token: Any, val unsaved: Boolean)
+
+    /** [reopened]: the pages that came back after a failed end, since their last successful save. */
+    private data class Pages(
+        val open: ItemModel? = null,
+        val held: Map<String, Held> = emptyMap(),
+        val reopened: Set<String> = emptySet(),
+    )
+
+    private val pages = MutableStateFlow(Pages())
+
+    /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
+    val openItemPage: ItemModel? get() = pages.value.open
+
+    override val unsavedItems: StateFlow<List<UnsavedItem>> = pages
+        .map { p -> p.held.values.filter { it.unsaved }.map { UnsavedItem(it.model.itemId, it.model.state.value.item?.name.orEmpty()) } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val _settles = MutableStateFlow(0)
+
+    /** For tests only: ends of pages settled so far, so a test knows no further reopen is coming. */
+    val itemPageSettles: StateFlow<Int> = _settles.asStateFlow()
+
+    /** Sets [pages] from [from] to [to] if no one changed it meanwhile. */
+    private fun move(from: Pages, to: Pages): Boolean = pages.compareAndSet(from, to)
+
+    /**
+     * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane, or a
+     * recomposition after it was deleted, so its notice stays), the held one for it, else a new one. The page open
+     * before it is ended.
+     */
+    override fun itemPage(itemId: String): ItemModel {
+        var made: ItemModel? = null
+        while (true) {
+            val p = pages.value
+            p.open?.let { if (it.itemId == itemId) return it.also { made?.close() } }
+            val model = p.held[itemId]?.model ?: made ?: newPage(itemId).also { made = it }
+            val ending = p.open
+            val token = Any()
+            var held = p.held - itemId
+            if (ending != null) held = held + (ending.itemId to Held(ending, token, unsaved = false))
+            if (move(p, p.copy(open = model, held = held))) {
+                if (made != null && made !== model) made.close()
+                if (ending != null) finishLater(ending, token)
+                return model
+            }
+        }
+    }
+
+    override fun closeItemPage(itemId: String?) {
+        while (true) {
+            val p = pages.value
+            val open = p.open ?: return
+            if (itemId != null && open.itemId != itemId) return
+            val token = Any()
+            if (move(p, p.copy(open = null, held = p.held + (open.itemId to Held(open, token, unsaved = false))))) {
+                finishLater(open, token)
+                return
+            }
+        }
+    }
+
+    override fun openUnsaved(itemId: String) {
+        if (itemOpensInPane) search.showInPane(itemId, focusName = true) else nav.open(Route.Item(itemId))
+    }
+
+    private fun newPage(itemId: String) = ItemModel(app, itemId, scope, undoMillis) { gone -> itemGone(itemId, gone) }
+
+    /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
+    private fun finishLater(model: ItemModel, token: Any) {
+        scope.launch {
+            settle(model, token, model.finish())
+            _settles.update { it + 1 }
+        }
+    }
+
+    /** Whether nothing is open, or about to open, where items open: a page that failed to end may come back there. */
+    private fun placeFree(p: Pages): Boolean {
+        if (p.open != null) return false
+        if (!itemOpensInPane) return nav.stack.value.last() !is Route.Item
+        val pane = search.pane.value
+        val quickInPane = quickAddVisit.value != null && !pane.overQuickAdd
+        return pane.openId == null && !quickInPane
+    }
+
+    private fun settle(model: ItemModel, token: Any, saved: Boolean) {
+        val id = model.itemId
+        while (true) {
+            val p = pages.value
+            if (p.held[id]?.token !== token) return
+            if (saved || model.state.value.gone) {
+                if (move(p, p.copy(held = p.held - id, reopened = p.reopened - id))) {
+                    model.close()
+                    return
+                }
+                continue
+            }
+            if (id !in p.reopened && placeFree(p)) {
+                // The page comes back once, with its bar and drafts.
+                if (move(p, p.copy(open = model, held = p.held - id, reopened = p.reopened + id))) {
+                    if (itemOpensInPane) search.showInPane(id) else nav.open(Route.Item(id))
+                    return
+                }
+                continue
+            }
+            if (move(p, p.copy(held = p.held - id + (id to Held(model, token, unsaved = true))))) return
+        }
+    }
+
+    /** Whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
+    fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
+
+    /**
+     * An item with a page was deleted. Its page on screen (item.md decisions 7 and 10): Search says so where its undo
+     * bar sits, and Windows' pane empties; the phone's page closes itself. A held page of it, not on screen, is just
+     * released (its unsaved notice goes), with nothing said.
+     */
+    private fun itemGone(itemId: String, gone: ItemPageState) {
+        while (true) {
+            val p = pages.value
+            val h = p.held[itemId]
+            if (h == null) {
+                search.showNotice(
+                    if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
+                )
+                search.closePane(itemId)
+                return
+            }
+            if (!h.unsaved) return // being ended: its finish sees it gone, and ends it
+            if (move(p, p.copy(held = p.held - itemId, reopened = p.reopened - itemId))) {
+                h.model.close()
+                return
+            }
+        }
     }
 
     private var folder: Pair<String, SyncFolder?>? = null

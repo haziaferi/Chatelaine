@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,10 +18,12 @@ import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.EmptyState
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
+import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
@@ -28,10 +32,12 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 /**
  * Search and results with the selection toolbar (docs/design/search.md). The phone and Windows layouts are designed
  * and approved apart: the phone's in `androidMain`, Windows' in `desktopMain`. Both draw the record's test tags.
- * "New item" opens Quick add: on the phone its own screen, on Windows the [quickAdd] visit in the item pane.
+ * "New item" opens Quick add: on the phone its own screen, on Windows the [quickAdd] visit in the item pane. An item
+ * opens on the phone's Item page; on Windows its page, from [items], fills the item pane (item.md W1). After a delete,
+ * the model's notice shows where the undo bar sits.
  */
 @Composable
-expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits)
+expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages)
 
 /* What both layouts share: the record's elements whose look and behaviour are the same on both. */
 
@@ -102,6 +108,29 @@ internal fun SearchModel.clearSearch() {
 internal fun SearchModel.pickTag(tagId: String) {
     addTagFilter(tagId)
     setText("")
+}
+
+/**
+ * A closed Item page whose changes could not be saved (the newest, if several), where the undo bar sits: "Couldn’t save
+ * changes to “Pins”." and "Open", which takes it up again (`unsaved-text`, `unsaved-open`). Nothing while none is held.
+ */
+@Composable
+internal fun UnsavedBar(items: ItemPages, modifier: Modifier = Modifier) {
+    val unsaved by items.unsavedItems.collectAsState()
+    val last = unsaved.lastOrNull() ?: return
+    val s = LocalStrings.current
+    UndoBar(
+        if (unsaved.size == 1) s.itemSaveFailedNamed(last.name) else s.itemSaveFailedMore(last.name, unsaved.size - 1),
+        { items.openUnsaved(last.itemId) },
+        modifier,
+        actionLabel = s.openItem, textTag = "unsaved-text", actionTag = "unsaved-open",
+    )
+}
+
+/** The line [notice] shows where the undo bar sits. */
+internal fun noticeText(s: com.hazia.chatelaine.ui.i18n.Strings, notice: SearchNotice): String = when (notice) {
+    is SearchNotice.Deleted -> s.deletedItem(notice.name)
+    SearchNotice.DeletedElsewhere -> s.deletedElsewhere
 }
 
 /** Whether [item] shows "not placed" on its row: no place and not away (as `unplacedCount` counts). */

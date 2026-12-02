@@ -1,0 +1,473 @@
+package com.hazia.chatelaine.ui.item
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Item page on Windows (docs/design/item.md, W1 to W4): in Search's item pane, in the app over a real database. */
+@OptIn(ExperimentalTestApi::class)
+class ItemWindowsTest {
+
+    private val size = Tokens.size
+    private val target = size.getValue("target")
+
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
+
+    private fun withSession(
+        seed: suspend (LocalAppData) -> Unit = ::sewingSet,
+        language: String? = null,
+        fontScale: Float = 1f,
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
+        val dir = testDir()
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking { seed(app) }
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val failing = FailingApp(app)
+            if (language != null) runBlocking { settings.update { it.copy(language = language) } }
+            val session = AppSession(failing as com.hazia.chatelaine.data.app.AppData, settings, scope, deviceTag = "en-GB")
+            runComposeUiTest {
+                setContent {
+                    val d = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale),
+                    ) { ChatelaineApp(session) }
+                }
+                check(Fixture(app, session, failing))
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Pins (3, tagged sewing, with notes) among other sewing things; nothing placed. */
+    private suspend fun sewingSet(app: LocalAppData) {
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val ids = listOf("Fabric scissors", "Pins", "Thread spool").map { inv.addItem(it) }
+        inv.tag(ids, sewing)
+        inv.setQuantity(ids[1], 3, approx = false)
+        inv.setNotes(ids[1], "In the tin with the red lid.")
+        inv.addItem("Tape measure")
+    }
+
+    private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) { exists(tag) }
+    private fun ComposeUiTest.waitGone(tag: String) = waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+    private fun ComposeUiTest.focused(tag: String) =
+        exists(tag) && onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+    private fun ComposeUiTest.waitFocused(tag: String) = waitUntil(timeoutMillis = 5_000) { focused(tag) }
+    private fun ComposeUiTest.waitText(tag: String, text: String) = waitUntil(timeoutMillis = 5_000) {
+        exists(tag) && runCatching { onNodeWithTag(tag).assertTextEquals(text) }.isSuccess
+    }
+
+    private fun ComposeUiTest.keys(tag: String = "search-screen", block: androidx.compose.ui.test.KeyInjectionScope.() -> Unit) =
+        onNodeWithTag(tag).performKeyInput(block)
+
+    private fun ComposeUiTest.ctrl(key: Key, tag: String, shift: Boolean = false) = keys(tag) {
+        keyDown(Key.CtrlLeft)
+        if (shift) keyDown(Key.ShiftLeft)
+        pressKey(key)
+        if (shift) keyUp(Key.ShiftLeft)
+        keyUp(Key.CtrlLeft)
+    }
+
+    private fun ComposeUiTest.rowOf(name: String): String {
+        waitUntil(timeoutMillis = 5_000) { exists("row-3") }
+        val i = (0..3).first { runCatching { onNodeWithTag("row-$it").assertTextContains(name, substring = true) }.isSuccess }
+        return "row-$i"
+    }
+
+    /** A click on Pins' row: its page in the pane, the cursor in Name (W3). */
+    private fun ComposeUiTest.openPins() {
+        onNodeWithTag(rowOf("Pins")).performClick()
+        waitText("item-name", "Pins")
+    }
+
+    private fun ComposeUiTest.pinsId(f: Fixture) = runBlocking { f.app.inventory.items() }.first { it.name.contains("ins") }.id
+
+    private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
+    private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
+
+    @Test
+    fun editNameNotesQuantity() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        waitFocused("item-name")
+        // Enter saves Name and stays there (W2).
+        onNodeWithTag("item-name").performTextReplacement("Glass head pins")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
+        assertTrue(focused("item-name"))
+        // The open item's name shows in its row too (W5).
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Glass head pins", substring = true)).fetchSemanticsNodes().size >= 2 }
+
+        // A blank name is refused, with the record's message; the stored name stays.
+        onNodeWithTag("item-name").performTextReplacement("")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitFor("name-error")
+        onNodeWithTag("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
+        onNodeWithTag("item-name").assertTextEquals("Glass head pins")
+        assertEquals("Glass head pins", runBlocking { f.app.inventory.getItem(id) }?.name)
+
+        // Notes: Enter is a new line; Tab moves on and saves.
+        onNodeWithTag("item-notes").requestFocus()
+        onNodeWithTag("item-notes").performTextReplacement("In the tin")
+        keys("item-notes") { pressKey(Key.Tab) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the tin" }
+        assertTrue(!focused("item-notes"))
+
+        // How many: + and −, a typed number saved on Enter, and About.
+        onNodeWithTag("item-quantity").assertTextEquals("3")
+        onNodeWithTag("qty-more").performClick()
+        waitText("item-quantity", "4")
+        onNodeWithTag("qty-less").performClick()
+        waitText("item-quantity", "3")
+        onNodeWithTag("item-quantity").performTextReplacement("12")
+        keys("item-quantity") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.count == 12L }
+        onNodeWithTag("qty-about").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.approx == true }
+        // Emptied, the number is "not counted", and About goes off and is not offered.
+        onNodeWithTag("item-quantity").performTextReplacement("")
+        keys("item-quantity") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }.let { it != null && it.count == null && !it.approx } }
+        waitGone("qty-about")
+    }
+
+    @Test
+    fun deleteAsksFirst() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-title").assertTextEquals("Delete “Pins”?")
+        // Keep it has the focus, so Enter keeps the item (W4).
+        waitFocused("delete-keep")
+        keys("delete-keep") { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        assertTrue(runBlocking { f.app.inventory.getItem(id) } != null)
+
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        // The pane empties, and its foot says so, with no Undo (decision 7).
+        waitGone("item-name")
+        waitText("undo-text", "Deleted “Pins”")
+        assertTrue(!exists("undo"))
+        assertNull(runBlocking { f.app.inventory.getItem(id) })
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    @Test
+    fun sizesMatchTheDesign() = withSession {
+        openPins()
+        onNodeWithTag("item-pane").assertWidthIsEqualTo(size.getValue("pane"))
+        onNodeWithTag("item-close").isSquareTarget()
+        onNodeWithTag("item-delete").isTarget()
+        onNodeWithTag("item-split").isTarget()
+        onNodeWithTag("item-name").isTarget()
+        onNodeWithTag("qty-less").isSquareTarget()
+        onNodeWithTag("qty-more").isSquareTarget()
+        onNodeWithTag("item-quantity").isTarget().assertWidthIsEqualTo(QUANTITY_FIELD_WIDTH)
+        onNodeWithTag("tag-0").isTarget()
+        onNodeWithTag("tag-0-remove").isSquareTarget()
+        onNodeWithTag("tag-add").isTarget()
+        // Notes: three lines high, plus its padding.
+        val line = Tokens.type.getValue("body").line.value
+        onNodeWithTag("item-notes").assertHeightIsAtLeast(androidx.compose.ui.unit.Dp(line * 3) + Tokens.space.getValue("s") * 2)
+
+        onNodeWithTag("qty-more").performClick()
+        waitFor("qty-about")
+        onNodeWithTag("qty-about").isTarget()
+
+        // Split's panel (Search's), its confirm a primary.
+        onNodeWithTag("item-split").performClick()
+        waitFor("split-confirm")
+        onNodeWithTag("item-panel").assertWidthIsEqualTo(size.getValue("panel"))
+        onNodeWithTag("pop-close").isSquareTarget()
+        onNodeWithTag("split-confirm").isTarget()
+        keys("split-confirm") { pressKey(Key.Escape) }
+        waitGone("item-panel")
+
+        // The delete question, `size-panel-wide` wide.
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("delete-confirm").isTarget()
+    }
+
+    /** W1, W3: Enter on a result shows it in the pane with the cursor in Name; the arrows leave the focus in the list. */
+    @Test
+    fun enterOnAResultShowsTheItemInThePane() = withSession { f ->
+        waitFor("row-3")
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        assertTrue(!focused("item-name"))
+        assertTrue(focused("search-screen"))
+        val name = f.session.search.state.value.results[0].name
+        onNodeWithTag("item-name").assertTextEquals(name)
+        keys { pressKey(Key.Enter) }
+        waitFocused("item-name")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    /** W1: a row of Quick add's list shows its item in the pane; New item brings Quick add back with its list. */
+    @Test
+    fun aQuickAddRowShowsTheItemInThePane() = withSession { f ->
+        waitFor("search-screen")
+        ctrl(Key.N, "search-screen")
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        keys("quick-field") { pressKey(Key.Enter) }
+        waitFor("added-0")
+        onNodeWithTag("added-0").performClick()
+        waitText("item-name", "Thimble")
+        waitFocused("item-name")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        onNodeWithTag("quick-add").performClick()
+        waitFor("added-0")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+    }
+
+    /** W2: Esc closes a panel first, then puts back the field being edited, then closes the item. */
+    @Test
+    fun escOrder() = withSession {
+        openPins()
+        waitFocused("item-name")
+        ctrl(Key.S, "item-name", shift = true)
+        waitFor("item-panel")
+        keys("split-confirm") { pressKey(Key.Escape) }
+        waitGone("item-panel")
+        assertTrue(exists("item-name"))
+        onNodeWithTag("item-name").requestFocus()
+        onNodeWithTag("item-name").performTextReplacement("Pin")
+        keys("item-name") { pressKey(Key.Escape) }
+        waitText("item-name", "Pins")
+        assertTrue(exists("item-pane") && exists("item-name"))
+        keys("item-name") { pressKey(Key.Escape) }
+        waitGone("item-name")
+    }
+
+    /** W2: Delete opens the question when no text field has the focus; Esc keeps the item. */
+    @Test
+    fun deleteKeyWithTheFocusOutsideAField() = withSession { f ->
+        waitFor("row-3")
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        keys { pressKey(Key.Delete) }
+        waitFor("delete-dialog")
+        keys("delete-keep") { pressKey(Key.Escape) }
+        waitGone("delete-dialog")
+        assertEquals(4, runBlocking { f.app.inventory.items() }.size)
+        // In Name, Delete deletes text, not the item.
+        onNodeWithTag("item-name").requestFocus()
+        keys("item-name") { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
+    }
+
+    /** W2: Ctrl+Shift+S opens Split; the undo bar takes it back, Ctrl+Z outside a field too. */
+    @Test
+    fun ctrlShiftSSplitsAndCtrlZUndoes() = withSession { f ->
+        openPins()
+        ctrl(Key.S, "item-name", shift = true)
+        waitFor("split-confirm")
+        onNodeWithTag("pop-title").assertTextEquals("Split “Pins”")
+        onNodeWithTag("split-makes").assertTextEquals("Makes 3 items of 1 (How many is 3).")
+        onNodeWithTag("split-confirm").assertTextEquals("Make 3 items")
+        onNodeWithTag("split-confirm").performClick()
+        waitText("undo-text", "Split “Pins” into 3 items")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.count { it.name == "Pins" } == 3 }
+        // A count of 1: no Split.
+        waitGone("item-split")
+        onNodeWithTag("item-pane").requestFocus()
+        ctrl(Key.Z, "item-pane")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.count { it.name == "Pins" } == 1 }
+        waitGone("undo-text")
+        waitText("item-quantity", "3")
+    }
+
+    @Test
+    fun removingATagShowsTheUndoBar() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("tag-0").assertTextContains("sewing", substring = true)
+        onNodeWithTag("tag-0-remove").performClick()
+        waitText("undo-text", "Removed “sewing”")
+        waitGone("tag-0")
+        onNodeWithTag("undo").performClick()
+        waitFor("tag-0")
+        assertTrue(runBlocking { f.app.inventory.tagsOf(id) }.any { it.name == "sewing" })
+    }
+
+    @Test
+    fun addTagOpensSearchsPanelForThisItem() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("haberdashery")
+        waitFor("pick-new")
+        onNodeWithTag("pick-new").performClick()
+        waitGone("pop-field")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
+        waitFor("tag-1")
+    }
+
+    /** Decision 4 (R54): another device's later rename replaced this one's; Earlier values shows it, Restore brings it back. */
+    @Test
+    fun earlierValuesRestoreAReplacedName() = withSession { f ->
+        val id = pinsId(f)
+        val shared = testDir()
+        val other = testApp(testDir())
+        try {
+            val folder = com.hazia.chatelaine.data.sync.DirectorySyncFolder(shared.toPath())
+            runBlocking {
+                f.app.sync(folder)
+                other.sync(folder)
+                f.app.inventory.rename(id, "Glass head pins")
+                Thread.sleep(20)
+                other.inventory.rename(id, "Dressmaker pins")
+                f.app.sync(folder)
+                other.sync(folder)
+                f.app.sync(folder)
+            }
+        } finally {
+            other.close()
+        }
+        onNodeWithTag(rowOf("Dressmaker pins")).performClick()
+        waitFor("name-earlier")
+        assertTrue(!exists("notes-earlier") && !exists("quantity-earlier"))
+        onNodeWithTag("name-earlier").performClick()
+        waitFor("earlier-0")
+        onNodeWithTag("pop-title").assertTextEquals("Earlier names")
+        onNodeWithTag("earlier-now").assertTextEquals("Now: “Dressmaker pins”")
+        onNodeWithTag("earlier-0").assertTextContains("Glass head pins", substring = true)
+        onNodeWithTag("earlier-0").assertTextContains("from ", substring = true)
+        onNodeWithTag("earlier-0-restore").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
+        // The list is read again: the name the restore replaced is the earlier one now.
+        waitText("earlier-now", "Now: “Glass head pins”")
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("earlier-0").assertTextContains("Dressmaker pins", substring = true) }.isSuccess
+        }
+        shared.deleteRecursively()
+    }
+
+    /**
+     * Fix H1: a save that fails shows the bar where the undo bar sits and keeps the draft; ✕ waits for the saves, and
+     * as one fails, the pane keeps the item. Once saving works, ✕ closes it, the notes saved.
+     */
+    @Test
+    fun aFailedSaveOnCloseKeepsTheItemInThePane() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("item-notes").requestFocus()
+        onNodeWithTag("item-notes").performTextReplacement("In the blue tin")
+        f.failing.failing = true
+        onNodeWithTag("item-close").performClick()
+        waitText("save-failed-text", "Couldn’t save this change. It’s not lost. Try again.")
+        waitUntil(timeoutMillis = 5_000) { f.session.search.pane.value.openId == id && !f.session.itemPageClosing(id) }
+        waitText("item-notes", "In the blue tin")
+        assertTrue(exists("save-failed-icon"))
+        f.failing.failing = false
+        onNodeWithTag("item-close").performClick()
+        waitGone("item-name")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the blue tin" }
+    }
+
+    /** Device walk: the text one types after opening an item by a click is added at the end of its name (W3). */
+    @Test
+    fun openingByAClickPutsTheCaretAtTheEnd() = withSession { f ->
+        openPins()
+        waitFocused("item-name")
+        onNodeWithTag("item-name").performTextInput(" box")
+        waitText("item-name", "Pins box")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(pinsId(f)) }?.name == "Pins box" }
+    }
+
+    /** The visible text [text] lays out on one line, nothing cut or ellipsized. */
+    private fun ComposeUiTest.showsWhole(text: String) {
+        val node = onNode(hasText(text), useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.single()
+        assertEquals(1, layout.lineCount, "one line: $text")
+        assertTrue(
+            !layout.isLineEllipsized(0) && layout.getLineRight(0) <= layout.size.width + 0.5f && !layout.didOverflowHeight,
+            "shown whole: $text (its line ends at ${layout.getLineRight(0)}, the text box is ${layout.size.width} wide)",
+        )
+    }
+
+    /** Device walk: in Italian, at the pane's width, the header's title and commands show whole, at 1x text. */
+    @Test
+    fun theHeaderFitsTheItalianPane() = withSession(language = "it") { checkItalianHeader() }
+
+    /** As above, at twice the text size. */
+    @Test
+    fun theHeaderFitsTheItalianPaneAtTwiceTheText() = withSession(language = "it", fontScale = 2f) { checkItalianHeader() }
+
+    private fun ComposeUiTest.checkItalianHeader() {
+        onNodeWithTag(rowOf("Pins")).performClick()
+        waitFor("item-split")
+        onNodeWithTag("item-pane").assertWidthIsEqualTo(size.getValue("pane"))
+        showsWhole("Oggetto")
+        showsWhole("Elimina…")
+        showsWhole("Dividi in oggetti…")
+    }
+
+    /** Decision 10: deleted on the other device, the pane empties and says so. */
+    @Test
+    fun deletedElsewhereEmptiesThePane() = withSession { f ->
+        openPins()
+        runBlocking { f.app.inventory.deleteItem(pinsId(f)) }
+        waitGone("item-name")
+        waitText("undo-text", "This item was deleted on another device.")
+    }
+}

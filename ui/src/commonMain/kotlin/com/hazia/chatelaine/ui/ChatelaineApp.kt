@@ -35,6 +35,7 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.ItemScreen
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
@@ -62,11 +63,11 @@ fun ChatelaineApp(session: AppSession) {
                 .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
         ) {
             val s = LocalStrings.current
-            when (stack.last()) {
-                Route.Search -> SearchScreen(session.search, nav, session)
+            when (val top = stack.last()) {
+                Route.Search -> SearchScreen(session.search, nav, session, session)
                 Route.QuickAdd -> {
                     val model = session.quickAdd()
-                    QuickAddScreen(model, nav)
+                    QuickAddScreen(model, nav, session.search.notice)
                     // The visit ends when its route leaves the stack (not for a rotation or the Item page on top);
                     // by its own model, so a newer visit is never ended by an older screen.
                     DisposableEffect(model) {
@@ -78,7 +79,20 @@ fun ChatelaineApp(session: AppSession) {
                         }
                     }
                 }
-                is Route.Item -> StandIn(s.itemTitle, nav)
+                is Route.Item -> if (itemOpensInPane) {
+                    // Windows has no Item screen (item.md W1): the item shows in Search's pane instead.
+                    LaunchedEffect(top) {
+                        session.search.showInPane(top.id, focusName = true)
+                        if (nav.stack.value.lastOrNull() == top) nav.back()
+                    }
+                } else {
+                    val model = session.itemPage(top.id)
+                    ItemScreen(model, nav)
+                    // The page ends when its route leaves the stack (not for a rotation), its drafts saved first.
+                    DisposableEffect(model) {
+                        onDispose { if (top !in nav.stack.value) session.closeItemPage(top.id) }
+                    }
+                }
                 Route.Tags -> StandIn(s.navTags, nav)
                 Route.Settings -> StandIn(s.navSettings, nav)
             }
@@ -88,7 +102,7 @@ fun ChatelaineApp(session: AppSession) {
 
 /**
  * A screen not designed yet (R93: no screen without an approved design): its [title], a back control and one line.
- * The Item page, Tags and Settings show this until their tasks build them.
+ * Tags and Settings show this until their tasks build them.
  */
 @Composable
 private fun StandIn(title: String, nav: Navigator) {

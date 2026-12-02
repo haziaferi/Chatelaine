@@ -51,6 +51,51 @@ class HistoryTest {
         assertEquals(listOf("hair clip"), history.overwritten(ITEM, id, NAME).map { it.values["name"] })
     }
 
+    /**
+     * Task 13, a sync while typing: the person edits from "clip"; another device's "hair clip" arrives first. Saving
+     * makes the typed name the newest edit, and "hair clip", which the person had not seen, goes to history. A plain
+     * local rename keeps nothing.
+     */
+    @Test
+    fun anEditOverAnUnseenSyncedValueKeepsIt() = run {
+        val id = inventory.addItem("clip")
+        inventory.rename(id, "pin")
+        assertTrue(history.overwritten(ITEM, id, NAME).isEmpty())
+        inventory.rename(id, "clip")
+        val theirs = Row(ITEM, id, mapOf(NAME to Group(Stamp(now + 5_000, "device-b"), mapOf("name" to "hair clip"))))
+        writes.write(mapOf(ITEM to listOf(id))) { store -> writes.merger.import(store, listOf(theirs), emptyMap()) }
+        assertEquals("hair clip", inventory.getItem(id)?.name)
+        // The merge kept this device's "clip", as for any clash.
+        assertEquals(listOf("clip"), history.overwritten(ITEM, id, NAME).map { it.values["name"] })
+
+        inventory.rename(id, "bobby pin", seen = "clip")
+
+        assertEquals("bobby pin", inventory.getItem(id)?.name)
+        assertEquals(listOf("clip", "hair clip"), history.overwritten(ITEM, id, NAME).map { it.values["name"] })
+        // Seen as it was: nothing more is kept.
+        inventory.setNotes(id, "in the tin", seen = "")
+        assertTrue(history.overwritten(ITEM, id, NOTES).isEmpty())
+    }
+
+    /** Task 13, as above for How many: a count typed over an unseen synced count keeps that count in history. */
+    @Test
+    fun aCountOverAnUnseenSyncedCountKeepsIt() = run {
+        val id = inventory.addItem("pins")
+        inventory.setQuantity(id, 3, approx = false)
+        assertTrue(history.groupsWithOverwritten(ITEM, id).isEmpty())
+        val theirs = Row(ITEM, id, mapOf(
+            QUANTITY to Group(Stamp(now + 5_000, "device-b"), mapOf("count" to 20L, "approx" to true)),
+        ))
+        writes.write(mapOf(ITEM to listOf(id))) { store -> writes.merger.import(store, listOf(theirs), emptyMap()) }
+
+        inventory.setQuantity(id, 12, approx = false, seen = 3L to false)
+
+        assertEquals(12L, inventory.getItem(id)?.count)
+        val kept = history.overwritten(ITEM, id, QUANTITY).map { it.values["count"] }
+        assertTrue(20L in kept)
+        assertEquals(setOf(QUANTITY), history.groupsWithOverwritten(ITEM, id))
+    }
+
     /** R55: every group of every synced table keeps the version it loses; no group is left out. */
     @Test
     fun everyUserVisibleGroupKeepsItsLoser() = run {

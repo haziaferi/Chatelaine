@@ -35,6 +35,7 @@ enum class ButtonKind { Primary, Secondary, Ghost }
  * takes `colour-accent-pressed`, the others `colour-selected`. Disabled: the primary loses its fill for an edge outline;
  * every kind's label turns `colour-sub`. A secondary that stays [on] (Windows' "New item" while the pane holds Quick
  * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
+ * [contentStart] puts the icon and label at the start (the Item page's full-width buttons), not in the middle.
  */
 @Composable
 fun ActionButton(
@@ -46,6 +47,7 @@ fun ActionButton(
     enabled: Boolean = true,
     icon: LineIcon? = null,
     on: Boolean? = null,
+    contentStart: Boolean = false,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -89,7 +91,10 @@ fun ActionButton(
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (on != null) toggleableState = ToggleableState(on) }
             .padding(horizontal = spaceToken(if (ghost) "m" else "l"), vertical = spaceToken(if (ghost) "xs" else "s")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken(if (ghost) "s" else "xs"), Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(
+            spaceToken(if (ghost) "s" else "xs"),
+            if (contentStart) Alignment.Start else Alignment.CenterHorizontally,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color = ink)

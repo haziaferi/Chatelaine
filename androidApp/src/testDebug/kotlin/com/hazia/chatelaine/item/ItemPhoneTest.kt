@@ -1,0 +1,269 @@
+package com.hazia.chatelaine.item
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.test.core.app.ApplicationProvider
+import com.hazia.chatelaine.ChatelaineApplication
+import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.item.QUANTITY_FIELD_WIDTH
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.theme.Tokens
+import androidx.activity.compose.setContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Item page, the phone layout (docs/design/item.md), in the app as it starts: the application's session and MainActivity. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp")
+// Real text measuring: the legacy mode's made-up font metrics would give text another height than the phone's.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ItemPhoneTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val target = Tokens.size.getValue("target")
+
+    private val session: AppSession by lazy {
+        val app = ApplicationProvider.getApplicationContext<ChatelaineApplication>()
+        runBlocking { withTimeout(10_000) { app.session.filterNotNull().first() } }
+    }
+
+    /** Pins (3, tagged sewing, with notes) and a thimble; returns Pins' id. */
+    private fun sewingSet(): String = runBlocking {
+        val inv = session.app.inventory
+        val sewing = inv.addTag("sewing")
+        val pins = inv.addItem("Pins")
+        inv.tag(listOf(pins), sewing)
+        inv.setQuantity(pins, 3, approx = false)
+        inv.setNotes(pins, "In the tin")
+        inv.addItem("Thimble")
+        pins
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { exists(tag) }
+    private fun waitGone(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+    private fun node(tag: String) = compose.onNodeWithTag(tag)
+    private fun focused(tag: String) = node(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+    private fun item(id: String) = runBlocking { session.app.inventory.getItem(id) }
+    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
+    private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
+
+    /** A tap on Pins' row: its page. */
+    private fun openPins() {
+        waitFor("row-1")
+        val row = (0..1).first { runCatching { node("row-$it").assertTextContains("Pins", substring = true) }.isSuccess }
+        node("row-$row").performClick()
+        waitFor("item-name")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Pins") }.isSuccess }
+    }
+
+    @Test
+    fun editNameNotesQuantity() {
+        val id = sewingSet()
+        openPins()
+        node("item-title").assertTextEquals("Item")
+        // The keyboard's action key saves Name.
+        node("item-name").performTextReplacement("Glass head pins")
+        node("item-name").performImeAction()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.name == "Glass head pins" }
+
+        // A blank name is refused; the stored name stays.
+        node("item-name").performTextReplacement("")
+        node("item-name").performImeAction()
+        waitFor("name-error")
+        node("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
+        assertEquals("Glass head pins", item(id)?.name)
+
+        // How many: + and About.
+        node("qty-more").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.count == 4L }
+        node("qty-about").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.approx == true }
+
+        // Notes, saved as the page is left with back.
+        node("item-notes").performScrollTo()
+        node("item-notes").performTextReplacement("In the tin with the red lid.")
+        back()
+        waitFor("search-field")
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the tin with the red lid." }
+        assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+    }
+
+    /** Decision 1: in Notes, Enter makes a new line; nothing is saved until the field or the page is left. */
+    @Test
+    fun enterInNotesMakesANewLine() {
+        val id = sewingSet()
+        openPins()
+        node("item-notes").performScrollTo()
+        node("item-notes").requestFocus()
+        node("item-notes").performTextReplacement("In the tin")
+        node("item-notes").performKeyInput { pressKey(Key.Enter) }
+        node("item-notes").performTextInput("with the red lid")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            session.openItemPage?.state?.value?.draftNotes == "In the tin\nwith the red lid"
+        }
+        assertTrue(focused("item-notes"))
+        assertEquals("In the tin", item(id)?.notes)
+        back()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the tin\nwith the red lid" }
+    }
+
+    @Test
+    fun deleteAsksFirst() {
+        val id = sewingSet()
+        openPins()
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-dialog")
+        node("delete-title").assertTextEquals("Delete “Pins”?")
+        node("delete-body").assertTextEquals(
+            "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone.",
+        )
+        // Back closes the question and keeps the item. (A touch screen gives buttons no focus: Keep it's focus is for a keyboard.)
+        back()
+        waitGone("delete-dialog")
+        assertNotNull(item(id))
+        assertTrue(exists("item-name"))
+
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-confirm")
+        node("delete-confirm").performClick()
+        // Back on Search, which says so for 10 s where its undo bar sits, with no Undo (decision 7).
+        waitFor("search-field")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Deleted “Pins”")
+        assertFalse(exists("undo"))
+        assertNull(item(id))
+        assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+    }
+
+    @Test
+    fun sizesMatchTheDesign() {
+        sewingSet()
+        openPins()
+        node("item-back").isSquareTarget()
+        node("name-label").isTarget()
+        node("item-name").isTarget()
+        node("qty-less").isSquareTarget()
+        node("qty-more").isSquareTarget()
+        node("item-quantity").isTarget().assertWidthIsEqualTo(QUANTITY_FIELD_WIDTH)
+        node("tag-0").isTarget()
+        node("tag-0-remove").isSquareTarget()
+        node("tag-add").isTarget()
+        node("item-split").performScrollTo()
+        node("item-split").isTarget()
+        node("item-delete").performScrollTo()
+        node("item-delete").isTarget()
+
+        // The split sheet (Search's): a counted item splits into its count.
+        node("item-split").performScrollTo()
+        node("item-split").performClick()
+        waitFor("sheet-title")
+        node("sheet-title").assertTextEquals("Split “Pins”")
+        node("split-makes").assertTextEquals("Makes 3 items of 1 (How many is 3).")
+        node("sheet-close").isSquareTarget()
+        node("split-confirm").isTarget()
+        node("split-confirm").performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Split “Pins” into 3 items")
+        node("undo").isTarget()
+        // A count of 1: no Split.
+        waitGone("item-split")
+
+        // The delete question.
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-dialog")
+        node("delete-keep").isTarget()
+        node("delete-confirm").isTarget()
+    }
+
+    /** [real], except that every use of its inventory fails while [failing]. */
+    private class FailingAppData(private val real: AppData) : AppData by real {
+        @Volatile var failing = false
+
+        override val inventory: Inventory
+            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
+    }
+
+    /**
+     * Fix round 3: while saves fail, back saves nothing and the page comes back once with its bar; back again leaves it
+     * on Search's bar ("Couldn’t save changes to “Pins”." and Open). Open takes it up again, drafts kept; once saves
+     * work, back saves it and the bar goes.
+     */
+    @Test
+    fun backTwiceWhileFailingThenOpenFromSearchsBar() {
+        val id = sewingSet()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            val mine = AppSession(app, session.settings, scope, deviceTag = "en-GB")
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            openPins()
+            node("item-notes").performScrollTo()
+            node("item-notes").performTextReplacement("In the blue tin")
+            app.failing = true
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 1 && exists("item-notes") }
+            waitFor("save-failed-text")
+            node("save-failed-text").assertTextEquals("Couldn’t save this change. It’s not lost. Try again.")
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 2 }
+            waitFor("unsaved-text")
+            node("unsaved-text").assertTextEquals("Couldn’t save changes to “Pins”.")
+            assertEquals(listOf<Route>(Route.Search), mine.nav.stack.value)
+
+            app.failing = false
+            node("unsaved-open").performClick()
+            waitFor("item-notes")
+            node("item-notes").assertTextEquals("In the blue tin")
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the blue tin" }
+            waitGone("unsaved-text")
+        } finally {
+            scope.cancel()
+        }
+    }
+}

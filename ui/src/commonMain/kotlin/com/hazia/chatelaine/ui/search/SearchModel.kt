@@ -14,6 +14,7 @@ import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 /**
@@ -46,10 +48,25 @@ data class SearchState(
 )
 
 /**
- * Windows' item pane (search.md decisions 7 and 14): [openId] is the result shown there; [overQuickAdd] while it is
- * shown in place of an open Quick add visit.
+ * Windows' item pane (search.md decisions 7 and 14): [openId] is the item shown there; [overQuickAdd] while it is
+ * shown in place of an open Quick add visit. [focusName] when it was opened by a click or Enter (item.md W3: the cursor
+ * goes to its Name), not by the arrow keys; [opened] counts the openings, so each one can take the focus anew.
  */
-data class PaneChoice(val openId: String? = null, val overQuickAdd: Boolean = false)
+data class PaneChoice(
+    val openId: String? = null,
+    val overQuickAdd: Boolean = false,
+    val focusName: Boolean = false,
+    val opened: Int = 0,
+)
+
+/** A line Search shows where its undo bar sits, with nothing to take back (item.md decisions 7 and 10). */
+sealed interface SearchNotice {
+    /** An item deleted from its page: "Deleted “Pins”". */
+    data class Deleted(val name: String) : SearchNotice
+
+    /** The open item deleted on another device. */
+    data object DeletedElsewhere : SearchNotice
+}
 
 /**
  * Search and its results (docs/design/search.md): text over item and tag names with sub-tags (R81), tag filters, the
@@ -58,7 +75,7 @@ data class PaneChoice(val openId: String? = null, val overQuickAdd: Boolean = fa
  * as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SearchModel(private val app: AppData, scope: CoroutineScope, undoMillis: Long = UNDO_MILLIS) {
+class SearchModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
     val selection = SelectionModel(app, scope, undoMillis)
 
     private val text = MutableStateFlow("")
@@ -92,9 +109,34 @@ class SearchModel(private val app: AppData, scope: CoroutineScope, undoMillis: L
     /** Windows: what the item pane shows; kept here, so the Item page and back leave the pane as it was. */
     val pane: StateFlow<PaneChoice> = _pane.asStateFlow()
 
-    /** Windows: a result clicked or reached by the arrows shows in the pane, over an open Quick add visit. */
-    fun showInPane(itemId: String) {
-        _pane.value = PaneChoice(itemId, overQuickAdd = true)
+    /**
+     * Windows: a result clicked or reached by the arrows, or a row of Quick add's list, shows in the pane, over an open
+     * Quick add visit; [focusName] puts the cursor in its Name (a click or Enter, not the arrows).
+     */
+    fun showInPane(itemId: String, focusName: Boolean = false) {
+        _pane.update { PaneChoice(itemId, overQuickAdd = true, focusName = focusName, opened = it.opened + 1) }
+    }
+
+    /** Windows: ✕ or Esc on the item, or the item gone: the pane is left empty (item.md W1). Only if [itemId] shows. */
+    fun closePane(itemId: String? = null) {
+        _pane.update { if (itemId == null || it.openId == itemId) it.copy(openId = null, focusName = false) else it }
+    }
+
+    private val _notice = MutableStateFlow<SearchNotice?>(null)
+
+    /** The line where the undo bar sits ("Deleted “Pins”"), for [UNDO_MILLIS] or until the next one. */
+    val notice: StateFlow<SearchNotice?> = _notice.asStateFlow()
+
+    private val noticeCount = MutableStateFlow(0)
+
+    fun showNotice(notice: SearchNotice) {
+        val mine = noticeCount.updateAndGet { it + 1 }
+        _notice.value = notice
+        scope.launch {
+            delay(undoMillis)
+            // Only this one's time ends; a later one keeps its own.
+            if (noticeCount.value == mine) _notice.compareAndSet(notice, null)
+        }
     }
 
     /** Windows: "New item" or Ctrl+N gives the pane back to the Quick add visit. */
@@ -185,6 +227,9 @@ fun rowLabels(onItem: List<Tag>, tree: Map<String, Tag>): List<String> {
         path to label
     }.sortedWith { a, b -> comparePaths(a.first, b.first) }.map { it.second }
 }
+
+/** [tag]'s path from the root, "sewing › red skirt", as the Item page's tag rows show it. [tree] holds every tag by id. */
+fun tagPath(tag: Tag, tree: Map<String, Tag>): String = pathOf(tag, tree).joinToString(TAG_PATH_SEPARATOR)
 
 /** The names from the root down to [tag]; a parent not here, or a loop, ends the walk. */
 private fun pathOf(tag: Tag, tree: Map<String, Tag>): List<String> {

@@ -11,12 +11,18 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -43,9 +49,21 @@ fun SearchField(
     val p = LocalPalette.current
     val source = rememberSource()
     val shape = shapeToken("control")
+    // The text with its selection. Text set from outside (a page opening, a field cleared) puts the caret at its end,
+    // not selected (item.md W3); typing keeps the selection the person makes.
+    // Only a change of [value] itself counts: the owner's state may show a keystroke a frame late.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    var given by remember { mutableStateOf(value) }
+    if (value != given) {
+        given = value
+        if (value != field.text) field = TextFieldValue(value, TextRange(value.length))
+    }
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = field,
+        onValueChange = {
+            field = it
+            if (it.text != value) onValueChange(it.text)
+        },
         modifier = modifier
             .testTag(testTag)
             .fillMaxWidth()

@@ -208,7 +208,7 @@ class SearchPhoneTest {
         sewingSet()
         waitRows(6)
         node("row-0").performClick()
-        waitFor("placeholder-title")
+        waitFor("item-screen")
         assertEquals(com.hazia.chatelaine.ui.nav.Route.Item::class, session.nav.stack.value.last()::class)
     }
 

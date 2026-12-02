@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
@@ -249,9 +250,28 @@ class QuickAddPhoneTest {
         openQuickAdd()
         addByKeyboard("Thimble")
         node("added-0").performClick()
-        waitFor("placeholder-title")
+        waitFor("item-screen")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("added-0")
         node("added-0").assertTextContains("Thimble", substring = true)
+    }
+
+    /** Item decision 7: an item opened from the list and deleted there: back on Quick add, which says so. */
+    @Test
+    fun deletingAnAddedItemSaysSoOnQuickAdd() {
+        openQuickAdd()
+        addByKeyboard("Thimble")
+        node("added-0").performClick()
+        waitFor("item-delete")
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-confirm")
+        node("delete-confirm").performClick()
+        waitFor("quick-field")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Deleted “Thimble”")
+        assertTrue(!exists("undo"))
+        assertTrue(!exists("added-0"))
+        assertEquals(Route.QuickAdd, session.nav.stack.value.last())
     }
 }
