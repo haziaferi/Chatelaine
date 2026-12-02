@@ -8,6 +8,7 @@ import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +16,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -217,6 +219,75 @@ class ItemModelTest {
         assertFalse(s.deletedHere)
         assertEquals("Pins", s.item?.name)
         assertTrue(heard?.gone == true)
+    }
+
+    /**
+     * [real], whose next use of the inventory, once [deleteNext] is set, deletes that item at once and is then held
+     * until [release] completes: the delete is stored (and its change goes out) before the page's delete write returns.
+     * [Inventory] is a final class, so the hold sits in the use that the page's `deleteItem` call starts with.
+     */
+    private class HeldDeleteApp(private val real: com.hazia.chatelaine.data.app.AppData) :
+        com.hazia.chatelaine.data.app.AppData by real {
+        @Volatile var deleteNext: String? = null
+        val deleted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        override val inventory: com.hazia.chatelaine.data.Inventory
+            get() {
+                val id = synchronized(this) { deleteNext.also { deleteNext = null } }
+                if (id != null) runBlocking {
+                    real.inventory.deleteItem(id)
+                    deleted.complete(Unit)
+                    release.await()
+                }
+                return real.inventory
+            }
+    }
+
+    /**
+     * The read that follows this page's delete may see the item gone before the delete's write returns: the page still
+     * says it was deleted here, not on another device.
+     */
+    @Test
+    fun aDeleteSeenBeforeItsWriteReturnsIsThisPagesOwn() = withApp { real, scope ->
+        val app = HeldDeleteApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.requestDelete()
+        app.deleteNext = id
+        val deleting = scope.launch { m.confirmDelete() }
+        try {
+            withTimeout(5_000) { app.deleted.await() }
+            val held = m.state.await { it.gone }
+            assertTrue(held.gone && held.deletedHere)
+            assertFalse(deleting.isCompleted)
+        } finally {
+            app.release.complete(Unit)
+        }
+        deleting.join()
+        val s = m.state.value
+        assertTrue(s.gone && s.deletedHere)
+        assertNull(real.inventory.getItem(id))
+    }
+
+    /** A delete that failed is no longer this page's: the item removed afterwards, by another device, says so. */
+    @Test
+    fun aFailedDeleteThenARemovalElsewhereIsNotThisPagesOwn() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.requestDelete()
+        app.failing = true
+        m.confirmDelete()
+        app.failing = false
+        assertFalse(m.state.value.gone)
+        assertEquals(ItemFailure.Action, m.state.value.failure)
+        assertNotNull(real.inventory.getItem(id))
+
+        real.inventory.deleteItem(id)
+
+        val s = m.state.await { it.gone }
+        assertTrue(s.gone && !s.deletedHere)
     }
 
     /** A sync while typing (record States): the draft stays; saving makes it the newest edit, the synced value to history. */
