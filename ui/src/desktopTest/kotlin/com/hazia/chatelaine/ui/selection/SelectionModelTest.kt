@@ -48,7 +48,8 @@ class SelectionModelTest {
         val app = FailingApp(real)
         val model = SelectionModel(app, scope)
         model.toggle(pins)
-        assertEquals(listOf("sewing"), model.state.await { it.tagNames.isNotEmpty() }.tagNames)
+        model.setPickerOpen(true)
+        assertEquals(listOf("sewing"), model.state.await { it.tagNames != null }.tagNames)
         app.failing = true
         model.write { addNewTag("red skirt") }
         val failed = model.state.await { it.writeFailed }
@@ -63,6 +64,58 @@ class SelectionModelTest {
         app.failing = false
         model.toggle(pins)
         assertFalse(model.state.value.writeFailed)
+    }
+
+    /** The failure ends on its own after the undo bar's time, as the undo bar does. */
+    @Test
+    fun aFailedWriteEndsOnTime() = withApp { real, scope ->
+        val pins = real.inventory.addItem("pins")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope, undoMillis = 300)
+        model.toggle(pins)
+        app.failing = true
+        model.write { addNewTag("red skirt") }
+        model.state.await { it.writeFailed }
+        model.state.await { !it.writeFailed }
+    }
+
+    /**
+     * Every tag's name and the matches' paths are read only while the add picker is open; a sub-tag's row reads
+     * "sewing › buttons".
+     */
+    @Test
+    fun namesAndPathsOnlyWhileThePickerIsOpen() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val buttons = app.inventory.addTag("buttons", parentId = sewing)
+        val model = SelectionModel(app, scope)
+        model.setPickText("butt")
+        // The same read as the matches: closed, it reads no names and no paths.
+        val closed = model.state.await { it.pickMatches.isNotEmpty() }
+        assertTrue(closed.tagNames == null && closed.pickLabels.isEmpty())
+        model.setPickerOpen(true)
+        val open = model.state.await { it.pickLabels.isNotEmpty() }
+        assertEquals(mapOf(buttons to "sewing › buttons"), open.pickLabels)
+        assertEquals(setOf("sewing", "buttons"), open.tagNames.orEmpty().toSet())
+        model.setPickerOpen(false)
+        model.state.await { it.tagNames == null && it.pickLabels.isEmpty() }
+    }
+
+    /**
+     * Two tags of a name (a rename or a sync can make them): a new tag of that name puts the top-level one on, before
+     * a sub-tag written exactly so.
+     */
+    @Test
+    fun aTakenNamePrefersTheTopLevelTag() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val sub = app.inventory.addTag("buttons", parentId = sewing)
+        val top = app.inventory.addTag("Buttons box")
+        app.inventory.renameTag(top, "Buttons")
+        val pins = app.inventory.addItem("pins")
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        assertEquals(top, model.addNewTag("buttons"))
+        assertEquals(listOf(top), app.inventory.tagsOf(pins).map { it.id })
+        assertEquals(sub, tagNamed(app.inventory.tags().filter { it.id != top }, "buttons")?.id)
     }
 
     /** A new tag named as one that exists (one made since the picker read the names) puts that tag on: one name, one tag. */

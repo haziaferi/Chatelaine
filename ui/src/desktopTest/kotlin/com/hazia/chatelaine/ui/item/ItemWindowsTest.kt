@@ -367,8 +367,10 @@ class ItemWindowsTest {
         waitFor("pop-field")
         onNodeWithTag("pop-field").performTextInput("Sewing ")
         assertTrue(!exists("pick-new"), "no new tag before the matches")
-        // Past the matches' delay: still nothing.
-        Thread.sleep(500)
+        // Once the matches are read (the item's own tag, left out): still nothing.
+        waitUntil(timeoutMillis = 5_000) {
+            f.session.openItemPage?.tagPicker?.value?.state?.value?.pickMatches?.isNotEmpty() == true
+        }
         waitForIdle()
         assertTrue(!exists("pick-new") && !exists("pick-0"))
         assertEquals(1, runBlocking { f.app.inventory.tags() }.size)

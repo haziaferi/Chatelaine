@@ -8,7 +8,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
-import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.selection.tagNamed
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
@@ -393,13 +393,13 @@ class ItemModel(
 
     /**
      * Makes a tag named [name] and puts it on the item: one action for the person. A tag of that name made meanwhile
-     * (another device's, read since the picker showed) is put on instead: one name, one tag.
+     * (another device's, read since the picker showed) is put on instead (`tagNamed`: a top-level one first).
      */
     suspend fun addNewTag(name: String) {
         endUndo()
         write(ItemFailure.Action) {
             val inventory = app.inventory
-            val id = inventory.tags().firstOrNull { sameItemName(it.name, name) }?.id ?: inventory.addTag(name.trim())
+            val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
     }
@@ -486,7 +486,10 @@ class ItemModel(
         if (_tagPicker.value != null) return
         val pj = SupervisorJob(job)
         pickerJob = pj
-        _tagPicker.value = SelectionModel(app, CoroutineScope(own.coroutineContext + pj), undoMillis).also { it.toggle(itemId) }
+        _tagPicker.value = SelectionModel(app, CoroutineScope(own.coroutineContext + pj), undoMillis).also {
+            it.toggle(itemId)
+            it.setPickerOpen(true)
+        }
     }
 
     private fun closePicker() {

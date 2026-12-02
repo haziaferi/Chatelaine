@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.quickadd
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -23,8 +24,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QUICK_ADD_MIN_WIDTH_PHONE
@@ -206,14 +205,6 @@ class QuickAddPhoneTest {
         node("added-0").assertTextContains("Pins", substring = true)
         node("quick-field").assertTextContains("Thimb")
         node("added-count").assertTextEquals("Added just now · 1")
-    }
-
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
-
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
     }
 
     /** Decision 12 on the phone: the name stays, the bar says "Tap Add", and Add tries again. */

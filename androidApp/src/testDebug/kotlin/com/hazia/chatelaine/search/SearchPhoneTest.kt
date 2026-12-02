@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.search
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -19,8 +20,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
 import androidx.activity.compose.setContent
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -286,14 +285,6 @@ class SearchPhoneTest {
             runBlocking { session.app.inventory.tagsOf(id) }.map { it.name } == listOf("sewing")
         }
         assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
-    }
-
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
-
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
     }
 
     /** A tag write that fails: the sheet closes, and the failure bar says so where the undo bar sits. */

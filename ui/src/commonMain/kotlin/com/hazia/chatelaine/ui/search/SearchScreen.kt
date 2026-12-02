@@ -29,7 +29,10 @@ import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
+import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.SelectionState
+import com.hazia.chatelaine.ui.components.UndoBar
+import androidx.compose.runtime.DisposableEffect
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -146,6 +149,37 @@ internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier
         FailureBar(
             LocalStrings.current.itemActionFailed, modifier, textTag = "search-failed-text", iconTag = "search-failed-icon",
         )
+    }
+}
+
+/**
+ * What sits where Search's undo bar sits, one at a time: the undo bar after a removal; the line after a delete
+ * ([notice]; Windows shows it in the empty pane instead, and passes none); an Item page closed unsaved, with Open;
+ * else the bar after a failed tag write. The unsaved page and the delete line come before the failed write, which
+ * would otherwise hide them for its time.
+ */
+@Composable
+internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier) {
+    val sel by model.selection.state.collectAsState()
+    val unsaved by items.unsavedItems.collectAsState()
+    val s = LocalStrings.current
+    val removal = sel.lastRemoval
+    when {
+        removal != null -> UndoBar(
+            s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
+        )
+        notice != null -> UndoBar(noticeText(s, notice), null, modifier)
+        unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
+        else -> WriteFailedBar(sel, modifier)
+    }
+}
+
+/** Tells [selection] whether its add picker is [open] while this shows; closed again when it goes. */
+@Composable
+internal fun PickerOpen(selection: SelectionModel, open: Boolean) {
+    DisposableEffect(selection, open) {
+        selection.setPickerOpen(open)
+        onDispose { selection.setPickerOpen(false) }
     }
 }
 

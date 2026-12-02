@@ -43,7 +43,6 @@ import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.ui.components.ToolbarAction
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -82,12 +81,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
     // The Add sheet's field takes the focus, so the keyboard comes up with it.
     LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
+    PickerOpen(selection, panel == TagPanel.Add)
 
     SystemBack(enabled = panel != TagPanel.None || selecting) {
         if (panel != TagPanel.None) picker = TagPanel.None else selection.clear()
     }
 
-    val removal = sel.lastRemoval
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
@@ -126,21 +125,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             }
 
             val notice by model.notice.collectAsState()
-            val shown = notice
-            if (sel.writeFailed) {
-                WriteFailedBar(sel, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-            } else if (removal != null) {
-                UndoBar(
-                    s.removedTag(removal.tagName, removal.itemIds.size),
-                    { selection.write { undoRemoval() } },
-                    Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                )
-            } else if (shown != null) {
-                // After the Item page's delete (item.md decisions 7 and 10): the line alone, nothing to take back.
-                UndoBar(noticeText(s, shown), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-            } else {
-                UnsavedBar(items, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-            }
+            // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
+            SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
 
             if (typing) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
@@ -226,6 +212,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     fieldTestTag = "sheet-field",
                     focusModifier = Modifier.focusRequester(fieldFocus),
                     tagNames = sel.tagNames,
+                    labels = sel.pickLabels,
                 )
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {

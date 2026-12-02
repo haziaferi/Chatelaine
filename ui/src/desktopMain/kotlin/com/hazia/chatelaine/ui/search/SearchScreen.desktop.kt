@@ -170,7 +170,6 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None
     val openIndex = results.indexOfFirst { it.id == openId }
-    val removal = sel.lastRemoval
     // While typing in the field: the panel covers the rows under it, so it goes when the field is left.
     val suggestions = if (!(fieldFocused || suggestFocused >= 0) || typeAheadClosed || state.text.isBlank()) {
         emptyList()
@@ -384,6 +383,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     }
     // As a panel opens: the Add panel's field takes the focus, the Remove panel's first tag (once it is listed).
     val removeListed = sel.tagCounts.isNotEmpty()
+    PickerOpen(selection, panel == TagPanel.Add)
     LaunchedEffect(panel, removeListed) {
         if (panel == TagPanel.Add || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
     }
@@ -516,26 +516,11 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         }
                     }
 
-                    if (sel.writeFailed) {
-                        WriteFailedBar(
-                            sel,
-                            Modifier.widthIn(max = sizeToken("content"))
-                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                        )
-                    } else if (removal != null) {
-                        UndoBar(
-                            s.removedTag(removal.tagName, removal.itemIds.size),
-                            { selection.write { undoRemoval() } },
-                            Modifier.widthIn(max = sizeToken("content"))
-                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                        )
-                    } else {
-                        UnsavedBar(
-                            items,
-                            Modifier.widthIn(max = sizeToken("content"))
-                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                        )
-                    }
+                    // The line after a delete shows at the pane's foot instead (or Quick add's, over a visit).
+                    SearchFootBar(
+                        model, items, null,
+                        Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                    )
                 }
 
                 val visit = quick
@@ -543,7 +528,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
                         QuickAddPane(
                             visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = quickFocusTick,
-                            onFieldFocus = { quickFieldFocused = it },
+                            onFieldFocus = { quickFieldFocused = it }, notice = notice,
                         )
                     }
                 } else if (itemModel != null) {
@@ -649,6 +634,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                             fieldTestTag = "pop-field",
                             focusModifier = Modifier.focusRequester(popFieldFocus),
                             tagNames = sel.tagNames,
+                            labels = sel.pickLabels,
                         )
                     } else {
                         TagPicker(

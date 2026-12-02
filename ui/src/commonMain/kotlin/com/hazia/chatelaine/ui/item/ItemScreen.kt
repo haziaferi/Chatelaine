@@ -634,7 +634,8 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
         selectedCount = 1,
         // Tags the item has already are not offered again.
         tags = matches.filter { it.items == 0 },
-        tagNames = pickerState?.tagNames.orEmpty(),
+        tagNames = pickerState?.tagNames,
+        labels = pickerState?.pickLabels.orEmpty(),
         onPick = { tag ->
             onDone()
             model.save { addTag(tag.id) }

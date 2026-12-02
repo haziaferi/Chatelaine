@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.item
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -24,8 +25,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.item.QUANTITY_FIELD_WIDTH
@@ -361,7 +360,10 @@ class ItemPhoneTest {
         waitFor("sheet-field")
         node("sheet-field").performTextInput(" sewing")
         assertFalse(exists("pick-new"))
-        Thread.sleep(500)
+        // Once the matches are read (the item's own tag, left out): still nothing.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            session.openItemPage?.tagPicker?.value?.state?.value?.pickMatches?.isNotEmpty() == true
+        }
         compose.waitForIdle()
         assertFalse(exists("pick-new") || exists("pick-0"))
         assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
@@ -385,14 +387,6 @@ class ItemPhoneTest {
         node("tag-0-remove").performClick()
         waitFor("undo-text")
         node("undo-text").assertTextEquals("Tolta l’etichetta «sewing»")
-    }
-
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
-
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
     }
 
     /**

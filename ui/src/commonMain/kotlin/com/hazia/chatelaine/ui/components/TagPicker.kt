@@ -37,9 +37,11 @@ enum class TagPickerMode {
  * mode and the selected items' `tagCounts` in [Remove] mode, each with how many of the [selectedCount] selected items
  * carry it ("on 1 of 2"; nothing when none does). "Add as a new tag" shows while [text] is not blank and no tag has
  * that name, listed or among [tagNames] (every tag's name: the list follows the typing late, and the Item page leaves
- * out the item's own tags), names compared as Search compares them, case and outer spaces ignored. [fieldTestTag] is
- * `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus when the picker
- * opens: the field in [Add] mode, the first tag in [Remove] mode.
+ * out the item's own tags), names compared as Search compares them, case and outer spaces ignored; while [tagNames] is
+ * null (not read yet), no new tag is offered. In [Add] mode a row
+ * shows its tag's path from [labels] by tag id ("sewing › buttons", as Search's rows write a sub-tag), else its name.
+ * [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus
+ * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode.
  */
 @Composable
 fun TagPicker(
@@ -53,7 +55,8 @@ fun TagPicker(
     onNewTag: (String) -> Unit = {},
     fieldTestTag: String = "sheet-field",
     focusModifier: Modifier = Modifier,
-    tagNames: List<String> = emptyList(),
+    tagNames: List<String>? = emptyList(),
+    labels: Map<String, String> = emptyMap(),
 ) {
     val s = LocalStrings.current
     Column(modifier.fillMaxWidth()) {
@@ -63,12 +66,12 @@ fun TagPicker(
                 if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
                 tags.forEachIndexed { i, c ->
                     PickRow(
-                        LineIcons.tag, c.tag.name, { onPick(c.tag) }, testTag = "pick-$i",
+                        LineIcons.tag, labels[c.tag.id] ?: c.tag.name, { onPick(c.tag) }, testTag = "pick-$i",
                         count = if (c.items > 0) s.onCount(c.items, selectedCount) else null,
                     )
                 }
                 val name = text.trim()
-                val known = tags.any { sameItemName(it.tag.name, name) } || tagNames.any { sameItemName(it, name) }
+                val known = tags.any { sameItemName(it.tag.name, name) } || tagNames == null || tagNames.any { sameItemName(it, name) }
                 if (name.isNotEmpty() && !known) {
                     PickRow(LineIcons.plus, s.addAsNewTag(name), { onNewTag(name) }, testTag = "pick-new")
                 }

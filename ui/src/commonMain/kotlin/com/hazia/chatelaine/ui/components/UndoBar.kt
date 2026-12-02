@@ -99,10 +99,12 @@ fun FailureBar(
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
+    // A button needs its label: none is drawn without one.
+    val action = onAction?.takeIf { actionLabel.isNotEmpty() }
     val padding = when {
         inline -> Modifier.padding(horizontal = spaceToken("m"), vertical = spaceToken("s"))
         // As the undo bar with its button: as tall as it.
-        onAction != null -> Modifier
+        action != null -> Modifier
             .padding(start = spaceToken("l"), end = spaceToken("xs"), top = spaceToken("xs"), bottom = spaceToken("xs"))
             .heightIn(min = sizeToken("target"))
         else -> Modifier.padding(horizontal = spaceToken("l"), vertical = spaceToken("m"))
@@ -120,6 +122,6 @@ fun FailureBar(
     ) {
         Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.ink)
         BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
-        if (onAction != null) BarAction(actionLabel, onAction, actionTag)
+        if (action != null) BarAction(actionLabel, action, actionTag)
     }
 }

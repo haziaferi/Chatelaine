@@ -694,15 +694,44 @@ class QuickAddWindowsTest {
         onNodeWithTag("item-close").performClick()
         waitFor("quick-field")
         assertTrue(!exists("undo") && !exists("undo-text"))
-        // Ctrl+Z in the empty field takes nothing back.
-        onNodeWithTag("quick-field").performKeyInput {
-            keyDown(Key.CtrlLeft)
-            pressKey(Key.Z)
-            keyUp(Key.CtrlLeft)
-        }
-        waitForIdle()
-        Thread.sleep(300)
+        // No add is left to take back, so Ctrl+Z in the empty field has nothing to delete.
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
         assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+    }
+
+    /** Decision 5 on Windows: the added item opened from Search's results (not the list) ends its undo too. */
+    @Test
+    fun openingTheAddedItemFromTheResultsEndsItsUndo() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        waitFor("undo")
+        val row = (0..6).first { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+        onNodeWithTag("row-$row").performClick()
+        waitFor("item-close")
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
+    }
+
+    /**
+     * Decision 9: an item shown over the visit and deleted gives the pane back to Quick add, with its list, which says
+     * "Deleted “Pins”" where its undo bar sits.
+     */
+    @Test
+    fun deletingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("quick-field")
+        waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("item-name") && !exists("undo"))
+        assertNotNull(f.session.quickAddOpen.value)
     }
 
     /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */

@@ -75,7 +75,12 @@ sealed interface SearchNotice {
  * as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SearchModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
+class SearchModel(
+    private val app: AppData,
+    private val scope: CoroutineScope,
+    private val undoMillis: Long = UNDO_MILLIS,
+    private val onShowInPane: (String) -> Unit = {},
+) {
     val selection = SelectionModel(app, scope, undoMillis)
 
     private val text = MutableStateFlow("")
@@ -111,16 +116,18 @@ class SearchModel(private val app: AppData, private val scope: CoroutineScope, p
 
     /**
      * Windows: a result clicked or reached by the arrows, or a row of Quick add's list, shows in the pane, over an open
-     * Quick add visit; [focusName] puts the cursor in its Name (a click or Enter, not the arrows).
+     * Quick add visit; [focusName] puts the cursor in its Name (a click or Enter, not the arrows). The model's
+     * `onShowInPane` hears of it (the session: an item of the open visit's list opened, its undo ends).
      */
     fun showInPane(itemId: String, focusName: Boolean = false) {
+        onShowInPane(itemId)
         _pane.update { PaneChoice(itemId, overQuickAdd = true, focusName = focusName, opened = it.opened + 1) }
     }
 
     /**
-     * Windows: the item gone, or ✕ or Esc on it ([backToQuickAdd]): the pane is left empty (item.md W1). Only if
-     * [itemId] shows. ✕ or Esc on an item shown over an open Quick add visit gives the pane back to the visit, with its
-     * list (quick-add.md decision 9); with no visit open, that changes nothing.
+     * Windows: ✕ or Esc on the item, or the item gone: the pane is left empty (item.md W1). Only if [itemId] shows.
+     * With [backToQuickAdd] (the app always passes it), an item shown over an open Quick add visit gives the pane back to
+     * the visit, with its list (quick-add.md decision 9); with no visit open, that changes nothing.
      */
     fun closePane(itemId: String? = null, backToQuickAdd: Boolean = false) {
         _pane.update {

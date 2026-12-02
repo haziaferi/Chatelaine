@@ -627,6 +627,57 @@ class SearchWindowsTest {
         waitGone("search-failed-text")
     }
 
+    /**
+     * The bar after a failed tag write does not hide an Item page closed unsaved: Search's foot shows the unsaved
+     * page, with Open, as soon as there is one.
+     */
+    @Test
+    fun anUnsavedPageShowsOverAFailedTagWrite() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        f.failing.failing = true
+        onNodeWithTag("pick-new").performClick()
+        waitFor("search-failed-text")
+        f.failing.failing = false
+        // Pins: its page in the pane, a note typed, then closed twice while saves fail.
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-notes")
+        onNodeWithTag("item-notes").requestFocus()
+        onNodeWithTag("item-notes").performTextReplacement("In the blue tin")
+        f.failing.failing = true
+        onNodeWithTag("item-close").performClick()
+        waitFor("save-failed-text")
+        val pins = runBlocking { f.app.inventory.items() }.first { it.name == "Pins" }.id
+        waitUntil(timeoutMillis = 5_000) { f.session.search.pane.value.openId == pins && !f.session.itemPageClosing(pins) }
+        onNodeWithTag("item-close").performClick()
+        waitFor("unsaved-open")
+        assertTrue(onAllNodes(hasTestTag("search-failed-text")).fetchSemanticsNodes().isEmpty())
+        f.failing.failing = false
+    }
+
+    /** A sub-tag in the add picker shows its path, as Search's rows write it: "sewing › buttons". */
+    @Test
+    fun thePickerShowsASubTagsPath() = withSession({ app ->
+        sewingSet(app)
+        val sewing = app.inventory.tags().first { it.name == "sewing" }.id
+        app.inventory.addTag("buttons", parentId = sewing)
+    }) {
+        waitRows(6)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("buttons")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").assertTextContains("sewing › buttons", substring = true)
+        assertTrue(onAllNodes(hasTestTag("pick-new")).fetchSemanticsNodes().isEmpty())
+    }
+
     @Test
     fun theStandInClosesWithClose() = withSession {
         waitFor("nav-tags")
