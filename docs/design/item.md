@@ -23,19 +23,19 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | 2 | A blank name | refused: "An item needs a name. “Pins” is kept." under the field (`role="alert"`, warning icon, ink edge, as Quick add's failure bar); the stored name stays |
 | 3 | How many | − and + around the number, and an About switch (Search's chip, a check mark and `colour-selected` when on). An empty number is "not counted"; About needs a number: it is not shown with no number or at 0, and − is disabled at 0 or with no number (build) |
 | 4 | Earlier values | an "Earlier values" text button (clock icon) beside the label of a field that has any. Its sheet shows "Now: …" and each value another device's later edit replaced, with its date and Restore (outlined: there may be several). Only those values are kept (R54); this device's own earlier edits are not |
-| 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item; it does not offer the tags the item already has (build) |
+| 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item; it does not offer the tags the item already has, and a name one of them has offers nothing, not even as a new tag (build: one name, one tag, as on Search) |
 | 6 | Split | shown while there is something to split: a count of 2 or more, or no count. A counted item splits into its count ("Makes 3 items of 1 (How many is 3)."); one with no count gets a picker from 2, and so does an "about" count, the picker starting at its number, up to 999 (an "about 2000" starts at 999; build) (the copies are exact counts of 1; the data layer accepts any number of parts for an "about" count, Task 13). "Make N items" confirms; the undo bar follows ("Split “Pins” into 3 items"), and Undo deletes the copies and gives the item back its count and About as they were |
 | 7 | The delete question | "Delete “Pins”?" / "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone." / "Keep it" and "Delete". Keep it has the focus. After a delete the page closes back to the screen it was opened from: Search, or on the phone Quick add (from its list). Either says "Deleted “Pins”" for 10 s where its undo bar sits, with no Undo (Windows: the pane empties and the same line shows at the pane's foot) |
 | 8 | Where delete sits | phone: at the page's end, under a rule, an underlined text button with a bin icon. Windows: in the pane's header, "Delete…" |
 | 9 | The title | "Item"; the name is the first field, edited where it is read |
-| 10 | Deleted on the other device while open | "This item was deleted on another device." where the undo bar sits, then the page closes (not drawn) |
+| 10 | Deleted on the other device while open | the page closes at once, and the screen it was opened from says "This item was deleted on another device." for 10 s where its undo bar sits: Search, or on the phone Quick add (from its list); Windows: the pane empties and the line shows at its foot, as after a delete (not drawn; build) |
 | 11 | Anything to change | none |
 
 ### Windows
 
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
-| W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header has two rows (the Windows walk, so Italian fits at 1× and 2× text): the title and ✕; then "Delete…" and "Split into items…" (while split is possible), wrapping if needed. ✕ or Esc closes the item and leaves the pane empty. Windows has no Item screen of its own: every way to an item (Enter on a result, a row of Quick add's list) shows it in this pane; the phone's Item screen is the phone's alone | Search's decision 7 (approved) |
+| W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header has two rows (the Windows walk, so Italian fits at 1× and 2× text): the title and ✕; then "Delete…" and "Split into items…" (while split is possible), wrapping if needed. ✕ or Esc closes the item and leaves the pane empty; an item shown over an open Quick add visit gives the pane back to Quick add, with its list (`docs/design/quick-add.md` decision 9; owner default, 2026-12-02). Windows has no Item screen of its own: every way to an item (Enter on a result, a row of Quick add's list) shows it in this pane; the phone's Item screen is the phone's alone | Search's decision 7 (approved) |
 | W2 | Keys | Enter saves Name and How many and stays there; in Notes Enter is a new line and Tab moves on (and saves). Esc closes an open panel or dialog first, then puts back the field being edited, then closes the item. Ctrl+Z undoes typing inside a field and takes the undo bar's Undo outside one. Delete opens the delete question when no text field has the focus; Ctrl+Shift+S opens Split | Windows conventions; WCAG 2.1.1 |
 | W3 | Focus | an item opened by a click or Enter puts the cursor in Name, its text not selected; moving through the results with the arrow keys leaves the focus in the list | WCAG 2.4.3; conventions |
 | W4 | The delete question | Keep it has the focus, so Enter keeps the item | conventions for irreversible actions |
@@ -47,29 +47,33 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
+| `item-screen` | the phone's Item screen | the whole screen | — (Windows has no Item screen, W1) |
+| `item-pane` | the page in Search's item pane (W1) | — | `size-pane` wide (Search's element) |
 | `item-back` | nav/back | `size-target` square, bar | — (the pane's ✕ is `item-close`) |
 | `item-close` | nav/back (✕, read "Close") | — | `size-target` square, tooltip Esc |
 | `item-title` | the title "Item" | type `title` | the pane's title, type `title` |
 | `name-label`, `quantity-label`, `tags-label`, `notes-label` | field labels (headings below the title) | type `meta-strong`, `colour-sub`, row height `size-target` | same |
 | `name-earlier` (and per field) | history/open | text button, clock icon `size-icon-small`, type `meta`, height `size-target-min` | same |
 | `item-name` | item/name | as `search-field` (underline `colour-accent`, the focus ring), labelled by `name-label` | same |
-| `name-error` | a blank name refused | warning icon `size-icon`, edge `colour-ink`, padding `space-s` `space-m`, type `meta` | same |
+| `name-error`, `name-error-text`, `name-error-icon` | a blank name refused; its text; its warning icon | warning icon `size-icon`, edge `colour-ink`, padding `space-s` `space-m`, type `meta` | same |
 | `item-state` | "Not placed" | pin icon `size-icon-small`, type `meta`, `colour-sub` | same |
 | `qty-less`, `qty-more` | quantity/less, quantity/more | `size-target` square, edge `colour-edge` | same |
 | `item-quantity` | quantity/count | as `item-name`, 96 wide, numeric keyboard | same |
 | `qty-about` | quantity/about | Search's chip, height `size-target`, `space-m` before it; on: check icon, fill `colour-selected`, edge `colour-ink` | same |
 | `tag-N`, `tag-N-remove` | a tag row; tag/unassign (✕, `colour-sub`) | row height `size-target`, rule `colour-rule`; ✕ `size-target` | same |
-| `tag-add` | tag/add | full-width outlined button, height `size-target`, type `action` | same |
+| `item-tag-add` | tag/add (its own tag: Search's toolbar has `tag-add`, and on Windows both show while selecting with an item open) | full-width outlined button, height `size-target`, type `action` | same |
 | `item-notes` | item/notes | multi-line, three lines high, underline `colour-accent` | same |
 | `item-split` | item/split | full-width outlined button with the split icon | ghost button in the header's second row, "Split into items…", tooltip Ctrl+Shift+S |
 | `item-delete` | item/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" first in the header's second row, tooltip Delete |
 | `sheet-title`, `sheet-close` | Search's bottom sheet | as Search | — (Search's panel: `pop-title`, `pop-close`) |
+| `item-panel` | Windows: the panel Split, Earlier values and Add tag open in the pane | — | Search's panel, `size-panel`, under what opened it, down to the pane's bottom gutter at most |
 | `split-why`, `split-makes` | what a split does | type `meta` / `body` | same, in Search's panel |
 | `split-less`, `split-count`, `split-more` | the picker for an item with no count | − field + as How many (the field 72 wide) | same |
 | `split-confirm` | split/confirm, the sheet's primary | Search's primary (fill `colour-accent`) | same |
 | `earlier-now`, `earlier-why`, `earlier-N`, `earlier-N-restore` | the value now; the replaced values; history/restore | type `body` / `meta`; rows with name and date; Restore outlined | same, in Search's panel |
-| `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question | dialog over a scrim, edge `size-rule-strong` `colour-ink`; Keep it outlined, Delete filled | the dialog `size-panel-wide` wide, buttons at the right |
+| `delete-dialog`, `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question: the dialog, its title and text, its buttons | dialog over a scrim, edge `size-rule-strong` `colour-ink`; Keep it outlined, Delete filled | the dialog `size-panel-wide` wide, buttons at the right |
 | `undo-text`, `undo` | Search's undo bar | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
+| `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
 Three widths are not tokens on purpose: the How many field (96) and the split picker's field (72), each sized to a short
 number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MIN`).
@@ -88,8 +92,9 @@ number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MI
 | `oneLess` (a11y) | One less | Uno in meno |
 | `oneMore` (a11y) | One more | Uno in più |
 | `about` | About | Circa |
-| `removeTagNamed` (a11y) | Remove %s | Rimuovi %s |
-| `tagRemovedOne` | Removed “%s” | Rimossa l’etichetta «%s» |
+| `removeTagNamed` (a11y) | Remove %s | Togli %s |
+| `tagRemovedOne` | Removed “%s” | Tolta l’etichetta «%s» |
+| `notPlacedLabel` (`item-state`) | Not placed | Senza posto |
 | `splitItem` (phone) | Split into separate items | Dividi in oggetti separati |
 | `splitItemWindows` | Split into items… | Dividi in oggetti… |
 | `splitTitle` | Split “%s” | Dividi «%s» |
@@ -122,7 +127,9 @@ number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MI
 | `keySplit` (Windows tooltip) | Ctrl+Shift+S | Ctrl+Maiusc+S |
 | `keyDelete` (Windows tooltip) | Delete | Canc |
 
-`notPlaced`, `tagAdd`, `undo`, `close` and the keys Ctrl+Z and Esc are Search's and Quick add's. A date in `valueFrom`
+`tagAdd`, `undo`, `close` and the keys Ctrl+Z and Esc are Search's and Quick add's; `notPlacedLabel` is Search's
+`notPlaced` written as a label, capitalised (Search's decision 5: the same words). Italian takes Search's verb for a tag
+taken off: "Togli", "Tolta". A date in `valueFrom`
 follows the app's language ("1 Dec, 18:40" / "1 dic, 18:40"). The mockup's "makes it the name again" became the
 field-neutral `earlierWhy`, so one string serves the three fields.
 
@@ -141,8 +148,9 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
   undo bar sits (Quick add's failure bar); a one-off action that failed (tags, split, undo, About, −/+, delete) shows
   `itemActionFailed`. Leaving the page waits for its saves. If one fails, the page comes back once, when nothing else
   is open there (phone: its screen; Windows: the pane). Otherwise, or on a second failure, Search shows
-  `itemSaveFailedNamed` (or `itemSaveFailedMore`) with Open where its undo bar sits; Open takes the page up again with
-  its drafts. Unsaved pages are kept until saved or the item is deleted; nothing is dropped.
+  `itemSaveFailedNamed` (or `itemSaveFailedMore`) with Open where its undo bar sits, drawn as the failure bar (warning
+  icon, ink edge, read out at once), not as the undo bar, with Open as the undo bar's button; Open takes the page up
+  again with its drafts. Unsaved pages are kept until saved or the item is deleted; nothing is dropped.
 - **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 
 ## Interactions

@@ -18,11 +18,11 @@ in Search's "Not placed" filter. Reached from Search's "New item". Not drawn: di
 | 2 | A tag filter active on Search | not given to new items |
 | 3 | Leaving | ✕, phone back, or Esc on Windows. A typed name is not lost by one press: on the phone the first back closes the keyboard (Android's own order), on Windows the first Esc clears the field; the next one closes. Esc with the focus outside the pane does the same (clears, then closes), after Search's own Esc steps (a panel, the type-ahead, the selection) |
 | 4 | A name another item already has | added as its own item (identical things may be separate items, R28); its row says "another item has this name". Names compare as Search does: ignoring case and leading or trailing spaces ("pins " matches "Pins"). A later add of the same name marks the earlier row too |
-| 5 | Taking back an add | Search's undo bar, "Added “Seam ripper”" with Undo, for 10 s or until the next add (which brings its own); Undo deletes the item and drops its row. Windows: Ctrl+Z does the same while the field is empty; with text in the field, Ctrl+Z undoes typing |
+| 5 | Taking back an add | Search's undo bar, "Added “Seam ripper”" with Undo, for 10 s or until the next add (which brings its own); Undo deletes the item and drops its row. Windows: Ctrl+Z does the same while the field is empty; with text in the field, Ctrl+Z undoes typing. Opening that item from the list (its row) ends its undo bar (owner default, 2026-12-02): Undo would otherwise delete an item edited since, by its old name and without the delete question (R152) |
 | 6 | The screen's title | "New item", the same words as Search's button |
 | 7 | Back on Search | Search as it was left; the new items are in "Not placed" |
 | 8 | Phone layout | the field and Add at the bottom, above the keyboard, as on Search. The keyboard's action key is Go (an arrow), handled as Add, so the keyboard stays up |
-| 9 | Windows layout | in Search's item pane (`size-pane`): "New item" or Ctrl+N turns the pane into Quick add, with the phone's content (title and ✕, field and Add, this visit's items, the undo bar at the pane's foot). The results, the search and the filters stay as they are. A click on a result, or the arrow keys in Search, show that item in the pane; "New item" or Ctrl+N brings Quick add back with this visit's list. The visit ends on Esc or ✕. Size exception (R96): the pane's rows are the pane's width, not the results' |
+| 9 | Windows layout | in Search's item pane (`size-pane`): "New item" or Ctrl+N turns the pane into Quick add, with the phone's content (title and ✕, field and Add, this visit's items, the undo bar at the pane's foot). The results, the search and the filters stay as they are. A click on a result, or the arrow keys in Search, show that item in the pane; "New item" or Ctrl+N brings Quick add back with this visit's list, and so does ✕ or Esc on that item (owner default, 2026-12-02: the visit is never left open out of sight). The visit ends on Esc or ✕. Size exception (R96): the pane's rows are the pane's width, not the results' |
 | 10 | The field's focus | the build's focus ring, as on the buttons; the same on every text field of this kind (Search's, and the tag pickers' fields) |
 | 11 | The field's label | the title "New item" names the field (`aria-labelledby`); the placeholder stays. A visible label is for the refinement pass |
 | 12 | A failed save | the name stays in the field; "Couldn’t save “Thimble”. Tap Add to try again." (Windows: "Press Enter to try again.") where the undo bar sits, with a warning icon and an ink edge so it does not look like the undo bar (no status colour in v1, design register). Add retries; the bar has no button of its own |
@@ -33,7 +33,7 @@ in Search's "Not placed" filter. Reached from Search's "New item". Not drawn: di
 |---|---|---|---|
 | `quick-screen` | the phone's screen | the whole screen | — |
 | `quick-pane` | Quick add in Search's item pane | — | `size-pane` wide |
-| `quick-title` | the title, which also names the field | type `title` | the pane's title, as `pane-title` |
+| `quick-title` | the title, which also names the field | type `title` | the pane's title, type `title` (as the Item page's `item-title` in the pane) |
 | `quick-close` | nav/back (✕, read "Close") | `size-target` square | same, tooltip Esc |
 | `quick-add` (Search) | nav/quick-add | as on Search | as on Search, tooltip Ctrl+N; pressed (fill `colour-selected`, edge `colour-ink`) while the pane holds Quick add |
 | `quick-field` | item/name, no icon | as `search-field`, with the focus ring; the keyboard's action key is Go, handled as Add, so the keyboard stays up | same; Enter adds |
@@ -53,7 +53,7 @@ buttons wrap below 120).
 | Key | English | Italian |
 |---|---|---|
 | `quickAddTitle` | New item | Nuovo oggetto |
-| `itemName` (placeholder, a11y) | Item name | Nome dell'oggetto |
+| `itemName` (placeholder, a11y) | Item name | Nome dell’oggetto |
 | `add` | Add | Aggiungi |
 | `quickEmptyTitle` | Add items by name | Aggiungi oggetti per nome |
 | `quickEmptyBody` (phone) | Tap Add after each name. New items go to Not placed until they have a place. | Tocca Aggiungi dopo ogni nome. I nuovi oggetti finiscono in Senza posto finché non hanno un posto. |
