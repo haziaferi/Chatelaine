@@ -12,6 +12,7 @@ import com.hazia.chatelaine.ui.selection.tagNamed
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -172,7 +173,7 @@ class ItemModel(
         val inventory = app.inventory
         val item = inventory.getItem(itemId)
         if (item == null) {
-            markGone(deletedHere = false)
+            markGone(deletedHere = deleting)
             return
         }
         val tags = inventory.tagsOf(itemId)
@@ -511,8 +512,15 @@ class ItemModel(
     suspend fun confirmDelete() {
         if (_state.value.gone) return
         _state.update { it.copy(confirmingDelete = false) }
-        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true)
+        // Set before the write: the read that follows the delete may see the item gone before the write returns, and
+        // must not call this page's own delete one on another device.
+        deleting = true
+        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true) else deleting = false
     }
+
+    /** This page's delete is under way: an item seen gone meanwhile was deleted here. */
+    @Volatile
+    private var deleting = false
 
     // ---- The page's life ----
 
