@@ -1,0 +1,162 @@
+# The Item page (R93)
+
+**Status:** v1, provisional. Every layout decision here is a quick fix to get the app working, refined afterwards
+(owner, 2026-12-01). Phone approved 2026-12-02 ("If there are no contradictions and it suits real world case scenarios,
+use default"); Windows approved 2026-12-02, its decisions settled by the design skills ("Yes, settle them that way and go
+ahead"). On the v1 look (`docs/design/look.md`, `design/stage2/tokens.css`); no new token.
+
+**Pages** (`design/stage2/`, sample data only): phone `item-phone`, `item-phone-about`, `item-phone-name-blank`,
+`item-phone-undo`, `item-phone-split`, `item-phone-split-pick`, `item-phone-split-done`, `item-phone-earlier`,
+`item-phone-delete`; Windows `item-windows` (and `-wide`), `item-windows-undo`, `-name-blank`, `-split`, `-earlier`,
+`-delete` (inside Search's window).
+
+**Stage 2 functions:** edit the name and the notes; record how many, exact or "about" (R26); tag and untag; split a set
+of identical things into separate items (R28); restore a value another device's later edit replaced (R54); delete,
+asking first (R152). Not drawn (R95): place, move, away, photos (stage 3), custom fields (stage 3), expiry and wardrobe
+dates (later). Reached from a Search result (phone: its own screen; Windows: Search's item pane).
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | Saving | each field saves on its own: on Enter (Name, How many), on leaving the field, or on leaving the page. No Save button. In Notes, Enter makes a new line |
+| 2 | A blank name | refused: "An item needs a name. “Pins” is kept." under the field (`role="alert"`, warning icon, ink edge, as Quick add's failure bar); the stored name stays |
+| 3 | How many | − and + around the number, and an About switch (Search's chip, a check mark and `colour-selected` when on). An empty number is "not counted"; About needs a number (switching About on with no number is not offered) |
+| 4 | Earlier values | an "Earlier values" text button (clock icon) beside the label of a field that has any. Its sheet shows "Now: …" and each value another device's later edit replaced, with its date and Restore (outlined: there may be several). Only those values are kept (R54); this device's own earlier edits are not |
+| 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item |
+| 6 | Split | shown while there is something to split: a count of 2 or more, or no count. A counted item splits into its count ("Makes 3 items of 1 (How many is 3)."); one with no count gets a picker from 2, and so does an "about" count, the picker starting at its number (the copies are exact counts of 1; the data layer accepts any number of parts for an "about" count, Task 13). "Make N items" confirms; the undo bar follows ("Split “Pins” into 3 items"), and Undo deletes the copies and gives the item back its count and About as they were |
+| 7 | The delete question | "Delete “Pins”?" / "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone." / "Keep it" and "Delete". Keep it has the focus. After a delete the page closes back to Search, which says "Deleted “Pins”" for 10 s where its undo bar sits, with no Undo (Windows: the pane empties and the same line shows at the pane's foot) |
+| 8 | Where delete sits | phone: at the page's end, under a rule, an underlined text button with a bin icon. Windows: in the pane's header, "Delete…" |
+| 9 | The title | "Item"; the name is the first field, edited where it is read |
+| 10 | Deleted on the other device while open | "This item was deleted on another device." where the undo bar sits, then the page closes (not drawn) |
+| 11 | Anything to change | none |
+
+### Windows
+
+| # | Decision | Answer | Settled by |
+|---|---|---|---|
+| W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header: "Item", "Delete…", "Split into items…" (while split is possible), ✕. ✕ or Esc closes the item and leaves the pane empty. Windows has no Item screen of its own: every way to an item (Enter on a result, a row of Quick add's list) shows it in this pane; the phone's Item screen is the phone's alone | Search's decision 7 (approved) |
+| W2 | Keys | Enter saves Name and How many and stays there; in Notes Enter is a new line and Tab moves on (and saves). Esc closes an open panel or dialog first, then puts back the field being edited, then closes the item. Ctrl+Z undoes typing inside a field and takes the undo bar's Undo outside one. Delete opens the delete question when no text field has the focus; Ctrl+Shift+S opens Split | Windows conventions; WCAG 2.1.1 |
+| W3 | Focus | an item opened by a click or Enter puts the cursor in Name, its text not selected; moving through the results with the arrow keys leaves the focus in the list | WCAG 2.4.3; conventions |
+| W4 | The delete question | Keep it has the focus, so Enter keeps the item | conventions for irreversible actions |
+| W5 | One recorded look-alike (R96) | the open item's name shows in its result row and in its Name field; the checker counts the shared word | the checker's rule (an inherent pair) |
+| W6 | Left for the refinement pass | the open row's 2 dp marker and the 400 dp pane at 1920 wide, as Search has them | the v1 rule (owner, 2026-12-01) |
+| W7 | Anything to change | none | owner |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `item-back` | nav/back | `size-target` square, bar | — (the pane's ✕ is `item-close`) |
+| `item-close` | nav/back (✕, read "Close") | — | `size-target` square, tooltip Esc |
+| `item-title` | the title "Item" | type `title` | the pane's title, type `title` |
+| `name-label`, `quantity-label`, `tags-label`, `notes-label` | field labels (headings below the title) | type `meta-strong`, `colour-sub`, row height `size-target` | same |
+| `name-earlier` (and per field) | history/open | text button, clock icon `size-icon-small`, type `meta`, height `size-target-min` | same |
+| `item-name` | item/name | as `search-field` (underline `colour-accent`, the focus ring), labelled by `name-label` | same |
+| `name-error` | a blank name refused | warning icon `size-icon`, edge `colour-ink`, padding `space-s` `space-m`, type `meta` | same |
+| `item-state` | "Not placed" | pin icon `size-icon-small`, type `meta`, `colour-sub` | same |
+| `qty-less`, `qty-more` | quantity/less, quantity/more | `size-target` square, edge `colour-edge` | same |
+| `item-quantity` | quantity/count | as `item-name`, 96 wide, numeric keyboard | same |
+| `qty-about` | quantity/about | Search's chip, height `size-target`, `space-m` before it; on: check icon, fill `colour-selected`, edge `colour-ink` | same |
+| `tag-N`, `tag-N-remove` | a tag row; tag/unassign (✕, `colour-sub`) | row height `size-target`, rule `colour-rule`; ✕ `size-target` | same |
+| `tag-add` | tag/add | full-width outlined button, height `size-target`, type `action` | same |
+| `item-notes` | item/notes | multi-line, three lines high, underline `colour-accent` | same |
+| `item-split` | item/split | full-width outlined button with the split icon | ghost button in the pane's header, "Split into items…", tooltip Ctrl+Shift+S |
+| `item-delete` | item/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the pane's header, tooltip Delete |
+| `sheet-title`, `sheet-close` | Search's bottom sheet | as Search | — (Search's panel: `pop-title`, `pop-close`) |
+| `split-why`, `split-makes` | what a split does | type `meta` / `body` | same, in Search's panel |
+| `split-less`, `split-count`, `split-more` | the picker for an item with no count | − field + as How many (the field 72 wide) | same |
+| `split-confirm` | split/confirm, the sheet's primary | Search's primary (fill `colour-accent`) | same |
+| `earlier-now`, `earlier-why`, `earlier-N`, `earlier-N-restore` | the value now; the replaced values; history/restore | type `body` / `meta`; rows with name and date; Restore outlined | same, in Search's panel |
+| `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question | dialog over a scrim, edge `size-rule-strong` `colour-ink`; Keep it outlined, Delete filled | the dialog `size-panel-wide` wide, buttons at the right |
+| `undo-text`, `undo` | Search's undo bar | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
+
+Two widths are not tokens on purpose: the How many field (96) and the split picker's field (72), each sized to a short
+number.
+
+## Strings
+
+| Key | English | Italian |
+|---|---|---|
+| `itemTitle` | Item | Oggetto |
+| `nameLabel` | Name | Nome |
+| `quantityLabel` | How many | Quanti |
+| `tagsLabel` | Tags | Etichette |
+| `notesLabel` | Notes | Note |
+| `earlierValues` | Earlier values | Valori precedenti |
+| `nameNeeded` | An item needs a name. “%s” is kept. | Un oggetto ha bisogno di un nome. Resta «%s». |
+| `oneLess` (a11y) | One less | Uno in meno |
+| `oneMore` (a11y) | One more | Uno in più |
+| `about` | About | Circa |
+| `removeTagNamed` (a11y) | Remove %s | Rimuovi %s |
+| `tagRemovedOne` | Removed “%s” | Rimossa l’etichetta «%s» |
+| `splitItem` (phone) | Split into separate items | Dividi in oggetti separati |
+| `splitItemWindows` | Split into items… | Dividi in oggetti… |
+| `splitTitle` | Split “%s” | Dividi «%s» |
+| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. |
+| `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Ne risultano %d oggetti da 1 (Quanti: %d). |
+| `splitMakes` | %d items of 1 | %d oggetti da 1 |
+| `splitFewer`, `splitMore` (a11y) | One item fewer / One item more | Un oggetto in meno / Un oggetto in più |
+| `splitCountLabel` (a11y) | How many items | Quanti oggetti |
+| `splitConfirm` | Make %d items | Crea %d oggetti |
+| `splitDone` | Split “%s” into %d items | «%s» diviso in %d oggetti |
+| `earlierNames`, `earlierNotes`, `earlierCounts` | Earlier names / Earlier notes / Earlier counts | Nomi precedenti / Note precedenti / Quantità precedenti |
+| `earlierNow` | Now: “%s” | Ora: «%s» |
+| `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `replacedOn` | replaced on %s | sostituito il %s |
+| `restore` | Restore | Ripristina |
+| `deleteItem` (phone) | Delete item | Elimina oggetto |
+| `deleteItemWindows` | Delete… | Elimina… |
+| `deleteTitle` | Delete “%s”? | Eliminare «%s»? |
+| `deleteBody` | It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone. | Sparisce da questo dispositivo e dagli altri con cui si sincronizza, con le sue etichette e le sue note. Non si può annullare. |
+| `keepIt` | Keep it | Tienilo |
+| `delete` | Delete | Elimina |
+| `deletedElsewhere` | This item was deleted on another device. | Questo oggetto è stato eliminato su un altro dispositivo. |
+| `deletedItem` (on Search) | Deleted “%s” | Eliminato «%s» |
+| `keySplit` (Windows tooltip) | Ctrl+Shift+S | Ctrl+Maiusc+S |
+| `keyDelete` (Windows tooltip) | Delete | Canc |
+
+`notPlaced`, `tagAdd`, `undo`, `close` and the keys Ctrl+Z and Esc are Search's and Quick add's. A date in `replacedOn`
+follows the app's language ("1 Dec, 18:40" / "1 dic, 18:40"). The mockup's "makes it the name again" became the
+field-neutral `earlierWhy`, so one string serves the three fields.
+
+## States
+
+The page (counted, "about", not counted); a blank name refused; a tag removed (undo bar); the split sheet, counted and
+not counted, and after a split (count 1, no Split, undo bar); the earlier values sheet; the delete question, then
+"Deleted “Pins”" on Search (decision 7); deleted on the other device (decision 10).
+
+- **A sync while typing.** When another device's edit of the field being typed in arrives, the typed text stays; saving
+  makes it the newest edit, and the replaced value goes to history (R54). The other fields take the synced values at
+  once (plan, case to watch `typingIsNotReplacedByASyncedName`).
+- **Split undone.** Undo deletes the copies the split made and puts back the item's count and About as they were
+  before (one write); after the undo bar has gone, the copies are ordinary items.
+
+## Interactions
+
+- **Phone:** tap a field to edit; the keyboard's action key saves Name and How many; back saves the field and leaves.
+  − and + change the count by one (− stops at 0; at 0 or empty, About goes off). Sheets close with ✕, back or a tap on
+  the scrim. The delete question closes with Keep it or back.
+- **Windows:** as W2 and W3; the pane's buttons have tooltips with their keys; the panels close on Esc or ✕.
+
+## Checks
+
+```
+Approved Search and Quick add pages plus these, light and dark:
+phone:   look-alikes 0, contrast fails 0, phone targets under 40 dp 0
+Windows: look-alikes 12 (W5: the open item's name in its row and its field), contrast fails 0
+size outliers 1 (Quick add's recorded pane exception)
+```
+
+Layout: phone at 320 and 412 dp, normal and twice the text size, keyboard up: no fit or cover errors. Windows at 1280 and
+1920, normal and twice: no fit errors; panels and the dialog cover the page while open (Esc closes them). Kept: the undo
+bar follows the control it takes back (as on Search); the blank-name message pushes the page down while it shows; the
+split picker's count moves between the two split sheets. WCAG 2.2 AA pass: labels named in markup (`aria-labelledby`),
+field labels as headings under the title, Keep it focused. Against SPEC: R14, R18, R26, R28, R54, R94, R95, R152 pass as
+drawn; R96 with W5. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
+
+## For the refinement pass
+
+- Undo for this device's own edits (a name changed by mistake), beyond R54's replaced values.
+- The open row's marker and the pane's width at 1920 (W6).
+- Whether the title should be the item's name.
