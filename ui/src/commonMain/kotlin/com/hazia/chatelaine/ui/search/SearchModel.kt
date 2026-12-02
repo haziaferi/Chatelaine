@@ -117,9 +117,16 @@ class SearchModel(private val app: AppData, private val scope: CoroutineScope, p
         _pane.update { PaneChoice(itemId, overQuickAdd = true, focusName = focusName, opened = it.opened + 1) }
     }
 
-    /** Windows: ✕ or Esc on the item, or the item gone: the pane is left empty (item.md W1). Only if [itemId] shows. */
-    fun closePane(itemId: String? = null) {
-        _pane.update { if (itemId == null || it.openId == itemId) it.copy(openId = null, focusName = false) else it }
+    /**
+     * Windows: the item gone, or ✕ or Esc on it ([backToQuickAdd]): the pane is left empty (item.md W1). Only if
+     * [itemId] shows. ✕ or Esc on an item shown over an open Quick add visit gives the pane back to the visit, with its
+     * list (quick-add.md decision 9); with no visit open, that changes nothing.
+     */
+    fun closePane(itemId: String? = null, backToQuickAdd: Boolean = false) {
+        _pane.update {
+            if (itemId != null && it.openId != itemId) it
+            else it.copy(openId = null, focusName = false, overQuickAdd = it.overQuickAdd && !backToQuickAdd)
+        }
     }
 
     private val _notice = MutableStateFlow<SearchNotice?>(null)

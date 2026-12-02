@@ -37,6 +37,46 @@ class SelectionModelTest {
         assertEquals(listOf("red skirt" to 2), counts.map { it.tag.name to it.items })
     }
 
+    /**
+     * A tag write that fails sets `writeFailed` (each failure counted), cleared by the next write or a change of the
+     * selection; `tagNames` holds every tag's name, so a picker offers no second tag of a name.
+     */
+    @Test
+    fun aFailedWriteIsReportedUntilTheNextOne() = withApp { real, scope ->
+        real.inventory.addTag("sewing")
+        val pins = real.inventory.addItem("pins")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        assertEquals(listOf("sewing"), model.state.await { it.tagNames.isNotEmpty() }.tagNames)
+        app.failing = true
+        model.write { addNewTag("red skirt") }
+        val failed = model.state.await { it.writeFailed }
+        assertEquals(1, failed.failures)
+        app.failing = false
+        model.write { addNewTag("red skirt") }
+        model.state.await { !it.writeFailed }
+        withTimeout(5_000) { while (real.inventory.tagsOf(pins).none { it.name == "red skirt" }) delay(20) }
+        app.failing = true
+        model.write { addNewTag("blue") }
+        assertEquals(2, model.state.await { it.writeFailed }.failures)
+        app.failing = false
+        model.toggle(pins)
+        assertFalse(model.state.value.writeFailed)
+    }
+
+    /** A new tag named as one that exists (one made since the picker read the names) puts that tag on: one name, one tag. */
+    @Test
+    fun aNewTagWithATakenNameUsesThatTag() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val pins = app.inventory.addItem("pins")
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        assertEquals(sewing, model.addNewTag(" Sewing"))
+        assertEquals(1, app.inventory.tags().size)
+        assertEquals(listOf(sewing), app.inventory.tagsOf(pins).map { it.id })
+    }
+
     @Test
     fun removeTagFromSelected() = withApp { app, scope ->
         val sewing = app.inventory.addTag("sewing")

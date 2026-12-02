@@ -171,6 +171,12 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
         }
     }
 
+    /**
+     * A row of the list opens [itemId]'s page (decision 5): when it is the last add's item, its undo bar ends, so Undo
+     * never deletes an item edited since on its page (where a delete asks first, R152).
+     */
+    fun opening(itemId: String) = _state.update { if (it.lastAdd?.id == itemId) it.copy(lastAdd = null) else it }
+
     /** [undoLast] in the session's scope, so a visit ended meanwhile still takes the add back. */
     fun undo() {
         scope.launch { undoLast() }

@@ -36,9 +36,4 @@ class Navigator(start: Route = Route.Search) {
         }
         return popped
     }
-
-    /** Swaps the route on top for [route]. */
-    fun replaceTop(route: Route) {
-        _stack.update { it.dropLast(1) + route }
-    }
 }

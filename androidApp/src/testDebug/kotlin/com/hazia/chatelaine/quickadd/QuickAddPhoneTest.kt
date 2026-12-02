@@ -256,6 +256,33 @@ class QuickAddPhoneTest {
         node("added-0").assertTextContains("Thimble", substring = true)
     }
 
+    /** Decision 5: opening the last add's item from the list ends its undo bar; back on Quick add, no Undo for it. */
+    @Test
+    fun openingTheAddedItemEndsItsUndo() {
+        openQuickAdd()
+        addByKeyboard("Thimble")
+        waitFor("undo")
+        node("added-0").performClick()
+        waitFor("item-screen")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("added-0")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+    }
+
+    /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */
+    @Test
+    fun languageSwitchesQuickAddAtOnce() {
+        openQuickAdd()
+        addByKeyboard("Thimble")
+        node("quick-title").assertTextEquals("New item")
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("quick-title").assertTextEquals("Nuovo oggetto") }.isSuccess }
+        node("undo-text").assertTextEquals("Aggiunto «Thimble»")
+        node("added-count").assertTextEquals("Aggiunti ora · 1")
+        node("added-0").assertTextContains("Thimble", substring = true)
+        node("added-0").assertTextContains("senza posto", substring = true)
+    }
+
     /** Item decision 7: an item opened from the list and deleted there: back on Quick add, which says so. */
     @Test
     fun deletingAnAddedItemSaysSoOnQuickAdd() {

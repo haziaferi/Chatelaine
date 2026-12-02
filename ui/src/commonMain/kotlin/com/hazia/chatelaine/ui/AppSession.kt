@@ -146,7 +146,7 @@ class AppSession(
         }
     }
 
-    /** Whether the open visit has an end waiting for a pending save (tests wait for it). */
+    /** For tests only: whether the open visit has an end waiting for a pending save (tests wait for it). */
     val quickAddEnding: Boolean get() = quickAddVisit.value?.endToken?.value is EndToken
 
     /**
@@ -185,7 +185,7 @@ class AppSession(
 
     private val pages = MutableStateFlow(Pages())
 
-    /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
+    /** For tests only: the open Item page's model, or null (the phone: its screen's; Windows: the item in Search's pane). */
     val openItemPage: ItemModel? get() = pages.value.open
 
     override val unsavedItems: StateFlow<List<UnsavedItem>> = pages
@@ -283,7 +283,7 @@ class AppSession(
         }
     }
 
-    /** Whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
+    /** For tests only: whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
     fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
 
     /**

@@ -8,6 +8,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
@@ -390,12 +391,16 @@ class ItemModel(
         write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }
     }
 
-    /** Makes a tag named [name] and puts it on the item: one action for the person. */
+    /**
+     * Makes a tag named [name] and puts it on the item: one action for the person. A tag of that name made meanwhile
+     * (another device's, read since the picker showed) is put on instead: one name, one tag.
+     */
     suspend fun addNewTag(name: String) {
         endUndo()
         write(ItemFailure.Action) {
-            val id = app.inventory.addTag(name.trim())
-            app.inventory.tag(listOf(itemId), id)
+            val inventory = app.inventory
+            val id = inventory.tags().firstOrNull { sameItemName(it.name, name) }?.id ?: inventory.addTag(name.trim())
+            inventory.tag(listOf(itemId), id)
         }
     }
 

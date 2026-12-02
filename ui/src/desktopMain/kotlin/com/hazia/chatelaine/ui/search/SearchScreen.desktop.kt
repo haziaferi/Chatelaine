@@ -95,7 +95,6 @@ import com.hazia.chatelaine.ui.quickadd.QuickAddPane
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import androidx.compose.ui.unit.max
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
@@ -115,8 +114,9 @@ private class PressModifiers {
  * "New item" or Ctrl+N brings the visit back with its list. Esc or ✕ ends the visit (Esc clears a typed name first).
  * The pane holds the Item page itself, from [items] (item.md W1): a click, Enter on a row or a Quick add row shows its
  * item there with the cursor in Name, the arrows show it and leave the focus in the list (W3). Esc, after Search's own
- * steps, closes the item and leaves the pane empty; Delete and Ctrl+Shift+S act on it from the list, and Ctrl+Z takes
- * its undo bar's Undo. After a delete the pane's foot says so.
+ * steps, closes the item and leaves the pane empty, or gives it back to the Quick add visit the item was shown over;
+ * Delete and Ctrl+Shift+S act on it from the list, and Ctrl+Z takes its undo bar's Undo. After a delete the pane's
+ * foot says so. A tag write that failed leaves the failure bar where the undo bar sits.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -202,9 +202,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
         anchorId = id
     }
 
-    /** ✕ or Esc on the item: the pane is left empty, and the keys come back to the screen (W1). */
+    /**
+     * ✕ or Esc on the item: the pane is left empty, or shows the Quick add visit the item was shown over, with its list
+     * (Quick add's decision 9); the keys come back to the screen (W1).
+     */
     fun closeItem() {
-        model.closePane()
+        model.closePane(backToQuickAdd = true)
         rootFocus.requestFocus()
     }
 
@@ -344,7 +347,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 true
             }
             e.key == Key.DirectionUp -> {
-                openRow(if (openIndex < 0) 0 else max(openIndex - 1, 0))
+                openRow(if (openIndex < 0) 0 else maxOf(openIndex - 1, 0))
                 true
             }
             // Enter opens the row the arrows reached, from the screen or from the field (Search decision 9).
@@ -513,7 +516,13 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         }
                     }
 
-                    if (removal != null) {
+                    if (sel.writeFailed) {
+                        WriteFailedBar(
+                            sel,
+                            Modifier.widthIn(max = sizeToken("content"))
+                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        )
+                    } else if (removal != null) {
                         UndoBar(
                             s.removedTag(removal.tagName, removal.itemIds.size),
                             { selection.write { undoRemoval() } },
@@ -639,6 +648,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                             },
                             fieldTestTag = "pop-field",
                             focusModifier = Modifier.focusRequester(popFieldFocus),
+                            tagNames = sel.tagNames,
                         )
                     } else {
                         TagPicker(

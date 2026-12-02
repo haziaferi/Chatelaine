@@ -658,6 +658,67 @@ class QuickAddWindowsTest {
         kotlin.test.assertSame(second, f.session.quickAddOpen.value)
     }
 
+    /**
+     * Decision 9: ✕ or Esc on an item shown over the visit (a result clicked) gives the pane back to Quick add, with
+     * its list, not an empty pane over a visit still open.
+     */
+    @Test
+    fun closingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-close")
+        assertTrue(!exists("quick-field"))
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        assertTrue(!exists("item-name"))
+        // Esc on the item does the same.
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        waitUntil(timeoutMillis = 5_000) { focused("item-name") }
+        onNodeWithTag("item-name").performKeyInput { pressKey(Key.Escape) }
+        waitFor("quick-field")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        assertNotNull(f.session.quickAddOpen.value)
+    }
+
+    /** Decision 5: opening the last add's item from the list ends its undo bar; Undo cannot delete it after an edit. */
+    @Test
+    fun openingTheAddedItemEndsItsUndo() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        waitFor("undo")
+        onNodeWithTag("added-0").performClick()
+        waitFor("item-name")
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+        // Ctrl+Z in the empty field takes nothing back.
+        onNodeWithTag("quick-field").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitForIdle()
+        Thread.sleep(300)
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+    }
+
+    /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */
+    @Test
+    fun languageSwitchesQuickAddAtOnce() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("quick-title").assertTextEquals("New item")
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("quick-title").assertTextEquals("Nuovo oggetto") }.isSuccess }
+        onNodeWithTag("undo-text").assertTextEquals("Aggiunto «Thimble»")
+        onNodeWithTag("added-count").assertTextEquals("Aggiunti ora · 1")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        onNodeWithTag("added-0").assertTextContains("senza posto", substring = true)
+    }
+
     /** A row shows its item in the pane (item.md W1: Windows has no Item screen); New item brings the visit back. */
     @Test
     fun aRowShowsItsItemInThePane() = withSession { f ->

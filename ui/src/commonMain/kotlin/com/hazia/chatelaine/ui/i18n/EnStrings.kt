@@ -15,6 +15,7 @@ object EnStrings : Strings {
     override val newItem = "New item"
     override fun filterNotPlaced(n: Int) = "Not placed · $n"
     override val notPlaced = "not placed"
+    override val notPlacedLabel = "Not placed"
     override fun removeFilter(tag: String) = "Remove filter $tag"
     override fun itemCount(n: Int) = items(n)
     override fun selectedCount(n: Int) = "$n selected"

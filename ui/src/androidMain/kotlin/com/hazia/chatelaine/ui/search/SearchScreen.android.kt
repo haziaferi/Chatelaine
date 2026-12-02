@@ -60,8 +60,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then leaves. "Add tag" and "Remove tag"
  * open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
- * (the model keeps both, so leaving Search or a rotation does not restart the time). New item starts a new [quickAdd]
- * visit on Quick add's own screen.
+ * (the model keeps both, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
+ * the failure bar in its place. New item starts a new [quickAdd] visit on Quick add's own screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -127,7 +127,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
             val notice by model.notice.collectAsState()
             val shown = notice
-            if (removal != null) {
+            if (sel.writeFailed) {
+                WriteFailedBar(sel, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            } else if (removal != null) {
                 UndoBar(
                     s.removedTag(removal.tagName, removal.itemIds.size),
                     { selection.write { undoRemoval() } },
@@ -223,6 +225,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     },
                     fieldTestTag = "sheet-field",
                     focusModifier = Modifier.focusRequester(fieldFocus),
+                    tagNames = sel.tagNames,
                 )
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {

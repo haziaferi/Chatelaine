@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.sameItemName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -34,12 +35,18 @@ const val UNDO_MILLIS = 10_000L
  * "Remove tag", until the next action or for [UNDO_MILLIS] at most (kept here, so leaving Search or a rotation does not
  * restart it). [pickMatches] are the tag
  * picker's type-ahead ([SelectionModel.setPickText]): the matching tags, each with how many selected items carry it.
+ * [tagNames] are every tag's name, read with each change, not with the typing: the picker offers a new tag only for a
+ * name none of them has (the matches follow the typing 150 ms late). [writeFailed] while the last tag write failed,
+ * until the next write or a change of the selection; [failures] counts the failed writes, so each one is read out anew.
  */
 data class SelectionState(
     val selected: Set<String> = emptySet(),
     val tagCounts: List<TagCount> = emptyList(),
     val lastRemoval: Removal? = null,
     val pickMatches: List<TagCount> = emptyList(),
+    val tagNames: List<String> = emptyList(),
+    val writeFailed: Boolean = false,
+    val failures: Int = 0,
 )
 
 /**
@@ -75,17 +82,20 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     /**
      * Runs a tag write ([addTag], [addNewTag], [removeTag], [undoRemoval]) in the model's scope, so it ends even when
-     * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction); the
-     * models read again on the next change.
+     * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction) and sets
+     * [SelectionState.writeFailed], which the screen shows where its undo bar sits; the models read again on the next
+     * change.
      */
     fun write(block: suspend SelectionModel.() -> Unit) {
+        _state.update { it.copy(writeFailed = false) }
         scope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Nothing half done; the screen stays as it is.
+                // Nothing half done; the screen says so.
+                _state.update { it.copy(writeFailed = true, failures = it.failures + 1) }
             }
         }
     }
@@ -112,10 +122,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ids.isNotEmpty()) app.inventory.tag(ids, tagId)
     }
 
-    /** Makes a tag named [name] and puts it on every selected item: one action for the person; the new tag's id. */
+    /**
+     * Makes a tag named [name] and puts it on every selected item: one action for the person; the tag's id. A tag of
+     * that name made meanwhile (another device's, read since the picker showed) is put on instead: one name, one tag.
+     */
     suspend fun addNewTag(name: String): String {
         endUndo()
-        val id = app.inventory.addTag(name)
+        val inventory = app.inventory
+        val id = inventory.tags().firstOrNull { sameItemName(it.name, name) }?.id ?: inventory.addTag(name)
         addTag(id)
         return id
     }
@@ -159,7 +173,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()
         val next = selected.updateAndGet(change)
-        _state.update { it.copy(selected = next) }
+        _state.update { it.copy(selected = next, writeFailed = false) }
     }
 
     private fun endUndo() = _state.update { it.copy(lastRemoval = null) }
@@ -191,10 +205,11 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         }
         val counts = if (s.isEmpty()) emptyList() else inventory.tagCounts(s.toList())
         val matches = inventory.matchingTags(text)
+        val names = inventory.tags().map { it.name }
         val carried = counts.associate { it.tag.id to it.items }
         val picks = matches.map { TagCount(it, carried[it.id] ?: 0) }
         // A selection changed meanwhile has its own pass coming; these counts are not for it.
-        _state.update { if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks) else it }
+        _state.update { if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, tagNames = names) else it }
     }
 
     private companion object {

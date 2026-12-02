@@ -79,16 +79,11 @@ private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPresse
 private fun KeyEvent.isEnter() = key == Key.Enter || key == Key.NumPadEnter
 
 /**
- * Windows has no Item screen (W1): reached anyway, it draws the pane's content with its delete question, and ✕ goes
- * back. The app shows items in Search's pane instead (`ChatelaineApp`).
+ * Never reached, so it draws nothing: Windows has no Item screen (W1), and `ChatelaineApp` shows every item in Search's
+ * pane instead. Kept only because the common `expect` needs an actual.
  */
 @Composable
-actual fun ItemScreen(model: ItemModel, nav: Navigator) {
-    Box(Modifier.fillMaxSize()) {
-        ItemPane(model, onClose = { nav.back() })
-        ItemDeleteDialog(model)
-    }
-}
+actual fun ItemScreen(model: ItemModel, nav: Navigator) = Unit
 
 /**
  * The Item page in Search's item pane (`size-pane`, W1): the header ("Item", "Delete…", "Split into items…" while
@@ -238,7 +233,7 @@ internal fun ItemPane(
                         model, state, focus,
                         nameModifier = Modifier.focusRequester(nameFocus).onPreviewKeyEvent(::onNameKey),
                         notesModifier = Modifier.onPreviewKeyEvent(::onNotesKey),
-                        tagAddModifier = anchored("tag-add"),
+                        tagAddModifier = anchored("item-tag-add"),
                         earlierModifier = { group -> anchored("earlier-${group.key}") },
                     )
                 }
@@ -254,7 +249,7 @@ internal fun ItemPane(
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { closeSheet() } })
             val under = when (sheet) {
                 ItemSheet.Split -> anchors["header"]
-                ItemSheet.AddTag -> anchors["tag-add"]
+                ItemSheet.AddTag -> anchors["item-tag-add"]
                 is ItemSheet.Earlier -> anchors["earlier-${sheet.group.key}"]
             } ?: Rect.Zero
             val panelWidth = sizeToken("panel")

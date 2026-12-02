@@ -215,7 +215,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-quantity").isTarget().assertWidthIsEqualTo(QUANTITY_FIELD_WIDTH)
         onNodeWithTag("tag-0").isTarget()
         onNodeWithTag("tag-0-remove").isSquareTarget()
-        onNodeWithTag("tag-add").isTarget()
+        onNodeWithTag("item-tag-add").isTarget()
         // Notes: three lines high, plus its padding.
         val line = Tokens.type.getValue("body").line.value
         onNodeWithTag("item-notes").assertHeightIsAtLeast(androidx.compose.ui.unit.Dp(line * 3) + Tokens.space.getValue("s") * 2)
@@ -349,7 +349,7 @@ class ItemWindowsTest {
     fun addTagOpensSearchsPanelForThisItem() = withSession { f ->
         openPins()
         val id = pinsId(f)
-        onNodeWithTag("tag-add").performClick()
+        onNodeWithTag("item-tag-add").performClick()
         waitFor("pop-field")
         onNodeWithTag("pop-field").performTextInput("haberdashery")
         waitFor("pick-new")
@@ -357,6 +357,63 @@ class ItemWindowsTest {
         waitGone("pop-field")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
         waitFor("tag-1")
+    }
+
+    /** Decision 5: a name the item carries already offers nothing: not its tag, and no second tag of that name. */
+    @Test
+    fun aTagTheItemCarriesOffersNothing() = withSession { f ->
+        openPins()
+        onNodeWithTag("item-tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("Sewing ")
+        assertTrue(!exists("pick-new"), "no new tag before the matches")
+        // Past the matches' delay: still nothing.
+        Thread.sleep(500)
+        waitForIdle()
+        assertTrue(!exists("pick-new") && !exists("pick-0"))
+        assertEquals(1, runBlocking { f.app.inventory.tags() }.size)
+    }
+
+    /**
+     * Search's notice for a page not saved is the failure bar (warning icon, ink edge), not the undo bar, with Open:
+     * ✕ twice while saves fail leaves it on Search; Open shows the item again, its draft kept.
+     */
+    @Test
+    fun theUnsavedNoticeIsAFailureBarWithOpen() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("item-notes").requestFocus()
+        onNodeWithTag("item-notes").performTextReplacement("In the blue tin")
+        f.failing.failing = true
+        onNodeWithTag("item-close").performClick()
+        waitFor("save-failed-text")
+        waitUntil(timeoutMillis = 5_000) { f.session.search.pane.value.openId == id && !f.session.itemPageClosing(id) }
+        onNodeWithTag("item-close").performClick()
+        waitFor("unsaved-text")
+        onNodeWithTag("unsaved-text").assertTextEquals("Couldn’t save changes to “Pins”.")
+        onNodeWithTag("unsaved-icon").assertExists()
+        assertTrue(!exists("undo"))
+        f.failing.failing = false
+        onNodeWithTag("unsaved-open").performClick()
+        waitText("item-notes", "In the blue tin")
+    }
+
+    /**
+     * The language changes at once, without a restart, while the item is open; a tag's name, the person's own word, is
+     * not translated.
+     */
+    @Test
+    fun languageSwitchesTheItemPageAtOnce() = withSession { f ->
+        openPins()
+        onNodeWithTag("item-title").assertTextEquals("Item")
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        waitText("item-title", "Oggetto")
+        onNodeWithTag("name-label").assertTextEquals("Nome")
+        onNodeWithTag("quantity-label").assertTextEquals("Quanti")
+        onNodeWithTag("item-tag-add").assertTextContains("Aggiungi etichetta", substring = true)
+        onNodeWithTag("tag-0").assertTextContains("sewing", substring = true)
+        onNodeWithTag("item-name").assertTextEquals("Pins")
+        onNodeWithTag(rowOf("Pins")).assertTextContains("sewing", substring = true)
     }
 
     /** Decision 4 (R54): another device's later rename replaced this one's; Earlier values shows it, Restore brings it back. */

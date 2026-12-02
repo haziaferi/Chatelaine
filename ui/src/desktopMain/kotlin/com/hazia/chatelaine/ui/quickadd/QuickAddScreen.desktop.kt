@@ -54,7 +54,10 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
 
-/** Windows has no Quick add screen (decision 9): reached anyway, it draws the pane's content, and ✕ goes back. */
+/**
+ * Windows has no Quick add screen (decision 9): the app never opens this route there. Kept because the common `expect`
+ * needs an actual, and trivial: the pane's content, ✕ going back (the tests drive the phone's route through it).
+ */
 @Composable
 actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
     QuickAddPane(model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { nav.back() })
@@ -160,7 +163,7 @@ internal fun QuickAddPane(
                     style = type("meta-strong", p.sub),
                 )
                 // The rows run the pane's full width (the record's size exception, R96).
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, onOpenItem) }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(model, state, onOpenItem) }
             }
         }
 

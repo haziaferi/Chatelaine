@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -34,9 +35,11 @@ enum class TagPickerMode {
 /**
  * The body of the "Add tag" and "Remove tag" sheet (phone) or panel (Windows). [tags] are the matching tags in [Add]
  * mode and the selected items' `tagCounts` in [Remove] mode, each with how many of the [selectedCount] selected items
- * carry it ("on 1 of 2"; nothing when none does). "Add as a new tag" shows while [text] is not blank and no listed tag
- * has that very name. [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on
- * what takes the focus when the picker opens: the field in [Add] mode, the first tag in [Remove] mode.
+ * carry it ("on 1 of 2"; nothing when none does). "Add as a new tag" shows while [text] is not blank and no tag has
+ * that name, listed or among [tagNames] (every tag's name: the list follows the typing late, and the Item page leaves
+ * out the item's own tags), names compared as Search compares them, case and outer spaces ignored. [fieldTestTag] is
+ * `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus when the picker
+ * opens: the field in [Add] mode, the first tag in [Remove] mode.
  */
 @Composable
 fun TagPicker(
@@ -50,6 +53,7 @@ fun TagPicker(
     onNewTag: (String) -> Unit = {},
     fieldTestTag: String = "sheet-field",
     focusModifier: Modifier = Modifier,
+    tagNames: List<String> = emptyList(),
 ) {
     val s = LocalStrings.current
     Column(modifier.fillMaxWidth()) {
@@ -64,7 +68,8 @@ fun TagPicker(
                     )
                 }
                 val name = text.trim()
-                if (name.isNotEmpty() && tags.none { it.tag.name.equals(name, ignoreCase = true) }) {
+                val known = tags.any { sameItemName(it.tag.name, name) } || tagNames.any { sameItemName(it, name) }
+                if (name.isNotEmpty() && !known) {
                     PickRow(LineIcons.plus, s.addAsNewTag(name), { onNewTag(name) }, testTag = "pick-new")
                 }
             }

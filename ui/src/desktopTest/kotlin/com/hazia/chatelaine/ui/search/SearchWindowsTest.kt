@@ -38,6 +38,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.testApp
@@ -61,9 +62,12 @@ class SearchWindowsTest {
     private val target = Tokens.size.getValue("target")
     private val targetMin = Tokens.size.getValue("target-min")
 
-    private class Fixture(val app: LocalAppData, val session: AppSession, val dir: File)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val dir: File, val failing: FailingApp)
 
-    /** The app over a fresh database, seeded by [seed] before the window shows; everything is closed afterwards. */
+    /**
+     * The app over a fresh database, seeded by [seed] before the window shows; everything is closed afterwards. The
+     * session's data fails on demand ([Fixture.failing]).
+     */
     private fun withSession(
         seed: suspend (LocalAppData) -> Unit = {},
         undoMillis: Long = UNDO_MILLIS,
@@ -75,11 +79,12 @@ class SearchWindowsTest {
         try {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB", undoMillis = undoMillis)
+            val failing = FailingApp(app)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB", undoMillis = undoMillis)
             this.session = session
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
-                check(Fixture(app, session, dir))
+                check(Fixture(app, session, dir, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -131,10 +136,6 @@ class SearchWindowsTest {
     private fun ComposeUiTest.selected() = session.search.selection.state.value.selected
 
     private lateinit var session: AppSession
-
-    /** The toolbar's Add tag, not the open Item page's (the record gives both `tag-add`). */
-    private fun ComposeUiTest.toolbarTagAdd() =
-        onNode(hasTestTag("tag-add") and !androidx.compose.ui.test.hasAnyAncestor(hasTestTag("item-pane")))
 
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
     private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
@@ -242,8 +243,8 @@ class SearchWindowsTest {
         onNodeWithTag("select-all").isTarget()
         onNodeWithTag("select-clear").isSquareTarget()
         onNodeWithTag("tag-remove").isTarget()
-        toolbarTagAdd().isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
-        toolbarTagAdd().performClick()
+        onNodeWithTag("tag-add").isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
+        onNodeWithTag("tag-add").performClick()
         waitFor("pop-field")
         onNodeWithTag("tag-panel").assertWidthIsEqualTo(tokens.getValue("panel"))
         onNodeWithTag("pop-field").isTarget()
@@ -572,6 +573,58 @@ class SearchWindowsTest {
         waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
         waitFor("sel-count")
         assertTrue(onAllNodes(hasTestTag("pop-field")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * A name a tag has already offers no new tag, at once: before the matches catch up with the typing (150 ms), and
+     * after, when the tag is listed. Case and outer spaces do not make another name.
+     */
+    @Test
+    fun aTakenNameOffersNoNewTag() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        // Hammer, which has no tag.
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput(" Sewing ")
+        assertTrue(onAllNodes(hasTestTag("pick-new")).fetchSemanticsNodes().isEmpty(), "no new tag before the matches")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").assertTextContains("sewing", substring = true)
+        assertTrue(onAllNodes(hasTestTag("pick-new")).fetchSemanticsNodes().isEmpty(), "no new tag with the match listed")
+        onNodeWithTag("pick-0").performClick()
+        waitGone("pop-field")
+        val hammer = runBlocking { f.app.inventory.items() }.first { it.name == "Hammer" }.id
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tagsOf(hammer) }.map { it.name } == listOf("sewing") }
+        assertEquals(1, runBlocking { f.app.inventory.tags() }.size)
+    }
+
+    /** A tag write that fails: the panel closes, and the failure bar says so where the undo bar sits. */
+    @Test
+    fun aFailedTagWriteShowsTheFailureBar() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("tag-add")
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        f.failing.failing = true
+        onNodeWithTag("pick-new").performClick()
+        waitGone("pop-field")
+        waitFor("search-failed-text")
+        onNodeWithTag("search-failed-text").assertTextEquals("Couldn’t save this change. Try again.")
+        onNodeWithTag("search-failed-icon").assertExists()
+        assertTrue(onAllNodes(hasTestTag("undo")).fetchSemanticsNodes().isEmpty())
+        f.failing.failing = false
+        assertTrue(runBlocking { f.app.inventory.tags() }.none { it.name == "red skirt" })
+        // The next write takes the bar away.
+        onNodeWithTag("tag-add").performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("sew")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").performClick()
+        waitGone("search-failed-text")
     }
 
     @Test
