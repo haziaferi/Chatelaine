@@ -192,8 +192,9 @@ class AppSession(
         .map { p -> p.held.values.filter { it.unsaved }.map { UnsavedItem(it.model.itemId, it.model.state.value.item?.name.orEmpty()) } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    /** Ends of pages settled so far (tests count them, to know no further reopen is coming). */
     private val _settles = MutableStateFlow(0)
+
+    /** For tests only: ends of pages settled so far, so a test knows no further reopen is coming. */
     val itemPageSettles: StateFlow<Int> = _settles.asStateFlow()
 
     /** Sets [pages] from [from] to [to] if no one changed it meanwhile. */

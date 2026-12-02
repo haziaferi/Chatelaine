@@ -103,7 +103,7 @@ number.
 | `earlierNames`, `earlierNotes`, `earlierCounts` | Earlier names / Earlier notes / Earlier counts | Nomi precedenti / Note precedenti / Quantità precedenti |
 | `earlierNow` | Now: “%s” | Ora: «%s» |
 | `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
-| `replacedOn` | replaced on %s | sostituito il %s |
+| `valueFrom` (build: the value's own time, not when it was replaced) | from %s | del %s |
 | `restore` | Restore | Ripristina |
 | `deleteItem` (phone) | Delete item | Elimina oggetto |
 | `deleteItemWindows` | Delete… | Elimina… |
@@ -113,10 +113,16 @@ number.
 | `delete` | Delete | Elimina |
 | `deletedElsewhere` | This item was deleted on another device. | Questo oggetto è stato eliminato su un altro dispositivo. |
 | `deletedItem` (on Search) | Deleted “%s” | Eliminato «%s» |
+| `back` (a11y, `item-back`) | Back | Indietro |
+| `itemSaveFailed` (build) | Couldn’t save this change. It’s still here: try again. | Non è stato possibile salvare questa modifica. È ancora qui: riprova. |
+| `itemActionFailed` (build) | Couldn’t save this change. Try again. | Non è stato possibile salvare questa modifica. Riprova. |
+| `itemSaveFailedNamed` (build, on Search) | Couldn’t save changes to “%s”. | Non è stato possibile salvare le modifiche a «%s». |
+| `itemSaveFailedMore` (build, on Search) | Couldn’t save changes to “%s” and %d more. | Non è stato possibile salvare le modifiche a «%s» e ad altri %d. |
+| `openItem` (build, on Search) | Open | Apri |
 | `keySplit` (Windows tooltip) | Ctrl+Shift+S | Ctrl+Maiusc+S |
 | `keyDelete` (Windows tooltip) | Delete | Canc |
 
-`notPlaced`, `tagAdd`, `undo`, `close` and the keys Ctrl+Z and Esc are Search's and Quick add's. A date in `replacedOn`
+`notPlaced`, `tagAdd`, `undo`, `close` and the keys Ctrl+Z and Esc are Search's and Quick add's. A date in `valueFrom`
 follows the app's language ("1 Dec, 18:40" / "1 dic, 18:40"). The mockup's "makes it the name again" became the
 field-neutral `earlierWhy`, so one string serves the three fields.
 
@@ -131,6 +137,13 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
   once (plan, case to watch `typingIsNotReplacedByASyncedName`).
 - **Split undone.** Undo deletes the copies the split made and puts back the item's count and About as they were
   before (one write); after the undo bar has gone, the copies are ordinary items.
+- **A save that fails (build, Task 13).** The typed change stays in its field and `itemSaveFailed` shows where the
+  undo bar sits (Quick add's failure bar); a one-off action that failed (tags, split, undo, About, −/+, delete) shows
+  `itemActionFailed`. Leaving the page waits for its saves. If one fails, the page comes back once, when nothing else
+  is open there (phone: its screen; Windows: the pane). Otherwise, or on a second failure, Search shows
+  `itemSaveFailedNamed` (or `itemSaveFailedMore`) with Open where its undo bar sits; Open takes the page up again with
+  its drafts. Unsaved pages are kept until saved or the item is deleted; nothing is dropped.
+- **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 
 ## Interactions
 
@@ -160,3 +173,5 @@ drawn; R96 with W5. Two design reviews (design-critique-plus, phone and Windows)
 - Undo for this device's own edits (a name changed by mistake), beyond R54's replaced values.
 - The open row's marker and the pane's width at 1920 (W6).
 - Whether the title should be the item's name.
+- A way to discard an unsaved page from Search's notice (today it stays until a save works or the item is deleted).
+- The unsaved notice's names refresh on the next page change, not on a sync of the name.
