@@ -43,6 +43,25 @@ class ItemTagTest {
         assertEquals(ItemState.UNPLACED, inventory.state(id))
     }
 
+    /**
+     * A tag's name is its own: a new tag named as an existing one (case and outer spaces ignored, as Search compares
+     * names, accented letters included) is refused, and nothing is written.
+     */
+    @Test
+    fun aNewTagWithAnExistingNameIsRefused() = run {
+        val sewing = inventory.addTag("sewing")
+        inventory.addTag("Èlica")
+        assertFailsWith<IllegalArgumentException> { inventory.addTag("sewing") }
+        assertFailsWith<IllegalArgumentException> { inventory.addTag(" Sewing ") }
+        assertFailsWith<IllegalArgumentException> { inventory.addTag("èlica") }
+        assertFailsWith<IllegalArgumentException> { inventory.addTag("SEWING", parentId = sewing) }
+        assertEquals(setOf("sewing", "Èlica"), inventory.tags().map { it.name }.toSet())
+        assertEquals(2, inventory.tags().size)
+        // Another name is a new tag.
+        inventory.addTag("sewing box")
+        assertEquals(3, inventory.tags().size)
+    }
+
     /** R28: three identical headphones become three items of one. */
     @Test
     fun splitThreeHeadphonesIntoThree() = run {

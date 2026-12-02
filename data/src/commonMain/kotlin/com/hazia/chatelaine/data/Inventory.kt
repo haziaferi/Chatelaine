@@ -205,13 +205,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     // ---- tags ----
 
-    /** A new tag, top-level or under [parentId] (R34, R35). */
+    /**
+     * A new tag, top-level or under [parentId] (R34, R35). A name another tag has already, as [sameItemName] compares
+     * names (case and outer spaces ignored), is refused with an [IllegalArgumentException]: one name, one tag.
+     */
     suspend fun addTag(name: String, parentId: String? = null): String {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "a tag needs a name" }
         val id = Ids.new()
         writes.write({
             if (parentId != null) requireNotNull(tags.tag(parentId)) { "no tag $parentId" }
+            require(tags.allTags().none { sameItemName(it.name, trimmed) }) { "a tag named “$trimmed” exists" }
             mapOf(TAG to listOf(id))
         }) { store, _ -> writes.merger.created(store, tagRow(id, writes.clock.tick(), trimmed, parentId)) }
         return id
