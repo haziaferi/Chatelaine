@@ -303,6 +303,8 @@ class AppSession(
                 search.showNotice(
                     if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )
+                // The line is newer than the open visit's last add: its undo bar ends (quick-add.md decision 5).
+                quickAddVisit.value?.noticeShown()
                 // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).
                 search.paneItemGone(itemId)
                 return

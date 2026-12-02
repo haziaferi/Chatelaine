@@ -292,4 +292,35 @@ class QuickAddPhoneTest {
         assertTrue(!exists("added-0"))
         assertEquals(Route.QuickAdd, session.nav.stack.value.last())
     }
+
+    /**
+     * Decision 5: the most recent event wins the foot bar. Add Pins, add Thimble, open Pins from the list and delete
+     * it: back on Quick add, "Deleted “Pins”" shows, not Thimble's older undo bar; the next add shows its own.
+     */
+    @Test
+    fun aDeleteAfterAnAddShowsItsLineNotTheOlderUndo() {
+        openQuickAdd()
+        addByKeyboard("Pins")
+        addByKeyboard("Thimble")
+        waitFor("undo")
+        node("added-1").assertTextContains("Pins", substring = true)
+        node("added-1").performClick()
+        waitFor("item-delete")
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-confirm")
+        node("delete-confirm").performClick()
+        waitFor("quick-field")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { node("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("undo"))
+        assertNull(session.quickAddOpen.value?.state?.value?.lastAdd)
+
+        addByKeyboard("Chalk pencil")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runCatching { node("undo-text").assertTextEquals("Added “Chalk pencil”") }.isSuccess
+        }
+        assertTrue(exists("undo"))
+    }
 }

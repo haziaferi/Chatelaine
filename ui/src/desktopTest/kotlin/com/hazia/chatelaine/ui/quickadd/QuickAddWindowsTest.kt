@@ -734,6 +734,37 @@ class QuickAddWindowsTest {
         assertNotNull(f.session.quickAddOpen.value)
     }
 
+    /**
+     * Decision 5: the most recent event wins the foot bar. Add Pins, add Thimble, open Pins from the list and delete
+     * it: back on Quick add, "Deleted “Pins”" shows, not Thimble's older undo bar; the next add shows its own.
+     */
+    @Test
+    fun aDeleteAfterAnAddShowsItsLineNotTheOlderUndo() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Pins")
+        addByEnter("Thimble")
+        waitFor("undo")
+        onNodeWithTag("added-1").assertTextContains("Pins", substring = true)
+        onNodeWithTag("added-1").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("quick-field")
+        waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("undo"))
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+
+        addByEnter("Chalk pencil")
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("undo-text").assertTextEquals("Added “Chalk pencil”") }.isSuccess
+        }
+        assertTrue(exists("undo"))
+    }
+
     /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */
     @Test
     fun languageSwitchesQuickAddAtOnce() = withSession { f ->
