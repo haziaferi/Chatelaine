@@ -94,6 +94,7 @@ object EnStrings : Strings {
     override val itemSaveFailed = "Couldn’t save this change. It’s still here: try again."
     override val itemActionFailed = "Couldn’t save this change. Try again."
     override fun itemSaveFailedNamed(name: String) = "Couldn’t save changes to “$name”."
+    override fun itemSaveFailedMore(name: String, more: Int) = "Couldn’t save changes to “$name” and $more more."
     override val openItem = "Open"
     private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =

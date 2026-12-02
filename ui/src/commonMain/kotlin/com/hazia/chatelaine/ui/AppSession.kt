@@ -28,9 +28,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
-/** At most this many closed Item pages are held unsaved; one more releases the oldest. */
-const val MAX_UNSAVED = 3
-
 /** The table the database's triggers fill with each local change waiting for export: what starts a sync. */
 private const val SYNC_OUTBOX = "sync_outbox"
 
@@ -165,36 +162,42 @@ class AppSession(
      * The Item pages, as one small state machine ([Pages], changed only by compare-and-set). A page is open (at most
      * one), held, or ended. Opening an item ends the open page; ending a page holds it under a fresh token while its
      * saves finish ([ItemModel.finish]). Only the finish holding the current token decides (an older one, from before
-     * the page was taken up again, does nothing): saved, the page ends; failed, it is opened again where items open,
-     * but only when no page is open there (and on Windows, Quick add is not in the pane), so an automatic reopen never
-     * ends the open page; otherwise it stays held, unsaved, and Search offers it with "Open". Taking a held page up
-     * again ([itemPage]) drops its token.
+     * the page was taken up again, does nothing): saved, the page ends. Failed, it comes back where items open, once:
+     * only when it has not come back since its last successful save, and only when nothing is open or about to open
+     * there (no page open, Windows' pane free and not holding Quick add, the phone's top not an Item screen), so an
+     * automatic reopen never ends or overrides a page the person opened, and a page whose saves keep failing can still
+     * be left. Otherwise it stays held, unsaved, and Search offers it with "Open". Taking a held page up again
+     * ([itemPage]) drops its token.
      *
-     * Held unsaved pages are released when the item is deleted, when taken up again and then saved, or when more than
-     * [MAX_UNSAVED] are held: the oldest goes, its drafts dropped.
+     * Held unsaved pages stay until their item is saved through "Open" (the page then ends saved), or the item is
+     * deleted. Nothing drops their drafts.
      */
 
     /** A page being ended ([unsaved] false: its finish runs) or held unsaved; [token] names its current end. */
     private class Held(val model: ItemModel, val token: Any, val unsaved: Boolean)
 
-    private data class Pages(val open: ItemModel? = null, val held: Map<String, Held> = emptyMap())
+    /** [reopened]: the pages that came back after a failed end, since their last successful save. */
+    private data class Pages(
+        val open: ItemModel? = null,
+        val held: Map<String, Held> = emptyMap(),
+        val reopened: Set<String> = emptySet(),
+    )
 
     private val pages = MutableStateFlow(Pages())
 
     /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
     val openItemPage: ItemModel? get() = pages.value.open
 
-    private val _unsaved = MutableStateFlow<List<UnsavedItem>>(emptyList())
-    override val unsavedItems: StateFlow<List<UnsavedItem>> = _unsaved.asStateFlow()
+    override val unsavedItems: StateFlow<List<UnsavedItem>> = pages
+        .map { p -> p.held.values.filter { it.unsaved }.map { UnsavedItem(it.model.itemId, it.model.state.value.item?.name.orEmpty()) } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    /** Sets [pages] from [from] to [to] if no one changed it meanwhile; then the unsaved list follows. */
-    private fun move(from: Pages, to: Pages): Boolean {
-        if (!pages.compareAndSet(from, to)) return false
-        _unsaved.value = pages.value.held.values.filter { it.unsaved }.map {
-            UnsavedItem(it.model.itemId, it.model.state.value.item?.name.orEmpty())
-        }
-        return true
-    }
+    /** Ends of pages settled so far (tests count them, to know no further reopen is coming). */
+    private val _settles = MutableStateFlow(0)
+    val itemPageSettles: StateFlow<Int> = _settles.asStateFlow()
+
+    /** Sets [pages] from [from] to [to] if no one changed it meanwhile. */
+    private fun move(from: Pages, to: Pages): Boolean = pages.compareAndSet(from, to)
 
     /**
      * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane, or a
@@ -211,7 +214,7 @@ class AppSession(
             val token = Any()
             var held = p.held - itemId
             if (ending != null) held = held + (ending.itemId to Held(ending, token, unsaved = false))
-            if (move(p, Pages(model, held))) {
+            if (move(p, p.copy(open = model, held = held))) {
                 if (made != null && made !== model) made.close()
                 if (ending != null) finishLater(ending, token)
                 return model
@@ -225,7 +228,7 @@ class AppSession(
             val open = p.open ?: return
             if (itemId != null && open.itemId != itemId) return
             val token = Any()
-            if (move(p, Pages(null, p.held + (open.itemId to Held(open, token, unsaved = false))))) {
+            if (move(p, p.copy(open = null, held = p.held + (open.itemId to Held(open, token, unsaved = false))))) {
                 finishLater(open, token)
                 return
             }
@@ -240,7 +243,19 @@ class AppSession(
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {
-        scope.launch { settle(model, token, model.finish()) }
+        scope.launch {
+            settle(model, token, model.finish())
+            _settles.update { it + 1 }
+        }
+    }
+
+    /** Whether nothing is open, or about to open, where items open: a page that failed to end may come back there. */
+    private fun placeFree(p: Pages): Boolean {
+        if (p.open != null) return false
+        if (!itemOpensInPane) return nav.stack.value.last() !is Route.Item
+        val pane = search.pane.value
+        val quickInPane = quickAddVisit.value != null && !pane.overQuickAdd
+        return pane.openId == null && !quickInPane
     }
 
     private fun settle(model: ItemModel, token: Any, saved: Boolean) {
@@ -249,29 +264,21 @@ class AppSession(
             val p = pages.value
             if (p.held[id]?.token !== token) return
             if (saved || model.state.value.gone) {
-                if (move(p, p.copy(held = p.held - id))) {
+                if (move(p, p.copy(held = p.held - id, reopened = p.reopened - id))) {
                     model.close()
                     return
                 }
                 continue
             }
-            val quickInPane = itemOpensInPane && quickAddVisit.value != null && !search.pane.value.overQuickAdd
-            if (p.open == null && !quickInPane) {
-                // Nothing open where items open: the page comes back, with its bar and drafts.
-                if (move(p, Pages(model, p.held - id))) {
+            if (id !in p.reopened && placeFree(p)) {
+                // The page comes back once, with its bar and drafts.
+                if (move(p, p.copy(open = model, held = p.held - id, reopened = p.reopened + id))) {
                     if (itemOpensInPane) search.showInPane(id) else nav.open(Route.Item(id))
                     return
                 }
                 continue
             }
-            var held = p.held - id + (id to Held(model, token, unsaved = true))
-            val unsaved = held.values.filter { it.unsaved }
-            val dropped = if (unsaved.size > MAX_UNSAVED) unsaved.first().model else null
-            if (dropped != null) held = held - dropped.itemId
-            if (move(p, p.copy(held = held))) {
-                dropped?.close()
-                return
-            }
+            if (move(p, p.copy(held = p.held - id + (id to Held(model, token, unsaved = true))))) return
         }
     }
 
@@ -279,18 +286,23 @@ class AppSession(
     fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
 
     /**
-     * An item with a page was deleted (item.md decisions 7 and 10): Search says so where its undo bar sits, and
-     * Windows' pane empties; the phone's page closes itself. A held page of it is released.
+     * An item with a page was deleted. Its page on screen (item.md decisions 7 and 10): Search says so where its undo
+     * bar sits, and Windows' pane empties; the phone's page closes itself. A held page of it, not on screen, is just
+     * released (its unsaved notice goes), with nothing said.
      */
     private fun itemGone(itemId: String, gone: ItemPageState) {
-        search.showNotice(
-            if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
-        )
-        search.closePane(itemId)
         while (true) {
             val p = pages.value
-            val h = p.held[itemId]?.takeIf { it.unsaved } ?: return
-            if (move(p, p.copy(held = p.held - itemId))) {
+            val h = p.held[itemId]
+            if (h == null) {
+                search.showNotice(
+                    if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
+                )
+                search.closePane(itemId)
+                return
+            }
+            if (!h.unsaved) return // being ended: its finish sees it gone, and ends it
+            if (move(p, p.copy(held = p.held - itemId, reopened = p.reopened - itemId))) {
                 h.model.close()
                 return
             }

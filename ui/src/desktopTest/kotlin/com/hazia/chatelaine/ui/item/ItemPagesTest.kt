@@ -5,7 +5,6 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.GatedApp
-import com.hazia.chatelaine.ui.MAX_UNSAVED
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
@@ -70,9 +69,8 @@ class ItemPagesTest {
         val pageA = open(a)
         pageA.editNotes("In the tin")
         val pageB = openWhileFailing(b, ending = a) // opening B ends A, whose save fails
-        assertEquals(listOf(a), unsaved())
+        waitUntil("A on Search's bar") { session.unsavedItems.value == listOf(UnsavedItem(a, "Pins")) }
         assertSame(pageB, session.openItemPage)
-        assertEquals(listOf(UnsavedItem(a, "Pins")), session.unsavedItems.value)
         // B fails too as it ends: nothing is open now, so B comes back, and A stays held: no ping-pong.
         pageB.editNotes("On the shelf")
         app.failing = true
@@ -82,7 +80,9 @@ class ItemPagesTest {
         assertEquals(listOf(a), unsaved())
         assertEquals("On the shelf", pageB.state.value.draftNotes)
         assertTrue(pageB.state.value.saveFailed)
-        Thread.sleep(200)
+        // Both ends have settled, and nothing is being ended: no further reopen can come.
+        waitUntil("two ends settled") { session.itemPageSettles.value == 2 }
+        assertTrue(!session.itemPageClosing(a) && !session.itemPageClosing(b))
         assertSame(pageB, session.openItemPage)
         assertEquals(listOf(a), unsaved())
 
@@ -106,13 +106,15 @@ class ItemPagesTest {
         val first = GatedApp.Gate(fail = false).also { app.gate = it }
         session.closeItemPage(a) // end #1: held at its write of "one"
         first.awaitEntered()
+        // Nothing else uses the store meanwhile: what waits at the gate is #1's write alone.
+        assertEquals(1, first.entries.get())
         assertSame(page, session.itemPage(a)) // taken up again
         page.editNotes("two")
         session.closeItemPage(a) // end #2: waits for #1's save, then saves "two"
         val second = GatedApp.Gate(fail = true).also { app.gate = it }
         first.open.countDown() // #1 saves "one"; it no longer decides
-        second.awaitEntered()
-        second.open.countDown() // #2's write fails
+        waitUntil("#1 saved") { notes(a) == "one" }
+        second.open.countDown() // #2's write fails (as does any read after #1's save)
         waitUntil("the page back with its bar") { session.openItemPage === page && page.state.value.saveFailed }
         app.gate = null
         assertEquals("one", notes(a))
@@ -124,21 +126,67 @@ class ItemPagesTest {
         assertEquals("two", notes(a))
     }
 
-    /** N3: held unsaved pages are kept up to [MAX_UNSAVED]; one more releases the oldest, its drafts dropped. */
+    /**
+     * Fix round 3 (B): held unsaved pages stay, however many, drafts and all; Search names the newest, "Open" takes it up
+     * again, and once it is saved the next one is named.
+     */
     @Test
-    fun heldPagesAreCapped() = withSession {
-        val ids = (1..MAX_UNSAVED + 2).map { real.inventory.addItem("Box $it") }
+    fun heldPagesStayUntilSaved() = withSession {
+        val ids = (1..5).map { real.inventory.addItem("Box $it") }
         var page = open(ids[0])
         for (i in 1 until ids.size) {
             page.editNotes("notes $i")
             // Opening the next ends this one, whose save fails while another page is open: it is held.
             page = openWhileFailing(ids[i], ending = ids[i - 1])
         }
-        val held = unsaved()
-        assertEquals(MAX_UNSAVED, held.size)
-        // The oldest went: the newest MAX_UNSAVED of the pages before the open one stay.
-        assertEquals(ids.subList(ids.size - 1 - MAX_UNSAVED, ids.size - 1), held)
+        waitUntil("four held") { unsaved() == ids.dropLast(1) }
+        val newest = ids[3]
+        session.openUnsaved(newest)
+        val taken = session.itemPage(newest)
+        assertEquals("notes 4", taken.state.value.draftNotes)
+        session.closeItemPage(newest)
+        waitUntil("the newest saved, the next named") { notes(newest) == "notes 4" && unsaved() == ids.take(3) }
         assertEquals("", notes(ids[0]))
+        assertEquals("notes 1", session.itemPage(ids[0]).state.value.draftNotes)
+    }
+
+    /** Fix round 3 (A): leaving twice while saves keep failing: the page comes back once, then waits on Search's bar. */
+    @Test
+    fun leavingTwiceWhileFailingEndsWithTheBar() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val page = open(a)
+        page.editNotes("In the tin")
+        app.failing = true
+        session.search.closePane()
+        session.closeItemPage(a) // ✕: the end fails, and the page comes back
+        waitUntil("back once") { session.openItemPage === page && session.search.pane.value.openId == a }
+        session.search.closePane()
+        session.closeItemPage(a) // ✕ again: it fails again, and waits on Search's bar
+        waitUntil("held") { unsaved() == listOf(a) && session.itemPageSettles.value == 2 }
+        assertEquals(null, session.openItemPage)
+        assertEquals(null, session.search.pane.value.openId)
+        app.failing = false
+    }
+
+    /** Fix round 3 (C): a click on another item while a failing end settles: that item shows, the failed one waits. */
+    @Test
+    fun aClickDuringAFailingEndWins() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val b = real.inventory.addItem("Thimble")
+        val page = open(a)
+        page.editNotes("In the tin")
+        val gate = GatedApp.Gate(fail = true).also { app.gate = it }
+        session.search.closePane()
+        session.closeItemPage(a) // its save waits at the gate
+        gate.awaitEntered()
+        session.search.showInPane(b, focusName = true) // the click; the pane takes its page a frame later
+        gate.open.countDown() // A's save fails
+        waitUntil("A held") { unsaved() == listOf(a) }
+        app.gate = null
+        val pageB = session.itemPage(b)
+        assertSame(pageB, session.openItemPage)
+        assertEquals(b, session.search.pane.value.openId)
+        assertEquals(listOf(a), unsaved())
     }
 
     /** Moving quickly through several items with their saves under way: each saves, none is held, the last is open. */

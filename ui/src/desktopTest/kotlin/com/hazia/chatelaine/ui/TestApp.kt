@@ -75,6 +75,9 @@ class GatedApp(private val real: AppData) : AppData by real {
         val entered = java.util.concurrent.CountDownLatch(1)
         val open = java.util.concurrent.CountDownLatch(1)
 
+        /** How many uses have reached this gate. */
+        val entries = java.util.concurrent.atomic.AtomicInteger()
+
         /** Waits until a use has reached this gate. */
         fun awaitEntered() = check(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)) { "no use reached the gate" }
     }
@@ -86,6 +89,7 @@ class GatedApp(private val real: AppData) : AppData by real {
         get() {
             val g = gate
             if (g != null) {
+                g.entries.incrementAndGet()
                 g.entered.countDown()
                 g.open.await()
             }

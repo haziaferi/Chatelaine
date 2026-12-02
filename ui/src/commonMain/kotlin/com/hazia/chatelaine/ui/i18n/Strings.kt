@@ -129,6 +129,8 @@ interface Strings {
     val itemActionFailed: String
     /** On Search: a closed Item page whose changes could not be saved; [openItem] takes it up again. */
     fun itemSaveFailedNamed(name: String): String
+    /** As [itemSaveFailedNamed], with [more] other pages held unsaved besides the one named. */
+    fun itemSaveFailedMore(name: String, more: Int): String
     val openItem: String
     /** A day and time as this language writes it short: "1 Dec, 18:40". [month] is 1 to 12. */
     fun shortDate(day: Int, month: Int, hour: Int, minute: Int): String

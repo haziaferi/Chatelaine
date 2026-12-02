@@ -21,10 +21,18 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.item.QUANTITY_FIELD_WIDTH
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.Tokens
+import androidx.activity.compose.setContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -210,5 +218,52 @@ class ItemPhoneTest {
         waitFor("delete-dialog")
         node("delete-keep").isTarget()
         node("delete-confirm").isTarget()
+    }
+
+    /** [real], except that every use of its inventory fails while [failing]. */
+    private class FailingAppData(private val real: AppData) : AppData by real {
+        @Volatile var failing = false
+
+        override val inventory: Inventory
+            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
+    }
+
+    /**
+     * Fix round 3: while saves fail, back saves nothing and the page comes back once with its bar; back again leaves it
+     * on Search's bar ("Couldn’t save changes to “Pins”." and Open). Open takes it up again, drafts kept; once saves
+     * work, back saves it and the bar goes.
+     */
+    @Test
+    fun backTwiceWhileFailingThenOpenFromSearchsBar() {
+        val id = sewingSet()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            val mine = AppSession(app, session.settings, scope, deviceTag = "en-GB")
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            openPins()
+            node("item-notes").performScrollTo()
+            node("item-notes").performTextReplacement("In the blue tin")
+            app.failing = true
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 1 && exists("item-notes") }
+            waitFor("save-failed-text")
+            node("save-failed-text").assertTextEquals("Couldn’t save this change. It’s still here: try again.")
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 2 }
+            waitFor("unsaved-text")
+            node("unsaved-text").assertTextEquals("Couldn’t save changes to “Pins”.")
+            assertEquals(listOf<Route>(Route.Search), mine.nav.stack.value)
+
+            app.failing = false
+            node("unsaved-open").performClick()
+            waitFor("item-notes")
+            node("item-notes").assertTextEquals("In the blue tin")
+            back()
+            compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the blue tin" }
+            waitGone("unsaved-text")
+        } finally {
+            scope.cancel()
+        }
     }
 }

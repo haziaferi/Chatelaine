@@ -120,7 +120,9 @@ internal fun UnsavedBar(items: ItemPages, modifier: Modifier = Modifier) {
     val last = unsaved.lastOrNull() ?: return
     val s = LocalStrings.current
     UndoBar(
-        s.itemSaveFailedNamed(last.name), { items.openUnsaved(last.itemId) }, modifier,
+        if (unsaved.size == 1) s.itemSaveFailedNamed(last.name) else s.itemSaveFailedMore(last.name, unsaved.size - 1),
+        { items.openUnsaved(last.itemId) },
+        modifier,
         actionLabel = s.openItem, textTag = "unsaved-text", actionTag = "unsaved-open",
     )
 }

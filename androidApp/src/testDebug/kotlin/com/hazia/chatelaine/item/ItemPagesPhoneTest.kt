@@ -73,9 +73,10 @@ class ItemPagesPhoneTest {
             session.closeItemPage(b) // fails with nothing open: B's screen comes back, once
             waitUntil("B back") { session.openItemPage === pageB }
             assertEquals(listOf(Route.Search, Route.Item(b)), session.nav.stack.value)
-            Thread.sleep(200)
+            // Both ends have settled: no further reopen can come.
+            waitUntil("two ends settled") { session.itemPageSettles.value == 2 }
             assertEquals(listOf(Route.Search, Route.Item(b)), session.nav.stack.value)
-            assertEquals(listOf(a), session.unsavedItems.value.map { it.itemId })
+            waitUntil("A on the bar") { session.unsavedItems.value.map { it.itemId } == listOf(a) }
 
             // "Open" takes A up again on its own screen, its draft kept.
             app.failing = false
