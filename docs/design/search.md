@@ -102,12 +102,15 @@ count 0).
   unsaved, then this bar, so it never hides the other two.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
-- **A new tag's name.** "Add «text» as a new tag" shows only for a name no tag has, compared as names are everywhere
-  (case and outer spaces ignored), against every tag, not the matches listed (they follow the typing 150 ms late). Adding
-  a new tag with a name a tag has already is refused by the data layer; a rename or a sync can still make two tags of a
-  name. If one exists when a new tag is asked for, it is put on instead: a top-level one first, then one written exactly
-  so, before any sub-tag.
-- **A sub-tag in the picker** shows its path, as on a row: "sewing › buttons".
+- **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,
+  or the top-level tags): "fabric › red" and "paint › red" may both exist. The data layer refuses a new tag, or a
+  rename, that would match a sibling's name (compared as names are everywhere: case and outer spaces ignored); a sync
+  can still bring two siblings of one name together (two devices). The picker makes a top-level tag, so "Add «text»
+  as a new tag" shows only for a name no top-level tag has, checked against every top-level tag, not the matches
+  listed (they follow the typing 150 ms late), and not before those names are read (a failed read is tried again
+  shortly). Typing "buttons" when only "sewing › buttons" exists lists that sub-tag and offers a new "buttons" too. If a
+  top-level tag of the name exists when the new tag is asked for, it is put on instead (one written exactly so first).
+- **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers.
 
 ## Interactions
 
