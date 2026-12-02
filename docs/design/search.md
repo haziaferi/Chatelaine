@@ -58,7 +58,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag", `size-panel` (`pop-title`, `pop-close`) |
 | `tag-panel` | Windows: the "Add tag" or "Remove tag" panel | — | `size-panel`, under the toolbar's buttons, down to the window's bottom gutter at most |
 | `sheet-field` | tag/text | as `search-field` | `pop-field` |
-| `pick-N`, `pick-new` | tag/pick, tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
+| `pick-N`, `pick-new` | tag/pick (a sub-tag by its path, "sewing › buttons"), tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
 | `remove-N` | tag/unassign | height `size-target`, "on 2 of 2" type `meta` | Windows: the same list in a panel |
 | `undo-text`, `undo` | the undo bar, edit/undo | fill `colour-selected`, edge `colour-edge`, type `meta`; Undo type `action` | same |
 | `search-failed-text`, `search-failed-icon` | a tag write that failed | the undo bar's place: Quick add's failure bar (warning icon `size-icon`, edge `colour-ink`, padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failure) | same |
@@ -96,13 +96,18 @@ count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
   pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
-  failure bar (warning icon, ink edge, read out at once, a new bar for each failure). It stays until the next tag write
-  or a change of the selection.
+  failure bar (warning icon, ink edge, read out at once, a new bar for each failure). It stays for 10 s at most, as the
+  undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
+  shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
+  unsaved, then this bar, so it never hides the other two.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
 - **A new tag's name.** "Add «text» as a new tag" shows only for a name no tag has, compared as names are everywhere
-  (case and outer spaces ignored), against every tag, not the matches listed (they follow the typing 150 ms late). The
-  data layer refuses a second tag of a name.
+  (case and outer spaces ignored), against every tag, not the matches listed (they follow the typing 150 ms late). Adding
+  a new tag with a name a tag has already is refused by the data layer; a rename or a sync can still make two tags of a
+  name. If one exists when a new tag is asked for, it is put on instead: a top-level one first, then one written exactly
+  so, before any sub-tag.
+- **A sub-tag in the picker** shows its path, as on a row: "sewing › buttons".
 
 ## Interactions
 
