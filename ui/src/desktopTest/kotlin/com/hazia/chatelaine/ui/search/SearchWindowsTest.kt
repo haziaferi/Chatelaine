@@ -294,6 +294,23 @@ class SearchWindowsTest {
         onNodeWithTag("sel-count").assertTextEquals("1 selected")
     }
 
+    /** Search decision 9 from the field: Ctrl+F, then Down moves into the results and Enter opens the item. */
+    @Test
+    fun downFromTheEmptyFieldMovesIntoTheResults() = withSession(::sewingSet) { f ->
+        waitRows(6)
+        keys { keyDown(Key.CtrlLeft); pressKey(Key.F); keyUp(Key.CtrlLeft) }
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("search-field").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        }
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        assertEquals(f.session.search.state.value.results[0].id, f.session.search.pane.value.openId)
+        onNodeWithTag("search-field").performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("item-name").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        }
+    }
+
     @Test
     fun arrowsMoveSpaceSelectsEnterOpens() = withSession(::sewingSet) { f ->
         waitRows(6)

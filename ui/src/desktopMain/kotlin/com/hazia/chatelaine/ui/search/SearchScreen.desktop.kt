@@ -241,8 +241,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
     /**
      * The screen's keys, seen before the focused control (preview). Esc, Ctrl+F and Ctrl+A act wherever the focus is
-     * (Ctrl+A not in a text field); the arrows act from the screen, the field and the type-ahead; Enter and Space act
-     * on the open row only while the screen itself holds the focus, so a focused button or box takes its own keys.
+     * (Ctrl+A not in a text field); the arrows act from the screen, the field and the type-ahead; Enter opens the open
+     * row from the screen and the field; Space acts on it only while the screen itself holds the focus, so a focused
+     * button or box takes its own keys.
      */
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
@@ -346,11 +347,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 openRow(if (openIndex < 0) 0 else max(openIndex - 1, 0))
                 true
             }
-            !rootFocused -> false
+            // Enter opens the row the arrows reached, from the screen or from the field (Search decision 9).
             (e.key == Key.Enter || e.key == Key.NumPadEnter) && openIndex >= 0 -> {
                 showItem(results[openIndex].id)
                 true
             }
+            !rootFocused -> false
             // The open item's keys, from the list (W2).
             item != null && e.key == Key.Delete && !e.isCtrlPressed && !e.isShiftPressed -> {
                 item.requestDelete()
