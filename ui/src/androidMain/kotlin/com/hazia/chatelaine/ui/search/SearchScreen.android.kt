@@ -48,6 +48,7 @@ import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
@@ -64,7 +65,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits) {
+actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val p = LocalPalette.current
@@ -124,12 +125,17 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 }
             }
 
+            val notice by model.notice.collectAsState()
+            val shown = notice
             if (removal != null) {
                 UndoBar(
                     s.removedTag(removal.tagName, removal.itemIds.size),
                     { selection.write { undoRemoval() } },
                     Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                 )
+            } else if (shown != null) {
+                // After the Item page's delete (item.md decisions 7 and 10): the line alone, nothing to take back.
+                UndoBar(noticeText(s, shown), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             }
 
             if (typing) {

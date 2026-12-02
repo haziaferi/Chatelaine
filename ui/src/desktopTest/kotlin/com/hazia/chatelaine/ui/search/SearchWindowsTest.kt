@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.ui.search
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
@@ -131,6 +132,10 @@ class SearchWindowsTest {
 
     private lateinit var session: AppSession
 
+    /** The toolbar's Add tag, not the open Item page's (the record gives both `tag-add`). */
+    private fun ComposeUiTest.toolbarTagAdd() =
+        onNode(hasTestTag("tag-add") and !androidx.compose.ui.test.hasAnyAncestor(hasTestTag("item-pane")))
+
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
     private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
 
@@ -222,11 +227,12 @@ class SearchWindowsTest {
         waitFor("filter-tag")
         onNodeWithTag("filter-tag").assertHeightIsEqualTo(targetMin)
 
-        // Opening a row shows it beside the results.
+        // Opening a row shows its Item page beside the results (item.md W1).
         waitRows(4)
         onNodeWithTag("row-0").performClick()
-        waitFor("pane-title")
-        onNodeWithTag("pane-open").isTarget()
+        waitFor("item-name")
+        onNodeWithTag("item-pane").assertWidthIsEqualTo(tokens.getValue("pane"))
+        onNodeWithTag("item-close").isSquareTarget()
 
         // Selecting: the box, the toolbar and the add-tag panel.
         onNodeWithTag("row-0").performTouchInput { longClick() }
@@ -236,8 +242,8 @@ class SearchWindowsTest {
         onNodeWithTag("select-all").isTarget()
         onNodeWithTag("select-clear").isSquareTarget()
         onNodeWithTag("tag-remove").isTarget()
-        onNodeWithTag("tag-add").isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
-        onNodeWithTag("tag-add").performClick()
+        toolbarTagAdd().isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
+        toolbarTagAdd().performClick()
         waitFor("pop-field")
         onNodeWithTag("tag-panel").assertWidthIsEqualTo(tokens.getValue("panel"))
         onNodeWithTag("pop-field").isTarget()
@@ -292,14 +298,19 @@ class SearchWindowsTest {
     fun arrowsMoveSpaceSelectsEnterOpens() = withSession(::sewingSet) { f ->
         waitRows(6)
         keys { pressKey(Key.DirectionDown) }
-        waitFor("pane-title")
+        waitFor("item-name")
         keys { pressKey(Key.DirectionDown) }
         keys { pressKey(Key.Spacebar) }
         waitFor("sel-count")
         onNodeWithTag("sel-count").assertTextEquals("1 selected")
         onNodeWithTag("row-1").assertIsSelected()
+        // Enter opens the item in the pane, the cursor in its Name (item.md W1, W3): Windows has no Item screen.
         keys { pressKey(Key.Enter) }
-        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() is Route.Item }
+        waitUntil(timeoutMillis = 5_000) {
+            onNodeWithTag("item-name").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        }
+        assertEquals(f.session.search.state.value.results[1].id, f.session.search.pane.value.openId)
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
     }
 
     @Test
@@ -342,9 +353,8 @@ class SearchWindowsTest {
     fun keysGoToTheFocusedControl() = withSession(::sewingSet) { f ->
         waitRows(6)
         keys { pressKey(Key.DirectionDown) }
-        waitFor("pane-title")
-        val openName = onNodeWithTag("pane-title").fetchSemanticsNode()
-            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+        waitFor("item-name")
+        val openId = session.search.pane.value.openId
         keys { pressKey(Key.Spacebar) }
         waitUntil(timeoutMillis = 5_000) { selected().size == 1 }
         val first = selected().single()
@@ -360,7 +370,7 @@ class SearchWindowsTest {
         onNodeWithTag("select-all").performKeyInput { pressKey(Key.Enter) }
         waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
-        onNodeWithTag("pane-title").assertTextEquals(openName)
+        assertEquals(openId, session.search.pane.value.openId)
     }
 
     @Test
@@ -375,7 +385,7 @@ class SearchWindowsTest {
         onNodeWithTag("row-5").assertIsNotSelected()
         // A plain click while selecting shows the row beside the results and changes nothing else.
         onNodeWithTag("row-0").performClick()
-        waitFor("pane-title")
+        waitFor("item-name")
         assertEquals(4, selected().size)
     }
 
@@ -508,7 +518,7 @@ class SearchWindowsTest {
         onNodeWithTag("row-2").performKeyInput { pressKey(Key.Enter) }
         val name = session.search.state.value.results[2].name
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasTestTag("pane-title") and hasText(name)).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasTestTag("item-name") and hasText(name)).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(1, selected().size)
     }

@@ -63,6 +63,47 @@ class ItemTagTest {
         }
     }
 
+    /** R28, Task 13: an "about" count splits into any number of parts, each an exact count of 1; an exact count does not. */
+    @Test
+    fun anAboutCountSplitsIntoAPickedNumber() = run {
+        val id = inventory.addItem("pins")
+        inventory.setQuantity(id, 20, approx = true)
+
+        val parts = inventory.splitItem(id, 3)
+
+        assertEquals(3, parts.size)
+        for (part in parts) {
+            val item = assertNotNull(inventory.getItem(part))
+            assertEquals(1L, item.count)
+            assertFalse(item.approx)
+        }
+        val exact = inventory.addItem("thimble")
+        inventory.setQuantity(exact, 4, approx = false)
+        assertFailsWith<IllegalArgumentException> { inventory.splitItem(exact, 3) }
+        assertEquals(4L, inventory.getItem(exact)?.count)
+    }
+
+    /** Task 13: undoing a split deletes the copies, with their tags, and gives the item back its count and About. */
+    @Test
+    fun undoSplitDeletesTheCopiesAndRestoresTheCount() = run {
+        val id = inventory.addItem("pins")
+        val tag = inventory.addTag("sewing")
+        inventory.tag(listOf(id), tag)
+        inventory.setQuantity(id, 20, approx = true)
+        val parts = inventory.splitItem(id, 3)
+        val copies = parts.drop(1)
+        // One copy deleted meanwhile: the undo takes back the rest.
+        inventory.deleteItem(copies[0])
+
+        inventory.undoSplit(id, copies, 20, approx = true)
+
+        assertEquals(listOf(id), inventory.items().map { it.id })
+        val item = assertNotNull(inventory.getItem(id))
+        assertEquals(20L, item.count)
+        assertTrue(item.approx)
+        assertEquals(listOf(id), inventory.itemsWith(tag).map { it.id })
+    }
+
     /** R35: one parent, no cycles. */
     @Test
     fun tagHasOneParentAndNoCycles() = run {

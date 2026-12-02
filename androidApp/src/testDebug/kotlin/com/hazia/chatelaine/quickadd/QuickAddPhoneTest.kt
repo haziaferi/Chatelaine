@@ -249,7 +249,7 @@ class QuickAddPhoneTest {
         openQuickAdd()
         addByKeyboard("Thimble")
         node("added-0").performClick()
-        waitFor("placeholder-title")
+        waitFor("item-screen")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("added-0")
         node("added-0").assertTextContains("Thimble", substring = true)

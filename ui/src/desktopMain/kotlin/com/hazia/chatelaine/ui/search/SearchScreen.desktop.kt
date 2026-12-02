@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +46,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -59,7 +61,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
-import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ItemRow
@@ -83,6 +84,11 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.FieldFocus
+import com.hazia.chatelaine.ui.item.ItemDeleteDialog
+import com.hazia.chatelaine.ui.item.ItemPages
+import com.hazia.chatelaine.ui.item.ItemPane
+import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddPane
@@ -107,10 +113,14 @@ private class PressModifiers {
  * open a panel under their button, closed by Esc or a click outside. "New item" or Ctrl+N puts the [quickAdd] visit in
  * the pane (decision 14), "New item" shown pressed meanwhile; a click on a result shows that item there instead, and
  * "New item" or Ctrl+N brings the visit back with its list. Esc or ✕ ends the visit (Esc clears a typed name first).
+ * The pane holds the Item page itself, from [items] (item.md W1): a click, Enter on a row or a Quick add row shows its
+ * item there with the cursor in Name, the arrows show it and leave the focus in the list (W3). Esc, after Search's own
+ * steps, closes the item and leaves the pane empty; Delete and Ctrl+Shift+S act on it from the list, and Ctrl+Z takes
+ * its undo bar's Undo. After a delete the pane's foot says so.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits) {
+actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val quick by quickAdd.quickAddOpen.collectAsState()
@@ -125,6 +135,13 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     // The pane's choice lives in the model, so the Item page and back leave it as it was (decisions 7 and 14).
     val pane by model.pane.collectAsState()
     val openId = pane.openId
+    val notice by model.notice.collectAsState()
+    // The Item page in the pane (item.md W1): its model is the session's, one open at a time.
+    val itemModel = openId?.let { id -> remember(id) { items.itemPage(id) } }
+    val itemState = itemModel?.state?.collectAsState()?.value
+    val itemFields = remember { FieldFocus() }
+    var itemFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(openId) { if (openId == null) items.closeItemPage() }
     // Shift-click's range starts from the last row clicked; back from another screen, from the item the pane shows.
     var anchorId by remember { mutableStateOf(model.pane.value.openId) }
     var fieldFocused by remember { mutableStateOf(false) }
@@ -171,11 +188,24 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     val quickShown = quick != null && !pane.overQuickAdd
     val quickHasFocus = quickShown && quickFocused
 
+    /** The arrows: the row's item in the pane, the focus left in the list (W3). */
     fun openRow(index: Int) {
         if (index !in results.indices) return
         val id = results[index].id
         model.showInPane(id)
         anchorId = id
+    }
+
+    /** A click or Enter on a row: its item in the pane, the cursor in its Name (W3). */
+    fun showItem(id: String) {
+        model.showInPane(id, focusName = true)
+        anchorId = id
+    }
+
+    /** ✕ or Esc on the item: the pane is left empty, and the keys come back to the screen (W1). */
+    fun closeItem() {
+        model.closePane()
+        rootFocus.requestFocus()
     }
 
     /** "New item" or Ctrl+N: Quick add in the pane, this visit's list kept, its field focused. */
@@ -205,7 +235,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 selection.toggle(id)
                 anchorId = id
             }
-            else -> openRow(index)
+            else -> showItem(id)
         }
     }
 
@@ -219,6 +249,30 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
         if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
             openQuick()
             return true
+        }
+        val item = if (quickShown) null else itemModel
+        val itemNow = item?.state?.value
+        // The delete question takes the keys: Esc keeps the item (W4); the rest are the dialog's own.
+        if (item != null && itemNow?.confirmingDelete == true) {
+            if (e.key != Key.Escape) return false
+            item.cancelDelete()
+            rootFocus.requestFocus()
+            return true
+        }
+        if (item != null && itemFocused) {
+            // Search's keys that act wherever the focus is: Ctrl+F, and Ctrl+A outside a text field.
+            return when {
+                e.isCtrlPressed && e.key == Key.F -> {
+                    fieldFocus.requestFocus()
+                    true
+                }
+                e.isCtrlPressed && e.key == Key.A && !itemFields.any && itemNow?.sheet == null -> {
+                    selection.selectAll(results.map { it.id })
+                    true
+                }
+                // The rest are the pane's own.
+                else -> false
+            }
         }
         if (quickHasFocus) {
             // Search's keys that act wherever the focus is: Ctrl+F, and Ctrl+A outside a text field.
@@ -256,6 +310,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     if (open.state.value.text.isNotEmpty()) open.setText("") else closeQuick()
                     true
                 }
+                item != null -> {
+                    if (itemNow?.sheet != null) item.closeSheet() else closeItem()
+                    true
+                }
                 else -> false
             }
         }
@@ -290,7 +348,20 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             }
             !rootFocused -> false
             (e.key == Key.Enter || e.key == Key.NumPadEnter) && openIndex >= 0 -> {
-                nav.open(Route.Item(results[openIndex].id))
+                showItem(results[openIndex].id)
+                true
+            }
+            // The open item's keys, from the list (W2).
+            item != null && e.key == Key.Delete && !e.isCtrlPressed && !e.isShiftPressed -> {
+                item.requestDelete()
+                true
+            }
+            item != null && e.isCtrlPressed && e.isShiftPressed && e.key == Key.S -> {
+                item.openSheet(ItemSheet.Split)
+                true
+            }
+            item != null && e.isCtrlPressed && !e.isShiftPressed && e.key == Key.Z && itemNow?.undo != null -> {
+                item.save { undo() }
                 true
             }
             e.key == Key.Spacebar && openIndex >= 0 -> {
@@ -454,13 +525,21 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 if (quickShown && visit != null) {
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
                         QuickAddPane(
-                            visit, nav, onClose = ::closeQuick, focusTick = quickFocusTick,
+                            visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = quickFocusTick,
                             onFieldFocus = { quickFieldFocused = it },
                         )
                     }
+                } else if (itemModel != null) {
+                    Box(Modifier.fillMaxHeight().onFocusChanged { itemFocused = it.hasFocus }) {
+                        key(itemModel) {
+                            ItemPane(
+                                itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
+                                focus = itemFields,
+                            )
+                        }
+                    }
                 } else {
-                    val shown = results.firstOrNull { it.id == openId } ?: results.firstOrNull { it.id in sel.selected }
-                    ItemPane(shown, state.rowTags[shown?.id].orEmpty(), nav)
+                    EmptyPane(notice)
                 }
             }
         }
@@ -500,6 +579,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 }
             }
         }
+
+        // The open item's delete question, over the whole window (W4).
+        if (itemModel != null && !quickShown && itemState?.confirmingDelete == true) ItemDeleteDialog(itemModel)
 
         if (panel != TagPanel.None) {
             // A click outside the panel closes it.
@@ -590,11 +672,11 @@ private fun GridHead() {
 }
 
 /**
- * The item beside the results (`size-pane`, decision 7): its name (`pane-title`), tags and notes, and "Open item page"
- * (`pane-open`). A stand-in until the Item page's Windows layout (Task 12) fills it.
+ * The pane with no item in it (W1: after ✕ or Esc, or a delete): empty, with the line after a delete at its foot
+ * ("Deleted “Pins”", item.md decision 7), where the item's undo bar sat.
  */
 @Composable
-private fun ItemPane(item: Item?, tags: List<String>, nav: Navigator) {
+private fun EmptyPane(notice: SearchNotice?) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Column(
@@ -602,26 +684,11 @@ private fun ItemPane(item: Item?, tags: List<String>, nav: Navigator) {
             .testTag("item-pane")
             .width(sizeToken("pane"))
             .fillMaxHeight()
-            .startBar(sizeToken("rule"), p.rule)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
-        verticalArrangement = Arrangement.spacedBy(spaceToken("m")),
+            .startBar(sizeToken("rule"), p.rule),
     ) {
-        if (item == null) return@Column
-        BasicText(item.name, Modifier.testTag("pane-title"), style = type("title", p.ink))
-        val meta = (if (notPlaced(item)) tags + s.notPlaced else tags).joinToString(" · ")
-        if (meta.isNotEmpty()) PaneField(s.tagsHeading, meta)
-        if (item.notes.isNotBlank()) PaneField(s.notesHeading, item.notes)
-        ActionButton(s.openItemPage, { nav.open(Route.Item(item.id)) }, testTag = "pane-open", kind = ButtonKind.Secondary)
-    }
-}
-
-/** One line of the pane: its [label] in `meta` `colour-sub`, its [value] in `body`. */
-@Composable
-private fun PaneField(label: String, value: String) {
-    val p = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("l"))) {
-        BasicText(label, style = type("meta", p.sub))
-        BasicText(value, Modifier.weight(1f), style = type("body", p.ink))
+        Spacer(Modifier.weight(1f))
+        if (notice != null) {
+            UndoBar(noticeText(s, notice), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+        }
     }
 }

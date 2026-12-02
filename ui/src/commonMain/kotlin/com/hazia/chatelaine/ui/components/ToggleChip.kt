@@ -14,12 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.Role
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * A filter that is on or off, such as "Not placed · 3" (`filter-not-placed`): [icon] at `size-icon-small` and
- * [label], `size-target-min` tall, a `colour-edge` outline; on: `colour-selected` fill and an ink edge.
+ * [label], `size-target-min` tall, a `colour-edge` outline; on: `colour-selected` fill and an ink edge. The Item page's
+ * About (`qty-about`) is [minHeight] `size-target` tall, with [icon] (a check mark) only while on.
  */
 @Composable
 fun ToggleChip(
@@ -28,7 +30,8 @@ fun ToggleChip(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = "filter-not-placed",
-    icon: LineIcon = LineIcons.pin,
+    icon: LineIcon? = LineIcons.pin,
+    minHeight: Dp = sizeToken("target-min"),
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("chip")
@@ -36,7 +39,7 @@ fun ToggleChip(
     Row(
         modifier
             .testTag(testTag)
-            .heightIn(min = sizeToken("target-min"))
+            .heightIn(min = minHeight)
             .clip(shape)
             // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
             .focusRing(source, shape)
@@ -48,7 +51,7 @@ fun ToggleChip(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, size = sizeToken("icon-small"))
+        if (icon != null) Icon(icon, size = sizeToken("icon-small"))
         BasicText(label, style = type("meta", p.ink), maxLines = 1)
     }
 }

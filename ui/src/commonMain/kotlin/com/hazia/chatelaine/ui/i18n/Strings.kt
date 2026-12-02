@@ -86,10 +86,65 @@ interface Strings {
     val keyNew: String
     val keyUndo: String
 
-    // ---- Stand-ins until their screens are designed and built (Item page, Tags, Settings) ----
+    // ---- The Item page (docs/design/item.md) ----
 
-    /** The Item page's stand-in title. */
+    /** The page's title (and the stand-in's, before it). */
     val itemTitle: String
+    /** Accessibility: the phone page's back arrow (`item-back`, "Back" in the approved page). */
+    val back: String
+    val nameLabel: String
+    val quantityLabel: String
+    val tagsLabel: String
+    val notesLabel: String
+    val earlierValues: String
+    /** A blank name refused; [name] is the stored name, which stays. */
+    fun nameNeeded(name: String): String
+    /** Accessibility: How many's − and +. */
+    val oneLess: String
+    val oneMore: String
+    val about: String
+    /** Accessibility: a tag row's ✕. */
+    fun removeTagNamed(tag: String): String
+    /** The undo bar after a tag row's ✕. */
+    fun tagRemovedOne(tag: String): String
+    val splitItem: String
+    val splitItemWindows: String
+    fun splitTitle(name: String): String
+    fun splitWhy(name: String): String
+    fun splitMakesCounted(n: Int): String
+    fun splitMakes(n: Int): String
+    /** Accessibility: the split picker's − and + and its field. */
+    val splitFewer: String
+    val splitMore: String
+    val splitCountLabel: String
+    fun splitConfirm(n: Int): String
+    /** The undo bar after a split. */
+    fun splitDone(name: String, n: Int): String
+    val earlierNames: String
+    val earlierNotes: String
+    val earlierCounts: String
+    fun earlierNow(value: String): String
+    val earlierWhy: String
+    /** When a value was replaced; [date] from [shortDate]. */
+    fun replacedOn(date: String): String
+    /** A day and time as this language writes it short: "1 Dec, 18:40". [month] is 1 to 12. */
+    fun shortDate(day: Int, month: Int, hour: Int, minute: Int): String
+    val restore: String
+    val deleteItem: String
+    val deleteItemWindows: String
+    fun deleteTitle(name: String): String
+    val deleteBody: String
+    val keepIt: String
+    val delete: String
+    val deletedElsewhere: String
+    /** On Search, after a delete. */
+    fun deletedItem(name: String): String
+    /** Windows tooltips: the keys of Split and Delete. */
+    val keySplit: String
+    val keyDelete: String
+
+    // ---- Stand-ins until their screens are designed and built (Tags, Settings) ----
+
     /** The one line a stand-in shows. */
     val comesLater: String
 

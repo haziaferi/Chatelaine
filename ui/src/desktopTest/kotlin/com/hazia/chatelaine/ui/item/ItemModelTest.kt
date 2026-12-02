@@ -1,0 +1,275 @@
+package com.hazia.chatelaine.ui.item
+
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Item page's model (docs/design/item.md) over a real database. */
+class ItemModelTest {
+
+    /** Waits until the page has read its item. */
+    private suspend fun ItemModel.loaded() = state.await { !it.loading }
+
+    /** A model over [app]'s item [id], with a short undo time for the bar's end. */
+    private suspend fun page(app: LocalAppData, id: String, scope: CoroutineScope, undoMillis: Long = 10_000) =
+        ItemModel(app, id, scope, undoMillis).also { it.loaded() }
+
+    @Test
+    fun renameSaves() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editName("Glass head pins")
+        assertTrue(m.commitName())
+        assertEquals("Glass head pins", app.inventory.getItem(id)?.name)
+        m.state.await { it.item?.name == "Glass head pins" && it.draftName == "Glass head pins" }
+        // A local rename keeps nothing as an earlier value (R54 keeps only another device's).
+        assertTrue(m.earlier(ItemGroup.NAME).isEmpty())
+        assertTrue(ItemGroup.NAME !in m.state.value.hasEarlier)
+    }
+
+    @Test
+    fun blankNameIsRefusedAndTheOldNameStays() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editName("   ")
+        assertFalse(m.commitName())
+        assertEquals("Pins", app.inventory.getItem(id)?.name)
+        val s = m.state.value
+        assertTrue(s.nameRefused)
+        assertEquals("Pins", s.draftName)
+        // Typing again takes the message away.
+        m.editName("P")
+        assertFalse(m.state.value.nameRefused)
+    }
+
+    /** R26: about N. */
+    @Test
+    fun quantityAboutN() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.setQuantity(5, true)
+        val s = m.state.await { it.item?.count == 5L }
+        assertTrue(s.item!!.approx)
+        // About needs a number above 0: at 0 it goes off.
+        m.setQuantity(0, true)
+        val zero = m.state.await { it.item?.count == 0L }
+        assertFalse(zero.item!!.approx)
+        m.setQuantity(null, true)
+        val none = m.state.await { it.item?.count == null }
+        assertFalse(none.item!!.approx)
+    }
+
+    /** R28. */
+    @Test
+    fun splitThreeIntoThree() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        val sewing = inv.addTag("sewing")
+        inv.tag(listOf(id), sewing)
+        inv.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 3L }
+        assertTrue(m.state.value.canSplit)
+        assertTrue(m.state.value.splitsIntoCount)
+
+        val ids = m.split(3)
+
+        assertEquals(3, ids.size)
+        assertEquals(id, ids.first())
+        ids.forEach { assertEquals(1L, inv.getItem(it)?.count) }
+        assertEquals(3, inv.itemsWith(sewing).size)
+        val after = m.state.await { it.item?.count == 1L }
+        // A count of 1 has nothing to split; the undo bar offers to take it back.
+        assertFalse(after.canSplit)
+        val undo = after.undo as ItemUndo.Split
+        assertEquals(3, undo.parts)
+        assertEquals("Pins", undo.name)
+    }
+
+    /** Task 13: an "about" count splits into a picked number, and Undo takes the split back in one write. */
+    @Test
+    fun anAboutCountSplitsIntoAPickedNumberAndUndoTakesItBack() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        inv.setQuantity(id, 20, approx = true)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 20L }
+        assertTrue(m.state.value.canSplit)
+        assertFalse(m.state.value.splitsIntoCount)
+
+        val ids = m.split(4)
+
+        assertEquals(4, ids.size)
+        assertEquals(4, inv.items().size)
+        m.state.await { it.item?.count == 1L && it.undo != null }
+
+        m.undo()
+
+        assertEquals(listOf(id), inv.items().map { it.id })
+        val back = m.state.await { it.item?.count == 20L }
+        assertTrue(back.item!!.approx)
+        assertNull(back.undo)
+    }
+
+    /** R54 (plan change 1): a real clash through a sync folder; the loser can be restored. */
+    @Test
+    fun overwrittenNameCanBeRestored() = twoDevices { a, b, folder, scope ->
+        val id = a.inventory.addItem("Pins")
+        a.sync(folder)
+        b.sync(folder)
+        val m = page(a, id, scope)
+        m.editName("Glass head pins")
+        assertTrue(m.commitName())
+        // B renames later, not having seen A's rename: a clash, which the later edit wins.
+        Thread.sleep(20)
+        b.inventory.rename(id, "Dressmaker pins")
+        a.sync(folder)
+        b.sync(folder)
+        a.sync(folder)
+        val clashed = m.state.await { it.item?.name == "Dressmaker pins" && ItemGroup.NAME in it.hasEarlier }
+        assertEquals(setOf(ItemGroup.NAME), clashed.hasEarlier)
+
+        val lost = m.earlier(ItemGroup.NAME).single()
+        assertEquals("Glass head pins", lost.values["name"])
+        assertTrue(m.restore(lost))
+
+        m.state.await { it.item?.name == "Glass head pins" && it.draftName == "Glass head pins" }
+        // The value the restore replaced is kept in turn; the restored one is no longer listed.
+        assertEquals(listOf("Dressmaker pins"), m.earlier(ItemGroup.NAME).map { it.values["name"] })
+        // Restored already: refused, with no crash.
+        assertFalse(m.restore(lost))
+    }
+
+    @Test
+    fun tagAndUntagFromThePage() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        val sewing = inv.addTag("sewing")
+        val skirt = inv.addTag("red skirt", parentId = sewing)
+        val m = page(app, id, scope)
+
+        m.addTag(sewing)
+        m.addNewTag("haberdashery")
+        m.addTag(skirt)
+        val tagged = m.state.await { it.tags.size == 3 }
+        assertEquals(listOf("haberdashery", "sewing", "sewing › red skirt"), tagged.tagLabels)
+
+        m.removeTag(skirt)
+        val removed = m.state.await { it.tags.size == 2 }
+        assertEquals(ItemUndo.TagRemoved(skirt, "sewing › red skirt"), removed.undo)
+        m.undo()
+        val back = m.state.await { it.tags.size == 3 }
+        assertNull(back.undo)
+        assertTrue(inv.tagsOf(id).any { it.id == skirt })
+    }
+
+    /** R152. */
+    @Test
+    fun deleteAsksFirst() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        var heard: ItemPageState? = null
+        val m = ItemModel(app, id, scope) { heard = it }
+        m.loaded()
+        m.requestDelete()
+        assertTrue(m.state.value.confirmingDelete)
+        assertNotNull(app.inventory.getItem(id))
+        m.cancelDelete()
+        assertFalse(m.state.value.confirmingDelete)
+        assertNotNull(app.inventory.getItem(id))
+
+        m.requestDelete()
+        m.confirmDelete()
+
+        val s = m.state.value
+        assertTrue(s.gone)
+        assertTrue(s.deletedHere)
+        assertNull(app.inventory.getItem(id))
+        assertEquals("Pins", heard?.item?.name)
+    }
+
+    @Test
+    fun itemDeletedElsewhereClosesThePage() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        var heard: ItemPageState? = null
+        val m = ItemModel(app, id, scope) { heard = it }
+        m.loaded()
+        app.inventory.deleteItem(id)
+        val s = m.state.await { it.gone }
+        assertFalse(s.deletedHere)
+        assertEquals("Pins", s.item?.name)
+        assertTrue(heard?.gone == true)
+    }
+
+    /** A sync while typing (record States): the draft stays; saving makes it the newest edit, the synced value to history. */
+    @Test
+    fun typingIsNotReplacedByASyncedName() = twoDevices { a, b, folder, scope ->
+        val id = a.inventory.addItem("Pins")
+        a.sync(folder)
+        b.sync(folder)
+        val m = page(a, id, scope)
+        m.editName("new")
+        b.inventory.rename(id, "Dressmaker pins")
+        b.inventory.setNotes(id, "In the tin")
+        b.sync(folder)
+        a.sync(folder)
+        // The other fields take the synced values at once; the name being typed keeps its draft.
+        val synced = m.state.await { it.item?.name == "Dressmaker pins" && it.draftNotes == "In the tin" }
+        assertEquals("new", synced.draftName)
+
+        assertTrue(m.commitName())
+
+        assertEquals("new", a.inventory.getItem(id)?.name)
+        assertEquals(listOf("Dressmaker pins"), m.earlier(ItemGroup.NAME).map { it.values["name"] })
+        a.sync(folder)
+        b.sync(folder)
+        assertEquals("new", b.inventory.getItem(id)?.name)
+    }
+
+    /** The page's saves outlive it: a draft is saved as the page closes. */
+    @Test
+    fun closingThePageSavesTheDrafts() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editNotes("In the tin with the red lid.")
+        m.close()
+        val deadline = System.currentTimeMillis() + 5_000
+        while (app.inventory.getItem(id)?.notes != "In the tin with the red lid." && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        assertEquals("In the tin with the red lid.", app.inventory.getItem(id)?.notes)
+    }
+
+    /** Two devices on one sync folder, and a real scope; everything closed afterwards. */
+    private fun twoDevices(block: suspend (LocalAppData, LocalAppData, DirectorySyncFolder, CoroutineScope) -> Unit) = runBlocking {
+        val dirA = testDir()
+        val dirB = testDir()
+        val shared = testDir()
+        val a = testApp(dirA)
+        val b = testApp(dirB)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            block(a, b, DirectorySyncFolder(File(shared, "sync").also { it.mkdirs() }.toPath()), scope)
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            a.close()
+            b.close()
+            listOf(dirA, dirB, shared).forEach { it.deleteRecursively() }
+        }
+    }
+}

@@ -17,7 +17,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
-/** A `size-target` square button holding one icon (`select-clear`, `sheet-close`); pressed: `colour-selected`. */
+/**
+ * A `size-target` square button holding one icon (`select-clear`, `sheet-close`); pressed: `colour-selected`. The icon
+ * is ink, or [tint] (the Item page's tag ✕ in `colour-sub`).
+ */
 @Composable
 fun IconButton(
     icon: LineIcon,
@@ -26,6 +29,7 @@ fun IconButton(
     testTag: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tint: Color? = null,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -41,6 +45,6 @@ fun IconButton(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, color = if (enabled) p.ink else p.sub)
+        Icon(icon, color = if (enabled) tint ?: p.ink else p.sub)
     }
 }

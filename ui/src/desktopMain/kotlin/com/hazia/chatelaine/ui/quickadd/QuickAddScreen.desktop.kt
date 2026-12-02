@@ -47,6 +47,7 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
@@ -54,7 +55,7 @@ private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPresse
 /** Windows has no Quick add screen (decision 9): reached anyway, it draws the pane's content, and ✕ goes back. */
 @Composable
 actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
-    QuickAddPane(model, nav, onClose = { nav.back() })
+    QuickAddPane(model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { nav.back() })
 }
 
 /**
@@ -62,12 +63,13 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
  * items at the pane's width, and the undo or failure bar at the pane's foot. The field takes the focus as the pane
  * opens and whenever [focusTick] changes (Ctrl+N again). Keys in the pane: Enter adds; Esc clears the field, then
  * [onClose]s; Ctrl+Z with the field empty takes back the last add, with text in it undoes typing. [onFieldFocus]
- * tells Search whether the field has the focus (Ctrl+A then belongs to the field).
+ * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
+ * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1).
  */
 @Composable
 internal fun QuickAddPane(
     model: QuickAddModel,
-    nav: Navigator,
+    onOpenItem: (String) -> Unit,
     onClose: () -> Unit,
     focusTick: Int = 0,
     onFieldFocus: (Boolean) -> Unit = {},
@@ -156,7 +158,7 @@ internal fun QuickAddPane(
                     style = type("meta-strong", p.sub),
                 )
                 // The rows run the pane's full width (the record's size exception, R96).
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, nav) }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, onOpenItem) }
             }
         }
 

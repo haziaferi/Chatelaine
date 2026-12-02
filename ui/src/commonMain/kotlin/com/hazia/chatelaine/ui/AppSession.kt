@@ -5,11 +5,15 @@ import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
+import com.hazia.chatelaine.ui.item.ItemModel
+import com.hazia.chatelaine.ui.item.ItemPageState
+import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
+import com.hazia.chatelaine.ui.search.SearchNotice
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +46,7 @@ class AppSession(
     deviceTag: String,
     private val syncFolderOf: (String) -> SyncFolder? = { null },
     private val undoMillis: Long = UNDO_MILLIS,
-) : QuickAddVisits {
+) : QuickAddVisits, ItemPages {
     val nav = Navigator()
 
     val language: StateFlow<AppLanguage> = settings.settings
@@ -150,6 +154,45 @@ class AppSession(
     fun startQuickAdd(model: QuickAddModel = QuickAddModel(app, scope, undoMillis)): QuickAddModel {
         quickAddVisit.getAndUpdate { model }?.close()
         return model
+    }
+
+    private val openItem = MutableStateFlow<ItemModel?>(null)
+
+    /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
+    val itemPageOpen: StateFlow<ItemModel?> = openItem.asStateFlow()
+
+    /**
+     * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane),
+     * else a new one, and the page open before it ends (its drafts saved first).
+     */
+    override fun itemPage(itemId: String): ItemModel {
+        while (true) {
+            val open = openItem.value
+            if (open != null && open.itemId == itemId && !open.state.value.gone) return open
+            val made = ItemModel(app, itemId, scope, undoMillis) { gone -> itemGone(itemId, gone) }
+            if (openItem.compareAndSet(open, made)) {
+                open?.close()
+                return made
+            }
+            made.close()
+        }
+    }
+
+    override fun closeItemPage(itemId: String?) {
+        val open = openItem.value ?: return
+        if (itemId != null && open.itemId != itemId) return
+        if (openItem.compareAndSet(open, null)) open.close()
+    }
+
+    /**
+     * The open item was deleted (item.md decisions 7 and 10): Search says so where its undo bar sits, and Windows' pane
+     * empties. The phone's page closes itself.
+     */
+    private fun itemGone(itemId: String, gone: ItemPageState) {
+        search.showNotice(
+            if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
+        )
+        search.closePane(itemId)
     }
 
     private var folder: Pair<String, SyncFolder?>? = null

@@ -13,7 +13,6 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
-import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.notPlaced
 import kotlinx.coroutines.flow.StateFlow
 
@@ -72,15 +71,18 @@ internal fun rememberAddedListState(state: QuickAddState): LazyListState {
     return list
 }
 
-/** This visit's items (`added-N`), newest first: Search's phone row, "not placed" and the same-name note. */
-internal fun LazyListScope.addedRows(state: QuickAddState, nav: Navigator) {
+/**
+ * This visit's items (`added-N`), newest first: Search's phone row, "not placed" and the same-name note. A row opens
+ * its item through [onOpen] (the phone: its Item page; Windows: Search's item pane).
+ */
+internal fun LazyListScope.addedRows(state: QuickAddState, onOpen: (String) -> Unit) {
     itemsIndexed(state.added, key = { _, item -> item.id }) { i, item ->
         val s = LocalStrings.current
         ItemRow(
             name = item.name,
             tags = emptyList(),
             notPlaced = notPlaced(item),
-            onClick = { nav.open(Route.Item(item.id)) },
+            onClick = { onOpen(item.id) },
             testTag = "added-$i",
             notes = if (item.id in state.sameName) listOf(s.sameName) else emptyList(),
         )

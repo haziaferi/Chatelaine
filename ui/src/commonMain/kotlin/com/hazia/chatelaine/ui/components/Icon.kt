@@ -60,6 +60,14 @@ object LineIcons {
         fills = listOf(circle(10f, 14.6f, 0.6f)),
     )
 
+    /** The Item page's (docs/design/item.md), from its approved pages. */
+    val back = LineIcon(listOf("M12 4l-6 6 6 6"))
+    val minus = LineIcon(listOf("M4 10h12"))
+    val check = LineIcon(listOf("M5 10.5l3.2 3.2L15 7"))
+    val clock = LineIcon(listOf(circle(10f, 10f, 7f), "M10 6v4l3 2"))
+    val split = LineIcon(listOf(rect(3f, 4f, 5f, 12f, 1f), rect(12f, 4f, 5f, 12f, 1f)))
+    val bin = LineIcon(listOf("M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"))
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -26,10 +27,11 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 /**
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
- * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z").
+ * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z"). With no [onUndo], the bar is a line in the same
+ * place with nothing to take back (the Item page's "Deleted “Pins”").
  */
 @Composable
-fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier, undoTip: String? = null) {
+fun UndoBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier, undoTip: String? = null) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
     val source = rememberSource()
@@ -41,12 +43,14 @@ fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier, und
             .clip(shape)
             .background(p.selected)
             .border(sizeToken("rule"), p.edge, shape)
-            .padding(start = spaceToken("l"), end = spaceToken("xs"), top = spaceToken("xs"), bottom = spaceToken("xs")),
+            .padding(start = spaceToken("l"), end = spaceToken("xs"), top = spaceToken("xs"), bottom = spaceToken("xs"))
+            // Without Undo, as tall as with it.
+            .heightIn(min = sizeToken("target")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(text, Modifier.testTag("undo-text").weight(1f), style = type("meta", p.ink))
-        Tip(undoTip) {
+        if (onUndo != null) Tip(undoTip) {
             Box(
                 Modifier
                     .testTag("undo")
@@ -70,10 +74,17 @@ fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier, und
 /**
  * The bar after a failed save, where the undo bar sits (Quick add's decision 12): the warning icon and [text]
  * (`save-failed-text`) in `meta`, on `colour-selected` inside a `colour-ink` edge, so it does not look like the undo
- * bar; no button (the screen's own action tries again). Read out at once (role="alert").
+ * bar; no button (the screen's own action tries again). Read out at once (role="alert"). [inline] is the Item page's
+ * refused name under its field (`name-error`): no fill, padding `space-s` `space-m`, as drawn there.
  */
 @Composable
-fun FailureBar(text: String, modifier: Modifier = Modifier) {
+fun FailureBar(
+    text: String,
+    modifier: Modifier = Modifier,
+    textTag: String = "save-failed-text",
+    iconTag: String = "save-failed-icon",
+    inline: Boolean = false,
+) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
     Row(
@@ -81,13 +92,16 @@ fun FailureBar(text: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Assertive }
             .clip(shape)
-            .background(p.selected)
+            .background(if (inline) Color.Transparent else p.selected)
             .border(sizeToken("rule"), p.ink, shape)
-            .padding(horizontal = spaceToken("l"), vertical = spaceToken("m")),
+            .padding(
+                horizontal = spaceToken(if (inline) "m" else "l"),
+                vertical = spaceToken(if (inline) "s" else "m"),
+            ),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(LineIcons.warning, Modifier.testTag("save-failed-icon"), color = p.ink)
-        BasicText(text, Modifier.testTag("save-failed-text").weight(1f), style = type("meta", p.ink))
+        Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.ink)
+        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
     }
 }
