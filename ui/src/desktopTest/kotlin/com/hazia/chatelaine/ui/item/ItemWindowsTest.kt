@@ -411,7 +411,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-notes").performTextReplacement("In the blue tin")
         f.failing.failing = true
         onNodeWithTag("item-close").performClick()
-        waitText("save-failed-text", "Couldn’t save this change. It’s still here: try again.")
+        waitText("save-failed-text", "Couldn’t save this change. It’s not lost. Try again.")
         waitUntil(timeoutMillis = 5_000) { f.session.search.pane.value.openId == id && !f.session.itemPageClosing(id) }
         waitText("item-notes", "In the blue tin")
         assertTrue(exists("save-failed-icon"))

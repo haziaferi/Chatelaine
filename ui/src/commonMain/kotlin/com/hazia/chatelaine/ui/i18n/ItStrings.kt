@@ -96,7 +96,7 @@ object ItStrings : Strings {
     override val earlierWhy =
         "Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque."
     override fun valueFrom(date: String) = "del $date"
-    override val itemSaveFailed = "Non è stato possibile salvare questa modifica. È ancora qui: riprova."
+    override val itemSaveFailed = "Non è stato possibile salvare questa modifica. Non è andata perduta. Riprova."
     override val itemActionFailed = "Non è stato possibile salvare questa modifica. Riprova."
     override fun itemSaveFailedNamed(name: String) = "Non è stato possibile salvare le modifiche a «$name»."
     override fun itemSaveFailedMore(name: String, more: Int) =

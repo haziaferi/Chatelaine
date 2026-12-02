@@ -91,7 +91,7 @@ object EnStrings : Strings {
     override fun earlierNow(value: String) = "Now: “$value”"
     override val earlierWhy = "Values another device’s later edit replaced. Restoring one makes it current again, everywhere."
     override fun valueFrom(date: String) = "from $date"
-    override val itemSaveFailed = "Couldn’t save this change. It’s still here: try again."
+    override val itemSaveFailed = "Couldn’t save this change. It’s not lost. Try again."
     override val itemActionFailed = "Couldn’t save this change. Try again."
     override fun itemSaveFailedNamed(name: String) = "Couldn’t save changes to “$name”."
     override fun itemSaveFailedMore(name: String, more: Int) = "Couldn’t save changes to “$name” and $more more."

@@ -248,7 +248,7 @@ class ItemPhoneTest {
             back()
             compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 1 && exists("item-notes") }
             waitFor("save-failed-text")
-            node("save-failed-text").assertTextEquals("Couldn’t save this change. It’s still here: try again.")
+            node("save-failed-text").assertTextEquals("Couldn’t save this change. It’s not lost. Try again.")
             back()
             compose.waitUntil(timeoutMillis = 5_000) { mine.itemPageSettles.value == 2 }
             waitFor("unsaved-text")

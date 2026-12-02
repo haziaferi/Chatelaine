@@ -106,7 +106,7 @@ data class ItemPageState(
 }
 
 /**
- * What a failed write was: a [Change] kept in a field, which the same save again tries anew ("It’s still here"), or a
+ * What a failed write was: a [Change] kept in a field, which the same save again tries anew ("It’s not lost"), or a
  * one-off [Action] (a tag, a split, an undo, About, a delete) that nothing keeps, to do again.
  */
 enum class ItemFailure { Change, Action }
