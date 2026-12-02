@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
  * [rowTags] are each result's tag labels for its row ([rowLabels]); [tagMatchCounts] how many items each of
  * [tagMatches] would show as a filter, sub-tags included; [unplacedCount] how many of [results] have no place and are
  * not away. [loading] until the first results are read. [recoveryDue] while the recovery notice is due
- * (`RecoveryState.due`), read again with the results: the screen then points to Settings.
+ * (`RecoveryState.due`), read again with the results: the screen then points to Settings. [tagLabels] are the paths,
+ * by tag id, of [tagMatches] and [filters] ("fabric › red"; a top-level tag its name), for the type-ahead and the chips.
  */
 data class SearchState(
     val text: String = "",
@@ -45,6 +46,7 @@ data class SearchState(
     val tagMatchCounts: Map<String, Int> = emptyMap(),
     val resultsText: String = "",
     val recoveryDue: Boolean = false,
+    val tagLabels: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -189,9 +191,12 @@ class SearchModel(
         val matches = inventory.matchingTags(pass.text)
         val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
         val recoveryDue = app.recovery().due
+        val filters = pass.filterIds.map(tree::getValue)
+        val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
         _state.update {
             it.copy(
-                filters = pass.filterIds.map(tree::getValue),
+                filters = filters,
+                tagLabels = labels,
                 results = results,
                 rowTags = rows,
                 tagMatches = matches,

@@ -110,7 +110,9 @@ count 0).
   listed (they follow the typing 150 ms late), and not before those names are read (a failed read is tried again
   shortly). Typing "buttons" when only "sewing › buttons" exists lists that sub-tag and offers a new "buttons" too. If a
   top-level tag of the name exists when the new tag is asked for, it is put on instead (one written exactly so first).
-- **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers.
+- **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers,
+  in the type-ahead's matching tags and on a filter chip, so two sub-tags of the same name ("fabric › red", "paint › red")
+  tell apart. A top-level tag shows its name alone.
 
 ## Interactions
 

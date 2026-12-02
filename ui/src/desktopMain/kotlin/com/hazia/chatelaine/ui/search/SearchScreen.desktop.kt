@@ -473,7 +473,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                             horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                         ) {
-                            state.filters.forEach { tag -> TagChip(tag.name, { model.removeTagFilter(tag.id) }) }
+                            state.filters.forEach { tag -> TagChip(state.tagLabels[tag.id] ?: tag.name, { model.removeTagFilter(tag.id) }) }
                             if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                         }
                     }
@@ -567,7 +567,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 )
                 suggestions.forEachIndexed { i, tag ->
                     PickRow(
-                        LineIcons.tag, tag.name,
+                        LineIcons.tag, state.tagLabels[tag.id] ?: tag.name,
                         {
                             model.pickTag(tag.id)
                             fieldFocus.requestFocus()

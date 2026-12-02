@@ -706,6 +706,30 @@ class SearchWindowsTest {
         }
     }
 
+    /**
+     * Two sub-tags named "red" under different parents: the type-ahead shows each one's path, and the filter chip of
+     * the one picked shows its path too.
+     */
+    @Test
+    fun theTypeAheadAndTheFilterChipShowPaths() = withSession({ app ->
+        sewingSet(app)
+        val fabric = app.inventory.addTag("fabric")
+        val paint = app.inventory.addTag("paint")
+        app.inventory.addTag("red", parentId = fabric)
+        app.inventory.addTag("red", parentId = paint)
+    }) {
+        waitRows(6)
+        onNodeWithTag("search-field").performTextInput("red")
+        waitFor("suggest-tag-1")
+        val shown = (0..1).map { i -> onNodeWithTag("suggest-tag-$i").fetchSemanticsNode().config }
+            .map { c -> c.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString(" ") }
+        assertTrue(shown.any { "fabric › red" in it } && shown.any { "paint › red" in it }, "$shown")
+        val paintAt = shown.indexOfFirst { "paint › red" in it }
+        onNodeWithTag("suggest-tag-$paintAt").performClick()
+        waitFor("filter-tag")
+        onNodeWithTag("filter-tag").assert(hasContentDescription("Remove filter paint › red"))
+    }
+
     @Test
     fun theStandInClosesWithClose() = withSession {
         waitFor("nav-tags")
