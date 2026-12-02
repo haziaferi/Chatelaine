@@ -1,0 +1,160 @@
+# Tags (R34, R35, R37, R38, R47, R152)
+
+**Status:** v1, provisional. Every layout decision here is a quick fix to get the app working, refined afterwards
+(owner, 2026-12-01). Phone approved 2026-12-02 ("If there are no contradictions and they suit real world case
+scenarios, use the defaults for all 8 Tags decisions"), decision 4 changed because its default contradicted the sibling
+rule; Windows and the new decision 4 approved 2026-12-02 ("If there are no contradictions, use the defaults"). On the v1
+look (`docs/design/look.md`, `design/stage2/tokens.css`); no new token.
+
+**Pages** (`design/stage2/`, sample data only): phone `tags-phone`, `tags-phone-tag`, `tags-phone-move`,
+`tags-phone-kind`, `tags-phone-new`, `tags-phone-new-taken`, `tags-phone-delete`, `tags-phone-delete-clash`,
+`tags-phone-kind-remove`; Windows `tags-windows` (and `-wide`), `tags-windows-subtag`, `-move`, `-kind`, `-new`,
+`-new-taken`, `-delete`, `-delete-clash`, `-kind-remove`.
+
+**Stage 2 functions:** browse the top-level tags, grouped by kind, and open a tag to see its sub-tags; add a tag or a
+sub-tag, rename it, move it under another tag (one parent, no loops: R34, R35), set its kind (R37), delete it asking
+first (R152); add, rename and remove kinds (R47); a new install starts with Function, Project, Season, Place-like and
+Other (R38). "Show its items" opens Search filtered by the tag, its sub-tags included. Reached from Search's "Tags".
+Not drawn: kept-together tags and home places (R36, stage 5); a module tag's delete warning (R151, no modules yet).
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | How a kind shows | as a group heading over its top-level tags ("Function", "Project", …, then "No kind" last) |
+| 2 | Moving a tag | "Move under…" opens a picker of tag paths with "Top level" first. Where the tag is now is marked "now" and not offered; its own sub-tags are not offered (R35); a tag that already has a child of the same name is shown, not offered, with "has a “sewing”" |
+| 3 | Where kinds are edited | an "Edit kinds" section at the end of the Tags list, under a strong rule: each kind with Rename (pencil) and Remove (✕), then "Add a kind" |
+| 4 | A sub-tag that a delete would put next to one of the same name | it is renamed "red (fabric)" (its name, then the deleted parent's in brackets) and the delete question says so before it acts. A name taken that way too gets a number ("red (fabric) 2", build). Tag names stay unique among siblings (`docs/design/search.md`, "A new tag's name"); the default ("both stay, told apart by where they sit") was dropped because both would sit at the same level (owner, 2026-12-02) |
+| 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152) |
+| 6 | Removing a kind | "Remove the kind “Function”?" / "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." / "Keep it" and "Remove". A kind no tag carries is removed without a question |
+| 7 | A new tag | "New tag" makes a top-level tag with no kind; "New sub-tag" on a tag's page makes one under that tag, with the parent's kind. A name a sibling has is refused: "A top-level tag called “gifts” exists already." (or "“sewing” has a sub-tag called “…” already."), and Add is disabled |
+| 8 | Anything to change | none |
+
+### Windows
+
+| # | Decision | Answer | Settled by |
+|---|---|---|---|
+| W1 | Layout | the list of tags on the left and the open tag's page in a pane beside it (`size-pane`), as Search's results and item pane; a click or Enter on a row opens it there; ✕ or Esc closes the pane | Search's decision 7, the Item page's W1 (approved) |
+| W2 | The tag's commands | in the pane's header, under the title: Rename, Move under…, Kind: …, Delete… (last, the phone's order) | the Item page's W1 (commands in the pane's header) |
+| W3 | A sub-tag in the pane | a back arrow left of its title returns to its parent (Alt+Left); ✕ still closes the pane | the phone's back; conventions |
+| W4 | Panels and questions | Move, Kind and New tag open Search's panels (New tag under its button in the top bar); the two questions are dialogs over the window, Keep it focused | Search's and the Item page's panels and dialog (approved) |
+| W5 | Keys | Ctrl+N new tag; F2 rename; Ctrl+M move; Delete asks to delete when no text field has the focus; arrows and Enter in the list; Esc closes a panel or dialog first, then the pane, then goes back to Search; Alt+Left to the parent | Windows conventions; WCAG 2.1.1 |
+| W6 | One recorded look-alike (R96) | the taken name in New tag's field and the same tag's row in the list; the checker counts the shared word | the checker's rule (an inherent pair, as the Item page's W5) |
+| W7 | Anything to change | none | owner |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `tags-screen` | the Tags screen | the whole screen | the window's view |
+| `tags-back` | nav/back to Search | `size-target` square, bar | same, tooltip Esc |
+| `tags-title` | the title "Tags" | type `title` | same |
+| `kind-group-N` | a kind's heading over its tags | type `meta-strong`, `colour-sub` | same |
+| `tag-row-<name>` (build: `tag-row-N`) | tag/open: icon, name, "4 items · 2 sub-tags", › | row `size-target` min, rule `colour-rule`; type `name` and `meta` | same; the open row marked with a `size-rule-strong` `colour-ink` edge |
+| `tag-new` | tag/new | full-width outlined button after the tags | outlined button in the top bar, tooltip Ctrl+N |
+| `kinds-heading` | "Edit kinds" | as `kind-group-N`, under a `size-rule-strong` `colour-ink` rule | same |
+| `kind-N`, `kind-N-edit`, `kind-N-delete` | a kind; kind/rename (pencil); kind/delete (✕) | row `size-target`; icons `size-target` square | same, tooltips |
+| `kind-new` | kind/new, "Add a kind" | ghost button | same |
+| `tag-title` | the open tag's name | the page's title | the pane's title |
+| `tag-up` | nav/back to the parent tag | — (the bar's back) | `size-target` square, tooltip Alt+Left |
+| `tag-close` | nav/close (✕) | — | `size-target` square, tooltip Esc |
+| `tag-path` | "Top level" or "Under sewing" | type `meta`, `colour-sub` | same |
+| `tag-items` | tag/show-items, the page's one primary | Search's primary, height `size-target` | same |
+| `tag-count` | "4 carry “sewing”, 2 more through its sub-tags" | type `meta`, `colour-sub` | same |
+| `subtags-heading`, `subtags-none` | "Sub-tags"; "None yet." | as `kind-group-N`; type `meta` | same |
+| `tag-new-sub` | tag/new-sub | full-width outlined button | same |
+| `tag-rename`, `tag-move`, `tag-kind` | the tag's commands | full-width outlined buttons | ghost buttons in the pane's header, tooltips F2, Ctrl+M |
+| `tag-delete` | tag/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" last in the header's commands, tooltip Delete |
+| `move-why`, `move-field`, `move-top`, `move-N` | the move picker: what moves; find; Top level; a target path (`now` / `has a “…”` at the right, disabled) | Search's sheet and pick rows | Search's panel |
+| `kind-pick-N` | kind/pick, with a check on the current one | pick rows | same, in a panel |
+| `new-tag-label`, `new-tag-field`, `new-tag-error`, `new-tag-where`, `new-tag-add` | New tag: label, field, taken-name message, where it goes, Add | as the Item page's name field and its message; Add is the sheet's primary | same, in a panel |
+| `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question | the Item page's dialog | the Item page's Windows dialog |
+| `kind-remove-title`, `kind-remove-body`, `kind-remove-keep`, `kind-remove-confirm` | the remove-kind question | the same dialog | same |
+
+## Strings
+
+| Key | English | Italian |
+|---|---|---|
+| `tagsTitle` | Tags | Etichette |
+| `kindNone` | No kind | Nessun tipo |
+| `kindName` (defaults, R38; R82: they follow the language until renamed) | Function / Project / Season / Place-like / Other | Funzione / Progetto / Stagione / Tipo luogo / Altro |
+| `tagMeta` | %d items · %d sub-tags (1: "1 item", "1 sub-tag") | %d oggetti · %d sottoetichette (1: "1 oggetto", "1 sottoetichetta") |
+| `newTag` | New tag | Nuova etichetta |
+| `editKinds` | Edit kinds | Modifica i tipi |
+| `addKind` | Add a kind | Aggiungi un tipo |
+| `renameKindNamed`, `removeKindNamed` (a11y) | Rename %s / Remove %s | Rinomina %s / Rimuovi %s |
+| `tagTopLevel` | Top level | Primo livello |
+| `tagUnder` | Under %s | Sotto «%s» |
+| `showItems` | Show its %d items (1: "Show its item") | Mostra i suoi %d oggetti (1: "Mostra il suo oggetto") |
+| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”") | %d hanno «%s», altri %d tramite le sue sottoetichette (senza: "%d hanno «%s»") |
+| `subTags` | Sub-tags | Sottoetichette |
+| `noneYet` | None yet. | Ancora nessuna. |
+| `newSubTag` | New sub-tag | Nuova sottoetichetta |
+| `rename` | Rename | Rinomina |
+| `moveUnder` | Move under… | Sposta sotto… |
+| `kindIs` | Kind: %s | Tipo: %s |
+| `deleteTag` (phone) | Delete tag | Elimina etichetta |
+| `deleteTagWindows` | Delete… | Elimina… |
+| `moveTitle` | Move “%s” under… | Sposta «%s» sotto… |
+| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte. |
+| `findTag` | Find a tag | Trova un’etichetta |
+| `now` | now | ora |
+| `hasChildNamed` | has a “%s” | ha già «%s» |
+| `kindTitle` | Kind of “%s” | Tipo di «%s» |
+| `name` | Name | Nome |
+| `newTagWhere` | A top-level tag, with no kind. Move it or give it a kind from its page. | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. |
+| `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con il suo tipo. |
+| `tagTakenTop` | A top-level tag called “%s” exists already. | Esiste già un’etichetta di primo livello «%s». |
+| `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sottoetichetta «%s». |
+| `add` | Add | Aggiungi |
+| `deleteTagTitle` | Delete “%s”? | Eliminare «%s»? |
+| `deleteTagSubsTop` | Its %d sub-tags move up to the top level. (1: "Its sub-tag “%s” moves up to the top level.") | Le sue %d sottoetichette salgono al primo livello. (1: "La sua sottoetichetta «%s» sale al primo livello.") |
+| `deleteTagSubsUnder` | Its %d sub-tags move up under “%s”. (1: "Its sub-tag “%s” moves up under “%s”.") | Le sue %d sottoetichette salgono sotto «%s». (1: "La sua sottoetichetta «%s» sale sotto «%s».") |
+| `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sottoetichetta «%s» sale al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…sale sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
+| `deleteTagItems` | %d items lose this tag; nothing else changes. (1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”.") | %d oggetti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s».") |
+| `cantUndo` | This can’t be undone. | Non si può annullare. |
+| `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
+| `removeKindBody` | Its %d tags move to No kind. The tags and their items stay. This can’t be undone. (1: "Its tag moves to No kind. The tag and its items stay. …") | Le sue %d etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare. (1: "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. …") |
+| `remove` | Remove | Rimuovi |
+| `keyNewTag`, `keyRename`, `keyMove`, `keyUp` (Windows tooltips) | Ctrl+N / F2 / Ctrl+M / Alt+Left | Ctrl+N / F2 / Ctrl+M / Alt+Freccia sinistra |
+
+`keepIt`, `delete`, `close`, `back` and the keys Esc and Delete are the Item page's. "Rimuovi" is kept for a kind:
+removing a kind is not taking a tag off an item (Search's "Togli").
+
+## States
+
+The list (tags by kind, Edit kinds); a tag's page with sub-tags, and a sub-tag's page with none ("None yet."); the move
+picker; the kind picker; New tag, and its taken-name message; the delete question, with and without a rename
+(decision 4); the remove-kind question.
+
+- **No tags yet.** The list shows "New tag" and Edit kinds only (build).
+- **A tag deleted or moved on another device while its page is open.** The page closes and the list shows the tree as
+  it is now (build; as the Item page's decision 10, without a line).
+- **A write that fails.** The Item page's `itemActionFailed` line where the undo bar sits (build).
+
+## Interactions
+
+- **Phone:** a row opens the tag's page; back returns. Sheets close with ✕, back or a tap on the scrim. "Show its
+  items" opens Search with only this tag as a filter and an empty field (Task 15: `SearchModel.showTag`).
+- **Windows:** as W1–W5; panels close on Esc or ✕.
+
+## Checks
+
+```
+Approved Search, Quick add and Item pages plus these, light and dark:
+look-alikes: 0 new except W6 (the taken name, 2 pages); 12 elsewhere are the Item page's W5
+contrast fails 0, phone targets under 40 dp 0, size outliers 1 (Quick add's recorded exception)
+```
+
+Layout: phone at 320 and 412 dp, normal and twice the text size, keyboard up: nothing cut or covered. Windows at 1280
+and 1920, normal and twice: nothing cut; panels and dialogs cover the page while open. Kept warnings: one glyph per
+meaning across the app (the tag icon on every tag; + for every add; ✕ for "remove from this list" as on the Item page's
+tags); rows outweigh the primary (as on Search). Against SPEC: R34, R35, R37, R38, R47 and R152 pass as drawn; R96 with
+W6. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
+
+## For the refinement pass
+
+- Delete's place in a pane's commands: last here, first on the Item pane.
+- The "Edit kinds" heading drawn as a kind heading, set apart only by its rule.
+- At 1920 the list's rows run wide, the kind row's icons far from its name (as Search's rows).
+- A tree view on Windows (expand a tag in the list) instead of opening sub-tags in the pane.
