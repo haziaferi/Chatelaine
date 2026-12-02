@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +98,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
  * the undo bar's Undo; Delete there asks to delete; Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
  * in Name (W3); [focus] tells Search which field has the focus.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ItemPane(
     model: ItemModel,
@@ -191,32 +194,42 @@ internal fun ItemPane(
             .focusable(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            // The header: "Item", Delete…, Split into items… and ✕ (✕ `space-s` nearer the edge than the gutter).
-            Row(
-                anchored("header").fillMaxWidth().heightIn(min = sizeToken("target"))
-                    .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    s.itemTitle,
-                    Modifier.testTag("item-title").weight(1f).semantics { heading() },
-                    style = type("title", p.ink),
-                )
+            // The header, in two rows so every language fits the pane at any text size (device walk, Italian): the
+            // title and ✕ (✕ `space-s` nearer the edge than the gutter), then Delete… and Split into items…, wrapping.
+            Column(anchored("header").fillMaxWidth().padding(top = spaceToken("s"), bottom = spaceToken("s"))) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
+                        .padding(start = spaceToken("gutter"), end = spaceToken("s")),
+                    horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        s.itemTitle,
+                        Modifier.testTag("item-title").weight(1f).semantics { heading() },
+                        style = type("title", p.ink),
+                    )
+                    Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "item-close") }
+                }
                 if (loaded) {
-                    Tip(s.keyDelete) {
-                        TextButton(s.deleteItemWindows, LineIcons.bin, model::requestDelete, testTag = "item-delete", strong = true)
-                    }
-                    if (state.canSplit) {
-                        Tip(s.keySplit) {
-                            ActionButton(
-                                s.splitItemWindows, { model.openSheet(ItemSheet.Split) }, testTag = "item-split",
-                                kind = ButtonKind.Ghost, icon = LineIcons.split,
-                            )
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(start = spaceToken("gutter") - spaceToken("s"), end = spaceToken("s")),
+                        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                        verticalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tip(s.keyDelete) {
+                            TextButton(s.deleteItemWindows, LineIcons.bin, model::requestDelete, testTag = "item-delete", strong = true)
+                        }
+                        if (state.canSplit) {
+                            Tip(s.keySplit) {
+                                ActionButton(
+                                    s.splitItemWindows, { model.openSheet(ItemSheet.Split) }, testTag = "item-split",
+                                    kind = ButtonKind.Ghost, icon = LineIcons.split,
+                                )
+                            }
                         }
                     }
                 }
-                Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "item-close") }
             }
 
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {

@@ -52,7 +52,12 @@ class ItemWindowsTest {
 
     private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
 
-    private fun withSession(seed: suspend (LocalAppData) -> Unit = ::sewingSet, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+    private fun withSession(
+        seed: suspend (LocalAppData) -> Unit = ::sewingSet,
+        language: String? = null,
+        fontScale: Float = 1f,
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
         val dir = testDir()
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -60,9 +65,15 @@ class ItemWindowsTest {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val failing = FailingApp(app)
+            if (language != null) runBlocking { settings.update { it.copy(language = language) } }
             val session = AppSession(failing as com.hazia.chatelaine.data.app.AppData, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
-                setContent { ChatelaineApp(session) }
+                setContent {
+                    val d = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale),
+                    ) { ChatelaineApp(session) }
+                }
                 check(Fixture(app, session, failing))
             }
         } finally {
@@ -408,6 +419,47 @@ class ItemWindowsTest {
         onNodeWithTag("item-close").performClick()
         waitGone("item-name")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the blue tin" }
+    }
+
+    /** Device walk: the text one types after opening an item by a click is added at the end of its name (W3). */
+    @Test
+    fun openingByAClickPutsTheCaretAtTheEnd() = withSession { f ->
+        openPins()
+        waitFocused("item-name")
+        onNodeWithTag("item-name").performTextInput(" box")
+        waitText("item-name", "Pins box")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(pinsId(f)) }?.name == "Pins box" }
+    }
+
+    /** The visible text [text] lays out on one line, nothing cut or ellipsized. */
+    private fun ComposeUiTest.showsWhole(text: String) {
+        val node = onNode(hasText(text), useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.single()
+        assertEquals(1, layout.lineCount, "one line: $text")
+        assertTrue(
+            !layout.isLineEllipsized(0) && layout.getLineRight(0) <= layout.size.width + 0.5f && !layout.didOverflowHeight,
+            "shown whole: $text (its line ends at ${layout.getLineRight(0)}, the text box is ${layout.size.width} wide)",
+        )
+    }
+
+    /** Device walk: in Italian, at the pane's width, the header's title and commands show whole, at 1x text. */
+    @Test
+    fun theHeaderFitsTheItalianPane() = withSession(language = "it") { checkItalianHeader() }
+
+    /** As above, at twice the text size. */
+    @Test
+    fun theHeaderFitsTheItalianPaneAtTwiceTheText() = withSession(language = "it", fontScale = 2f) { checkItalianHeader() }
+
+    private fun ComposeUiTest.checkItalianHeader() {
+        onNodeWithTag(rowOf("Pins")).performClick()
+        waitFor("item-split")
+        onNodeWithTag("item-pane").assertWidthIsEqualTo(size.getValue("pane"))
+        showsWhole("Oggetto")
+        showsWhole("Elimina…")
+        showsWhole("Dividi in oggetti…")
     }
 
     /** Decision 10: deleted on the other device, the pane empties and says so. */
