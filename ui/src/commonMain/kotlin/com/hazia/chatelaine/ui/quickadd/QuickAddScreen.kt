@@ -14,15 +14,18 @@ import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.notPlaced
+import com.hazia.chatelaine.ui.search.SearchNotice
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Quick add (docs/design/quick-add.md): items by name only, several in a row. The phone's layout is a screen of its
  * own, in `androidMain`; Windows' lives in Search's item pane (decision 9), in `desktopMain`, where this function
- * draws that pane's content on its own. Both draw the record's test tags.
+ * draws that pane's content on its own. Both draw the record's test tags. [notice] is Search's line after a delete
+ * ("Deleted “Pins”"): the phone shows it where the undo bar sits, back from an item opened from the list (item.md
+ * decision 7); Windows shows it at the empty pane's foot instead.
  */
 @Composable
-expect fun QuickAddScreen(model: QuickAddModel, nav: Navigator)
+expect fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>)
 
 /* What both layouts share. */
 

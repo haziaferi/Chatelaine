@@ -47,6 +47,8 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.search.SearchNotice
+import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -54,7 +56,7 @@ private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPresse
 
 /** Windows has no Quick add screen (decision 9): reached anyway, it draws the pane's content, and ✕ goes back. */
 @Composable
-actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator) {
+actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
     QuickAddPane(model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { nav.back() })
 }
 

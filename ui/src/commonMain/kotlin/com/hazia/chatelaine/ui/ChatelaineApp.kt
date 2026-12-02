@@ -67,7 +67,7 @@ fun ChatelaineApp(session: AppSession) {
                 Route.Search -> SearchScreen(session.search, nav, session, session)
                 Route.QuickAdd -> {
                     val model = session.quickAdd()
-                    QuickAddScreen(model, nav)
+                    QuickAddScreen(model, nav, session.search.notice)
                     // The visit ends when its route leaves the stack (not for a rotation or the Item page on top);
                     // by its own model, so a newer visit is never ended by an older screen.
                     DisposableEffect(model) {
