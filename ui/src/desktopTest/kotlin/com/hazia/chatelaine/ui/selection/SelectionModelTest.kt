@@ -37,6 +37,130 @@ class SelectionModelTest {
         assertEquals(listOf("red skirt" to 2), counts.map { it.tag.name to it.items })
     }
 
+    /**
+     * A tag write that fails sets `writeFailed` (each failure counted), cleared by the next write or a change of the
+     * selection; `tagNames` holds every tag's name, so a picker offers no second tag of a name.
+     */
+    @Test
+    fun aFailedWriteIsReportedUntilTheNextOne() = withApp { real, scope ->
+        real.inventory.addTag("sewing")
+        val pins = real.inventory.addItem("pins")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        model.setPickerOpen(true)
+        assertEquals(listOf("sewing"), model.state.await { it.tagNames != null }.tagNames)
+        app.failing = true
+        model.write { addNewTag("red skirt") }
+        val failed = model.state.await { it.writeFailed }
+        assertEquals(1, failed.failures)
+        app.failing = false
+        model.write { addNewTag("red skirt") }
+        model.state.await { !it.writeFailed }
+        withTimeout(5_000) { while (real.inventory.tagsOf(pins).none { it.name == "red skirt" }) delay(20) }
+        app.failing = true
+        model.write { addNewTag("blue") }
+        assertEquals(2, model.state.await { it.writeFailed }.failures)
+        app.failing = false
+        model.toggle(pins)
+        assertFalse(model.state.value.writeFailed)
+    }
+
+    /** The failure ends on its own after the undo bar's time, as the undo bar does. */
+    @Test
+    fun aFailedWriteEndsOnTime() = withApp { real, scope ->
+        val pins = real.inventory.addItem("pins")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope, undoMillis = 300)
+        model.toggle(pins)
+        app.failing = true
+        model.write { addNewTag("red skirt") }
+        model.state.await { it.writeFailed }
+        model.state.await { !it.writeFailed }
+    }
+
+    /**
+     * Every tag's name and the matches' paths are read only while the add picker is open; a sub-tag's row reads
+     * "sewing › buttons".
+     */
+    @Test
+    fun namesAndPathsOnlyWhileThePickerIsOpen() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val buttons = app.inventory.addTag("buttons", parentId = sewing)
+        val model = SelectionModel(app, scope)
+        model.setPickText("butt")
+        // The same read as the matches: closed, it reads no names and no paths.
+        val closed = model.state.await { it.pickMatches.isNotEmpty() }
+        assertTrue(closed.tagNames == null && closed.pickLabels.isEmpty())
+        model.setPickerOpen(true)
+        val open = model.state.await { it.pickLabels.isNotEmpty() }
+        assertEquals(mapOf(buttons to "sewing › buttons"), open.pickLabels)
+        // The add picker makes top-level tags: only the top-level names count as taken.
+        assertEquals(listOf("sewing"), open.tagNames)
+        model.setPickerOpen(false)
+        model.state.await { it.tagNames == null && it.pickLabels.isEmpty() }
+    }
+
+    /**
+     * A name is refused only among siblings, and the picker makes a top-level tag: a sub-tag of the name is not reused
+     * (a new top-level tag is made), a top-level one is.
+     */
+    @Test
+    fun aNewTagReusesOnlyATopLevelTag() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val sub = app.inventory.addTag("buttons", parentId = sewing)
+        val pins = app.inventory.addItem("pins")
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        val top = model.addNewTag("buttons")
+        assertTrue(top != sub)
+        assertEquals(null, app.inventory.getTag(top)?.parentId)
+        assertEquals(listOf(top), app.inventory.tagsOf(pins).map { it.id })
+        assertEquals(top, model.addNewTag(" Buttons"))
+        assertEquals(3, app.inventory.tags().size)
+        assertEquals(null, tagNamed(app.inventory.tags().filter { it.id != top }, "buttons"))
+    }
+
+    /** The Remove picker's rows show paths too: the selected items' tags are labelled while a picker is open. */
+    @Test
+    fun theSelectedItemsTagsHavePaths() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val buttons = app.inventory.addTag("buttons", parentId = sewing)
+        val pins = app.inventory.addItem("pins")
+        app.inventory.tag(listOf(pins), buttons)
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        model.setPickerOpen(true)
+        assertEquals("sewing › buttons", model.state.await { buttons in it.pickLabels }.pickLabels[buttons])
+    }
+
+    /** A names read that fails while a picker is open is tried again shortly, with no change to read for. */
+    @Test
+    fun aFailedNamesReadIsTriedAgain() = withApp { real, scope ->
+        real.inventory.addTag("sewing")
+        val app = FailingApp(real)
+        val model = SelectionModel(app, scope)
+        model.state.await { it.tagNames == null }
+        app.failing = true
+        model.setPickerOpen(true)
+        delay(300)
+        assertEquals(null, model.state.value.tagNames)
+        app.failing = false
+        assertEquals(listOf("sewing"), model.state.await { it.tagNames != null }.tagNames)
+    }
+
+    /** A new tag named as one that exists (one made since the picker read the names) puts that tag on: one name, one tag. */
+    @Test
+    fun aNewTagWithATakenNameUsesThatTag() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val pins = app.inventory.addItem("pins")
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        assertEquals(sewing, model.addNewTag(" Sewing"))
+        assertEquals(1, app.inventory.tags().size)
+        assertEquals(listOf(sewing), app.inventory.tagsOf(pins).map { it.id })
+    }
+
     @Test
     fun removeTagFromSelected() = withApp { app, scope ->
         val sewing = app.inventory.addTag("sewing")

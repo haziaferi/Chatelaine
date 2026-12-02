@@ -28,17 +28,19 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects |
 | 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone |
 | 11 | Windows: a click while selecting (build, owner kept the default) | a plain click shows the row in the item pane; Ctrl-click toggles it; Shift-click selects the range from the last row clicked (File Explorer's way) |
-| 12 | Windows: what the item pane shows (build) | the Item page itself, editable (`docs/design/item.md` W1); until it is built, the name, tags and notes |
+| 12 | Windows: what the item pane shows (build) | the Item page itself, editable (`docs/design/item.md` W1) |
 | 13 | The search field's focus (Quick add's WCAG pass, owner 2026-12-01) | the build's focus ring, as on the buttons (the always-on underline shows no change on focus) |
-| 14 | Windows: the pane while adding (`docs/design/quick-add.md` decision 9) | "New item" or Ctrl+N puts Quick add in the pane; a click on a result shows that item there; "New item" or Ctrl+N brings Quick add back with its list |
+| 14 | Windows: the pane while adding (`docs/design/quick-add.md` decision 9) | "New item" or Ctrl+N puts Quick add in the pane; a click on a result shows that item there; "New item" or Ctrl+N brings Quick add back with its list, and so does ✕ or Esc on that item |
 | 15 | The order of results and tags (owner 2026-12-02, after the Quick add walk) | by name: case ignored, a common accented letter with its plain letter ("Èlica" among the E's), numbers by value ("box 2" before "box 10"); equal but for an accent, the plain one first; then by id. The same order everywhere a list is by name |
 
 ## Elements
 
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
+| `search-screen` | Windows: the screen itself, which takes its keys | — | the whole window |
 | `top-title` | the screen's title | type `title` | type `title` |
 | `nav-tags`, `nav-settings` | nav/tags, nav/settings (icon and word) | height `size-target`, type `body`, icon `size-icon` | same |
+| `find-row` | Windows: the search row (the field and New item) | — | at most `size-content` wide, padding `space-gutter` `space-s` |
 | `search-field` | search/text (underline in `colour-accent`) | height `size-target`, type `body`, rule `size-rule-strong` | same |
 | `quick-add` | nav/quick-add | height `size-target`, type `action`, radius `radius-control`, edge `colour-edge` | same |
 | `filter-tag` | filter/remove (a picked tag) | height `size-target-min`, type `meta`, fill `colour-selected`, edge `size-rule-strong` `colour-ink`, radius `radius-chip` | same |
@@ -52,16 +54,20 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `tag-remove` | tag/remove (opens the list) | height `size-target`, type `action`, edge `colour-edge` | same |
 | `tag-add` | tag/add, the primary | height `size-target`, type `action`, fill `colour-accent`, label `colour-on-accent` | same, at least `size-primary-min` wide |
 | `suggest-tag-N` | search/pick-tag | height `size-target`, type `body`, count `meta` | in a panel under the field, `size-panel-wide` |
+| `suggest-panel` | Windows: the type-ahead's panel under the field | — | `size-panel-wide`, edge `colour-edge`, radius `radius-control` |
 | `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag", `size-panel` (`pop-title`, `pop-close`) |
+| `tag-panel` | Windows: the "Add tag" or "Remove tag" panel | — | `size-panel`, under the toolbar's buttons, down to the window's bottom gutter at most |
 | `sheet-field` | tag/text | as `search-field` | `pop-field` |
-| `pick-N`, `pick-new` | tag/pick, tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
+| `pick-N`, `pick-new` | tag/pick (a sub-tag by its path, "sewing › buttons"), tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
 | `remove-N` | tag/unassign | height `size-target`, "on 2 of 2" type `meta` | Windows: the same list in a panel |
 | `undo-text`, `undo` | the undo bar, edit/undo | fill `colour-selected`, edge `colour-edge`, type `meta`; Undo type `action` | same |
+| `search-failed-text`, `search-failed-icon` | a tag write that failed | the undo bar's place: Quick add's failure bar (warning icon `size-icon`, edge `colour-ink`, padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failure) | same |
+| `unsaved-text`, `unsaved-icon`, `unsaved-open` | an Item page closed unsaved; item/open | the undo bar's place: the failure bar (as above) with Open, the undo bar's button (type `action`, height `size-target`) | same |
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
 | `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
-| `placeholder-screen`, `placeholder-title`, `placeholder-back`, `placeholder-text` | the stand-in for a screen not built yet (Item page, Quick add, Tags, Settings): its title, close (✕, read "Close"), one line | type `title`; ✕ `size-target`; the line `meta` `colour-sub` | same |
-| `pane-title`, `pane-open` | Windows: the item beside the results; item/open-full | | the panel `size-pane`; type `title`; the button as `quick-add` |
+| `placeholder-screen`, `placeholder-title`, `placeholder-back`, `placeholder-text` | the stand-in for a screen not built yet (Tags, Settings): its title, close (✕, read "Close"), one line | type `title`; ✕ `size-target`; the line `meta` `colour-sub` | same |
+| `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
 
 On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
 
@@ -87,6 +93,26 @@ Results (no selection); selecting (boxes on every row, the toolbar); typing (mat
 phone, under it on Windows; matching items in the list); the add-tag picker; the remove-tag list; the undo bar after a
 removal; no items yet (with the recovery pointer while the notice is due); no results; nothing unplaced (the filter on,
 count 0).
+
+- **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
+  pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
+  failure bar (warning icon, ink edge, read out at once, a new bar for each failure). It stays for 10 s at most, as the
+  undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
+  shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
+  unsaved, then this bar, so it never hides the other two.
+- **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
+  `itemSaveFailedNamed` and Open, where the undo bar sits.
+- **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,
+  or the top-level tags): "fabric › red" and "paint › red" may both exist. The data layer refuses a new tag, or a
+  rename, that would match a sibling's name (compared as names are everywhere: case and outer spaces ignored); a sync
+  can still bring two siblings of one name together (two devices). The picker makes a top-level tag, so "Add «text»
+  as a new tag" shows only for a name no top-level tag has, checked against every top-level tag, not the matches
+  listed (they follow the typing 150 ms late), and not before those names are read (a failed read is tried again
+  shortly). Typing "buttons" when only "sewing › buttons" exists lists that sub-tag and offers a new "buttons" too. If a
+  top-level tag of the name exists when the new tag is asked for, it is put on instead (one written exactly so first).
+- **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers,
+  in the type-ahead's matching tags and on a filter chip, so two sub-tags of the same name ("fabric › red", "paint › red")
+  tell apart. A top-level tag shows its name alone.
 
 ## Interactions
 
@@ -115,10 +141,10 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `selectItem` (a11y) | Select %s | Seleziona %s |
 | `tagAdd` | Add tag | Aggiungi etichetta |
 | `tagRemove` | Remove tag | Togli etichetta |
-| `addTagTitle` | Add a tag to %d items | Aggiungi un'etichetta a %d oggetti |
-| `removeTagTitle` | Remove a tag from %d items | Togli un'etichetta da %d oggetti |
+| `addTagTitle` | Add a tag to %d items | Aggiungi un’etichetta a %d oggetti |
+| `removeTagTitle` | Remove a tag from %d items | Togli un’etichetta da %d oggetti |
 | `tagsOnSelected` | Tags on the selected items | Etichette degli oggetti selezionati |
-| `tagName` (a11y) | Tag name | Nome dell'etichetta |
+| `tagName` (a11y) | Tag name | Nome dell’etichetta |
 | `onCount` | on %1$d of %2$d | su %1$d di %2$d |
 | `addAsNewTag` | Add “%s” as a new tag | Aggiungi «%s» come nuova etichetta |
 | `tagsHeading` | Tags | Etichette |
@@ -135,15 +161,16 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
 | `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
-| `openItemPage` (Windows) | Open item page | Apri la pagina dell'oggetto |
-| `notesHeading` (Windows) | Notes | Note |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
 | `keyEscape` (Windows tooltip) | Esc | Esc |
-| `itemTitle` (stand-in) | Item | Oggetto |
 | `comesLater` (stand-in) | This page comes in a later version. | Questa pagina arriva in una versione successiva. |
 | `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
+
+The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
+`itemSaveFailedNamed`, `itemSaveFailedMore`, `openItem`; `docs/design/item.md`), as does the line after a delete
+(`deletedItem`, `deletedElsewhere`).
 
 ## Checks
 
@@ -154,6 +181,6 @@ look-alikes 0, size outliers 0, contrast fails 0, phone targets under 40 dp 0
 
 Layout (`ck layout`): phone at 320 and 412 dp, normal and twice the text size, keyboard up; Windows at 1280 and 1920.
 No fit errors. Kept: rows (two lines) are taller than the 48 dp buttons; one glyph keeps one meaning (› opens, ✕ clears
-or closes); open panels and sheets cover what is under them while open; the Windows item panel is two-thirds empty until
-the Item page is designed. Made with visual-craft's measures and the v1 tokens; this screen's critique was one quick
-pass (v1, short rounds).
+or closes); open panels and sheets cover what is under them while open; the Windows item pane holds the Item page
+(`docs/design/item.md`), or Quick add, and is empty after ✕, Esc or a delete. Made with visual-craft's measures and the
+v1 tokens; this screen's critique was one quick pass (v1, short rounds).

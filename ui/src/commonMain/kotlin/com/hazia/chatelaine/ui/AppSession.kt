@@ -55,9 +55,13 @@ class AppSession(
         .map { AppLanguage.resolve(it.language, deviceTag) }
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
 
-    val search = SearchModel(app, scope, undoMillis)
-
     private val quickAddVisit = MutableStateFlow<QuickAddModel?>(null)
+
+    /**
+     * Search's model. An item shown in Windows' pane, by any way (a result, the arrows, a row of the list), ends the
+     * open Quick add visit's undo of it (quick-add.md decision 5): Undo never deletes an item opened since.
+     */
+    val search = SearchModel(app, scope, undoMillis) { id -> quickAddVisit.value?.opening(id) }
 
     /** Quick add's model while a visit lasts, else null: on Windows, whether the visit is open in Search's pane. */
     override val quickAddOpen: StateFlow<QuickAddModel?> = quickAddVisit.asStateFlow()
@@ -146,7 +150,7 @@ class AppSession(
         }
     }
 
-    /** Whether the open visit has an end waiting for a pending save (tests wait for it). */
+    /** For tests only: whether the open visit has an end waiting for a pending save (tests wait for it). */
     val quickAddEnding: Boolean get() = quickAddVisit.value?.endToken?.value is EndToken
 
     /**
@@ -185,7 +189,7 @@ class AppSession(
 
     private val pages = MutableStateFlow(Pages())
 
-    /** The open Item page's model, or null: on the phone, its screen's; on Windows, the item in Search's pane. */
+    /** For tests only: the open Item page's model, or null (the phone: its screen's; Windows: the item in Search's pane). */
     val openItemPage: ItemModel? get() = pages.value.open
 
     override val unsavedItems: StateFlow<List<UnsavedItem>> = pages
@@ -283,7 +287,7 @@ class AppSession(
         }
     }
 
-    /** Whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
+    /** For tests only: whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
     fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
 
     /**
@@ -299,7 +303,10 @@ class AppSession(
                 search.showNotice(
                     if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )
-                search.closePane(itemId)
+                // The line is newer than the open visit's last add: its undo bar ends (quick-add.md decision 5).
+                quickAddVisit.value?.noticeShown()
+                // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).
+                search.paneItemGone(itemId)
                 return
             }
             if (!h.unsaved) return // being ended: its finish sees it gone, and ends it

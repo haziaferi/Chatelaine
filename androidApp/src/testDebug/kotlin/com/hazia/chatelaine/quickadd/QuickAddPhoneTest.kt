@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.quickadd
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -23,8 +24,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QUICK_ADD_MIN_WIDTH_PHONE
@@ -208,14 +207,6 @@ class QuickAddPhoneTest {
         node("added-count").assertTextEquals("Added just now · 1")
     }
 
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
-
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
-    }
-
     /** Decision 12 on the phone: the name stays, the bar says "Tap Add", and Add tries again. */
     @Test
     fun aFailedSaveKeepsTheTextAndShowsTheBar() {
@@ -256,6 +247,33 @@ class QuickAddPhoneTest {
         node("added-0").assertTextContains("Thimble", substring = true)
     }
 
+    /** Decision 5: opening the last add's item from the list ends its undo bar; back on Quick add, no Undo for it. */
+    @Test
+    fun openingTheAddedItemEndsItsUndo() {
+        openQuickAdd()
+        addByKeyboard("Thimble")
+        waitFor("undo")
+        node("added-0").performClick()
+        waitFor("item-screen")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("added-0")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+    }
+
+    /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */
+    @Test
+    fun languageSwitchesQuickAddAtOnce() {
+        openQuickAdd()
+        addByKeyboard("Thimble")
+        node("quick-title").assertTextEquals("New item")
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("quick-title").assertTextEquals("Nuovo oggetto") }.isSuccess }
+        node("undo-text").assertTextEquals("Aggiunto «Thimble»")
+        node("added-count").assertTextEquals("Aggiunti ora · 1")
+        node("added-0").assertTextContains("Thimble", substring = true)
+        node("added-0").assertTextContains("senza posto", substring = true)
+    }
+
     /** Item decision 7: an item opened from the list and deleted there: back on Quick add, which says so. */
     @Test
     fun deletingAnAddedItemSaysSoOnQuickAdd() {
@@ -273,5 +291,36 @@ class QuickAddPhoneTest {
         assertTrue(!exists("undo"))
         assertTrue(!exists("added-0"))
         assertEquals(Route.QuickAdd, session.nav.stack.value.last())
+    }
+
+    /**
+     * Decision 5: the most recent event wins the foot bar. Add Pins, add Thimble, open Pins from the list and delete
+     * it: back on Quick add, "Deleted “Pins”" shows, not Thimble's older undo bar; the next add shows its own.
+     */
+    @Test
+    fun aDeleteAfterAnAddShowsItsLineNotTheOlderUndo() {
+        openQuickAdd()
+        addByKeyboard("Pins")
+        addByKeyboard("Thimble")
+        waitFor("undo")
+        node("added-1").assertTextContains("Pins", substring = true)
+        node("added-1").performClick()
+        waitFor("item-delete")
+        node("item-delete").performScrollTo()
+        node("item-delete").performClick()
+        waitFor("delete-confirm")
+        node("delete-confirm").performClick()
+        waitFor("quick-field")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { node("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("undo"))
+        assertNull(session.quickAddOpen.value?.state?.value?.lastAdd)
+
+        addByKeyboard("Chalk pencil")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runCatching { node("undo-text").assertTextEquals("Added “Chalk pencil”") }.isSuccess
+        }
+        assertTrue(exists("undo"))
     }
 }

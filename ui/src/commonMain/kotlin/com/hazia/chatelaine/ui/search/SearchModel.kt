@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
  * [rowTags] are each result's tag labels for its row ([rowLabels]); [tagMatchCounts] how many items each of
  * [tagMatches] would show as a filter, sub-tags included; [unplacedCount] how many of [results] have no place and are
  * not away. [loading] until the first results are read. [recoveryDue] while the recovery notice is due
- * (`RecoveryState.due`), read again with the results: the screen then points to Settings.
+ * (`RecoveryState.due`), read again with the results: the screen then points to Settings. [tagLabels] are the paths,
+ * by tag id, of [tagMatches] and [filters] ("fabric › red"; a top-level tag its name), for the type-ahead and the chips.
  */
 data class SearchState(
     val text: String = "",
@@ -45,18 +46,22 @@ data class SearchState(
     val tagMatchCounts: Map<String, Int> = emptyMap(),
     val resultsText: String = "",
     val recoveryDue: Boolean = false,
+    val tagLabels: Map<String, String> = emptyMap(),
 )
 
 /**
  * Windows' item pane (search.md decisions 7 and 14): [openId] is the item shown there; [overQuickAdd] while it is
  * shown in place of an open Quick add visit. [focusName] when it was opened by a click or Enter (item.md W3: the cursor
  * goes to its Name), not by the arrow keys; [opened] counts the openings, so each one can take the focus anew.
+ * [backFromGone] while the pane holds the Quick add visit again because the item shown over it was deleted: Quick add
+ * then shows Search's line after a delete, and no other pane does.
  */
 data class PaneChoice(
     val openId: String? = null,
     val overQuickAdd: Boolean = false,
     val focusName: Boolean = false,
     val opened: Int = 0,
+    val backFromGone: Boolean = false,
 )
 
 /** A line Search shows where its undo bar sits, with nothing to take back (item.md decisions 7 and 10). */
@@ -75,7 +80,12 @@ sealed interface SearchNotice {
  * as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SearchModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
+class SearchModel(
+    private val app: AppData,
+    private val scope: CoroutineScope,
+    private val undoMillis: Long = UNDO_MILLIS,
+    private val onShowInPane: (String) -> Unit = {},
+) {
     val selection = SelectionModel(app, scope, undoMillis)
 
     private val text = MutableStateFlow("")
@@ -111,15 +121,26 @@ class SearchModel(private val app: AppData, private val scope: CoroutineScope, p
 
     /**
      * Windows: a result clicked or reached by the arrows, or a row of Quick add's list, shows in the pane, over an open
-     * Quick add visit; [focusName] puts the cursor in its Name (a click or Enter, not the arrows).
+     * Quick add visit; [focusName] puts the cursor in its Name (a click or Enter, not the arrows). The model's
+     * `onShowInPane` hears of it (the session: an item of the open visit's list opened, its undo ends).
      */
     fun showInPane(itemId: String, focusName: Boolean = false) {
+        onShowInPane(itemId)
         _pane.update { PaneChoice(itemId, overQuickAdd = true, focusName = focusName, opened = it.opened + 1) }
     }
 
-    /** Windows: ✕ or Esc on the item, or the item gone: the pane is left empty (item.md W1). Only if [itemId] shows. */
-    fun closePane(itemId: String? = null) {
-        _pane.update { if (itemId == null || it.openId == itemId) it.copy(openId = null, focusName = false) else it }
+    /**
+     * Windows: ✕ or Esc on the item: the pane is left empty (item.md W1), or, for an item shown over an open Quick add
+     * visit, given back to the visit with its list (quick-add.md decision 9; with no visit open, the pane is empty).
+     */
+    fun closePane() = _pane.update { PaneChoice(opened = it.opened) }
+
+    /**
+     * Windows: [itemId], shown in the pane, was deleted: the pane closes as for ✕, and when it goes back to a Quick add
+     * visit, that visit shows the line after the delete ([PaneChoice.backFromGone]). Nothing if [itemId] is not shown.
+     */
+    fun paneItemGone(itemId: String) = _pane.update {
+        if (it.openId != itemId) it else PaneChoice(opened = it.opened, backFromGone = it.overQuickAdd)
     }
 
     private val _notice = MutableStateFlow<SearchNotice?>(null)
@@ -139,8 +160,8 @@ class SearchModel(private val app: AppData, private val scope: CoroutineScope, p
         }
     }
 
-    /** Windows: "New item" or Ctrl+N gives the pane back to the Quick add visit. */
-    fun showQuickAddInPane() = _pane.update { it.copy(overQuickAdd = false) }
+    /** Windows: "New item" or Ctrl+N gives the pane back to the Quick add visit (no line after a delete there then). */
+    fun showQuickAddInPane() = _pane.update { it.copy(overQuickAdd = false, backFromGone = false) }
 
     fun setText(text: String) {
         this.text.value = text
@@ -170,9 +191,12 @@ class SearchModel(private val app: AppData, private val scope: CoroutineScope, p
         val matches = inventory.matchingTags(pass.text)
         val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
         val recoveryDue = app.recovery().due
+        val filters = pass.filterIds.map(tree::getValue)
+        val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
         _state.update {
             it.copy(
-                filters = pass.filterIds.map(tree::getValue),
+                filters = filters,
+                tagLabels = labels,
                 results = results,
                 rowTags = rows,
                 tagMatches = matches,

@@ -28,8 +28,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
  * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z"). With no [onUndo], the bar is a line in the same
- * place with nothing to take back (the Item page's "Deleted “Pins”"). [actionLabel] and the tags serve the same bar for
- * another action (Search's "Open" on an Item page not saved).
+ * place with nothing to take back (the Item page's "Deleted “Pins”").
  */
 @Composable
 fun UndoBar(
@@ -37,13 +36,9 @@ fun UndoBar(
     onUndo: (() -> Unit)?,
     modifier: Modifier = Modifier,
     undoTip: String? = null,
-    actionLabel: String = LocalStrings.current.undo,
-    textTag: String = "undo-text",
-    actionTag: String = "undo",
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
-    val source = rememberSource()
     Row(
         modifier
             .fillMaxWidth()
@@ -58,33 +53,38 @@ fun UndoBar(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
-        if (onUndo != null) Tip(undoTip) {
-            Box(
-                Modifier
-                    .testTag(actionTag)
-                    .heightIn(min = sizeToken("target"))
-                    .clip(shape)
-                    .focusRing(source, shape)
-                    .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onUndo)
-                    .padding(horizontal = spaceToken("l")),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    actionLabel,
-                    style = type("action", p.ink).copy(textDecoration = TextDecoration.Underline),
-                    maxLines = 1,
-                )
-            }
-        }
+        BasicText(text, Modifier.testTag("undo-text").weight(1f), style = type("meta", p.ink))
+        if (onUndo != null) Tip(undoTip) { BarAction(LocalStrings.current.undo, onUndo, "undo") }
+    }
+}
+
+/** A bar's button: [label] underlined in `action` type, `size-target` tall, with the focus ring. */
+@Composable
+private fun BarAction(label: String, onClick: () -> Unit, testTag: String) {
+    val p = LocalPalette.current
+    val shape = shapeToken("control")
+    val source = rememberSource()
+    Box(
+        Modifier
+            .testTag(testTag)
+            .heightIn(min = sizeToken("target"))
+            .clip(shape)
+            .focusRing(source, shape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = spaceToken("l")),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = type("action", p.ink).copy(textDecoration = TextDecoration.Underline), maxLines = 1)
     }
 }
 
 /**
  * The bar after a failed save, where the undo bar sits (Quick add's decision 12): the warning icon and [text]
  * (`save-failed-text`) in `meta`, on `colour-selected` inside a `colour-ink` edge, so it does not look like the undo
- * bar; no button (the screen's own action tries again). Read out at once (role="alert"). [inline] is the Item page's
- * refused name under its field (`name-error`): no fill, padding `space-s` `space-m`, as drawn there.
+ * bar. Read out at once (role="alert"). Most have no button (the screen's own action tries again); [onAction] adds one,
+ * drawn as the undo bar's ([actionLabel], [actionTag]: Search's "Open" on an Item page not saved), the bar then as
+ * tall as the undo bar. [inline] is the Item page's refused name under its field (`name-error`): no fill, padding
+ * `space-s` `space-m`, as drawn there.
  */
 @Composable
 fun FailureBar(
@@ -93,9 +93,22 @@ fun FailureBar(
     textTag: String = "save-failed-text",
     iconTag: String = "save-failed-icon",
     inline: Boolean = false,
+    actionLabel: String = "",
+    onAction: (() -> Unit)? = null,
+    actionTag: String = "",
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
+    // A button needs its label: none is drawn without one.
+    val action = onAction?.takeIf { actionLabel.isNotEmpty() }
+    val padding = when {
+        inline -> Modifier.padding(horizontal = spaceToken("m"), vertical = spaceToken("s"))
+        // As the undo bar with its button: as tall as it.
+        action != null -> Modifier
+            .padding(start = spaceToken("l"), end = spaceToken("xs"), top = spaceToken("xs"), bottom = spaceToken("xs"))
+            .heightIn(min = sizeToken("target"))
+        else -> Modifier.padding(horizontal = spaceToken("l"), vertical = spaceToken("m"))
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -103,14 +116,12 @@ fun FailureBar(
             .clip(shape)
             .background(if (inline) Color.Transparent else p.selected)
             .border(sizeToken("rule"), p.ink, shape)
-            .padding(
-                horizontal = spaceToken(if (inline) "m" else "l"),
-                vertical = spaceToken(if (inline) "s" else "m"),
-            ),
+            .then(padding),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.ink)
         BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
+        if (action != null) BarAction(actionLabel, action, actionTag)
     }
 }

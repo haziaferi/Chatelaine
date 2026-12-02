@@ -33,6 +33,24 @@ class QuickAddModelTest {
         assertEquals(listOf(id), model.state.value.added.map { it.id })
     }
 
+    /**
+     * Decision 5: opening the last add's item ends its undo, so Undo never deletes an item edited since; opening
+     * another row leaves the undo as it is.
+     */
+    @Test
+    fun openingTheLastAddsItemEndsItsUndo() = withApp { app, scope ->
+        val model = QuickAddModel(app, scope)
+        val pins = assertNotNull(model.add("Pins"))
+        val thimble = assertNotNull(model.add("Thimble"))
+        model.opening(pins)
+        assertEquals(thimble, model.state.value.lastAdd?.id)
+        model.opening(thimble)
+        assertNull(model.state.value.lastAdd)
+        app.inventory.rename(thimble, "Brass thimble")
+        model.undoLast()
+        assertEquals("Brass thimble", app.inventory.getItem(thimble)?.name)
+    }
+
     @Test
     fun blankNameAddsNothing() = withApp { app, scope ->
         val model = QuickAddModel(app, scope)

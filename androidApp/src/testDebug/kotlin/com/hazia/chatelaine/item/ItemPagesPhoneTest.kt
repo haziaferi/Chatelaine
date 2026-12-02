@@ -1,9 +1,8 @@
 package com.hazia.chatelaine.item
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.item.ItemModel
 import com.hazia.chatelaine.ui.nav.Route
@@ -29,14 +28,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ItemPagesPhoneTest {
-
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
-
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
-    }
 
     private fun waitUntil(what: String, p: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000

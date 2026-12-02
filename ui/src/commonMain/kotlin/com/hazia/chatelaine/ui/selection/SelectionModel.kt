@@ -4,8 +4,11 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.TAG
+import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.search.tagPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -34,13 +37,33 @@ const val UNDO_MILLIS = 10_000L
  * "Remove tag", until the next action or for [UNDO_MILLIS] at most (kept here, so leaving Search or a rotation does not
  * restart it). [pickMatches] are the tag
  * picker's type-ahead ([SelectionModel.setPickText]): the matching tags, each with how many selected items carry it.
+ * While a picker is open ([SelectionModel.setPickerOpen]), [tagNames] are the top-level tags' names, read with each
+ * change, not with the typing: the add picker makes a top-level tag, so it offers a new tag only for a name none of
+ * them has (a name is refused only among siblings; the matches follow the typing 150 ms late), and none at all while
+ * they are null (not read yet, or no picker open); [pickLabels] are the paths, by tag id, of the matches and of the
+ * selected items' tags ("sewing › buttons"), as the pickers' rows show them. [writeFailed] while the last tag write failed, for [UNDO_MILLIS] at most, until the next write or a change of
+ * the selection; [failures] counts the failed writes, so each one is read out anew.
  */
 data class SelectionState(
     val selected: Set<String> = emptySet(),
     val tagCounts: List<TagCount> = emptyList(),
     val lastRemoval: Removal? = null,
     val pickMatches: List<TagCount> = emptyList(),
+    val tagNames: List<String>? = null,
+    val writeFailed: Boolean = false,
+    val failures: Int = 0,
+    val pickLabels: Map<String, String> = emptyMap(),
 )
+
+/**
+ * The top-level tag a new (top-level) tag named [name] would duplicate, among [tags] (case and outer spaces ignored);
+ * one written exactly so first, should a sync have brought two together. A sub-tag of that name is not one: under its
+ * parent the name is its own. Null when no top-level tag has the name.
+ */
+fun tagNamed(tags: List<Tag>, name: String): Tag? {
+    val trimmed = name.trim()
+    return tags.filter { it.parentId == null && sameItemName(it.name, trimmed) }.minByOrNull { it.name.trim() != trimmed }
+}
 
 /**
  * Several items at once (R05): one pick tags or untags every selected item in one write. The selection is kept when
@@ -53,21 +76,30 @@ data class SelectionState(
 class SelectionModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
     private val selected = MutableStateFlow<Set<String>>(emptySet())
     private val pickText = MutableStateFlow("")
+    private val pickerOpen = MutableStateFlow(false)
     private val _state = MutableStateFlow(SelectionState())
     val state: StateFlow<SelectionState> = _state.asStateFlow()
+
+    private class Pass(val selected: Set<String>, val text: String, val open: Boolean)
 
     init {
         var first = true
         val typed = pickText.debounce { if (first) 0L.also { first = false } else TYPING_PAUSE_MS }
         scope.launch {
-            combine(selected, typed, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE)) { s, t, _ -> s to t }
-                .collectLatest { (s, t) ->
-                    try {
-                        refresh(s, t)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // The last good state stays; the next change reads again.
+            combine(selected, typed, pickerOpen, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE)) { s, t, o, _ -> Pass(s, t, o) }
+                .collectLatest { pass ->
+                    while (true) {
+                        try {
+                            refresh(pass.selected, pass.text, pass.open)
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // The last good state stays; the next change reads again. While a picker is open, a
+                            // failed read is tried again shortly, so its names (and "Add as a new tag") come back.
+                            if (!pass.open) break
+                            delay(READ_RETRY_MS)
+                        }
                     }
                 }
         }
@@ -75,19 +107,29 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     /**
      * Runs a tag write ([addTag], [addNewTag], [removeTag], [undoRemoval]) in the model's scope, so it ends even when
-     * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction); the
-     * models read again on the next change.
+     * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction) and sets
+     * [SelectionState.writeFailed], which the screen shows where its undo bar sits; the models read again on the next
+     * change.
      */
     fun write(block: suspend SelectionModel.() -> Unit) {
+        _state.update { it.copy(writeFailed = false) }
         scope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Nothing half done; the screen stays as it is.
+                // Nothing half done; the screen says so, for the undo bar's time at most.
+                val mine = _state.updateAndGet { it.copy(writeFailed = true, failures = it.failures + 1) }.failures
+                delay(undoMillis)
+                _state.update { if (it.failures == mine) it.copy(writeFailed = false) else it }
             }
         }
+    }
+
+    /** Whether a tag picker (Add or Remove) is open: only then are the top-level names and the rows' paths read. */
+    fun setPickerOpen(open: Boolean) {
+        pickerOpen.value = open
     }
 
     fun toggle(itemId: String) = select { if (itemId in it) it - itemId else it + itemId }
@@ -112,10 +154,15 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ids.isNotEmpty()) app.inventory.tag(ids, tagId)
     }
 
-    /** Makes a tag named [name] and puts it on every selected item: one action for the person; the new tag's id. */
+    /**
+     * Makes a tag named [name] and puts it on every selected item: one action for the person; the tag's id. A tag of
+     * that name at the top level (made meanwhile, on another device) is put on instead ([tagNamed]); a sub-tag of that
+     * name is not: the new tag is a top-level one.
+     */
     suspend fun addNewTag(name: String): String {
         endUndo()
-        val id = app.inventory.addTag(name)
+        val inventory = app.inventory
+        val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name)
         addTag(id)
         return id
     }
@@ -159,7 +206,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()
         val next = selected.updateAndGet(change)
-        _state.update { it.copy(selected = next) }
+        _state.update { it.copy(selected = next, writeFailed = false) }
     }
 
     private fun endUndo() = _state.update { it.copy(lastRemoval = null) }
@@ -178,7 +225,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         _state.update { it.copy(selected = next) }
     }
 
-    private suspend fun refresh(s: Set<String>, text: String) {
+    private suspend fun refresh(s: Set<String>, text: String, open: Boolean) {
         val inventory = app.inventory
         if (s.isNotEmpty()) {
             val here = inventory.items().mapTo(HashSet()) { it.id }
@@ -191,13 +238,22 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         }
         val counts = if (s.isEmpty()) emptyList() else inventory.tagCounts(s.toList())
         val matches = inventory.matchingTags(text)
+        // Every tag, only while a picker is open: for the new-tag check (top-level names) and the rows' paths.
+        val tree = if (open) inventory.tags().associateBy { it.id } else emptyMap()
+        val names = if (open) tree.values.filter { it.parentId == null }.map { it.name } else null
+        val labels = if (open) (matches + counts.map { it.tag }).associate { it.id to tagPath(it, tree) } else emptyMap()
         val carried = counts.associate { it.tag.id to it.items }
         val picks = matches.map { TagCount(it, carried[it.id] ?: 0) }
         // A selection changed meanwhile has its own pass coming; these counts are not for it.
-        _state.update { if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks) else it }
+        _state.update {
+            if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, tagNames = names, pickLabels = labels) else it
+        }
     }
 
     private companion object {
         const val TYPING_PAUSE_MS = 150L
+
+        /** A failed read while a picker is open is tried again after this long. */
+        const val READ_RETRY_MS = 500L
     }
 }

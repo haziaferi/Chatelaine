@@ -48,13 +48,17 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchNotice
+import com.hazia.chatelaine.ui.search.noticeText
 import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
 
-/** Windows has no Quick add screen (decision 9): reached anyway, it draws the pane's content, and ✕ goes back. */
+/**
+ * Windows has no Quick add screen (decision 9): the app never opens this route there. Kept because the common `expect`
+ * needs an actual, and trivial: the pane's content, ✕ going back (the tests drive the phone's route through it).
+ */
 @Composable
 actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
     QuickAddPane(model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { nav.back() })
@@ -66,7 +70,9 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
  * opens and whenever [focusTick] changes (Ctrl+N again). Keys in the pane: Enter adds; Esc clears the field, then
  * [onClose]s; Ctrl+Z with the field empty takes back the last add, with text in it undoes typing. [onFieldFocus]
  * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
- * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1).
+ * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1). [notice] is Search's line after a delete,
+ * shown where the undo bar sits when there is nothing else to show: an item shown over the visit and deleted gives the
+ * pane back to Quick add, which says so.
  */
 @Composable
 internal fun QuickAddPane(
@@ -75,6 +81,7 @@ internal fun QuickAddPane(
     onClose: () -> Unit,
     focusTick: Int = 0,
     onFieldFocus: (Boolean) -> Unit = {},
+    notice: SearchNotice? = null,
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -160,7 +167,7 @@ internal fun QuickAddPane(
                     style = type("meta-strong", p.sub),
                 )
                 // The rows run the pane's full width (the record's size exception, R96).
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(state, onOpenItem) }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(model, state, onOpenItem) }
             }
         }
 
@@ -170,6 +177,7 @@ internal fun QuickAddPane(
             // A new bar for each failed attempt, so a repeated failure is announced again.
             failed != null -> key(state.failures) { FailureBar(s.saveFailedWindows(failed), inset) }
             last != null -> UndoBar(s.addedItem(last.name), model::undo, inset, undoTip = s.keyUndo)
+            notice != null -> UndoBar(noticeText(s, notice), null, inset)
         }
     }
 }

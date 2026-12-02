@@ -205,13 +205,20 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     // ---- tags ----
 
-    /** A new tag, top-level or under [parentId] (R34, R35). */
+    /**
+     * A new tag, top-level or under [parentId] (R34, R35). A name a sibling has already (a tag with the same parent, or
+     * another top-level tag), as [sameItemName] compares names (case and outer spaces ignored), is refused with an
+     * [IllegalArgumentException]. Under another parent the same name is a tag of its own ("fabric › red", "paint › red").
+     */
     suspend fun addTag(name: String, parentId: String? = null): String {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "a tag needs a name" }
         val id = Ids.new()
         writes.write({
             if (parentId != null) requireNotNull(tags.tag(parentId)) { "no tag $parentId" }
+            require(tags.allTags().none { it.parentId == parentId && sameItemName(it.name, trimmed) }) {
+                "a sibling named “$trimmed” exists"
+            }
             mapOf(TAG to listOf(id))
         }) { store, _ -> writes.merger.created(store, tagRow(id, writes.clock.tick(), trimmed, parentId)) }
         return id
@@ -462,11 +469,19 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             .sortedWith(compareBy<TagCount> { -it.items }.then(byName { it.tag.name to it.tag.id }))
     }
 
-    /** Gives the tag a new name (R151): one edit of its name, so its parent, kind, links and module stay. */
+    /**
+     * Gives the tag a new name (R151): one edit of its name, so its parent, kind, links and module stay. A name a
+     * sibling has is refused, as for [addTag].
+     */
     suspend fun renameTag(tagId: String, name: String) {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "a tag needs a name" }
-        writes.edit(TAG, tagId, NAME, { requireNotNull(tags.tag(tagId)) { "no tag $tagId" } }) { mapOf("name" to trimmed) }
+        writes.edit(TAG, tagId, NAME, {
+            val tag = requireNotNull(tags.tag(tagId)) { "no tag $tagId" }
+            require(tags.allTags().none { it.id != tagId && it.parentId == tag.parentId && sameItemName(it.name, trimmed) }) {
+                "a sibling named “$trimmed” exists"
+            }
+        }) { mapOf("name" to trimmed) }
     }
 
     // ---- tag kinds ----

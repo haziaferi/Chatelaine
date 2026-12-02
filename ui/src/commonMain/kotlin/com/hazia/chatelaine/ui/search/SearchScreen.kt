@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,17 +17,22 @@ import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.EmptyState
+import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
+import com.hazia.chatelaine.ui.selection.SelectionModel
+import com.hazia.chatelaine.ui.selection.SelectionState
+import com.hazia.chatelaine.ui.components.UndoBar
+import androidx.compose.runtime.DisposableEffect
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -111,24 +117,74 @@ internal fun SearchModel.pickTag(tagId: String) {
 }
 
 /**
- * A closed Item page whose changes could not be saved (the newest, if several), where the undo bar sits: "Couldn’t save
- * changes to “Pins”." and "Open", which takes it up again (`unsaved-text`, `unsaved-open`). Nothing while none is held.
+ * A closed Item page whose changes could not be saved (the newest, if several), where the undo bar sits: the failure
+ * bar (warning icon, ink edge, read out at once), "Couldn’t save changes to “Pins”." and "Open", which takes it up
+ * again (`unsaved-text`, `unsaved-icon`, `unsaved-open`). Nothing while none is held.
  */
 @Composable
 internal fun UnsavedBar(items: ItemPages, modifier: Modifier = Modifier) {
     val unsaved by items.unsavedItems.collectAsState()
     val last = unsaved.lastOrNull() ?: return
     val s = LocalStrings.current
-    UndoBar(
+    FailureBar(
         if (unsaved.size == 1) s.itemSaveFailedNamed(last.name) else s.itemSaveFailedMore(last.name, unsaved.size - 1),
-        { items.openUnsaved(last.itemId) },
         modifier,
-        actionLabel = s.openItem, textTag = "unsaved-text", actionTag = "unsaved-open",
+        textTag = "unsaved-text",
+        iconTag = "unsaved-icon",
+        actionLabel = s.openItem,
+        onAction = { items.openUnsaved(last.itemId) },
+        actionTag = "unsaved-open",
     )
 }
 
+/**
+ * The bar Search shows where its undo bar sits after a tag write that failed (Add tag, a new tag, Remove tag, Undo):
+ * the Item page's `itemActionFailed` on the failure bar (`search-failed-text`, `search-failed-icon`), a new bar for
+ * each failure. Nothing while the last write did not fail.
+ */
+@Composable
+internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier) {
+    if (!state.writeFailed) return
+    key(state.failures) {
+        FailureBar(
+            LocalStrings.current.itemActionFailed, modifier, textTag = "search-failed-text", iconTag = "search-failed-icon",
+        )
+    }
+}
+
+/**
+ * What sits where Search's undo bar sits, one at a time: the undo bar after a removal; the line after a delete
+ * ([notice]; Windows shows it in the empty pane instead, and passes none); an Item page closed unsaved, with Open;
+ * else the bar after a failed tag write. The unsaved page and the delete line come before the failed write, which
+ * would otherwise hide them for its time.
+ */
+@Composable
+internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier) {
+    val sel by model.selection.state.collectAsState()
+    val unsaved by items.unsavedItems.collectAsState()
+    val s = LocalStrings.current
+    val removal = sel.lastRemoval
+    when {
+        removal != null -> UndoBar(
+            s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
+        )
+        notice != null -> UndoBar(noticeText(s, notice), null, modifier)
+        unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
+        else -> WriteFailedBar(sel, modifier)
+    }
+}
+
+/** Tells [selection] whether one of its pickers (Add, Remove) is [open] while this shows; closed again when it goes. */
+@Composable
+internal fun PickerOpen(selection: SelectionModel, open: Boolean) {
+    DisposableEffect(selection, open) {
+        selection.setPickerOpen(open)
+        onDispose { selection.setPickerOpen(false) }
+    }
+}
+
 /** The line [notice] shows where the undo bar sits. */
-internal fun noticeText(s: com.hazia.chatelaine.ui.i18n.Strings, notice: SearchNotice): String = when (notice) {
+internal fun noticeText(s: Strings, notice: SearchNotice): String = when (notice) {
     is SearchNotice.Deleted -> s.deletedItem(notice.name)
     SearchNotice.DeletedElsewhere -> s.deletedElsewhere
 }

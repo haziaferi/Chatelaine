@@ -43,7 +43,6 @@ import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.ui.components.ToolbarAction
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -60,8 +59,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then leaves. "Add tag" and "Remove tag"
  * open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
- * (the model keeps both, so leaving Search or a rotation does not restart the time). New item starts a new [quickAdd]
- * visit on Quick add's own screen.
+ * (the model keeps both, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
+ * the failure bar in its place. New item starts a new [quickAdd] visit on Quick add's own screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -82,12 +81,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
     // The Add sheet's field takes the focus, so the keyboard comes up with it.
     LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
+    PickerOpen(selection, panel != TagPanel.None)
 
     SystemBack(enabled = panel != TagPanel.None || selecting) {
         if (panel != TagPanel.None) picker = TagPanel.None else selection.clear()
     }
 
-    val removal = sel.lastRemoval
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
@@ -126,26 +125,15 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             }
 
             val notice by model.notice.collectAsState()
-            val shown = notice
-            if (removal != null) {
-                UndoBar(
-                    s.removedTag(removal.tagName, removal.itemIds.size),
-                    { selection.write { undoRemoval() } },
-                    Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                )
-            } else if (shown != null) {
-                // After the Item page's delete (item.md decisions 7 and 10): the line alone, nothing to take back.
-                UndoBar(noticeText(s, shown), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-            } else {
-                UnsavedBar(items, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-            }
+            // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
+            SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
 
             if (typing) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
                     PickerHeading(s.tagsHeading)
                     state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }.forEachIndexed { i, tag ->
                         PickRow(
-                            LineIcons.tag, tag.name, { model.pickTag(tag.id) }, testTag = "suggest-tag-$i",
+                            LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { model.pickTag(tag.id) }, testTag = "suggest-tag-$i",
                             count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
                         )
                     }
@@ -162,7 +150,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                     ) {
-                        state.filters.forEach { tag -> TagChip(tag.name, { model.removeTagFilter(tag.id) }) }
+                        state.filters.forEach { tag -> TagChip(state.tagLabels[tag.id] ?: tag.name, { model.removeTagFilter(tag.id) }) }
                         if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                     }
                 }
@@ -223,6 +211,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     },
                     fieldTestTag = "sheet-field",
                     focusModifier = Modifier.focusRequester(fieldFocus),
+                    tagNames = sel.tagNames,
+                    labels = sel.pickLabels,
                 )
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
@@ -230,6 +220,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     mode = TagPickerMode.Remove,
                     selectedCount = count,
                     tags = sel.tagCounts,
+                    labels = sel.pickLabels,
                     onPick = { tag ->
                         picker = TagPanel.None
                         selection.write { removeTag(tag.id) }

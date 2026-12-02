@@ -20,6 +20,8 @@ interface Strings {
     fun filterNotPlaced(n: Int): String
     /** After a row's tags, for an item with no place. */
     val notPlaced: String
+    /** The Item page's line for an item with no place, on its own: [notPlaced] as a label. */
+    val notPlacedLabel: String
     /** Accessibility: a filter chip's remove action. */
     fun removeFilter(tag: String): String
     fun itemCount(n: Int): String

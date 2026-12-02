@@ -43,6 +43,46 @@ class ItemTagTest {
         assertEquals(ItemState.UNPLACED, inventory.state(id))
     }
 
+    /**
+     * A tag's name is its own among its siblings (owner, 2026-12-02): a new tag named as a tag with the same parent
+     * (case and outer spaces ignored, as Search compares names, accented letters included) is refused, top level
+     * included, and nothing is written. Under another parent the same name is a tag of its own ("fabric › red" and
+     * "paint › red").
+     */
+    @Test
+    fun aNewTagIsRefusedOnlyAmongItsSiblings() = run {
+        val fabric = inventory.addTag("fabric")
+        val paint = inventory.addTag("paint")
+        inventory.addTag("Èlica")
+        assertFailsWith<IllegalArgumentException> { inventory.addTag(" Fabric ") }
+        assertFailsWith<IllegalArgumentException> { inventory.addTag("èlica") }
+        val red = inventory.addTag("red", parentId = fabric)
+        assertFailsWith<IllegalArgumentException> { inventory.addTag("RED", parentId = fabric) }
+        val red2 = inventory.addTag("red", parentId = paint)
+        // A top-level "red" has no sibling of that name either.
+        val red3 = inventory.addTag("red")
+        assertEquals(3, setOf(red, red2, red3).size)
+        assertEquals(6, inventory.tags().size)
+    }
+
+    /** A rename that would match a sibling's name is refused; one matching a tag elsewhere is not. */
+    @Test
+    fun aRenameIsRefusedOnlyAmongItsSiblings() = run {
+        val fabric = inventory.addTag("fabric")
+        val paint = inventory.addTag("paint")
+        val red = inventory.addTag("red", parentId = fabric)
+        val blue = inventory.addTag("blue", parentId = fabric)
+        val green = inventory.addTag("green", parentId = paint)
+        assertFailsWith<IllegalArgumentException> { inventory.renameTag(blue, " Red") }
+        assertFailsWith<IllegalArgumentException> { inventory.renameTag(paint, "FABRIC") }
+        assertEquals("blue", inventory.getTag(blue)?.name)
+        inventory.renameTag(green, "red")
+        assertEquals("red", inventory.getTag(green)?.name)
+        // Its own name, written otherwise, is not a sibling's.
+        inventory.renameTag(red, "Red")
+        assertEquals("Red", inventory.getTag(red)?.name)
+    }
+
     /** R28: three identical headphones become three items of one. */
     @Test
     fun splitThreeHeadphonesIntoThree() = run {

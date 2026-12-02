@@ -658,6 +658,143 @@ class QuickAddWindowsTest {
         kotlin.test.assertSame(second, f.session.quickAddOpen.value)
     }
 
+    /**
+     * Decision 9: ✕ or Esc on an item shown over the visit (a result clicked) gives the pane back to Quick add, with
+     * its list, not an empty pane over a visit still open.
+     */
+    @Test
+    fun closingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-close")
+        assertTrue(!exists("quick-field"))
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        assertTrue(!exists("item-name"))
+        // Esc on the item does the same.
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        waitUntil(timeoutMillis = 5_000) { focused("item-name") }
+        onNodeWithTag("item-name").performKeyInput { pressKey(Key.Escape) }
+        waitFor("quick-field")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        assertNotNull(f.session.quickAddOpen.value)
+    }
+
+    /** Decision 5: opening the last add's item from the list ends its undo bar; Undo cannot delete it after an edit. */
+    @Test
+    fun openingTheAddedItemEndsItsUndo() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        waitFor("undo")
+        onNodeWithTag("added-0").performClick()
+        waitFor("item-name")
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+        // No add is left to take back, so Ctrl+Z in the empty field has nothing to delete.
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+    }
+
+    /** Decision 5 on Windows: the added item opened from Search's results (not the list) ends its undo too. */
+    @Test
+    fun openingTheAddedItemFromTheResultsEndsItsUndo() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        waitFor("undo")
+        val row = (0..6).first { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+        onNodeWithTag("row-$row").performClick()
+        waitFor("item-close")
+        onNodeWithTag("item-close").performClick()
+        waitFor("quick-field")
+        assertTrue(!exists("undo") && !exists("undo-text"))
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
+    }
+
+    /**
+     * Decision 9: an item shown over the visit and deleted gives the pane back to Quick add, with its list, which says
+     * "Deleted “Pins”" where its undo bar sits.
+     */
+    @Test
+    fun deletingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("quick-field")
+        waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("item-name") && !exists("undo"))
+        assertNotNull(f.session.quickAddOpen.value)
+    }
+
+    /**
+     * Decision 5: the most recent event wins the foot bar. Add Pins, add Thimble, open Pins from the list and delete
+     * it: back on Quick add, "Deleted “Pins”" shows, not Thimble's older undo bar; the next add shows its own.
+     */
+    @Test
+    fun aDeleteAfterAnAddShowsItsLineNotTheOlderUndo() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Pins")
+        addByEnter("Thimble")
+        waitFor("undo")
+        onNodeWithTag("added-1").assertTextContains("Pins", substring = true)
+        onNodeWithTag("added-1").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("quick-field")
+        waitUntil(timeoutMillis = 5_000) {
+            exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+        }
+        assertTrue(!exists("undo"))
+        assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+
+        addByEnter("Chalk pencil")
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("undo-text").assertTextEquals("Added “Chalk pencil”") }.isSuccess
+        }
+        assertTrue(exists("undo"))
+    }
+
+    /** The language changes at once, without a restart, while Quick add is open; an item's name is not translated. */
+    @Test
+    fun languageSwitchesQuickAddAtOnce() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("quick-title").assertTextEquals("New item")
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("quick-title").assertTextEquals("Nuovo oggetto") }.isSuccess }
+        onNodeWithTag("undo-text").assertTextEquals("Aggiunto «Thimble»")
+        onNodeWithTag("added-count").assertTextEquals("Aggiunti ora · 1")
+        onNodeWithTag("added-0").assertTextContains("Thimble", substring = true)
+        onNodeWithTag("added-0").assertTextContains("senza posto", substring = true)
+    }
+
+    /** The line after a delete shows only in a Quick add pane that came back from that item, not in one opened later. */
+    @Test
+    fun aDeleteLineDoesNotFollowIntoALaterQuickAdd() = withSession(::sewingSet) { f ->
+        waitFor("row-2")
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-delete")
+        onNodeWithTag("item-delete").performClick()
+        waitFor("delete-confirm")
+        onNodeWithTag("delete-confirm").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.search.notice.value != null }
+        onNodeWithTag("quick-add").performClick()
+        waitFor("quick-field")
+        waitForIdle()
+        assertTrue(!exists("undo-text"))
+    }
+
     /** A row shows its item in the pane (item.md W1: Windows has no Item screen); New item brings the visit back. */
     @Test
     fun aRowShowsItsItemInThePane() = withSession { f ->

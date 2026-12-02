@@ -8,9 +8,11 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.selection.tagNamed
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -171,7 +173,7 @@ class ItemModel(
         val inventory = app.inventory
         val item = inventory.getItem(itemId)
         if (item == null) {
-            markGone(deletedHere = false)
+            markGone(deletedHere = deleting)
             return
         }
         val tags = inventory.tagsOf(itemId)
@@ -390,12 +392,16 @@ class ItemModel(
         write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }
     }
 
-    /** Makes a tag named [name] and puts it on the item: one action for the person. */
+    /**
+     * Makes a top-level tag named [name] and puts it on the item: one action for the person. A top-level tag of that name
+     * (made meanwhile, on another device) is put on instead (`tagNamed`); a sub-tag of that name is not.
+     */
     suspend fun addNewTag(name: String) {
         endUndo()
         write(ItemFailure.Action) {
-            val id = app.inventory.addTag(name.trim())
-            app.inventory.tag(listOf(itemId), id)
+            val inventory = app.inventory
+            val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
+            inventory.tag(listOf(itemId), id)
         }
     }
 
@@ -481,7 +487,10 @@ class ItemModel(
         if (_tagPicker.value != null) return
         val pj = SupervisorJob(job)
         pickerJob = pj
-        _tagPicker.value = SelectionModel(app, CoroutineScope(own.coroutineContext + pj), undoMillis).also { it.toggle(itemId) }
+        _tagPicker.value = SelectionModel(app, CoroutineScope(own.coroutineContext + pj), undoMillis).also {
+            it.toggle(itemId)
+            it.setPickerOpen(true)
+        }
     }
 
     private fun closePicker() {
@@ -503,8 +512,15 @@ class ItemModel(
     suspend fun confirmDelete() {
         if (_state.value.gone) return
         _state.update { it.copy(confirmingDelete = false) }
-        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true)
+        // Set before the write: the read that follows the delete may see the item gone before the write returns, and
+        // must not call this page's own delete one on another device.
+        deleting = true
+        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true) else deleting = false
     }
+
+    /** This page's delete is under way: an item seen gone meanwhile was deleted here. */
+    @Volatile
+    private var deleting = false
 
     // ---- The page's life ----
 

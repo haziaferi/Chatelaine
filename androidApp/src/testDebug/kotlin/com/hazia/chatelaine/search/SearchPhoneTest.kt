@@ -1,7 +1,10 @@
 package com.hazia.chatelaine.search
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -18,14 +21,21 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import androidx.activity.compose.setContent
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -236,6 +246,101 @@ class SearchPhoneTest {
         compose.waitUntil(timeoutMillis = 5_000) {
             node("sheet-field").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
         }
+    }
+
+    /** The language changes at once, without a restart; a tag's name, the person's own word, is not translated. */
+    @Test
+    fun languageSwitchesWithoutRestart() {
+        sewingSet()
+        waitRows(6)
+        node("top-title").assertTextEquals("Search")
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("top-title").assertTextEquals("Cerca") }.isSuccess }
+        node("result-count").assertTextEquals("6 oggetti")
+        val pins = (0..5).first { node("row-$it").has("Pins") }
+        node("row-$pins").assertTextContains("sewing", substring = true)
+        node("row-$pins").assertTextContains("senza posto", substring = true)
+    }
+
+    /**
+     * A name a tag has already offers no new tag, at once: before the matches catch up with the typing (150 ms), and
+     * after, when the tag is listed. Case and outer spaces do not make another name.
+     */
+    @Test
+    fun aTakenNameOffersNoNewTag() {
+        sewingSet()
+        waitRows(6)
+        // Hammer, which has no tag.
+        val hammer = (0..5).first { node("row-$it").has("Hammer") }
+        node("row-$hammer").performTouchInput { longClick() }
+        waitFor("tag-add")
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-field").performTextInput("Sewing ")
+        assertFalse(exists("pick-new"))
+        waitFor("pick-0")
+        assertFalse(exists("pick-new"))
+        node("pick-0").performClick()
+        waitGone("sheet-field")
+        val id = selected().single()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { session.app.inventory.tagsOf(id) }.map { it.name } == listOf("sewing")
+        }
+        assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
+    }
+
+    /** A tag write that fails: the sheet closes, and the failure bar says so where the undo bar sits. */
+    @Test
+    fun aFailedTagWriteShowsTheFailureBar() {
+        sewingSet()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            val mine = AppSession(app, session.settings, scope, deviceTag = "en-GB")
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            waitRows(6)
+            node("row-0").performTouchInput { longClick() }
+            waitFor("tag-add")
+            node("tag-add").performClick()
+            waitFor("sheet-field")
+            node("sheet-field").performTextInput("red skirt")
+            waitFor("pick-new")
+            app.failing = true
+            node("pick-new").performClick()
+            waitGone("sheet-field")
+            waitFor("search-failed-text")
+            node("search-failed-text").assertTextEquals("Couldn’t save this change. Try again.")
+            node("search-failed-icon").assertExists()
+            assertFalse(exists("undo"))
+            app.failing = false
+            assertTrue(runBlocking { session.app.inventory.tags() }.none { it.name == "red skirt" })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    /**
+     * Two sub-tags named "red" under different parents: the type-ahead shows each one's path, and the filter chip of
+     * the one picked shows its path too.
+     */
+    @Test
+    fun theTypeAheadAndTheFilterChipShowPaths() {
+        sewingSet()
+        runBlocking {
+            val inv = session.app.inventory
+            inv.addTag("red", parentId = inv.addTag("fabric"))
+            inv.addTag("red", parentId = inv.addTag("paint"))
+        }
+        waitRows(6)
+        node("search-field").performTextInput("red")
+        waitFor("suggest-tag-1")
+        val shown = (0..1).map { i -> node("suggest-tag-$i").fetchSemanticsNode().config }
+            .map { c -> c.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString(" ") }
+        assertTrue("$shown", shown.any { "fabric › red" in it } && shown.any { "paint › red" in it })
+        val paintAt = shown.indexOfFirst { "paint › red" in it }
+        node("suggest-tag-$paintAt").performClick()
+        waitFor("filter-tag")
+        node("filter-tag").assert(hasContentDescription("Remove filter paint › red"))
     }
 
     @Test

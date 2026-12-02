@@ -324,7 +324,7 @@ internal fun ItemSections(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(LineIcons.pin, size = sizeToken("icon-small"), color = p.sub)
-                BasicText(s.notPlaced.replaceFirstChar { it.uppercase() }, style = type("meta", p.sub))
+                BasicText(s.notPlacedLabel, style = type("meta", p.sub))
             }
         }
     }
@@ -355,7 +355,7 @@ internal fun ItemSections(
             }
         }
         ActionButton(
-            s.tagAdd, { model.openSheet(ItemSheet.AddTag) }, testTag = "tag-add", kind = ButtonKind.Secondary,
+            s.tagAdd, { model.openSheet(ItemSheet.AddTag) }, testTag = "item-tag-add", kind = ButtonKind.Secondary,
             modifier = tagAddModifier.fillMaxWidth().padding(top = spaceToken("l")), icon = LineIcons.plus, contentStart = true,
         )
     }
@@ -619,17 +619,23 @@ internal fun shortDate(s: Strings, millis: Long): String {
     return s.shortDate(t.day, t.month.ordinal + 1, t.hour, t.minute)
 }
 
-/** Search's tag picker for this one item (decision 5): the type-ahead, a pick, or a new tag; [onDone] after either. */
+/**
+ * Search's tag picker for this one item (decision 5): the type-ahead, a pick, or a new tag; [onDone] after either. A
+ * name a tag has already offers no new tag, so a name the item carries offers nothing.
+ */
 @Composable
 internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: String, focusModifier: Modifier) {
     val picker by model.tagPicker.collectAsState()
-    val matches = picker?.state?.collectAsState()?.value?.pickMatches.orEmpty()
+    val pickerState = picker?.state?.collectAsState()?.value
+    val matches = pickerState?.pickMatches.orEmpty()
     var text by remember { mutableStateOf("") }
     TagPicker(
         mode = TagPickerMode.Add,
         selectedCount = 1,
         // Tags the item has already are not offered again.
         tags = matches.filter { it.items == 0 },
+        tagNames = pickerState?.tagNames,
+        labels = pickerState?.pickLabels.orEmpty(),
         onPick = { tag ->
             onDone()
             model.save { addTag(tag.id) }

@@ -1,9 +1,13 @@
 package com.hazia.chatelaine.item
 
+import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -21,8 +25,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
-import com.hazia.chatelaine.data.Inventory
-import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.item.QUANTITY_FIELD_WIDTH
@@ -46,6 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -191,7 +194,7 @@ class ItemPhoneTest {
         node("item-quantity").isTarget().assertWidthIsEqualTo(QUANTITY_FIELD_WIDTH)
         node("tag-0").isTarget()
         node("tag-0-remove").isSquareTarget()
-        node("tag-add").isTarget()
+        node("item-tag-add").isTarget()
         node("item-split").performScrollTo()
         node("item-split").isTarget()
         node("item-delete").performScrollTo()
@@ -220,12 +223,174 @@ class ItemPhoneTest {
         node("delete-confirm").isTarget()
     }
 
-    /** [real], except that every use of its inventory fails while [failing]. */
-    private class FailingAppData(private val real: AppData) : AppData by real {
-        @Volatile var failing = false
+    /** A tap on the row showing [name]: its page. */
+    private fun openRow(name: String) {
+        var row = -1
+        compose.waitUntil(timeoutMillis = 5_000) {
+            row = generateSequence(0) { it + 1 }.takeWhile { exists("row-$it") }
+                .firstOrNull { runCatching { node("row-$it").assertTextContains(name, substring = true) }.isSuccess } ?: -1
+            row >= 0
+        }
+        node("row-$row").performClick()
+        waitFor("item-name")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals(name) }.isSuccess }
+    }
 
-        override val inventory: Inventory
-            get() = if (failing) throw IllegalStateException("a forced failure") else real.inventory
+    /** Decision 10: deleted on another device while open, the page closes and Search says so where its undo bar sits. */
+    @Test
+    fun deletedElsewhereSaysSoOnSearchAndCloses() {
+        val id = sewingSet()
+        openPins()
+        runBlocking { session.app.inventory.deleteItem(id) }
+        waitFor("search-field")
+        waitGone("item-name")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("This item was deleted on another device.")
+        assertFalse(exists("undo"))
+        assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+    }
+
+    /** A rotation keeps what is typed in the fields, and the page. */
+    @Test
+    fun rotationKeepsTypedDrafts() {
+        sewingSet()
+        openPins()
+        node("item-quantity").performTextReplacement("12")
+        node("item-notes").performScrollTo()
+        node("item-notes").performTextReplacement("In the blue tin")
+        node("item-name").performScrollTo()
+        node("item-name").performTextReplacement("Glass head pins")
+
+        RuntimeEnvironment.setQualifiers("+land")
+        compose.activityRule.scenario.recreate()
+
+        waitFor("item-name")
+        node("item-name").assertTextEquals("Glass head pins")
+        node("item-quantity").assertTextEquals("12")
+        node("item-notes").performScrollTo()
+        node("item-notes").assertTextEquals("In the blue tin")
+        assertEquals(Route.Item(session.openItemPage!!.itemId), session.nav.stack.value.last())
+    }
+
+    /** Decision 6: a counted item's sheet says what its count makes; one with no count gets the picker, from 2. */
+    @Test
+    fun theSplitSheetCountedAndWithThePicker() {
+        sewingSet()
+        openPins()
+        node("item-split").performScrollTo()
+        node("item-split").performClick()
+        waitFor("sheet-title")
+        node("split-why").assertTextContains("“Pins” becomes separate items of 1", substring = true)
+        node("split-makes").assertTextEquals("Makes 3 items of 1 (How many is 3).")
+        assertFalse(exists("split-count"))
+        back()
+        waitGone("sheet-title")
+        back()
+        waitFor("search-field")
+
+        openRow("Thimble")
+        node("item-split").performScrollTo()
+        node("item-split").performClick()
+        waitFor("split-count")
+        node("sheet-title").assertTextEquals("Split “Thimble”")
+        node("split-count").assertTextEquals("2")
+        node("split-less").assertIsNotEnabled()
+        node("split-more").isSquareTarget()
+        node("split-more").performClick()
+        node("split-count").assertTextEquals("3")
+        node("split-makes").assertTextEquals("3 items of 1")
+        node("split-confirm").assertTextEquals("Make 3 items")
+        node("split-confirm").performClick()
+        waitGone("sheet-title")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Split “Thimble” into 3 items")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { session.app.inventory.items() }.count { it.name == "Thimble" } == 3
+        }
+    }
+
+    /** Decision 4 (R54): a name another edit replaced shows in Earlier values; Restore makes it current again. */
+    @Test
+    fun theEarlierValuesSheet() {
+        val id = sewingSet()
+        runBlocking {
+            // A synced name the page never showed, then saved over: it goes to history, as a replaced value.
+            session.app.inventory.rename(id, "Dressmaker pins")
+            session.app.inventory.rename(id, "Glass head pins", seen = "Pins")
+        }
+        openRow("Glass head pins")
+        waitFor("name-earlier")
+        assertFalse(exists("notes-earlier") || exists("quantity-earlier"))
+        node("name-earlier").performClick()
+        waitFor("earlier-0")
+        node("sheet-title").assertTextEquals("Earlier names")
+        node("earlier-now").assertTextEquals("Now: “Glass head pins”")
+        node("earlier-why").assertExists()
+        node("earlier-0").assertTextContains("Dressmaker pins", substring = true)
+        node("earlier-0").assertTextContains("from ", substring = true)
+        node("earlier-0-restore").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.name == "Dressmaker pins" }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runCatching { node("earlier-now").assertTextEquals("Now: “Dressmaker pins”") }.isSuccess
+        }
+    }
+
+    /** Decision 5: Add tag opens Search's sheet for this item; a new name makes the tag and puts it on. */
+    @Test
+    fun theAddTagSheet() {
+        val id = sewingSet()
+        openPins()
+        node("item-tag-add").performScrollTo()
+        node("item-tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-title").assertTextEquals("Add tag")
+        compose.waitUntil(timeoutMillis = 5_000) { focused("sheet-field") }
+        node("sheet-field").performTextInput("haberdashery")
+        waitFor("pick-new")
+        node("pick-new").assertTextContains("Add “haberdashery” as a new tag", substring = true)
+        node("pick-new").performClick()
+        waitGone("sheet-field")
+        compose.waitUntil(timeoutMillis = 5_000) { runBlocking { session.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
+        waitFor("tag-1")
+    }
+
+    /** Decision 5: a name the item carries offers nothing, not even before the matches catch up with the typing. */
+    @Test
+    fun aTagTheItemCarriesOffersNothing() {
+        sewingSet()
+        openPins()
+        node("item-tag-add").performScrollTo()
+        node("item-tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-field").performTextInput(" sewing")
+        assertFalse(exists("pick-new"))
+        // Once the matches are read (the item's own tag, left out): still nothing.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            session.openItemPage?.tagPicker?.value?.state?.value?.pickMatches?.isNotEmpty() == true
+        }
+        compose.waitForIdle()
+        assertFalse(exists("pick-new") || exists("pick-0"))
+        assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
+    }
+
+    /**
+     * The language changes at once, without a restart, while the page is open; the tag's name, the person's own word,
+     * is not translated. Italian uses Search's verb: "Togli".
+     */
+    @Test
+    fun languageSwitchesTheItemPageAtOnce() {
+        sewingSet()
+        openPins()
+        node("item-title").assertTextEquals("Item")
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-title").assertTextEquals("Oggetto") }.isSuccess }
+        node("name-label").assertTextEquals("Nome")
+        node("tag-0").assertTextContains("sewing", substring = true)
+        node("tag-0-remove").assert(hasContentDescription("Togli sewing"))
+        node("item-name").assertTextEquals("Pins")
+        node("tag-0-remove").performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Tolta l’etichetta «sewing»")
     }
 
     /**

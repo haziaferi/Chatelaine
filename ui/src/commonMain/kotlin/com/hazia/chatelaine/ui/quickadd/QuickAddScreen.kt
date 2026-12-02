@@ -76,16 +76,20 @@ internal fun rememberAddedListState(state: QuickAddState): LazyListState {
 
 /**
  * This visit's items (`added-N`), newest first: Search's phone row, "not placed" and the same-name note. A row opens
- * its item through [onOpen] (the phone: its Item page; Windows: Search's item pane).
+ * its item through [onOpen] (the phone: its Item page; Windows: Search's item pane); opening the last add's item ends
+ * its undo bar ([QuickAddModel.opening]).
  */
-internal fun LazyListScope.addedRows(state: QuickAddState, onOpen: (String) -> Unit) {
+internal fun LazyListScope.addedRows(model: QuickAddModel, state: QuickAddState, onOpen: (String) -> Unit) {
     itemsIndexed(state.added, key = { _, item -> item.id }) { i, item ->
         val s = LocalStrings.current
         ItemRow(
             name = item.name,
             tags = emptyList(),
             notPlaced = notPlaced(item),
-            onClick = { onOpen(item.id) },
+            onClick = {
+                model.opening(item.id)
+                onOpen(item.id)
+            },
             testTag = "added-$i",
             notes = if (item.id in state.sameName) listOf(s.sameName) else emptyList(),
         )

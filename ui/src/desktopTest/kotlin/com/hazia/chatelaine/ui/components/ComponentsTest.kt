@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -306,6 +307,23 @@ class ComponentsTest {
         assertEquals(m, minOf(mark.top, text.top) - bar.top, "the top padding; $values")
         assertEquals(m, bar.bottom - maxOf(mark.bottom, text.bottom), "the bottom padding; $values")
         assertEquals(l, bar.right - text.right, "the end padding; $values")
+    }
+
+    /** The failure bar with a button (Search's unsaved notice): the button as the undo bar's, `size-target` tall. */
+    @Test
+    fun theFailureBarsButton() {
+        var opened = 0
+        show({
+            Column(Modifier.background(LocalPalette.current.bg).width(300.dp)) {
+                FailureBar("Couldn’t save changes to “Pins”.", actionLabel = "Open", onAction = { opened++ }, actionTag = "open")
+            }
+        }) {
+            onNodeWithTag("open").assertHeightIsEqualTo(Tokens.size.getValue("target"))
+            onNodeWithTag("save-failed-icon").assertExists()
+            onNodeWithTag("open").performClick()
+            waitForIdle()
+            assertEquals(1, opened)
+        }
     }
 
     /**
