@@ -518,6 +518,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                             Modifier.widthIn(max = sizeToken("content"))
                                 .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                         )
+                    } else {
+                        UnsavedBar(
+                            items,
+                            Modifier.widthIn(max = sizeToken("content"))
+                                .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        )
                     }
                 }
 

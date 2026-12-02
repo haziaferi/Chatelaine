@@ -97,6 +97,9 @@ object ItStrings : Strings {
         "Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque."
     override fun valueFrom(date: String) = "del $date"
     override val itemSaveFailed = "Non è stato possibile salvare questa modifica. È ancora qui: riprova."
+    override val itemActionFailed = "Non è stato possibile salvare questa modifica. Riprova."
+    override fun itemSaveFailedNamed(name: String) = "Non è stato possibile salvare le modifiche a «$name»."
+    override val openItem = "Apri"
     private val months = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

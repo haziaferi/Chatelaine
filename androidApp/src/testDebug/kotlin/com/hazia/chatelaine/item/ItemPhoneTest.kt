@@ -133,7 +133,7 @@ class ItemPhoneTest {
         node("item-notes").performKeyInput { pressKey(Key.Enter) }
         node("item-notes").performTextInput("with the red lid")
         compose.waitUntil(timeoutMillis = 5_000) {
-            session.itemPageOpen.value?.state?.value?.draftNotes == "In the tin\nwith the red lid"
+            session.openItemPage?.state?.value?.draftNotes == "In the tin\nwith the red lid"
         }
         assertTrue(focused("item-notes"))
         assertEquals("In the tin", item(id)?.notes)

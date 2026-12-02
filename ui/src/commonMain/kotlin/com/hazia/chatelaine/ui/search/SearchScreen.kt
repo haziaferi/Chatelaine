@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,6 +18,7 @@ import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.EmptyState
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
+import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
@@ -105,6 +108,21 @@ internal fun SearchModel.clearSearch() {
 internal fun SearchModel.pickTag(tagId: String) {
     addTagFilter(tagId)
     setText("")
+}
+
+/**
+ * A closed Item page whose changes could not be saved (the newest, if several), where the undo bar sits: "Couldn’t save
+ * changes to “Pins”." and "Open", which takes it up again (`unsaved-text`, `unsaved-open`). Nothing while none is held.
+ */
+@Composable
+internal fun UnsavedBar(items: ItemPages, modifier: Modifier = Modifier) {
+    val unsaved by items.unsavedItems.collectAsState()
+    val last = unsaved.lastOrNull() ?: return
+    val s = LocalStrings.current
+    UndoBar(
+        s.itemSaveFailedNamed(last.name), { items.openUnsaved(last.itemId) }, modifier,
+        actionLabel = s.openItem, textTag = "unsaved-text", actionTag = "unsaved-open",
+    )
 }
 
 /** The line [notice] shows where the undo bar sits. */

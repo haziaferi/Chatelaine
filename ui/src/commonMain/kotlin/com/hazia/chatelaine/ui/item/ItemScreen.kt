@@ -79,6 +79,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.notPlaced
 
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -102,7 +103,16 @@ expect fun ItemScreen(model: ItemModel, nav: Navigator)
 interface ItemPages {
     fun itemPage(itemId: String): ItemModel
     fun closeItemPage(itemId: String? = null)
+
+    /** Closed pages whose changes could not be saved, oldest first: Search names the newest, with "Open". */
+    val unsavedItems: StateFlow<List<UnsavedItem>>
+
+    /** Takes an unsaved page up again where items open (the phone's Item screen, Windows' pane). */
+    fun openUnsaved(itemId: String)
 }
+
+/** A closed Item page whose changes are held, unsaved: its item and the name it showed. */
+data class UnsavedItem(val itemId: String, val name: String)
 
 /** How Many's field is this wide (the record: not a token on purpose, sized to a short number). */
 val QUANTITY_FIELD_WIDTH = 96.dp
@@ -128,7 +138,9 @@ internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modif
     val s = LocalStrings.current
     val undo = state.undo
     when {
-        state.saveFailed -> key(state.failures) { FailureBar(s.itemSaveFailed, modifier) }
+        state.failure != null -> key(state.failures) {
+            FailureBar(if (state.failure == ItemFailure.Change) s.itemSaveFailed else s.itemActionFailed, modifier)
+        }
         undo != null -> UndoBar(undoText(s, undo), { model.save { undo() } }, modifier, undoTip = undoTip)
     }
 }
@@ -375,18 +387,16 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
     var had by remember { mutableStateOf(false) }
     // The draft lives in the model: a synced count does not replace it while typed, and closing the page saves it.
     val count = item.count
+    // − and + step from what the field holds now (a typed count, else the stored one).
+    val shown = if (state.countEdit.dirty) state.draftCount.toLongOrNull() else count
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         StepButton(
-            LineIcons.minus, s.oneLess,
-            {
-                val now = item.count ?: 0
-                if (now > 0) model.save { setQuantity(now - 1, item.approx) }
-            },
-            testTag = "qty-less", enabled = (count ?: 0) > 0,
+            LineIcons.minus, s.oneLess, { model.save { stepCount(-1) } },
+            testTag = "qty-less", enabled = (shown ?: 0) > 0,
         )
         NumberField(
             state.draftCount,
@@ -403,13 +413,13 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
         )
         StepButton(
             LineIcons.plus, s.oneMore,
-            { model.save { setQuantity((item.count ?: 0) + 1, item.approx) } },
+            { model.save { stepCount(1) } },
             testTag = "qty-more",
         )
         if (count != null && count > 0) {
             ToggleChip(
                 s.about, item.approx,
-                { on -> model.save { setQuantity(count, on) } },
+                { on -> model.save { setAbout(on) } },
                 Modifier.padding(start = spaceToken("m")),
                 testTag = "qty-about",
                 icon = if (item.approx) LineIcons.check else null,

@@ -136,6 +136,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             } else if (shown != null) {
                 // After the Item page's delete (item.md decisions 7 and 10): the line alone, nothing to take back.
                 UndoBar(noticeText(s, shown), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            } else {
+                UnsavedBar(items, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             }
 
             if (typing) {

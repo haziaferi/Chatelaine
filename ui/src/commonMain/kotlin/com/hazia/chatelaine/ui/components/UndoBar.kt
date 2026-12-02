@@ -28,10 +28,19 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
  * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z"). With no [onUndo], the bar is a line in the same
- * place with nothing to take back (the Item page's "Deleted “Pins”").
+ * place with nothing to take back (the Item page's "Deleted “Pins”"). [actionLabel] and the tags serve the same bar for
+ * another action (Search's "Open" on an Item page not saved).
  */
 @Composable
-fun UndoBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier, undoTip: String? = null) {
+fun UndoBar(
+    text: String,
+    onUndo: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    undoTip: String? = null,
+    actionLabel: String = LocalStrings.current.undo,
+    textTag: String = "undo-text",
+    actionTag: String = "undo",
+) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
     val source = rememberSource()
@@ -49,11 +58,11 @@ fun UndoBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier, 
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text, Modifier.testTag("undo-text").weight(1f), style = type("meta", p.ink))
+        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
         if (onUndo != null) Tip(undoTip) {
             Box(
                 Modifier
-                    .testTag("undo")
+                    .testTag(actionTag)
                     .heightIn(min = sizeToken("target"))
                     .clip(shape)
                     .focusRing(source, shape)
@@ -62,7 +71,7 @@ fun UndoBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier, 
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
-                    LocalStrings.current.undo,
+                    actionLabel,
                     style = type("action", p.ink).copy(textDecoration = TextDecoration.Underline),
                     maxLines = 1,
                 )

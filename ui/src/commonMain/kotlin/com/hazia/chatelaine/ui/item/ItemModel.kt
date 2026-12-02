@@ -61,8 +61,9 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
  * from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups that have values another
  * device's later edit replaced. [confirmingDelete] while the delete question shows; [gone] once the item is deleted
  * anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what the undo
- * bar takes back. [saveFailed] while the last write failed (its bar shows where the undo bar sits; [failures] counts
- * the failed writes, so each one is announced anew). [loading] until the first read. [sheet] is the sheet or panel open
+ * bar takes back. [failure] while the last write failed: a change kept in a field ([ItemFailure.Change]) or a one-off
+ * action ([ItemFailure.Action]); its bar shows where the undo bar sits, and [failures] counts the failed writes, so each
+ * one is announced anew. [loading] until the first read. [sheet] is the sheet or panel open
  * over the page (kept here, so a rotation, or Windows' keys from Search, find it).
  */
 data class ItemPageState(
@@ -83,9 +84,12 @@ data class ItemPageState(
     val nameEdit: FieldEdit<String> = FieldEdit(),
     val notesEdit: FieldEdit<String> = FieldEdit(),
     val countEdit: FieldEdit<Pair<Long?, Boolean>> = FieldEdit(),
-    val saveFailed: Boolean = false,
+    val failure: ItemFailure? = null,
     val failures: Int = 0,
 ) {
+    /** Whether the last write failed (its bar shows). */
+    val saveFailed: Boolean get() = failure != null
+
     /** Decision 6: Split shows while there is something to split: a count of 2 or more, an "about" count, or none. */
     val canSplit: Boolean
         get() {
@@ -100,6 +104,12 @@ data class ItemPageState(
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty
 }
+
+/**
+ * What a failed write was: a [Change] kept in a field, which the same save again tries anew ("It’s still here"), or a
+ * one-off [Action] (a tag, a split, an undo, About, a delete) that nothing keeps, to do again.
+ */
+enum class ItemFailure { Change, Action }
 
 /** How a count reads in its field: digits, or empty when not counted. */
 private fun Item.countText() = count?.toString() ?: ""
@@ -195,7 +205,7 @@ class ItemModel(
             if (s.gone) return
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
-                nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), saveFailed = false,
+                nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -228,7 +238,7 @@ class ItemModel(
             return false
         }
         val seen = s.nameEdit.seen
-        if (!(trimmed == stored.name && seen == stored.name) && !write { app.inventory.rename(itemId, trimmed, seen) }) {
+        if (!(trimmed == stored.name && seen == stored.name) && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) {
             return false
         }
         // Clean unless typed into since; what was saved is what any further edit starts from.
@@ -248,7 +258,7 @@ class ItemModel(
         val stored = s.item ?: return false
         val draft = s.draftNotes
         val seen = s.notesEdit.seen
-        if (!(draft == stored.notes && seen == stored.notes) && !write { app.inventory.setNotes(itemId, draft, seen) }) {
+        if (!(draft == stored.notes && seen == stored.notes) && !write(ItemFailure.Change) { app.inventory.setNotes(itemId, draft, seen) }) {
             return false
         }
         _state.update {
@@ -293,7 +303,10 @@ class ItemModel(
      * Saves the count typed (the keyboard's action key or Enter, leaving the field or the page): empty is not counted;
      * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
      */
-    suspend fun commitCount(): Boolean = saves.withLock {
+    suspend fun commitCount(): Boolean = saves.withLock { saveCount() }
+
+    /** [commitCount]'s save, under [saves]. */
+    private suspend fun saveCount(): Boolean {
         val s = _state.value
         if (!s.countEdit.dirty) return true
         val stored = s.item ?: return false
@@ -302,26 +315,58 @@ class ItemModel(
         val about = stored.approx && count != null && count > 0
         val seen = s.countEdit.seen
         val same = stored.count == count && stored.approx == about && seen == (stored.count to stored.approx)
-        if (!same && !write { app.inventory.setQuantity(itemId, count, about, seen) }) return false
+        if (!same && !write(ItemFailure.Change) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
+        }
+        return true
+    }
+
+    /** The count the field holds now: the typed one while typed, else the stored one. */
+    private fun ItemPageState.fieldCount(): Long? = if (countEdit.dirty) draftCount.toLongOrNull() else item?.count
+
+    /**
+     * − or + (decision 3): one less or more than the field holds now (+ after typing 7 saves 8), − stopping at 0. The
+     * field shows the new count, saved as a typed count is; a failed save keeps it there, to try again.
+     */
+    suspend fun stepCount(delta: Int): Boolean = saves.withLock {
+        val s = _state.value
+        if (s.item == null) return false
+        val next = ((s.fieldCount() ?: 0L) + delta).coerceAtLeast(0L)
+        _state.update { it.copy(draftCount = next.toString(), countEdit = it.countEdit.copy(dirty = true)) }
+        saveCount()
+    }
+
+    /** About on or off (decision 3), for the count the field holds; About needs a number above 0. */
+    suspend fun setAbout(on: Boolean): Boolean = saves.withLock {
+        val s = _state.value
+        val stored = s.item ?: return false
+        val count = s.fieldCount()
+        val about = on && count != null && count > 0
+        if (stored.count == count && stored.approx == about) return true
+        val draft = s.draftCount
+        val typed = s.countEdit.dirty
+        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, count, about, s.countEdit.seen) }) return false
+        _state.update {
+            if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
         true
     }
 
     /**
-     * Sets how many at once (−, +, About); a count being typed is dropped for it. About needs a number above 0, so it
-     * goes off at 0 or with no number.
+     * Sets how many to [count] and About at once, the field's typed count dropped for it (the field then follows the
+     * store). About needs a number above 0, so it goes off at 0 or with no number.
      */
-    suspend fun setQuantity(count: Long?, approx: Boolean) {
+    suspend fun setQuantity(count: Long?, approx: Boolean): Boolean = saves.withLock {
         val c = count?.coerceAtLeast(0)
         val about = approx && c != null && c > 0
-        val now = _state.value.item ?: return
-        _state.update { it.copy(countEdit = it.countEdit.copy(dirty = false)) }
-        if (now.count == c && now.approx == about) return
+        val now = _state.value.item ?: return false
+        if (now.count == c && now.approx == about) return true
         endUndo()
-        write { app.inventory.setQuantity(itemId, c, about) }
+        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, c, about) }) return false
+        _state.update { it.copy(draftCount = c?.toString() ?: "", countEdit = FieldEdit(seen = c to about)) }
+        true
     }
 
     // ---- Split (decision 6, R28) ----
@@ -333,7 +378,7 @@ class ItemModel(
     suspend fun split(parts: Int): List<String> {
         val before = _state.value.item ?: return emptyList()
         var ids = emptyList<String>()
-        if (!write { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
+        if (!write(ItemFailure.Action) { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
         offerUndo(ItemUndo.Split(before.name, parts, ids.drop(1), before.count, before.approx))
         return ids
     }
@@ -342,13 +387,13 @@ class ItemModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        write { app.inventory.tag(listOf(itemId), tagId) }
+        write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }
     }
 
     /** Makes a tag named [name] and puts it on the item: one action for the person. */
     suspend fun addNewTag(name: String) {
         endUndo()
-        write {
+        write(ItemFailure.Action) {
             val id = app.inventory.addTag(name.trim())
             app.inventory.tag(listOf(itemId), id)
         }
@@ -358,7 +403,7 @@ class ItemModel(
     suspend fun removeTag(tagId: String) {
         val s = _state.value
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
-        if (write { app.inventory.untag(listOf(itemId), tagId) }) offerUndo(ItemUndo.TagRemoved(tagId, label))
+        if (write(ItemFailure.Action) { app.inventory.untag(listOf(itemId), tagId) }) offerUndo(ItemUndo.TagRemoved(tagId, label))
     }
 
     /** The undo bar's Undo: the tag back on, or the split taken back (one write). A failed one offers Undo again. */
@@ -366,10 +411,10 @@ class ItemModel(
         val u = _state.value.undo ?: return
         endUndo()
         val done = when (u) {
-            is ItemUndo.TagRemoved -> write {
+            is ItemUndo.TagRemoved -> write(ItemFailure.Action) {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
             }
-            is ItemUndo.Split -> write { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
+            is ItemUndo.Split -> write(ItemFailure.Action) { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
         if (!done) offerUndo(u)
     }
@@ -458,7 +503,7 @@ class ItemModel(
     suspend fun confirmDelete() {
         if (_state.value.gone) return
         _state.update { it.copy(confirmingDelete = false) }
-        if (write { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true)
+        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true)
     }
 
     // ---- The page's life ----
@@ -498,7 +543,7 @@ class ItemModel(
      * One write, not cancelled with the page; false when it failed (one transaction: nothing half done), which shows
      * the failure bar and counts the failure; a write that succeeds takes the bar away.
      */
-    private suspend fun write(block: suspend () -> Unit): Boolean {
+    private suspend fun write(kind: ItemFailure, block: suspend () -> Unit): Boolean {
         val ok = try {
             withContext(NonCancellable) { block() }
             true
@@ -507,7 +552,7 @@ class ItemModel(
         } catch (_: Exception) {
             false
         }
-        _state.update { if (ok) it.copy(saveFailed = false) else it.copy(saveFailed = true, failures = it.failures + 1) }
+        _state.update { if (ok) it.copy(failure = null) else it.copy(failure = kind, failures = it.failures + 1) }
         return ok
     }
 }

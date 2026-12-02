@@ -92,6 +92,9 @@ object EnStrings : Strings {
     override val earlierWhy = "Values another device’s later edit replaced. Restoring one makes it current again, everywhere."
     override fun valueFrom(date: String) = "from $date"
     override val itemSaveFailed = "Couldn’t save this change. It’s still here: try again."
+    override val itemActionFailed = "Couldn’t save this change. Try again."
+    override fun itemSaveFailedNamed(name: String) = "Couldn’t save changes to “$name”."
+    override val openItem = "Open"
     private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

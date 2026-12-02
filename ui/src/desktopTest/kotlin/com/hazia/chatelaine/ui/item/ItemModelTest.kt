@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.item
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -299,22 +300,56 @@ class ItemModelTest {
     /** Fix M1: a keystroke made while a save is under way survives it, and is saved next. */
     @Test
     fun aKeystrokeDuringAnInFlightCommitSurvives() = withApp { real, scope ->
-        val app = FailingApp(real)
+        val app = GatedApp(real)
         val id = real.inventory.addItem("Pins")
         val m = page(app, id, scope)
         m.editName("Pins one")
-        app.delayMillis = 400
+        // The save is held at its write, the draft "Pins one" read; a keystroke comes meanwhile.
+        val gate = GatedApp.Gate(fail = false).also { app.gate = it }
         val saving = scope.launch { m.commitName() }
-        Thread.sleep(150)
+        gate.awaitEntered()
+        app.gate = null
         m.editName("Pins two")
+        gate.open.countDown()
         saving.join()
-        app.delayMillis = 0
         assertEquals("Pins one", real.inventory.getItem(id)?.name)
         val s = m.state.value
         assertEquals("Pins two", s.draftName)
         assertTrue(s.nameEdit.dirty)
         assertTrue(m.commitName())
         assertEquals("Pins two", real.inventory.getItem(id)?.name)
+    }
+
+    /** Fix N4: − and + step from the field's value; a failed step keeps the attempted count in the field, to retry. */
+    @Test
+    fun stepsCountFromTheFieldAndAFailedStepIsKept() = withApp { real, scope ->
+        val app = GatedApp(real)
+        val id = real.inventory.addItem("Pins")
+        real.inventory.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 3L }
+        // + after typing 7 saves 8.
+        m.editCount("7")
+        assertTrue(m.stepCount(1))
+        assertEquals(8L, real.inventory.getItem(id)?.count)
+        m.state.await { it.item?.count == 8L && !it.countEdit.dirty }
+        // A failed −: the field shows 7, still to be saved; the bar says it is still there.
+        app.failing = true
+        assertFalse(m.stepCount(-1))
+        val failed = m.state.value
+        assertEquals("7", failed.draftCount)
+        assertTrue(failed.countEdit.dirty)
+        assertEquals(ItemFailure.Change, failed.failure)
+        assertEquals(8L, real.inventory.getItem(id)?.count)
+        app.failing = false
+        assertTrue(m.commitCount())
+        assertEquals(7L, real.inventory.getItem(id)?.count)
+        assertNull(m.state.value.failure)
+        // A one-off action that fails says so with its own words: nothing is kept to retry.
+        app.failing = true
+        assertFalse(m.setAbout(true))
+        assertEquals(ItemFailure.Action, m.state.value.failure)
+        app.failing = false
     }
 
     /** Fix M2: typing How many while a synced count arrives: the typed count wins, the synced one goes to history. */
