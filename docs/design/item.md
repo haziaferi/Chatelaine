@@ -24,8 +24,8 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | 3 | How many | − and + around the number, and an About switch (Search's chip, a check mark and `colour-selected` when on). An empty number is "not counted"; About needs a number (switching About on with no number is not offered) |
 | 4 | Earlier values | an "Earlier values" text button (clock icon) beside the label of a field that has any. Its sheet shows "Now: …" and each value another device's later edit replaced, with its date and Restore (outlined: there may be several). Only those values are kept (R54); this device's own earlier edits are not |
 | 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item |
-| 6 | Split | shown while there is something to split: a count of 2 or more, or no count. A counted item splits into its count ("Makes 3 items of 1 (How many is 3)."); one with no count gets a picker from 2. "Make N items" confirms; the undo bar follows ("Split “Pins” into 3 items") |
-| 7 | The delete question | "Delete “Pins”?" / "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone." / "Keep it" and "Delete". Keep it has the focus. After a delete the page closes back to Search |
+| 6 | Split | shown while there is something to split: a count of 2 or more, or no count. A counted item splits into its count ("Makes 3 items of 1 (How many is 3)."); one with no count gets a picker from 2, and so does an "about" count, the picker starting at its number (the copies are exact counts of 1; the data layer accepts any number of parts for an "about" count, Task 13). "Make N items" confirms; the undo bar follows ("Split “Pins” into 3 items"), and Undo deletes the copies and gives the item back its count and About as they were |
+| 7 | The delete question | "Delete “Pins”?" / "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone." / "Keep it" and "Delete". Keep it has the focus. After a delete the page closes back to Search, which says "Deleted “Pins”" for 10 s where its undo bar sits, with no Undo (Windows: the pane empties and the same line shows at the pane's foot) |
 | 8 | Where delete sits | phone: at the page's end, under a rule, an underlined text button with a bin icon. Windows: in the pane's header, "Delete…" |
 | 9 | The title | "Item"; the name is the first field, edited where it is read |
 | 10 | Deleted on the other device while open | "This item was deleted on another device." where the undo bar sits, then the page closes (not drawn) |
@@ -35,7 +35,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
-| W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header: "Item", "Delete…", "Split into items…" (while split is possible), ✕. ✕ or Esc closes the item and leaves the pane empty | Search's decision 7 (approved) |
+| W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header: "Item", "Delete…", "Split into items…" (while split is possible), ✕. ✕ or Esc closes the item and leaves the pane empty. Windows has no Item screen of its own: every way to an item (Enter on a result, a row of Quick add's list) shows it in this pane; the phone's Item screen is the phone's alone | Search's decision 7 (approved) |
 | W2 | Keys | Enter saves Name and How many and stays there; in Notes Enter is a new line and Tab moves on (and saves). Esc closes an open panel or dialog first, then puts back the field being edited, then closes the item. Ctrl+Z undoes typing inside a field and takes the undo bar's Undo outside one. Delete opens the delete question when no text field has the focus; Ctrl+Shift+S opens Split | Windows conventions; WCAG 2.1.1 |
 | W3 | Focus | an item opened by a click or Enter puts the cursor in Name, its text not selected; moving through the results with the arrow keys leaves the focus in the list | WCAG 2.4.3; conventions |
 | W4 | The delete question | Keep it has the focus, so Enter keeps the item | conventions for irreversible actions |
@@ -93,8 +93,8 @@ number.
 | `splitItem` (phone) | Split into separate items | Dividi in oggetti separati |
 | `splitItemWindows` | Split into items… | Dividi in oggetti… |
 | `splitTitle` | Split “%s” | Dividi «%s» |
-| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» diventa oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. |
-| `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Diventa %d oggetti da 1 (Quanti è %d). |
+| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. |
+| `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Ne risultano %d oggetti da 1 (Quanti: %d). |
 | `splitMakes` | %d items of 1 | %d oggetti da 1 |
 | `splitFewer`, `splitMore` (a11y) | One item fewer / One item more | Un oggetto in meno / Un oggetto in più |
 | `splitCountLabel` (a11y) | How many items | Quanti oggetti |
@@ -112,6 +112,7 @@ number.
 | `keepIt` | Keep it | Tienilo |
 | `delete` | Delete | Elimina |
 | `deletedElsewhere` | This item was deleted on another device. | Questo oggetto è stato eliminato su un altro dispositivo. |
+| `deletedItem` (on Search) | Deleted “%s” | Eliminato «%s» |
 | `keySplit` (Windows tooltip) | Ctrl+Shift+S | Ctrl+Maiusc+S |
 | `keyDelete` (Windows tooltip) | Delete | Canc |
 
@@ -122,8 +123,14 @@ field-neutral `earlierWhy`, so one string serves the three fields.
 ## States
 
 The page (counted, "about", not counted); a blank name refused; a tag removed (undo bar); the split sheet, counted and
-not counted, and after a split (count 1, no Split, undo bar); the earlier values sheet; the delete question; deleted on
-the other device (decision 10).
+not counted, and after a split (count 1, no Split, undo bar); the earlier values sheet; the delete question, then
+"Deleted “Pins”" on Search (decision 7); deleted on the other device (decision 10).
+
+- **A sync while typing.** When another device's edit of the field being typed in arrives, the typed text stays; saving
+  makes it the newest edit, and the replaced value goes to history (R54). The other fields take the synced values at
+  once (plan, case to watch `typingIsNotReplacedByASyncedName`).
+- **Split undone.** Undo deletes the copies the split made and puts back the item's count and About as they were
+  before (one write); after the undo bar has gone, the copies are ordinary items.
 
 ## Interactions
 
