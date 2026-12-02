@@ -241,9 +241,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
     /**
      * The screen's keys, seen before the focused control (preview). Esc, Ctrl+F and Ctrl+A act wherever the focus is
-     * (Ctrl+A not in a text field); the arrows act from the screen, the field and the type-ahead, Enter from the screen and the
-     * field; Space acts
-     * on the open row only while the screen itself holds the focus, so a focused button or box takes its own keys.
+     * (Ctrl+A not in a text field); the arrows act from the screen, the field and the type-ahead; Enter opens the open
+     * row from the screen and the field; Space acts on it only while the screen itself holds the focus, so a focused
+     * button or box takes its own keys.
      */
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
