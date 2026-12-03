@@ -85,5 +85,11 @@ internal val DEFAULT_KINDS: List<Pair<String, String>> = listOf(
     "kind-other" to "other",
 )
 
+/**
+ * The default kinds' stored names by id (R38). A default kind whose stored name is still this one shows in the app's
+ * language; once renamed, its stored name shows (R82).
+ */
+val DEFAULT_KIND_NAMES: Map<String, String> = DEFAULT_KINDS.toMap()
+
 /** The stamp of a row no one has written yet: every real write is later. */
 internal val NEVER_WRITTEN = Stamp(0, "")

@@ -150,7 +150,80 @@ interface Strings {
     val keySplit: String
     val keyDelete: String
 
-    // ---- Stand-ins until their screens are designed and built (Tags, Settings) ----
+    // ---- Tags (docs/design/tags.md) ----
+
+    val tagsTitle: String
+    /** The heading over the tags with no kind, and the kind picker's last row. */
+    val kindNone: String
+    /** A default kind's name in this language (R38, R82), by its id (`kind-function` …); any other id as it is. */
+    fun kindName(kindId: String): String
+    /** A tag row's meta: "4 items · 2 sub-tags", the sub-tag part left out at 0. */
+    fun tagMeta(n: Int, subTags: Int): String
+    val newTag: String
+    val editKinds: String
+    val addKind: String
+    /** Accessibility: a kind row's pencil and ✕. */
+    fun renameKindNamed(kind: String): String
+    fun removeKindNamed(kind: String): String
+    val tagTopLevel: String
+    /** The path line of a sub-tag: [path] is its parent's path, "crafts › sewing", unquoted. */
+    fun tagUnder(path: String): String
+    fun showItems(n: Int): String
+    /** "4 carry “sewing”, 2 more through its sub-tags"; [more] 0 leaves the second part out. */
+    fun tagCount(n: Int, tag: String, more: Int): String
+    val noItemsYet: String
+    val subTags: String
+    val noneYet: String
+    val newSubTag: String
+    val rename: String
+    val moveUnder: String
+    fun kindIs(kind: String): String
+    /** The phone's delete button on a tag's page. */
+    val deleteTag: String
+    /** Windows' delete command in the pane's header. */
+    val deleteTagWindows: String
+    fun moveTitle(tag: String): String
+    fun moveWhy(tag: String): String
+    /** The move picker's field. */
+    val findTag: String
+    /** A move target where the tag is now. */
+    val now: String
+    /** A move target that has a child of the tag's name. */
+    fun hasChildNamed(tag: String): String
+    fun kindTitle(tag: String): String
+    /** The name field's label in New tag. */
+    val name: String
+    val newTagWhere: String
+    fun newSubTagWhere(parent: String): String
+    fun tagTakenTop(tag: String): String
+    fun tagTakenUnder(parent: String, tag: String): String
+    fun renameTagTitle(tag: String): String
+    val newKindTitle: String
+    fun renameKindTitle(kind: String): String
+    val save: String
+    fun kindTaken(kind: String): String
+    fun deleteTagTitle(tag: String): String
+    /** [n] sub-tags move to the top level; [first] names the one when [n] is 1. */
+    fun deleteTagSubsTop(n: Int, first: String): String
+    /** As [deleteTagSubsTop], up under [parent]. */
+    fun deleteTagSubsUnder(n: Int, first: String, parent: String): String
+    /** The one sub-tag moves up renamed (tags.md decision 4); [parent] null: to the top level. */
+    fun deleteTagRenamed(rename: SubTagRenamed, parent: String?): String
+    /** [n] sub-tags move up, those in [renames] renamed; [parent] null: to the top level. */
+    fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?): String
+    /** [n] items lose the tag; after a rename the sentence names the tag, [renamedFrom]. */
+    fun deleteTagItems(n: Int, renamedFrom: String?): String
+    val cantUndo: String
+    fun removeKindTitle(kind: String): String
+    fun removeKindBody(n: Int): String
+    val remove: String
+    /** Windows tooltips: the keys of New tag, Rename, Move under… and the parent tag. */
+    val keyNewTag: String
+    val keyRename: String
+    val keyMove: String
+    val keyUp: String
+
+    // ---- Stand-ins until their screens are designed and built (Settings) ----
 
     /** The one line a stand-in shows. */
     val comesLater: String
@@ -161,6 +234,9 @@ interface Strings {
     /** Windows: the data [folder] cannot be made or written. */
     fun dataFolderUnusable(folder: String): String
 }
+
+/** A sub-tag a delete renames: its [name], the [newName] it gets, and the [clash], the name already there. */
+data class SubTagRenamed(val name: String, val newName: String, val clash: String)
 
 fun stringsFor(l: AppLanguage): Strings = when (l) {
     AppLanguage.EN -> EnStrings

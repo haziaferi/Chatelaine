@@ -209,18 +209,20 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * A new tag, top-level or under [parentId] (R34, R35). A name a sibling has already (a tag with the same parent, or
      * another top-level tag), as [sameItemName] compares names (case and outer spaces ignored), is refused with an
      * [IllegalArgumentException]. Under another parent the same name is a tag of its own ("fabric › red", "paint › red").
+     * [kindId] gives it a kind in the same write (a new sub-tag takes its parent's, tags.md decision 7).
      */
-    suspend fun addTag(name: String, parentId: String? = null): String {
+    suspend fun addTag(name: String, parentId: String? = null, kindId: String? = null): String {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "a tag needs a name" }
         val id = Ids.new()
         writes.write({
             if (parentId != null) requireNotNull(tags.tag(parentId)) { "no tag $parentId" }
+            if (kindId != null) require(kinds.kinds(listOf(kindId)).isNotEmpty()) { "no kind $kindId" }
             require(tags.allTags().none { it.parentId == parentId && sameItemName(it.name, trimmed) }) {
                 "a sibling named “$trimmed” exists"
             }
             mapOf(TAG to listOf(id))
-        }) { store, _ -> writes.merger.created(store, tagRow(id, writes.clock.tick(), trimmed, parentId)) }
+        }) { store, _ -> writes.merger.created(store, tagRow(id, writes.clock.tick(), trimmed, parentId, kindId = kindId)) }
         return id
     }
 
@@ -244,9 +246,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
-    /** Moves [tagId] under [parentId], or to the top for null. A tag has one parent and never its own descendant (R35). */
+    /**
+     * Moves [tagId] under [parentId], or to the top for null. A tag has one parent and never its own descendant (R35),
+     * and is not moved next to a sibling of its name (as [addTag] refuses one, tags.md decision 2).
+     */
     suspend fun setParent(tagId: String, parentId: String?) {
         writes.edit(TAG, tagId, PARENT, {
+            val tag = requireNotNull(tags.tag(tagId)) { "no tag $tagId" }
+            require(tags.allTags().none { it.id != tagId && it.parentId == parentId && sameItemName(it.name, tag.name) }) {
+                "a sibling named “${tag.name}” exists there"
+            }
             if (parentId != null) {
                 requireNotNull(tags.tag(parentId)) { "no tag $parentId" }
                 val seen = mutableSetOf<String>()
@@ -344,16 +353,23 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * Deletes the tag and its links (R152). Its sub-tags move to its parent, or become top-level; its items
      * keep their other tags. A module's tag is deleted the same way: its preset field values are not touched
      * here (they arrive with the modules and stay, hidden).
+     *
+     * A sub-tag that would sit next to a sibling of its name at its new level (other sub-tags moving up with it
+     * included) is renamed in the same write, "red (fabric)", or "red (fabric) 2" when that is taken too (tags.md
+     * decision 4); [deletePreview] reads the same renames before the person is asked.
      */
     suspend fun deleteTag(tagId: String) {
         val childIds = mutableListOf<String>()
         val linkIds = mutableListOf<String>()
         val placeLinkIds = mutableListOf<String>()
         val attachIds = mutableListOf<String>()
+        val renames = mutableMapOf<String, SubTagRename>()
         writes.write({
-            requireNotNull(tags.tag(tagId)) { "no tag $tagId" }
+            val all = tags.allTags()
+            val tag = requireNotNull(all.firstOrNull { it.id == tagId }) { "no tag $tagId" }
             attachIds += fieldAttaches.attachesToTags(listOf(tagId)).map { it.id }
             childIds += tags.childrenOf(tagId).map { it.id }
+            renames += subTagRenames(all, tag)
             linkIds += links.linksOfTag(tagId).map { it.id }
             placeLinkIds += placeLinks.linksOfTag(tagId).map { it.id }
             mapOf(
@@ -365,11 +381,74 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             placeLinkIds.forEach { writes.merger.purge(store, it) }
             val up = requireNotNull(store.row(tagId)).groups.getValue(PARENT).values["parentId"] as String?
             val s = writes.clock.tick()
-            for (child in childIds) store.put(requireNotNull(store.row(child)).edit(PARENT, s, mapOf("parentId" to up)))
+            for (child in childIds) {
+                var row = requireNotNull(store.row(child)).edit(PARENT, s, mapOf("parentId" to up))
+                renames[child]?.let { row = row.edit(NAME, s, mapOf("name" to it.newName)) }
+                store.put(row)
+            }
             linkIds.forEach { writes.merger.purge(store, it) }
             writes.merger.purge(store, tagId)
         }
     }
+
+    /**
+     * What [deleteTag] of [tagId] would do, read before asking (tags.md decisions 4 and 5, R152): where its sub-tags
+     * go (its parent, or the top level for none), each sub-tag by name with the new name a clash gives it, and how many
+     * items carry the tag itself (accepted; a sub-tag's items keep theirs). Writes nothing.
+     */
+    suspend fun deletePreview(tagId: String): TagDeletePreview {
+        val all = tags.allTags()
+        val byId = all.associateBy { it.id }
+        val tag = requireNotNull(byId[tagId]) { "no tag $tagId" }
+        val renames = subTagRenames(all, tag)
+        val parent = tag.parentId?.let(byId::get)?.takeIf { it.id != tagId }
+        val path = ArrayDeque<String>()
+        val seen = mutableSetOf<String>()
+        var at = parent
+        while (at != null && seen.add(at.id)) {
+            path.addFirst(at.name)
+            at = at.parentId?.let(byId::get)
+        }
+        val children = all.filter { it.parentId == tagId && it.id != tagId }.sortedWith(byName { it.name to it.id })
+        val read = (listOf(tag) + listOfNotNull(parent) + children).toTags().associateBy { it.id }
+        val items = links.linksOfTag(tagId).filter { !it.suggested }.map { it.itemId }.distinct().size
+        return TagDeletePreview(
+            tag = read.getValue(tagId),
+            parent = parent?.let { read.getValue(it.id) },
+            parentPath = path.toList(),
+            moving = children.map { c -> MovingSubTag(read.getValue(c.id), renames[c.id]?.newName, renames[c.id]?.clash) },
+            items = items,
+        )
+    }
+
+    /**
+     * The sub-tags of [tag] that its delete renames, by id: those that would meet a sibling of their name where they
+     * move to, its parent's other children or, at the top level, the other top-level tags. Sub-tags that meet no one
+     * keep their names first; the others, by name, take "name (tag)", then "name (tag) 2", "… 3", the first name that
+     * no one there has. [all] is every tag; pure, so the preview and the delete agree.
+     */
+    private fun subTagRenames(all: List<TagEntity>, tag: TagEntity): Map<String, SubTagRename> {
+        val children = all.filter { it.parentId == tag.id && it.id != tag.id }.sortedWith(byName { it.name to it.id })
+        val childIds = children.map { it.id }.toSet()
+        val taken = all.filter { it.parentId == tag.parentId && it.id != tag.id && it.id !in childIds }.map { it.name }.toMutableList()
+        val clashing = mutableListOf<Pair<TagEntity, String>>()
+        for (c in children) {
+            val clash = taken.firstOrNull { sameItemName(it, c.name) }
+            if (clash == null) taken += c.name else clashing += c to clash
+        }
+        val renames = linkedMapOf<String, SubTagRename>()
+        for ((c, clash) in clashing) {
+            val base = "${c.name} (${tag.name})"
+            var name = base
+            var n = 2
+            while (taken.any { sameItemName(it, name) }) name = "$base ${n++}"
+            taken += name
+            renames[c.id] = SubTagRename(name, clash)
+        }
+        return renames
+    }
+
+    private class SubTagRename(val newName: String, val clash: String)
 
     suspend fun getTag(tagId: String): Tag? = tags.tag(tagId)?.let { listOf(it).toTags().single() }
 
@@ -486,28 +565,43 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     // ---- tag kinds ----
 
-    /** A new kind after the others (R47). */
+    /**
+     * A new kind after the others (R47). Its name is trimmed, and refused ([IllegalArgumentException]) when blank or when
+     * another kind has it, as [sameItemName] compares names (tags.md decision 9).
+     */
     suspend fun addKind(name: String): String {
-        require(name.isNotBlank()) { "a kind needs a name" }
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "a kind needs a name" }
         val id = Ids.new()
         var position = 0L
         writes.write({
-            position = (kinds.allKinds().maxOfOrNull { it.position } ?: -1L) + 1
+            val all = kinds.allKinds()
+            require(all.none { sameItemName(it.name, trimmed) }) { "a kind named “$trimmed” exists" }
+            position = (all.maxOfOrNull { it.position } ?: -1L) + 1
             mapOf(TAG_KIND to listOf(id))
         }) { store, _ ->
             val s = writes.clock.tick()
             writes.merger.created(store, Row(TAG_KIND, id, mapOf(
-                NAME to Group(s, mapOf("name" to name)),
+                NAME to Group(s, mapOf("name" to trimmed)),
                 ORDER to Group(s, mapOf("position" to position)),
             )))
         }
         return id
     }
 
+    /** Gives the kind a new name, trimmed; refused when blank or another kind's, as for [addKind]. */
     suspend fun renameKind(kindId: String, name: String) {
-        require(name.isNotBlank()) { "a kind needs a name" }
-        writes.edit(TAG_KIND, kindId, NAME) { mapOf("name" to name) }
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "a kind needs a name" }
+        writes.edit(TAG_KIND, kindId, NAME, {
+            val all = kinds.allKinds()
+            require(all.any { it.id == kindId }) { "no kind $kindId" }
+            require(all.none { it.id != kindId && sameItemName(it.name, trimmed) }) { "a kind named “$trimmed” exists" }
+        }) { mapOf("name" to trimmed) }
     }
+
+    /** How many tags have the kind [kindId] (tags.md decision 6: a kind no tag has goes without a question). */
+    suspend fun kindTagCount(kindId: String): Int = tags.tagsOfKind(kindId).size
 
     /** Removes the kind; its tags keep no kind (R47). */
     suspend fun deleteKind(kindId: String) {
@@ -880,11 +974,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         PHOTO_OUTDATED to Group(s, mapOf("outdated" to false)),
     ))
 
-    private fun tagRow(id: String, s: Stamp, name: String, parentId: String? = null, moduleKey: String? = null) =
+    private fun tagRow(
+        id: String, s: Stamp, name: String, parentId: String? = null, moduleKey: String? = null, kindId: String? = null,
+    ) =
         Row(TAG, id, mapOf(
             NAME to Group(s, mapOf("name" to name)),
             PARENT to Group(s, mapOf("parentId" to parentId)),
-            KIND to Group(s, mapOf("kind" to null)),
+            KIND to Group(s, mapOf("kind" to kindId)),
             KEPT_TOGETHER to Group(s, mapOf("kept" to false)),
             HOME to Group(s, mapOf("homePlaceId" to null)),
             MODULE to Group(s, mapOf("moduleKey" to moduleKey)),
@@ -896,6 +992,22 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             SUGGESTED to Group(s, mapOf("suggested" to suggested)),
         ))
 }
+
+/**
+ * What deleting [tag] would do ([Inventory.deletePreview]): its sub-tags move up under [parent] (null: to the top
+ * level), whose names from the root are [parentPath]; [moving] are those sub-tags by name; [items] the items that carry
+ * [tag] itself and lose it.
+ */
+data class TagDeletePreview(
+    val tag: Tag,
+    val parent: Tag?,
+    val parentPath: List<String>,
+    val moving: List<MovingSubTag>,
+    val items: Int,
+)
+
+/** A sub-tag a delete moves up: [newName] when it is renamed (tags.md decision 4), [clash] the name it met there. */
+data class MovingSubTag(val tag: Tag, val newName: String?, val clash: String?)
 
 /** This item or place with its "photo outdated" flag raised (R31); as it was when already raised. */
 internal fun Row.raisedOutdated(s: Stamp): Row =

@@ -111,6 +111,90 @@ object EnStrings : Strings {
     override fun deletedItem(name: String) = "Deleted “$name”"
     override val keySplit = "Ctrl+Shift+S"
     override val keyDelete = "Delete"
+    override val tagsTitle = "Tags"
+    override val kindNone = "No kind"
+    override fun kindName(kindId: String) = when (kindId) {
+        "kind-function" -> "Function"
+        "kind-project" -> "Project"
+        "kind-season" -> "Season"
+        "kind-place-like" -> "Place-like"
+        "kind-other" -> "Other"
+        else -> kindId
+    }
+    override fun tagMeta(n: Int, subTags: Int) = when (subTags) {
+        0 -> items(n)
+        1 -> "${items(n)} · 1 sub-tag"
+        else -> "${items(n)} · $subTags sub-tags"
+    }
+    override val newTag = "New tag"
+    override val editKinds = "Edit kinds"
+    override val addKind = "Add a kind"
+    override fun renameKindNamed(kind: String) = "Rename $kind"
+    override fun removeKindNamed(kind: String) = "Remove $kind"
+    override val tagTopLevel = "Top level"
+    override fun tagUnder(path: String) = "Under $path"
+    override fun showItems(n: Int) = if (n == 1) "Show its item" else "Show its $n items"
+    override fun tagCount(n: Int, tag: String, more: Int): String {
+        val own = if (n == 1) "1 carries “$tag”" else "$n carry “$tag”"
+        return when (more) {
+            0 -> own
+            else -> "$own, $more more through its sub-tags"
+        }
+    }
+    override val noItemsYet = "No items carry it yet."
+    override val subTags = "Sub-tags"
+    override val noneYet = "None yet."
+    override val newSubTag = "New sub-tag"
+    override val rename = "Rename"
+    override val moveUnder = "Move under…"
+    override fun kindIs(kind: String) = "Kind: $kind"
+    override val deleteTag = "Delete tag"
+    override val deleteTagWindows = "Delete…"
+    override fun moveTitle(tag: String) = "Move “$tag” under…"
+    override fun moveWhy(tag: String) =
+        "“$tag” and its sub-tags go under the tag you pick. Its own sub-tags are not offered."
+    override val findTag = "Find a tag"
+    override val now = "now"
+    override fun hasChildNamed(tag: String) = "has a “$tag”"
+    override fun kindTitle(tag: String) = "Kind of “$tag”"
+    override val name = "Name"
+    override val newTagWhere = "A top-level tag, with no kind. Move it or give it a kind from its page."
+    override fun newSubTagWhere(parent: String) = "Under “$parent”, with its kind."
+    override fun tagTakenTop(tag: String) = "A top-level tag called “$tag” exists already."
+    override fun tagTakenUnder(parent: String, tag: String) = "“$parent” has a sub-tag called “$tag” already."
+    override fun renameTagTitle(tag: String) = "Rename “$tag”"
+    override val newKindTitle = "New kind"
+    override fun renameKindTitle(kind: String) = "Rename the kind “$kind”"
+    override val save = "Save"
+    override fun kindTaken(kind: String) = "A kind called “$kind” exists already."
+    override fun deleteTagTitle(tag: String) = "Delete “$tag”?"
+    override fun deleteTagSubsTop(n: Int, first: String) =
+        if (n == 1) "Its sub-tag “$first” moves up to the top level." else "Its $n sub-tags move up to the top level."
+    override fun deleteTagSubsUnder(n: Int, first: String, parent: String) =
+        if (n == 1) "Its sub-tag “$first” moves up under “$parent”." else "Its $n sub-tags move up under “$parent”."
+    private fun because(r: SubTagRenamed, parent: String?) =
+        if (parent == null) "because a top-level “${r.clash}” is already there" else "because “$parent” already has a “${r.clash}”"
+    override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
+        "Its sub-tag “${rename.name}” moves up " + (if (parent == null) "to the top level" else "under “$parent”") +
+            ", renamed “${rename.newName}” ${because(rename, parent)}."
+    override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
+        "Its $n sub-tags move up " + (if (parent == null) "to the top level" else "under “$parent”") + "; " +
+            renames.joinToString("; ") { "“${it.name}” becomes “${it.newName}” ${because(it, parent)}" } + "."
+    override fun deleteTagItems(n: Int, renamedFrom: String?) = when {
+        renamedFrom != null -> if (n == 1) "1 item loses “$renamedFrom”." else "$n items lose “$renamedFrom”."
+        n == 1 -> "1 item loses this tag; nothing else changes."
+        else -> "$n items lose this tag; nothing else changes."
+    }
+    override val cantUndo = "This can’t be undone."
+    override fun removeKindTitle(kind: String) = "Remove the kind “$kind”?"
+    override fun removeKindBody(n: Int) =
+        if (n == 1) "Its tag moves to No kind. The tag and its items stay. This can’t be undone."
+        else "Its $n tags move to No kind. The tags and their items stay. This can’t be undone."
+    override val remove = "Remove"
+    override val keyNewTag = "Ctrl+N"
+    override val keyRename = "F2"
+    override val keyMove = "Ctrl+M"
+    override val keyUp = "Alt+Left"
     override val comesLater = "This page comes in a later version."
     override val alreadyOpen = "Chatelaine is already open."
     override fun dataFolderUnusable(folder: String) = "Chatelaine cannot use its data folder: $folder"

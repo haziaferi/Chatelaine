@@ -104,7 +104,8 @@ fun PickerHeading(text: String, modifier: Modifier = Modifier) {
 
 /**
  * A tappable row in a picker or the type-ahead (`pick-N`, `remove-N`, `suggest-tag-N`): [icon], [label] in `body`, and
- * an optional [count] in `meta`, `size-target` tall over a `colour-rule` rule; pressed: `colour-selected`.
+ * an optional [count] in `meta`, `size-target` tall over a `colour-rule` rule; pressed: `colour-selected`. Not
+ * [enabled] (Tags' move picker: "now", "has a “sewing”"), it is shown, not offered: its icon and label in `colour-sub`.
  */
 @Composable
 fun PickRow(
@@ -114,6 +115,7 @@ fun PickRow(
     testTag: String,
     modifier: Modifier = Modifier,
     count: String? = null,
+    enabled: Boolean = true,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -123,16 +125,16 @@ fun PickRow(
             .testTag(testTag)
             .fillMaxWidth()
             .heightIn(min = sizeToken("target"))
-            .background(if (pressed) p.selected else Color.Transparent)
+            .background(if (pressed && enabled) p.selected else Color.Transparent)
             .bottomRule(sizeToken("rule"), p.rule)
             .focusRing(source, RectangleShape)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon)
-        BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
+        Icon(icon, color = if (enabled) p.ink else p.sub)
+        BasicText(label, Modifier.weight(1f), style = type("body", if (enabled) p.ink else p.sub))
         if (count != null) BasicText(count, style = type("meta", p.sub))
     }
 }

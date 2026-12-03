@@ -40,6 +40,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
 import com.hazia.chatelaine.ui.search.SearchScreen
+import com.hazia.chatelaine.ui.tags.TagsScreen
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -93,7 +94,7 @@ fun ChatelaineApp(session: AppSession) {
                         onDispose { if (top !in nav.stack.value) session.closeItemPage(top.id) }
                     }
                 }
-                Route.Tags -> StandIn(s.navTags, nav)
+                Route.Tags -> TagsScreen(session.tags, nav, session.search)
                 Route.Settings -> StandIn(s.navSettings, nav)
             }
         }
@@ -102,7 +103,7 @@ fun ChatelaineApp(session: AppSession) {
 
 /**
  * A screen not designed yet (R93: no screen without an approved design): its [title], a back control and one line.
- * Tags and Settings show this until their tasks build them.
+ * Settings shows this until its task builds it.
  */
 @Composable
 private fun StandIn(title: String, nav: Navigator) {
