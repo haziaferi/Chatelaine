@@ -52,6 +52,9 @@ rule, in the code for anything else.
 - **Photo temp files.** A `blobs/.tmp-<hash>` with no whole file beside it is never cleared: it may be another device's
   write in progress. It can be left by a crash during the first upload of a photo that was deleted before the retry.
 - **History and backups.** History is not in backups.
+- **Another device's half-done swap.** `SafSyncFolder` finishes any `.tmp-old-<name>` it finds in a directory it
+  reads, not only this device's; in a backup folder two devices write at once, it could finish another's swap early.
+  The folder object does not know the device's tag, so it cannot tell them apart cheaply.
 - **Retired device logs.** A recovered device takes a new id (R59); its old id's log stays in the folder, read as a
   peer's that no longer writes, and nothing clears it yet.
 

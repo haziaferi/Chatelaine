@@ -2,6 +2,7 @@ package com.hazia.chatelaine
 
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.ui.FolderClash
 import com.hazia.chatelaine.ui.PickedFile
 import com.hazia.chatelaine.ui.PlatformFiles
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,18 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
 
     override fun displayName(ref: String): String = File(ref).name.ifEmpty { ref }
 
-    /** The same canonical path (Windows compares paths without case). */
-    override fun sameFolder(a: String, b: String): Boolean = File(a).canonicalFile == File(b).canonicalFile
+    /**
+     * By canonical path, part by part (Windows compares parts without case): the same path, or one under the other
+     * (a prefix of whole parts, so `Backups2` is not inside `Backups`).
+     */
+    override fun clash(picked: String, other: String): FolderClash? {
+        val p = File(picked).canonicalFile.toPath()
+        val o = File(other).canonicalFile.toPath()
+        return when {
+            p == o -> FolderClash.Same
+            p.startsWith(o) -> FolderClash.Inside
+            o.startsWith(p) -> FolderClash.Contains
+            else -> null
+        }
+    }
 }

@@ -233,6 +233,14 @@ object ItStrings : Strings {
     override val pickFolderFailed = "Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla."
     override val sameAsSyncFolder = "Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup."
     override val sameAsBackupFolder = "Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione."
+    override val insideSyncFolder =
+        "Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup."
+    override val holdsSyncFolder =
+        "La cartella di sincronizzazione è dentro questa cartella. Scegline una fuori per i backup."
+    override val insideBackupFolder =
+        "Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione."
+    override val holdsBackupFolder =
+        "La cartella dei backup è dentro questa cartella. Scegline una fuori per la sincronizzazione."
     override val pickFolder = "Scegli una cartella"
     override val changeFolder = "Cambia cartella"
     override val stopSyncing = "Interrompi la sincronizzazione"

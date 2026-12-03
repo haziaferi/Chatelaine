@@ -12,7 +12,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.hazia.chatelaine.data.sync.SafSyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.ui.FolderClash
 import com.hazia.chatelaine.ui.PickedFile
+import com.hazia.chatelaine.ui.clashOf
 import com.hazia.chatelaine.ui.PlatformFiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -95,8 +97,19 @@ class AndroidFiles(context: Context) : PlatformFiles {
 
     override fun folder(ref: String): SyncFolder = replacement?.folder(ref) ?: SafSyncFolder(context, Uri.parse(ref))
 
-    /** The same picked tree: its URI, as the picker gives it. */
-    override fun sameFolder(a: String, b: String): Boolean = replacement?.sameFolder(a, b) ?: (a == b)
+    /**
+     * Within one provider (authority), by the trees' document ids ([treeClash]). Another provider showing the same
+     * storage (Downloads beside the device's storage) is not seen: a known limit (settings.md).
+     */
+    override fun clash(picked: String, other: String): FolderClash? {
+        replacement?.let { return it.clash(picked, other) }
+        if (picked == other) return FolderClash.Same
+        val a = Uri.parse(picked)
+        val b = Uri.parse(other)
+        val ids = runCatching { DocumentsContract.getTreeDocumentId(a) to DocumentsContract.getTreeDocumentId(b) }.getOrNull()
+            ?: return null
+        return treeClash(a.authority, ids.first, b.authority, ids.second)
+    }
 
     /** The grant kept for [ref] goes (the system keeps a limited number). One already gone is no matter. */
     override fun release(ref: String) {
@@ -126,4 +139,20 @@ class AndroidFiles(context: Context) : PlatformFiles {
     private companion object {
         val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed")
     }
+}
+
+/**
+ * How a picked tree meets another, by provider [pickedAuthority] / [otherAuthority] and tree document id: in one
+ * provider, the same id, or one id under the other by whole parts ("primary:Sync/Backups" is inside "primary:Sync";
+ * "primary:Sync2" is not); trees of two providers are apart. An id is read as its volume ("primary") and the parts
+ * after the colon.
+ */
+internal fun treeClash(pickedAuthority: String?, pickedId: String, otherAuthority: String?, otherId: String): FolderClash? {
+    if (pickedAuthority != otherAuthority) return null
+    fun parts(id: String): List<String> {
+        val volume = id.substringBefore(':', missingDelimiterValue = "")
+        val path = if (':' in id) id.substringAfter(':') else id
+        return listOf(volume) + path.split('/').filter { it.isNotEmpty() }
+    }
+    return clashOf(parts(pickedId), parts(otherId))
 }

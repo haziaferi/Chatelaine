@@ -5,6 +5,20 @@ import com.hazia.chatelaine.data.sync.SyncFolder
 /** A file the person picked: its [name] as the system shows it, and its [bytes]. */
 class PickedFile(val name: String, val bytes: ByteArray)
 
+/** How a picked folder meets another: the [Same] folder, [Inside] it, or [Contains] it. */
+enum class FolderClash { Same, Inside, Contains }
+
+/**
+ * How [picked] meets [other], given each as a list of path parts from a common root (null: they are apart). Parts are
+ * compared as they are; the platform puts them in one form first (a canonical path, a tree's document id).
+ */
+fun clashOf(picked: List<String>, other: List<String>): FolderClash? = when {
+    picked == other -> FolderClash.Same
+    picked.size > other.size && picked.subList(0, other.size) == other -> FolderClash.Inside
+    other.size > picked.size && other.subList(0, picked.size) == picked -> FolderClash.Contains
+    else -> null
+}
+
 /**
  * The platform's pickers and folders (settings.md W2): a folder is kept as a reference the platform understands (a
  * path on Windows, a tree URI on the phone), and opened through [folder] for the sync and the backups.
@@ -25,8 +39,11 @@ interface PlatformFiles {
     /** [ref] is no longer the sync or the backup folder: the access kept for it can go (the phone's grant). */
     fun release(ref: String) {}
 
-    /** [a] and [b] name the same folder: the same tree URI on the phone, the same canonical path on Windows. */
-    fun sameFolder(a: String, b: String): Boolean = a == b
+    /**
+     * Whether [picked] is the [other] folder, inside it, or holds it: by tree document id within one provider on the
+     * phone, by canonical path on Windows; null when they are apart. The base rule knows only identical references.
+     */
+    fun clash(picked: String, other: String): FolderClash? = if (picked == other) FolderClash.Same else null
 }
 
 /** No pickers and no folders: for a session that never picks one (most tests). */

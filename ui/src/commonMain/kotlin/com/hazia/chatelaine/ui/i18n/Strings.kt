@@ -247,6 +247,12 @@ interface Strings {
     val sameAsSyncFolder: String
     /** The sync section's refusal: the folder picked is the backup folder. */
     val sameAsBackupFolder: String
+    /** The backup section's refusals: the folder picked is inside the sync folder, or holds it. */
+    val insideSyncFolder: String
+    val holdsSyncFolder: String
+    /** The sync section's refusals: the folder picked is inside the backup folder, or holds it. */
+    val insideBackupFolder: String
+    val holdsBackupFolder: String
     val pickFolder: String
     val changeFolder: String
     val stopSyncing: String

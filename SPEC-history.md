@@ -472,3 +472,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-26 · R100 · changed · stage 2 scope: toolbar, look, minimal Settings, both layouts; walks on phone and PC; fields in stage 3; R82 in stage 5 · owner
 - 2026-11-30 · R94 · changed · Evidence: look v1 picked on Search and results: squared with rules, sage accent; tokens in design/stage2/tokens.css · owner
 - 2026-12-03 · R60 · changed · backup names carry the install's tag; devices may share one backup folder, each keeping its own 7; the backup folder is never the sync folder; failed backups retried 3 times · owner
+- 2026-12-03 · R60 · changed · nor inside the sync folder or holding it; after the 3 retries Windows retries hourly, the phone daily · owner

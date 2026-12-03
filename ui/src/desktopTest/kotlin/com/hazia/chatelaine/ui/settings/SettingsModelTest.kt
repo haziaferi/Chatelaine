@@ -409,7 +409,7 @@ class SettingsModelTest {
         files.nextFolder = File(sync, "../sync").path // the same folder by another spelling
         model.pickBackupFolder()
         val refused = model.state.await { it.pickFailed == FolderKind.Backup }
-        assertTrue(refused.pickSameFolder)
+        assertEquals(com.hazia.chatelaine.ui.FolderClash.Same, refused.pickClash)
         assertNull(settings.settings.value.backupFolder)
 
         val backups = folder("backups")
@@ -419,9 +419,46 @@ class SettingsModelTest {
         files.nextFolder = backups
         model.pickSyncFolder()
         val again = model.state.await { it.pickFailed == FolderKind.Sync }
-        assertTrue(again.pickSameFolder)
+        assertEquals(com.hazia.chatelaine.ui.FolderClash.Same, again.pickClash)
         assertEquals(sync, settings.settings.value.syncFolder)
-        assertTrue(files.released.none { File(it).canonicalFile in setOf(File(sync).canonicalFile, File(backups).canonicalFile) })
+        // The identical reference shares the other section's grant: kept. Another spelling has its own: let go.
+        assertEquals(listOf(File(sync, "../sync").path), files.released.toList())
+    }
+
+    /**
+     * Fix round 4: a folder inside the other section's, or holding it, is refused too, both ways round, and its own
+     * grant let go; a sibling whose name only starts the same is not.
+     */
+    @Test
+    fun aFolderInsideTheOtherOrHoldingItIsRefused() = withSettings {
+        val sync = folder("sync")
+        files.nextFolder = sync
+        model.pickSyncFolder()
+
+        val inside = folder("sync/backups")
+        files.nextFolder = inside
+        model.pickBackupFolder()
+        assertEquals(com.hazia.chatelaine.ui.FolderClash.Inside, model.state.await { it.pickFailed == FolderKind.Backup }.pickClash)
+        val holding = dir.path
+        files.nextFolder = holding
+        model.pickBackupFolder()
+        model.state.await { it.pickClash == com.hazia.chatelaine.ui.FolderClash.Contains }
+        assertNull(settings.settings.value.backupFolder)
+        assertEquals(listOf(inside, holding), files.released.toList())
+
+        val sibling = folder("sync2")
+        files.nextFolder = sibling
+        model.pickBackupFolder()
+        model.state.await { it.pickFailed == null && it.backupFolderName == "sync2" }
+
+        // The sync side: inside the backup folder, or holding it.
+        files.nextFolder = folder("sync2/inner")
+        model.pickSyncFolder()
+        assertEquals(com.hazia.chatelaine.ui.FolderClash.Inside, model.state.await { it.pickFailed == FolderKind.Sync }.pickClash)
+        files.nextFolder = dir.path
+        model.pickSyncFolder()
+        model.state.await { it.pickFailed == FolderKind.Sync && it.pickClash == com.hazia.chatelaine.ui.FolderClash.Contains }
+        assertEquals(sync, settings.settings.value.syncFolder)
     }
 
     /** Round 3 (owner): a backup newer than this device's clock gets its own message; the note stays. */

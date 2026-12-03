@@ -131,6 +131,17 @@ class DailyBackupTest {
         assertEquals(tag, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")).settings.value.backupTag)
     }
 
+    /** A stored tag of another shape is replaced by a new one, saved, and used. */
+    @Test
+    fun aMisshapenTagIsReplaced() {
+        backupFolder(last = null)
+        runBlocking { settings.update { it.copy(backupTag = "Not A Tag") } }
+        val name = assertNotNull(backupIfDue(app()))
+        val tag = assertNotNull(settings.settings.value.backupTag)
+        assertTrue(Regex("[0-9a-z]{6}").matches(tag), tag)
+        assertTrue(name.endsWith("-$tag.zip"), name)
+    }
+
     /** A backup made while another folder was picked is not credited to the new folder, which still gets its own. */
     @Test
     fun aBackupAfterAFolderChangeIsNotCreditedToTheNewFolder() {

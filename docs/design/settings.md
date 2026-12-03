@@ -31,9 +31,9 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it shows while backups wait for a recovery (`notice` due and `backupsHeld`) and goes once backups go on, while the note itself stays until hidden |
 | 10 | Progress while items are read back | none in v1 |
 | 11 | Anything to change | none |
-| 12 | One folder for both (owner, round 3: "Use the solutions that better fit real world case scenarios") | refused: the sync folder cannot be picked as the backup folder, nor the backup folder as the sync folder (same tree URI on the phone, same canonical path on Windows); said in the section, as `pick-failed` |
+| 12 | One folder for both (owner, round 3: "Use the solutions that better fit real world case scenarios") | refused: the sync folder cannot be picked as the backup folder, nor the backup folder as the sync folder, nor a folder inside the other or holding it (round 4); by tree document id within one provider on the phone, by canonical path on Windows, whole parts only. Said in the section, as `pick-failed`. Known limit: one storage reached through another provider (Downloads beside the device's storage) is not seen as the same |
 | 13 | Devices sharing one backup folder (round 3) | each backup is named with the device's tag, `chatelaine-backup-YYYY-MM-DD-<tag>.zip` (6 lowercase base-36 characters, made once per install, kept in the settings outside the database so a recovery keeps it); a device keeps its own last 7 and untagged older ones, never another device's; the restore picker takes any backup zip |
-| 14 | A failed backup (round 3) | said at once (`backupFailed`), then tried again 3 times after 15, 30 and 60 minutes; after that, the next daily try |
+| 14 | A failed backup (round 3) | said at once (`backupFailed`), then tried again 3 times after 15, 30 and 60 minutes; after that Windows retries at each hourly check, the phone at its next daily run |
 | 15 | A restore refused by the clock (round 3) | its own message, `restoreClockBehind` |
 
 ### Windows
@@ -89,6 +89,10 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
 | `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
 | `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
+| `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. |
+| `holdsSyncFolder` | The sync folder is inside this folder. Pick one outside it for backups. | La cartella di sincronizzazione è dentro questa cartella. Scegline una fuori per i backup. |
+| `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. |
+| `holdsBackupFolder` | The backup folder is inside this folder. Pick one outside it for syncing. | La cartella dei backup è dentro questa cartella. Scegline una fuori per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |
@@ -140,10 +144,12 @@ none, after a restore that failed, and once backups go on; the Start backups que
 - **A sync that fails while the note says "being read back":** the note stays as it is; the failure line under the
   sync folder carries the problem and its fix.
 - **A backup that fails** (the folder gone, its permission withdrawn): `backupFailed` under the backup folder's row; the
-  last backup's date stays. It shows at once, and the backup is tried again after 15, 30 and 60 minutes (decision 14).
+  last backup's date stays. It shows at once, and the backup is tried again after 15, 30 and 60 minutes, then hourly
+  on Windows and at the next daily run on the phone (decision 14).
 - **A folder that can't be opened when picked:** `pickFolderFailed` in that section; the folder stays as it was.
 - **The other section's folder picked** (decision 12): `sameAsSyncFolder` or `sameAsBackupFolder` in that section, as
-  `pick-failed`; the folder stays as it was.
+  `pick-failed`; a folder inside it `insideSyncFolder` / `insideBackupFolder`, one holding it `holdsSyncFolder` /
+  `holdsBackupFolder`; the folder stays as it was.
 - **A restore refused by the clock:** `restoreClockBehind` under the note's text.
 - **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends. A file that is not a
   backup: `restoreNotBackup`; a backup that can't be read or merged: `restoreFailed`.

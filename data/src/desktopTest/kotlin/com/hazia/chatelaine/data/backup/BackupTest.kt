@@ -280,6 +280,17 @@ class BackupTest {
         assertTrue(conflict in names && "chatelaine-backup-1999-01-01-zzzzzz.zip" in names && "notes.txt" in names)
     }
 
+    /** On one date, the tagged backup counts as newer than an untagged one: it is the one kept. */
+    @Test
+    fun onOneDateTheTaggedBackupIsKeptBeforeTheUntaggedOne() {
+        val a = Phone("A")
+        val untagged = run { a.backup.write(target, 20_000L * day) }!!
+        val tagged = run { a.backup.write(target, 20_000L * day, tag = "aaaaaa") }!!
+        a.backup.prune(target, keep = 1, tag = "aaaaaa")
+        assertEquals(listOf(tagged), target.list(""))
+        assertFalse(untagged in target.list(""))
+    }
+
     /** The untagged name of a backup made on [days] since the epoch. */
     private fun fileOf(days: Long): String =
         "chatelaine-backup-${Instant.fromEpochMilliseconds(days * day).toLocalDateTime(TimeZone.currentSystemDefault()).date}.zip"

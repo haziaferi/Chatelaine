@@ -8,6 +8,7 @@ import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.app.SyncStatus
 import com.hazia.chatelaine.data.backup.BackupAheadOfClockException
 import com.hazia.chatelaine.data.sync.ImportReport
+import com.hazia.chatelaine.ui.FolderClash
 import com.hazia.chatelaine.ui.PlatformFiles
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import kotlinx.coroutines.CancellationException
@@ -60,8 +61,8 @@ sealed interface RestoreFailure {
  * failed ([backupFailure]); the stored [language] choice (null: the device's, [deviceLanguage]). [notice] is the
  * recovery note's state, null when not due or hidden for every kept file; [resumedBy] how backups went on, null while
  * they wait. [pickFailed]: the section where a picked folder was not taken, because it could not be opened or, when
- * [pickSameFolder], because it is the other section's folder; [restoring] while a restore runs, [restoreFailure] after
- * one failed; [askingStartBackups] while the "Start backups now?" question is open.
+ * [pickClash], because it is the other section's folder, inside it or holding it; [restoring] while a restore runs,
+ * [restoreFailure] after one failed; [askingStartBackups] while the "Start backups now?" question is open.
  */
 data class SettingsState(
     val syncFolderName: String? = null,
@@ -77,7 +78,7 @@ data class SettingsState(
     val restoreFailure: RestoreFailure? = null,
     val askingStartBackups: Boolean = false,
     val deviceLanguage: AppLanguage = AppLanguage.EN,
-    val pickSameFolder: Boolean = false,
+    val pickClash: FolderClash? = null,
 ) {
     /** Backups wait for a recovery: the note offers Restore and Start backups, and cannot be hidden (decision 5). */
     val backupsHeld: Boolean get() = notice?.backupsHeld == true
@@ -95,7 +96,7 @@ data class SettingsState(
 /** What only this screen knows, not the settings or the data. */
 private data class Local(
     val pickFailed: FolderKind? = null,
-    val pickSameFolder: Boolean = false,
+    val pickClash: FolderClash? = null,
     val restoring: Boolean = false,
     val restoreFailure: RestoreFailure? = null,
     val asking: Boolean = false,
@@ -163,7 +164,7 @@ class SettingsModel(
             backupFailure = s.backupFolder != null && s.backupFailedMillis != null,
             resumedBy = resumedBy,
             pickFailed = l.pickFailed,
-            pickSameFolder = l.pickFailed != null && l.pickSameFolder,
+            pickClash = l.pickClash.takeIf { l.pickFailed != null },
             restoring = l.restoring,
             // A restore's failure is about the hold: it goes with it.
             restoreFailure = l.restoreFailure.takeIf { notice?.backupsHeld == true },
@@ -203,7 +204,7 @@ class SettingsModel(
 
     /** Stop syncing (decision 7): the setting is cleared; the folder and its files stay as they are. */
     suspend fun clearSyncFolder() {
-        local.update { it.copy(pickFailed = null, pickSameFolder = false) }
+        local.update { it.copy(pickFailed = null, pickClash = null) }
         val before = settings.settings.value.syncFolder
         settings.update { it.copy(syncFolder = null) }
         sync.forget()
@@ -221,7 +222,7 @@ class SettingsModel(
 
     /** Stop backups (decision 7): the setting is cleared and the daily backup cancelled; the backups made stay. */
     suspend fun clearBackupFolder() {
-        local.update { it.copy(pickFailed = null, pickSameFolder = false) }
+        local.update { it.copy(pickFailed = null, pickClash = null) }
         val before = settings.settings.value.backupFolder
         settings.update { it.copy(backupFolder = null, backupFailedMillis = null) }
         letGo(before)
@@ -235,7 +236,7 @@ class SettingsModel(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        local.update { it.copy(pickFailed = kind, pickSameFolder = false) }
+        local.update { it.copy(pickFailed = kind, pickClash = null) }
         false
     }
 
@@ -243,10 +244,8 @@ class SettingsModel(
     private fun letGo(ref: String?) {
         if (ref == null) return
         val now = settings.settings.value
-        val inUse = listOfNotNull(now.syncFolder, now.backupFolder).any { used ->
-            runCatching { files.sameFolder(ref, used) }.getOrDefault(ref == used)
-        }
-        if (!inUse) runCatching { files.release(ref) }
+        // Only an identical reference shares the grant: a folder inside another has its own.
+        if (ref != now.syncFolder && ref != now.backupFolder) runCatching { files.release(ref) }
     }
 
     /** Tells the platform; one that fails (a scheduler not ready) is not the screen's to show. */
@@ -264,15 +263,17 @@ class SettingsModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            local.update { it.copy(pickFailed = kind, pickSameFolder = false) }
+            local.update { it.copy(pickFailed = kind, pickClash = null) }
             return null
         } ?: return null
-        // The sync folder is never the backup folder, nor the other way round: every device would carry every backup.
+        // The sync folder is never the backup folder, nor inside it or holding it (either way round): every device
+        // would carry every backup.
         val current = settings.settings.value
         val other = if (kind == FolderKind.Sync) current.backupFolder else current.syncFolder
-        if (other != null && runCatching { files.sameFolder(ref, other) }.getOrDefault(ref == other)) {
-            local.update { it.copy(pickFailed = kind, pickSameFolder = true) }
-            // Its access is the other section's: kept while that one uses it.
+        val clash = other?.let { runCatching { files.clash(ref, it) }.getOrElse { if (ref == other) FolderClash.Same else null } }
+        if (clash != null) {
+            local.update { it.copy(pickFailed = kind, pickClash = clash) }
+            // Its access is the other section's only when it is the very same reference.
             letGo(ref)
             return null
         }
@@ -284,7 +285,7 @@ class SettingsModel(
         } catch (_: Exception) {
             false
         }
-        local.update { it.copy(pickFailed = if (opens) null else kind, pickSameFolder = false) }
+        local.update { it.copy(pickFailed = if (opens) null else kind, pickClash = null) }
         // The picker kept access to it (the phone's grant): a folder not taken lets it go.
         if (!opens) letGo(ref)
         return ref.takeIf { opens }

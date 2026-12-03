@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.data.app
 
 import com.hazia.chatelaine.data.backup.BackupSchedule
+import com.hazia.chatelaine.data.backup.isBackupTag
 import com.hazia.chatelaine.data.backup.newBackupTag
 import com.hazia.chatelaine.data.sync.SyncFolder
 import kotlinx.coroutines.CancellationException
@@ -20,7 +21,9 @@ suspend fun backupIfDue(app: AppData, settings: SettingsStore, folderOf: (String
     val current = settings.settings.value
     val folder = current.backupFolder ?: return null
     if (!force && !BackupSchedule.due(current.lastBackupMillis, now)) return null
-    val tag = current.backupTag ?: settings.update { it.copy(backupTag = it.backupTag ?: newBackupTag()) }.backupTag
+    // A stored tag of another shape (edited by hand, damaged) would not be pruned as this device's: a new one is made.
+    val tag = current.backupTag?.takeIf(::isBackupTag)
+        ?: settings.update { it.copy(backupTag = it.backupTag?.takeIf(::isBackupTag) ?: newBackupTag()) }.backupTag
     val name = try {
         app.backup(folderOf(folder), now, tag)
     } catch (e: CancellationException) {

@@ -59,6 +59,11 @@ fun newBackupTag(random: Random = Random.Default): String {
     return String(CharArray(6) { alphabet[random.nextInt(alphabet.length)] })
 }
 
+/** [tag] has a backup tag's shape: 6 lowercase base-36 characters, as [newBackupTag] makes them. */
+fun isBackupTag(tag: String): Boolean = TAG.matches(tag)
+
+private val TAG = Regex("[0-9a-z]{6}")
+
 /**
  * Backup, export, restore and roll back (R60, R61).
  *
@@ -151,8 +156,9 @@ class Backup(
      */
     fun prune(target: SyncFolder, keep: Int = 7, protect: String? = null, tag: String? = null) {
         require(keep >= 1) { "keep at least one backup" }
-        // By date, newest first; on one date the tagged name before the untagged one.
-        val names = target.list("").filter { isOwn(it, tag) }.sortedWith(compareByDescending<String> { dateOf(it) }.thenBy { it.length })
+        // By date, newest first; on one date the tagged name (the longer) before the untagged one.
+        val names = target.list("").filter { isOwn(it, tag) }
+            .sortedWith(compareByDescending<String> { dateOf(it) }.thenByDescending { it.length })
         val others = names.filter { it != protect }
         val room = if (protect != null && protect in names) keep - 1 else keep
         others.drop(room).forEach { name ->

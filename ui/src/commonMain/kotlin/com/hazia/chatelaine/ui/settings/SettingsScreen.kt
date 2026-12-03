@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.hazia.chatelaine.ui.FolderClash
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -95,6 +96,17 @@ internal fun syncLine(s: Strings, state: SettingsState, now: Long): String {
     }
 }
 
+/**
+ * Why a folder picked for [kind] was not taken: it would not open ([clash] null), or it is the other section's folder,
+ * inside it, or holding it (decision 12).
+ */
+internal fun pickFailedText(s: Strings, kind: FolderKind, clash: FolderClash?): String = when (clash) {
+    null -> s.pickFolderFailed
+    FolderClash.Same -> if (kind == FolderKind.Backup) s.sameAsSyncFolder else s.sameAsBackupFolder
+    FolderClash.Inside -> if (kind == FolderKind.Backup) s.insideSyncFolder else s.insideBackupFolder
+    FolderClash.Contains -> if (kind == FolderKind.Backup) s.holdsSyncFolder else s.holdsBackupFolder
+}
+
 /** The backup folder's line: the last backup, and while backups wait for a recovery, that new ones wait. */
 internal fun backupLine(s: Strings, state: SettingsState, now: Long): String {
     val last = state.lastBackupMillis?.let { momentOf(it, now) }
@@ -132,9 +144,7 @@ internal fun SettingsContent(
             FolderRow("sync-folder", name, syncLine(s, state, now))
             if (state.sync.failure != null) FailureLine(s.syncFailed, "sync-failed")
         }
-        if (state.pickFailed == FolderKind.Sync) {
-            FailureLine(if (state.pickSameFolder) s.sameAsBackupFolder else s.pickFolderFailed, "pick-failed")
-        }
+        if (state.pickFailed == FolderKind.Sync) FailureLine(pickFailedText(s, FolderKind.Sync, state.pickClash), "pick-failed")
         FolderButtons(
             picked = name != null, stem = "sync", clearLabel = s.stopSyncing,
             onPick = { model.launch { pickSyncFolder() } }, onClear = { model.launch { clearSyncFolder() } },
@@ -151,9 +161,7 @@ internal fun SettingsContent(
             if (state.backupFailure) FailureLine(s.backupFailed, "backup-failed")
             Meta(s.backupWhy, "backup-why", Modifier.padding(top = spaceToken("xs")))
         }
-        if (state.pickFailed == FolderKind.Backup) {
-            FailureLine(if (state.pickSameFolder) s.sameAsSyncFolder else s.pickFolderFailed, "pick-failed")
-        }
+        if (state.pickFailed == FolderKind.Backup) FailureLine(pickFailedText(s, FolderKind.Backup, state.pickClash), "pick-failed")
         FolderButtons(
             picked = name != null, stem = "backup", clearLabel = s.stopBackups,
             onPick = { model.launch { pickBackupFolder() } }, onClear = { model.launch { clearBackupFolder() } },

@@ -63,7 +63,17 @@ class FakeFiles : PlatformFiles {
 
     override fun displayName(ref: String): String = File(ref).name
 
-    override fun sameFolder(a: String, b: String): Boolean = File(a).canonicalFile == File(b).canonicalFile
+    /** As Windows does: by canonical path, part by part. */
+    override fun clash(picked: String, other: String): com.hazia.chatelaine.ui.FolderClash? {
+        val p = File(picked).canonicalFile.toPath()
+        val o = File(other).canonicalFile.toPath()
+        return when {
+            p == o -> com.hazia.chatelaine.ui.FolderClash.Same
+            p.startsWith(o) -> com.hazia.chatelaine.ui.FolderClash.Inside
+            o.startsWith(p) -> com.hazia.chatelaine.ui.FolderClash.Contains
+            else -> null
+        }
+    }
 
     private class Unreadable(private val ref: String) : SyncFolder {
         private fun gone(): Nothing = throw IOException("$ref can't be read")
