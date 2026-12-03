@@ -23,6 +23,10 @@ data class Palette(
     val accentPressed: Color,
     /** The layer that dims what a phone sheet covers. */
     val scrim: Color,
+    /** A failure: the edge and warning icon of a failure bar or message, beside words in [ink]. */
+    val error: Color,
+    /** Information that waits on the user: the recovery note's edge and its "i" icon. */
+    val info: Color,
 )
 
 data class TypeStyle(val size: TextUnit, val line: TextUnit, val weight: FontWeight)
@@ -36,13 +40,13 @@ object Tokens {
         bg = Color(0xFFFAFAFA), surface = Color(0xFFFAFAFA), ink = Color(0xFF1A1A1A), sub = Color(0xFF4D4D4D),
         edge = Color(0xFF878787), selected = Color(0xFFEBEBEB), rule = Color(0xFFD4D4D4),
         accent = Color(0xFF3A5845), onAccent = Color(0xFFFAFAFA), accentPressed = Color(0xFF2F4A39),
-        scrim = Color(0x521A1A1A),
+        scrim = Color(0x521A1A1A), error = Color(0xFFB00014), info = Color(0xFF0056A2),
     )
     val dark = Palette(
         bg = Color(0xFF121212), surface = Color(0xFF121212), ink = Color(0xFFDEDEDE), sub = Color(0xFFB1B1B1),
         edge = Color(0xFF7A7A7A), selected = Color(0xFF262626), rule = Color(0xFF333333),
         accent = Color(0xFF8AAC95), onAccent = Color(0xFF121212), accentPressed = Color(0xFFA0C2AB),
-        scrim = Color(0x99000000),
+        scrim = Color(0x99000000), error = Color(0xFFFF7268), info = Color(0xFF4CA1FF),
     )
 
     val type: Map<String, TypeStyle> = linkedMapOf(
@@ -68,7 +72,7 @@ object Tokens {
         listOf(
             "bg" to p.bg, "surface" to p.surface, "ink" to p.ink, "sub" to p.sub, "edge" to p.edge,
             "selected" to p.selected, "rule" to p.rule, "accent" to p.accent, "on-accent" to p.onAccent,
-            "accent-pressed" to p.accentPressed, "scrim" to p.scrim,
+            "accent-pressed" to p.accentPressed, "scrim" to p.scrim, "error" to p.error, "info" to p.info,
         ).forEach { (name, colour) -> css["--colour-$name"] = hex(colour) }
         type.forEach { (name, t) ->
             css["--type-$name-size"] = px(t.size.value)

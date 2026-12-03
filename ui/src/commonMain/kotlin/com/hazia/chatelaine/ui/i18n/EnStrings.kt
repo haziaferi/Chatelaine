@@ -1,9 +1,11 @@
 package com.hazia.chatelaine.ui.i18n
 
+import com.hazia.chatelaine.ui.settings.ResumedBy
+
 object EnStrings : Strings {
     override fun languageName(l: AppLanguage): String = when (l) {
         AppLanguage.EN -> "English"
-        AppLanguage.IT -> "Italian"
+        AppLanguage.IT -> "Italiano"
     }
 
     private fun items(n: Int) = if (n == 1) "1 item" else "$n items"
@@ -42,7 +44,7 @@ object EnStrings : Strings {
     override val clearSearch = "Clear search"
     override val emptyUnplacedTitle = "Everything has a place"
     override val emptyUnplacedBody = "New items without a place show up here."
-    override val recoveryPointer = "Your data was set aside after damage and is being read back. Details are in Settings."
+    override val recoveryPointer = "Your data file was replaced after damage. Details are in Settings."
     override val colName = "Name"
     override val colTags = "Tags"
     override val keyFind = "Ctrl+F"
@@ -198,7 +200,74 @@ object EnStrings : Strings {
     override val keyRename = "F2"
     override val keyMove = "Ctrl+M"
     override val keyUp = "Alt+Left"
-    override val comesLater = "This page comes in a later version."
+    override val settingsTitle = "Settings"
+    override val backToSearch = "Back to Search"
+    override val syncFolder = "Sync folder"
+    override val syncNone =
+        "No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it."
+    private fun relative(m: Moment) = when (m.day) {
+        Day.Today -> "today, ${m.clock()}"
+        Day.Yesterday -> "yesterday, ${m.clock()}"
+        Day.Earlier -> "on ${shortDate(m.date, m.month, m.hour, m.minute)}"
+    }
+    override fun syncedAt(m: Moment) = "Synced ${relative(m)}"
+    override fun lastSyncedAt(m: Moment?) = if (m == null) "Not synced yet" else "Last synced ${relative(m)}"
+    override val syncing = "Syncing…"
+    override val syncFailed =
+        "The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder."
+    override val backupFailed =
+        "The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder."
+    override val pickFolderFailed = "That folder can’t be opened. Pick another one, or check that the app may use it."
+    override val pickFolder = "Pick a folder"
+    override val changeFolder = "Change folder"
+    override val stopSyncing = "Stop syncing"
+    override val backupFolder = "Backup folder"
+    override val backupNone = "No folder yet. Pick one, and a backup is made there each day; the last 7 are kept."
+    override fun lastBackup(m: Moment?) = if (m == null) "No backup yet" else "Last backup ${relative(m)}"
+    override fun lastBackupHeld(m: Moment?) = if (m == null) {
+        "No backup yet · backups wait"
+    } else {
+        val at = when (m.day) {
+            Day.Today -> "today, ${m.clock()}"
+            Day.Yesterday -> "yesterday, ${m.clock()}"
+            Day.Earlier -> shortDate(m.date, m.month, m.hour, m.minute)
+        }
+        "Last backup $at · new ones wait"
+    }
+    override val backupWhy = "One backup a day; the last 7 are kept."
+    override val stopBackups = "Stop backups"
+    override val language = "Language"
+    override fun languageDevice(l: AppLanguage) = "Same as the device (${languageName(l)})"
+    override fun noticeKept(newest: String, older: Int) =
+        "The app’s data file was damaged, so a new one was made; the old one is kept as “$newest”" +
+            (if (older > 0) " (and $older older ${if (older == 1) "one" else "ones"})." else ".")
+    override val noticeSyncTitle = "Your items are being read back"
+    override val noticeSyncBody =
+        "Your items come back as they’re read from the sync folder. Until then, backups wait, so they don’t replace good ones."
+    override val noticeNoSyncTitle = "A backup brings your items back"
+    override val noticeNoSyncBody =
+        "Restore a backup, or pick the sync folder your other devices use. Until then, backups wait, so they don’t replace good ones."
+    override val noticeDoneTitle = "Backups go on"
+    override fun noticeDoneBody(by: ResumedBy, kept: String) = when (by) {
+        ResumedBy.Restore -> "A backup was restored, so your earlier items are back."
+        ResumedBy.OwnLog -> "Your earlier items are back from the sync folder."
+        ResumedBy.StartBackups ->
+            "Backups start from what this device has now; earlier changes that arrive later are still read back."
+    } + " The damaged file is still kept as “$kept”."
+    override val restoreBackup = "Restore a backup…"
+    override val startBackupsNow = "Start backups now…"
+    override val hideNote = "Hide this note"
+    override val restoring = "Restoring…"
+    override val restoreFailed = "The backup couldn’t be read. Try the same file again, or another one."
+    override fun restoreNotBackup(name: String) =
+        "“$name” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”."
+    override val startBackupsTitle = "Start backups now?"
+    override fun startBackupsBody(last: String?) = (if (last != null) "Your last backup is from $last. " else "") +
+        "Backups start again from what this device has now. With one a day and the last 7 kept, the backups from " +
+        "before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back."
+    override fun dayMonth(day: Int, month: Int) = "$day ${months[month - 1]}"
+    override val keepWaiting = "Keep waiting"
+    override val startBackups = "Start backups"
     override val alreadyOpen = "Chatelaine is already open."
     override fun dataFolderUnusable(folder: String) = "Chatelaine cannot use its data folder: $folder"
 }

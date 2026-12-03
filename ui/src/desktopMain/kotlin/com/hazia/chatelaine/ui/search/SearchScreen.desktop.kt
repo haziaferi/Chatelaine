@@ -411,7 +411,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             SearchTopBar(nav)
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (state.recoveryDue) {
+                    if (state.backupsWaiting) {
                         Notice(
                             { nav.open(Route.Settings) },
                             Modifier.widthIn(max = sizeToken("content"))

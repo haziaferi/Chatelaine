@@ -18,6 +18,7 @@ import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.search.SearchNotice
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.settings.SettingsModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,16 +40,19 @@ private const val SYNC_OUTBOX = "sync_outbox"
  * [deviceTag]), the screens' models (Quick add's for the length of a visit), and the folder [sync], started here.
  * Later screens add their models here.
  *
- * [syncFolderOf] turns the stored `settings.syncFolder` (a path on Windows, a tree URI on the phone) into the folder
- * the sync uses; one object per folder name, so the sync keeps what it read with it. [scope] should allow blocking
- * file access (the sync's rounds run in it).
+ * [files] are the platform's pickers and folders: [PlatformFiles.folder] turns the stored `settings.syncFolder` (a
+ * path on Windows, a tree URI on the phone) into the folder the sync uses; one object per folder name, so the sync
+ * keeps what it read with it. [onBackupFolderChanged] hears of a backup folder picked or stopped in Settings (the phone
+ * schedules its daily work, Windows backs up at once). [scope] should allow blocking file access (the sync's rounds run
+ * in it).
  */
 class AppSession(
     val app: AppData,
     val settings: SettingsStore,
     private val scope: CoroutineScope,
     deviceTag: String,
-    private val syncFolderOf: (String) -> SyncFolder? = { null },
+    val files: PlatformFiles = NoPlatformFiles,
+    private val onBackupFolderChanged: (String?) -> Unit = {},
     private val undoMillis: Long = UNDO_MILLIS,
 ) : QuickAddVisits, ItemPages {
     val nav = Navigator()
@@ -63,7 +67,9 @@ class AppSession(
      * Search's model. An item shown in Windows' pane, by any way (a result, the arrows, a row of the list), ends the
      * open Quick add visit's undo of it (quick-add.md decision 5): Undo never deletes an item opened since.
      */
-    val search = SearchModel(app, scope, undoMillis) { id -> quickAddVisit.value?.opening(id) }
+    val search = SearchModel(app, scope, undoMillis, { settings.settings.value.dismissedNotices }) { id ->
+        quickAddVisit.value?.opening(id)
+    }
 
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
     val tags = TagsModel(app, scope) { stringsFor(language.value) }.also { model ->
@@ -324,7 +330,7 @@ class AppSession(
         }
     }
 
-    private var folder: Pair<String, SyncFolder?>? = null
+    private var folder: Pair<String, SyncFolder>? = null
 
     val sync = SyncRunner(
         sync = app::sync,
@@ -335,10 +341,18 @@ class AppSession(
         wallMillis = { Clock.System.now().toEpochMilliseconds() },
     ).also { it.start() }
 
-    /** The folder `settings.syncFolder` names, made once per name; null while none is picked. */
+    /**
+     * The folder `settings.syncFolder` names, made once per name; null while none is picked. One that cannot be opened
+     * throws, and the round fails with it (Settings shows the failure), to be tried again the next time.
+     */
     private fun currentFolder(): SyncFolder? {
         val name = settings.settings.value.syncFolder ?: return null
         folder?.let { (n, f) -> if (n == name) return f }
-        return syncFolderOf(name).also { folder = name to it }
+        return files.folder(name).also { folder = name to it }
     }
+
+    /** The Settings screen's model (docs/design/settings.md). */
+    val settingsScreen = SettingsModel(
+        app, settings, files, sync, scope, onBackupFolderChanged, deviceLanguage = AppLanguage.resolve(null, deviceTag),
+    )
 }

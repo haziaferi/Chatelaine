@@ -92,4 +92,23 @@ class DailyBackupTest {
         assertEquals(emptyList(), written())
         assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
     }
+
+    /**
+     * settings.md States: a backup that cannot be written (the folder gone) is recorded as failed, the last backup's
+     * date kept, and the error passed on; the next backup made clears the failure.
+     */
+    @Test
+    fun aFailedBackupIsRecordedUntilOneIsMade() {
+        backupFolder(last = now - 48 * hour)
+        val app = app()
+        val gone = { _: String -> DirectorySyncFolder(File(tmp.root, "gone/not-a-dir").also { it.parentFile.writeText("x") }.toPath()) }
+
+        runCatching { runBlocking { backupIfDue(app, settings, gone, now) } }.also { assertTrue(it.isFailure) }
+        assertEquals(now, settings.settings.value.backupFailedMillis)
+        assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
+
+        assertNotNull(runBlocking { backupIfDue(app, settings, folderOf, now + hour, force = true) })
+        assertNull(settings.settings.value.backupFailedMillis)
+        assertEquals(now + hour, settings.settings.value.lastBackupMillis)
+    }
 }

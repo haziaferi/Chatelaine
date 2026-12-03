@@ -39,6 +39,13 @@ interface AppData {
     /** Merges the backup in [zip] as a peer's changes (R61). */
     suspend fun restore(zip: ByteArray): ImportReport
 
+    /**
+     * Ends the backup hold after a recovery without a restore (settings.md decision 4, "Start backups"): backups go on
+     * from what this device has now. Only the hold ends: the wait for the own log stays, so earlier changes that arrive
+     * later are still read back. Nothing when backups are not held.
+     */
+    suspend fun startBackups()
+
     suspend fun recovery(): RecoveryState
 }
 

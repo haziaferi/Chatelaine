@@ -22,12 +22,14 @@ import com.hazia.chatelaine.data.sync.ImportLock
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.data.sync.PlainLines
 import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.data.sync.backupRestored
 import com.hazia.chatelaine.data.sync.loadClock
 import com.hazia.chatelaine.data.sync.markRecovered
 import com.hazia.chatelaine.data.syncedTables
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -90,6 +92,9 @@ class LocalAppData private constructor(
     override suspend fun backup(folder: SyncFolder, now: Long): String? = backups.daily(folder, now)
 
     override suspend fun restore(zip: ByteArray): ImportReport = backups.restore(zip)
+
+    // Under the import lock, as a backup's check of the hold and a restore's end of it are.
+    override suspend fun startBackups() = lock.mutex.withLock { db.syncDao().backupRestored() }
 
     override suspend fun recovery(): RecoveryState {
         val ownLog = db.syncDao().ownLog()

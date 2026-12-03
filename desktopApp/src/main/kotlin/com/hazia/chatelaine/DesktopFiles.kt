@@ -1,0 +1,46 @@
+package com.hazia.chatelaine
+
+import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.ui.PickedFile
+import com.hazia.chatelaine.ui.PlatformFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.swing.Swing
+import kotlinx.coroutines.withContext
+import java.awt.Component
+import java.io.File
+import java.io.IOException
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
+
+/**
+ * Windows' pickers and folders (settings.md W2): the system's folder picker (directories only) and its file picker
+ * for a `.zip`, over [parent], the app's window; a folder is a [DirectorySyncFolder] on its path.
+ */
+class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
+
+    override suspend fun pickFolder(): String? = withContext(Dispatchers.Swing) {
+        val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
+        if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile?.path else null
+    }
+
+    override suspend fun pickBackupZip(): PickedFile? {
+        val file = withContext(Dispatchers.Swing) {
+            val chooser = JFileChooser().apply {
+                fileSelectionMode = JFileChooser.FILES_ONLY
+                fileFilter = FileNameExtensionFilter("ZIP", "zip")
+            }
+            if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+        } ?: return null
+        return withContext(Dispatchers.IO) { PickedFile(file.name, file.readBytes()) }
+    }
+
+    /** The folder on [ref]'s path; one that is not there (a drive gone, a folder moved) throws. */
+    override fun folder(ref: String): SyncFolder {
+        val dir = File(ref)
+        if (!dir.isDirectory) throw IOException("$ref is not a folder here")
+        return DirectorySyncFolder(dir.toPath())
+    }
+
+    override fun displayName(ref: String): String = File(ref).name.ifEmpty { ref }
+}

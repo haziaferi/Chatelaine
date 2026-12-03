@@ -1,13 +1,14 @@
 package com.hazia.chatelaine.ui.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.hazia.chatelaine.ui.settings.ResumedBy
 
 /**
  * Every text the app shows. A screen task adds its keys here and to both [EnStrings] and [ItStrings],
  * so a missing translation does not compile.
  */
 interface Strings {
-    /** A language's name, written in this language. */
+    /** A language's name in its own language, the same in every interface (settings.md decision 8): "Italiano". */
     fun languageName(l: AppLanguage): String
 
     // ---- Search and results, with the selection toolbar (docs/design/search.md) ----
@@ -227,10 +228,58 @@ interface Strings {
     val keyMove: String
     val keyUp: String
 
-    // ---- Stand-ins until their screens are designed and built (Settings) ----
+    // ---- Settings and the recovery note (docs/design/settings.md) ----
 
-    /** The one line a stand-in shows. */
-    val comesLater: String
+    val settingsTitle: String
+    /** Windows: what the back arrow reads ("Back to Search"). */
+    val backToSearch: String
+    val syncFolder: String
+    val syncNone: String
+    /** The sync folder's line after a good round: "Synced today, 10:42". */
+    fun syncedAt(m: Moment): String
+    /** The line while the last round failed: "Last synced yesterday, 18:05"; null: "Not synced yet". */
+    fun lastSyncedAt(m: Moment?): String
+    val syncing: String
+    val syncFailed: String
+    val backupFailed: String
+    val pickFolderFailed: String
+    val pickFolder: String
+    val changeFolder: String
+    val stopSyncing: String
+    val backupFolder: String
+    val backupNone: String
+    /** "Last backup today, 03:10"; null: "No backup yet". */
+    fun lastBackup(m: Moment?): String
+    /** While backups wait for a recovery: "Last backup 1 Dec, 03:10 · new ones wait". */
+    fun lastBackupHeld(m: Moment?): String
+    val backupWhy: String
+    val stopBackups: String
+    val language: String
+    /** The first language row: the language the device gives, in its own name. */
+    fun languageDevice(l: AppLanguage): String
+    /** The note's first sentence: the newest kept file named, then how many older ones there are. */
+    fun noticeKept(newest: String, older: Int): String
+    val noticeSyncTitle: String
+    /** What follows [noticeKept] while backups wait with a sync folder set. */
+    val noticeSyncBody: String
+    val noticeNoSyncTitle: String
+    val noticeNoSyncBody: String
+    val noticeDoneTitle: String
+    /** Once backups go on: how ([by]), and that the damaged file is still kept as [kept]. */
+    fun noticeDoneBody(by: ResumedBy, kept: String): String
+    val restoreBackup: String
+    val startBackupsNow: String
+    val hideNote: String
+    val restoring: String
+    val restoreFailed: String
+    fun restoreNotBackup(name: String): String
+    val startBackupsTitle: String
+    /** [last] the last backup's day ([dayMonth]); null: none yet, and the first sentence goes. */
+    fun startBackupsBody(last: String?): String
+    /** A day as this language writes it short: "1 Dec". [month] is 1 to 12. */
+    fun dayMonth(day: Int, month: Int): String
+    val keepWaiting: String
+    val startBackups: String
 
     // ---- Windows: a second start while the app is open ----
 
@@ -244,6 +293,15 @@ interface Strings {
  * [alongside], the name of another sub-tag moving up with it.
  */
 data class SubTagRenamed(val name: String, val newName: String, val clash: String, val alongside: Boolean = false)
+
+/** Which day something happened on, as Settings says it. */
+enum class Day { Today, Yesterday, Earlier }
+
+/** When something happened: [day], and the date ([month] 1 to 12) and time on this device's calendar. */
+data class Moment(val day: Day, val date: Int, val month: Int, val hour: Int, val minute: Int)
+
+/** "10:42". */
+internal fun Moment.clock() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 
 fun stringsFor(l: AppLanguage): Strings = when (l) {
     AppLanguage.EN -> EnStrings

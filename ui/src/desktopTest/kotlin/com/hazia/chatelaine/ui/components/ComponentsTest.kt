@@ -263,7 +263,8 @@ class ComponentsTest {
 
     /**
      * Windows' "New item" while the pane holds Quick add: pressed (`colour-selected` fill, ink edge), read as on; the
-     * failure bar: an ink edge, unlike the undo bar's `colour-edge`, and read out at once.
+     * failure bar: a `colour-error` edge (look.md, "Status colours"), unlike the undo bar's `colour-edge`, and read
+     * out at once.
      */
     @Test
     fun thePressedNewItemAndTheFailureBar() = show({
@@ -281,7 +282,7 @@ class ComponentsTest {
         assertEquals(listOf(p.edge, p.surface), listOf(at("quick-add-off", 0.5f), at("quick-add-off", 4f)))
         onNodeWithTag("quick-add").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
         onNodeWithTag("quick-add-off").assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
-        assertEquals(p.ink, at("fail", 0.5f))
+        assertEquals(p.error, at("fail", 0.5f))
         assertEquals(p.edge, at("undo-bar", 0.5f))
         onNodeWithTag("fail").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
         onNodeWithTag("save-failed-text").assertIsDisplayed()

@@ -74,6 +74,10 @@ object LineIcons {
     val moveUnder = LineIcon(listOf("M10 3v10M6 9l4 4 4-4M4 17h12"))
     val kind = LineIcon(listOf("M4 5h12M4 10h8M4 15h5"))
 
+    /** Settings' (docs/design/settings.md), from its approved pages: a folder, and the recovery note's "i". */
+    val folder = LineIcon(listOf("M2.5 5.5h5l1.5 2h8.5v8h-15z"))
+    val info = LineIcon(listOf(circle(10f, 10f, 7.5f), "M10 9v5M10 6v.5"))
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 
