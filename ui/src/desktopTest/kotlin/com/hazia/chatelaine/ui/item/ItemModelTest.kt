@@ -211,14 +211,15 @@ class ItemModelTest {
     @Test
     fun itemDeletedElsewhereClosesThePage() = withApp { app, scope ->
         val id = app.inventory.addItem("Pins")
-        var heard: ItemPageState? = null
-        val m = ItemModel(app, id, scope) { heard = it }
+        // The state turns gone before the callback runs, on the model's own thread: wait for the callback itself.
+        val heard = CompletableDeferred<ItemPageState>()
+        val m = ItemModel(app, id, scope) { heard.complete(it) }
         m.loaded()
         app.inventory.deleteItem(id)
         val s = m.state.await { it.gone }
         assertFalse(s.deletedHere)
         assertEquals("Pins", s.item?.name)
-        assertTrue(heard?.gone == true)
+        assertTrue(withTimeout(5_000) { heard.await() }.gone)
     }
 
     /**
