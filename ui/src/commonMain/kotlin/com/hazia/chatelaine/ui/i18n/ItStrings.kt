@@ -190,10 +190,6 @@ object ItStrings : Strings {
     override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
         "La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»") +
             " e diventa «${rename.newName}», ${because(rename, parent)}."
-    override fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?) =
-        "La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»") +
-            " e diventa «${rename.newName}», " +
-            (if (parent == null) "perché sale anche «${rename.clash}»." else "perché sale lì anche «${rename.clash}».")
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Le sue $n sottoetichette salgono " + (if (parent == null) "al primo livello" else "sotto «$parent»") + "; " +
             renames.joinToString("; ") { "«${it.name}» diventa «${it.newName}», ${because(it, parent)}" } + "."

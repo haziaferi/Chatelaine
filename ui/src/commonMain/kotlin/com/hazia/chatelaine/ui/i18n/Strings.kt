@@ -210,13 +210,9 @@ interface Strings {
     /** The one sub-tag moves up renamed (tags.md decision 4); [parent] null: to the top level. */
     fun deleteTagRenamed(rename: SubTagRenamed, parent: String?): String
     /**
-     * As [deleteTagRenamed], renamed because [SubTagRenamed.clash] moves up too ([SubTagRenamed.alongside]; provisional
-     * wording, for the design pass).
-     */
-    fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?): String
-    /**
-     * [n] sub-tags move up, those in [renames] renamed, each "; “red” becomes …" in turn (one that met another moving up
-     * says it moves up too); [parent] null: to the top level.
+     * [n] sub-tags move up, those in [renames] renamed, each "; “red” becomes …" in turn; one that met another moving up
+     * ([SubTagRenamed.alongside]) says "because “grey” moves up too" (provisional wording, for the design pass). [parent]
+     * null: to the top level.
      */
     fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?): String
     /** [n] items lose the tag; after a rename the sentence names the tag, [renamedFrom]. */

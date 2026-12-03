@@ -1036,9 +1036,14 @@ data class TagDeletePreview(
  */
 data class MovingSubTag(val tag: Tag, val newName: String?, val clash: String?, val alongside: Boolean = false)
 
-/** Whether this preview moves the same sub-tags, under the same names, to the same parent as [other]; items aside. */
-internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean =
-    parent?.id == other.parent?.id && moving.associate { it.tag.id to it.newName } == other.moving.associate { it.tag.id to it.newName }
+/**
+ * Whether this preview moves the same sub-tags to the same parent as [other], each ending with the same name (its new
+ * one, or its own when not renamed: a sub-tag renamed by a sync is a change too); items aside.
+ */
+internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean {
+    fun TagDeletePreview.ends() = moving.associate { it.tag.id to (it.newName ?: it.tag.name) }
+    return parent?.id == other.parent?.id && ends() == other.ends()
+}
 
 /**
  * [Inventory.deleteTag] refused: the delete would no longer do what the person was asked about. [now] is what it

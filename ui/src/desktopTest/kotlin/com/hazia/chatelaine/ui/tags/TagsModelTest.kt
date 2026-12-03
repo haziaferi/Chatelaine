@@ -8,7 +8,6 @@ import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.i18n.Strings
-import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -521,7 +520,8 @@ class TagsModelTest {
         val inv = app.inventory
         val fabric = inv.addTag("fabric")
         val red = inv.addTag("red", fabric)
-        val m = model(app, scope)
+        val hooked = HookedApp(app)
+        val m = model(hooked, scope)
         m.state.await { it.groups.isNotEmpty() }
         m.open(fabric)
         m.state.await { it.open != null }
@@ -530,8 +530,9 @@ class TagsModelTest {
             "Its sub-tag “red” moves up to the top level. This can’t be undone.",
             m.state.await { it.question != null }.question!!.body,
         )
-        // Off screen for a moment, so the question cannot follow the change before Delete.
+        // Off screen for a moment (its reads stopped), so the question cannot follow the change before Delete.
         m.hidden()
+        hooked.following.await { it == 0 }
         inv.addTag("Red")
         assertFalse(m.confirmDelete())
         assertNotNull(inv.getTag(fabric))
@@ -707,6 +708,53 @@ class TagsModelTest {
         assertTrue(m.state.value.draftReady)
     }
 
+    /** L5: a read in the new language lands before [TagsModel.refresh]; the unchanged field still follows. */
+    @Test
+    fun aKindRenameFieldFollowsTheLanguageAfterARead() = withApp { app, scope ->
+        var strings: Strings = EnStrings
+        val m = model(app, scope) { strings }
+        val function = m.state.value.kinds.first().id
+        m.openSheet(TagsSheet.RenameKind(function))
+        assertEquals("Function", m.state.value.draft)
+        strings = ItStrings
+        app.inventory.addTag("gifts")
+        m.state.await { it.groups.isNotEmpty() && it.kinds.first().shownName == "Funzione" }
+        m.refresh()
+        assertEquals("Funzione", m.state.value.draft)
+        assertFalse(m.state.value.draftReady)
+    }
+
+    /** A Remove refused because the count changed asks again only if nothing else was opened meanwhile. */
+    @Test
+    fun aRefusedRemoveDoesNotCoverWhatOpenedMeanwhile() = withApp { app, scope ->
+        val inv = app.inventory
+        val hooked = HookedApp(app)
+        val colour = inv.addKind("colour")
+        inv.setKind(inv.addTag("a"), colour)
+        val b = inv.addTag("b")
+        val m = model(hooked, scope)
+        m.state.await { it.kinds.size == 6 && it.groups.isNotEmpty() }
+        m.requestRemoveKind(colour)
+        m.state.await { it.question != null }
+        m.hidden()
+        hooked.following.await { it == 0 }
+
+        // As Remove writes, "b" gets the kind and the person opens New kind.
+        val next = hooked.uses.get() + 1
+        hooked.onUse = { n ->
+            if (n == next) {
+                runBlocking { inv.setKind(b, colour) }
+                m.openSheet(TagsSheet.NewKind)
+            }
+        }
+        assertFalse(m.confirmRemoveKind())
+        hooked.onUse = null
+        assertTrue(inv.kinds().any { it.id == colour })
+        assertEquals(TagsSheet.NewKind, m.state.value.sheet)
+        assertNull(m.state.value.question)
+        assertFalse(m.state.value.failed)
+    }
+
     /** L6: a default kind's name in the other language is taken too, while the kind still shows its built-in name. */
     @Test
     fun aKindsNameInTheOtherLanguageIsTaken() = withApp { app, scope ->
@@ -793,24 +841,6 @@ class TagsModelTest {
                 "Le sue 2 sottoetichette salgono al primo livello; «${renamed.tag.name}» diventa «${renamed.newName}», " +
                     "perché sale anche «${kept.tag.name}». Non si può annullare.",
                 m.state.await { it.question?.title == "Eliminare «wool»?" }.question!!.body,
-            )
-            // The one-sub-tag form, at the top level and under a parent (provisional wording).
-            val r = SubTagRenamed("Grey", "Grey (wool)", "grey", alongside = true)
-            assertEquals(
-                "Its sub-tag “Grey” moves up to the top level, renamed “Grey (wool)” because “grey” moves up too.",
-                EnStrings.deleteTagRenamedAlongside(r, null),
-            )
-            assertEquals(
-                "Its sub-tag “Grey” moves up under “winter”, renamed “Grey (wool)” because “grey” moves up there too.",
-                EnStrings.deleteTagRenamedAlongside(r, "winter"),
-            )
-            assertEquals(
-                "La sua sottoetichetta «Grey» sale al primo livello e diventa «Grey (wool)», perché sale anche «grey».",
-                ItStrings.deleteTagRenamedAlongside(r, null),
-            )
-            assertEquals(
-                "La sua sottoetichetta «Grey» sale sotto «winter» e diventa «Grey (wool)», perché sale lì anche «grey».",
-                ItStrings.deleteTagRenamedAlongside(r, "winter"),
             )
         } finally {
             scope.coroutineContext.job.cancelAndJoin()

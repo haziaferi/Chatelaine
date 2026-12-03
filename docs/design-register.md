@@ -32,8 +32,9 @@ rule, in the code for anything else.
   "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
   wording without the 0, such as "2 through its sub-tags".
 - **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
-  "wool", brought together by a sync): the one renamed now says "…renamed “Grey (wool)” because “grey” moves up too"
-  (`deleteTagRenamedAlongside`, provisional in both languages). The design pass confirms or rewords it.
+  "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
+  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
+  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
 - **Tags: Windows' two back arrows.** `tags-back` (to Search) and `tag-up` (to the parent tag) both read "Back" to a
   screen reader. The design pass may name them apart, such as "Back to Search" and "Up to “sewing”".
 - **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates

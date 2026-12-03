@@ -516,6 +516,21 @@ class ItemTagTest {
         assertNull(inventory.getTag(red)?.parentId)
     }
 
+    /** The question named the sub-tag "red"; renamed "crimson" since (a sync), the delete is refused all the same. */
+    @Test
+    fun aDeleteAfterASubTagWasRenamedIsRefused() = run {
+        val fabric = inventory.addTag("fabric")
+        val red = inventory.addTag("red", fabric)
+        val shown = inventory.deletePreview(fabric)
+        inventory.renameTag(red, "crimson")
+        val refused = assertFailsWith<DeletePreviewChanged> { inventory.deleteTag(fabric, shown) }
+        assertEquals("crimson", refused.now.moving.single().tag.name)
+        assertNotNull(inventory.getTag(fabric))
+        assertEquals(fabric, inventory.getTag(red)?.parentId)
+        inventory.deleteTag(fabric, refused.now)
+        assertNull(inventory.getTag(fabric))
+    }
+
     /**
      * tags.md decision 4: two sub-tags of one name moving up together; the one renamed says it is because the other
      * moves up too ([MovingSubTag.alongside]), not because one is already there.

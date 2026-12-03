@@ -217,13 +217,14 @@ class TagsModel(
 
     /**
      * The texts again, in the language [strings] gives now (the app's language changed). A kind's rename field that
-     * still holds the name shown before takes the name shown now, so Save stays off until the person changes it.
+     * still holds the kind's name as shown in any language (unchanged by the person; a read may have shown the new
+     * language first) takes the name shown now, so Save stays off until the person changes it.
      */
     fun refresh() = derive { s ->
         val sheet = s.sheet as? TagsSheet.RenameKind ?: return@derive s
-        val was = s.kinds.firstOrNull { it.id == sheet.kindId }?.shownName
-        val now = snap?.kinds?.firstOrNull { it.id == sheet.kindId }?.let { shownName(it, strings()) }
-        if (was != null && now != null && s.draft == was) s.copy(draft = now) else s
+        val kind = snap?.kinds?.firstOrNull { it.id == sheet.kindId } ?: return@derive s
+        val unchanged = AppLanguage.entries.any { s.draft == shownName(kind, stringsFor(it)) }
+        if (unchanged) s.copy(draft = shownName(kind, strings())) else s
     }
 
     private fun derive(change: (TagsState) -> TagsState = { it }) = _state.update { derived(change(it), snap) }
@@ -381,7 +382,14 @@ class TagsModel(
                 expected = 0
                 continue
             }
-            derive { it.copy(removingKind = KindRemoval(kindId, count), deleting = null, sheet = null) }
+            // Asked again, unless the person opened something else meanwhile.
+            derive {
+                if (it.sheet == null && it.deleting == null && it.removingKind == null) {
+                    it.copy(removingKind = KindRemoval(kindId, count))
+                } else {
+                    it
+                }
+            }
             return false
         }
     }
@@ -589,7 +597,6 @@ class TagsModel(
             parts += when {
                 renamed.isEmpty() && parent == null -> str.deleteTagSubsTop(p.moving.size, first)
                 renamed.isEmpty() -> str.deleteTagSubsUnder(p.moving.size, first, requireNotNull(parent))
-                p.moving.size == 1 && renamed.single().alongside -> str.deleteTagRenamedAlongside(renamed.single(), parent)
                 p.moving.size == 1 -> str.deleteTagRenamed(renamed.single(), parent)
                 else -> str.deleteTagSubsRenamed(p.moving.size, renamed, parent)
             }

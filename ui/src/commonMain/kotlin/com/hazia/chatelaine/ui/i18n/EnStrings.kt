@@ -180,9 +180,6 @@ object EnStrings : Strings {
     override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
         "Its sub-tag “${rename.name}” moves up " + (if (parent == null) "to the top level" else "under “$parent”") +
             ", renamed “${rename.newName}” ${because(rename, parent)}."
-    override fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?) =
-        "Its sub-tag “${rename.name}” moves up " + (if (parent == null) "to the top level" else "under “$parent”") +
-            ", renamed “${rename.newName}” because “${rename.clash}” moves up " + (if (parent == null) "too." else "there too.")
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Its $n sub-tags move up " + (if (parent == null) "to the top level" else "under “$parent”") + "; " +
             renames.joinToString("; ") { "“${it.name}” becomes “${it.newName}” ${because(it, parent)}" } + "."
