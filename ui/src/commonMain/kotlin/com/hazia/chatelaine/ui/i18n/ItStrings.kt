@@ -182,11 +182,18 @@ object ItStrings : Strings {
         if (n == 1) "La sua sottoetichetta «$first» sale al primo livello." else "Le sue $n sottoetichette salgono al primo livello."
     override fun deleteTagSubsUnder(n: Int, first: String, parent: String) =
         if (n == 1) "La sua sottoetichetta «$first» sale sotto «$parent»." else "Le sue $n sottoetichette salgono sotto «$parent»."
-    private fun because(r: SubTagRenamed, parent: String?) =
-        if (parent == null) "perché al primo livello c’è già «${r.clash}»" else "perché «$parent» ha già «${r.clash}»"
+    private fun because(r: SubTagRenamed, parent: String?) = when {
+        r.alongside -> "perché sale anche «${r.clash}»"
+        parent == null -> "perché al primo livello c’è già «${r.clash}»"
+        else -> "perché «$parent» ha già «${r.clash}»"
+    }
     override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
         "La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»") +
             " e diventa «${rename.newName}», ${because(rename, parent)}."
+    override fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?) =
+        "La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»") +
+            " e diventa «${rename.newName}», " +
+            (if (parent == null) "perché sale anche «${rename.clash}»." else "perché sale lì anche «${rename.clash}».")
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Le sue $n sottoetichette salgono " + (if (parent == null) "al primo livello" else "sotto «$parent»") + "; " +
             renames.joinToString("; ") { "«${it.name}» diventa «${it.newName}», ${because(it, parent)}" } + "."

@@ -57,7 +57,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * the Item page's dialog, Keep it focused. A write that fails shows its line at the screen's foot.
  */
 @Composable
-actual fun TagsScreen(model: TagsModel, nav: Navigator, search: SearchModel) {
+internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchModel) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current

@@ -1,8 +1,10 @@
 package com.hazia.chatelaine.ui.tags
 
 import com.hazia.chatelaine.data.DEFAULT_KIND_NAMES
+import com.hazia.chatelaine.data.DeletePreviewChanged
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
+import com.hazia.chatelaine.data.KindTagCountChanged
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.TAG_KIND
 import com.hazia.chatelaine.data.Tag
@@ -12,9 +14,11 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.i18n.SubTagRenamed
+import com.hazia.chatelaine.ui.i18n.stringsFor
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.search.tagPath
 import kotlin.concurrent.Volatile
@@ -25,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,10 +132,11 @@ data class TagsState(
 )
 
 /**
- * The Tags screen (R34, R35, R37, R38, R47, R152). Tags, kinds and their items are read again after every change to
- * them, here or elsewhere; a read that fails leaves the last state. Texts come from [strings] (the app's language),
- * read again on [refresh]. Writes run where they are called, not cancelled with the caller; one that fails shows
- * [TagsState.failed].
+ * The Tags screen (R34, R35, R37, R38, R47, R152). While the screen is on screen ([shown] to [hidden]), tags, kinds and
+ * their items are read at once and again after every change to them, here or elsewhere; off screen nothing is read, and
+ * the last state stays until the next read lands. A read that fails leaves the last state. Texts come from [strings]
+ * (the app's language), read again on [refresh]. Writes run where they are called, not cancelled with the caller; one
+ * that fails shows [TagsState.failed].
  */
 class TagsModel(
     private val app: AppData,
@@ -138,6 +145,9 @@ class TagsModel(
 ) {
     private val _state = MutableStateFlow(TagsState())
     val state: StateFlow<TagsState> = _state.asStateFlow()
+
+    /** How many Tags screens are on screen (a rotation may briefly hold two); the reads follow changes while above 0. */
+    private val showing = MutableStateFlow(0)
 
     /** What the last read found; the state is derived from it and the person's choices. */
     private class Snapshot(
@@ -154,17 +164,26 @@ class TagsModel(
 
     init {
         scope.launch {
-            app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
+            showing.map { it > 0 }.distinctUntilChanged().collectLatest { on ->
+                if (!on) return@collectLatest
+                app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG).collectLatest {
+                    try {
+                        read()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The last good state stays; the next change reads again.
+                    }
                 }
             }
         }
     }
+
+    /** The Tags screen came on screen: it reads now, and again after each change, until [hidden]. */
+    fun shown() = showing.update { it + 1 }
+
+    /** The Tags screen left the screen: the reads stop; the state stays as it was. */
+    fun hidden() = showing.update { (it - 1).coerceAtLeast(0) }
 
     private suspend fun read() {
         val inv = app.inventory
@@ -174,11 +193,38 @@ class TagsModel(
         val own = HashMap<String, Int>()
         carried.forEach { set -> set.forEach { own[it] = (own[it] ?: 0) + 1 } }
         snap = Snapshot(tags, tags.associateBy { it.id }, tags.groupBy { it.parentId }, kinds, own, carried)
-        derive()
+        // An open question is read again, so it says what its change would do now (decision 4): a delete's renames
+        // and moves, a kind's tags. A tag gone closes its question with its page; a kind no tag has now keeps the
+        // count it showed (its Remove then goes ahead without one).
+        val asking = _state.value.deleting?.tag?.id
+        val fresh = asking?.let { id ->
+            try {
+                inv.deletePreview(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        derive { s ->
+            val removing = s.removingKind?.let { r ->
+                val n = tags.count { it.kind == r.kindId }
+                if (n > 0) r.copy(tags = n) else r
+            }
+            s.copy(deleting = if (fresh != null && s.deleting?.tag?.id == fresh.tag.id) fresh else s.deleting, removingKind = removing)
+        }
     }
 
-    /** The texts again, in the language [strings] gives now (the app's language changed). */
-    fun refresh() = derive()
+    /**
+     * The texts again, in the language [strings] gives now (the app's language changed). A kind's rename field that
+     * still holds the name shown before takes the name shown now, so Save stays off until the person changes it.
+     */
+    fun refresh() = derive { s ->
+        val sheet = s.sheet as? TagsSheet.RenameKind ?: return@derive s
+        val was = s.kinds.firstOrNull { it.id == sheet.kindId }?.shownName
+        val now = snap?.kinds?.firstOrNull { it.id == sheet.kindId }?.let { shownName(it, strings()) }
+        if (was != null && now != null && s.draft == was) s.copy(draft = now) else s
+    }
 
     private fun derive(change: (TagsState) -> TagsState = { it }) = _state.update { derived(change(it), snap) }
 
@@ -222,15 +268,14 @@ class TagsModel(
 
     /**
      * Add or Save in the open sheet: a new tag (a sub-tag with its parent's kind), the open tag renamed, a new kind or a
-     * kind renamed. The sheet closes first. False when it may not act (a blank, unchanged or taken name) or the write failed.
+     * kind renamed. The sheet closes first, in the same step as it is read, so a second quick Add does nothing. False when
+     * it may not act (a blank, unchanged or taken name, or no sheet open) or the write failed.
      */
     suspend fun submit(): Boolean {
-        val s = _state.value
-        val sheet = s.sheet ?: return false
-        if (!s.draftReady) return false
+        val s = take({ s -> s.takeIf { it.sheet != null && it.draftReady } }) { it.copy(sheet = null) } ?: return false
+        val sheet = requireNotNull(s.sheet)
         val name = s.draft.trim()
         val tag = s.open?.tag
-        derive { if (it.sheet == sheet) it.copy(sheet = null) else it }
         return write {
             val inv = app.inventory
             when (sheet) {
@@ -273,11 +318,23 @@ class TagsModel(
         derive { if (it.openId == tag.id) it.copy(deleting = preview, removingKind = null, sheet = null) else it }
     }
 
-    /** Delete: the tag goes, its sub-tags move up (renamed where the question said); its page closes. */
+    /**
+     * Delete: the tag goes, its sub-tags move up (renamed where the question said); its page closes. The question goes
+     * in the same step as it is read, so a second quick Delete does nothing. When the delete would no longer do what the
+     * question said (a sync came in between), nothing is deleted and the question shows again, saying what it would do
+     * now, Keep it focused, with no failure line (decision 4; the owner's default, 2026-12-03).
+     */
     suspend fun confirmDelete(): Boolean {
-        val preview = _state.value.deleting ?: return false
-        derive { it.copy(deleting = null) }
-        val ok = write { app.inventory.deleteTag(preview.tag.id) }
+        val preview = take({ it.deleting }) { it.copy(deleting = null) } ?: return false
+        var now: TagDeletePreview? = null
+        val ok = write(refused = { e -> (e as? DeletePreviewChanged)?.now?.also { now = it } != null }) {
+            app.inventory.deleteTag(preview.tag.id, expected = preview)
+        }
+        now?.let { fresh ->
+            derive {
+                if (it.openId == fresh.tag.id && it.deleting == null) it.copy(deleting = fresh, removingKind = null, sheet = null) else it
+            }
+        }
         if (ok) derive { if (it.openId == preview.tag.id) it.copy(openId = null, sheet = null) else it }
         return ok
     }
@@ -296,24 +353,49 @@ class TagsModel(
             return
         }
         if (count == 0) {
-            write { app.inventory.deleteKind(kindId) }
+            removeKind(kindId, 0)
         } else {
             derive { it.copy(removingKind = KindRemoval(kindId, count), deleting = null, sheet = null) }
         }
     }
 
-    /** Remove: the kind goes; its tags keep no kind. */
+    /** Remove: the kind goes; its tags keep no kind. Read and closed in one step, as [confirmDelete]. */
     suspend fun confirmRemoveKind(): Boolean {
-        val removal = _state.value.removingKind ?: return false
-        derive { it.copy(removingKind = null) }
-        return write { app.inventory.deleteKind(removal.kindId) }
+        val removal = take({ it.removingKind }) { it.copy(removingKind = null) } ?: return false
+        return removeKind(removal.kindId, removal.tags)
+    }
+
+    /**
+     * Removes [kindId] while [shown] tags have it (decision 6). When more or fewer have it now, nothing is removed and
+     * the question asks with the count now; when none has it now, it goes without one.
+     */
+    private suspend fun removeKind(kindId: String, shown: Int): Boolean {
+        var expected = shown
+        while (true) {
+            var now: Int? = null
+            val ok = write(refused = { e -> (e as? KindTagCountChanged)?.now?.also { now = it } != null }) {
+                app.inventory.deleteKind(kindId, expectedTags = expected)
+            }
+            val count = now ?: return ok
+            if (count == 0) {
+                expected = 0
+                continue
+            }
+            derive { it.copy(removingKind = KindRemoval(kindId, count), deleting = null, sheet = null) }
+            return false
+        }
     }
 
     // ---- Show its items ----
 
-    /** "Show its items": [search] filtered by the open tag alone, its sub-tags included; the screen then goes to Search. */
+    /**
+     * "Show its items": [search] filtered by the open tag alone, its sub-tags included; the screen then goes to Search.
+     * The tag closes, so the next visit to Tags shows the list.
+     */
     fun showItems(search: SearchModel) {
-        _state.value.open?.tag?.id?.let(search::showTag)
+        val id = _state.value.open?.tag?.id ?: return
+        search.showTag(id)
+        close()
     }
 
     /** Runs [block] (a write the screen asked for) in the session's scope, so it ends after the screen has gone. */
@@ -321,14 +403,30 @@ class TagsModel(
         scope.launch { block() }
     }
 
-    /** One write, not cancelled with its caller; false when it failed, which shows the failure line. */
-    private suspend fun write(block: suspend () -> Unit): Boolean {
+    /**
+     * Takes what [pick] finds in the state and changes the state by [clear] in one step (compare and set), so of two
+     * quick taps only one acts; null when there is nothing to take.
+     */
+    private fun <T : Any> take(pick: (TagsState) -> T?, clear: (TagsState) -> TagsState): T? {
+        while (true) {
+            val s = _state.value
+            val found = pick(s) ?: return null
+            if (_state.compareAndSet(s, derived(clear(s), snap))) return found
+        }
+    }
+
+    /**
+     * One write, not cancelled with its caller; false when it failed, which shows the failure line, or was [refused]
+     * (a change the person must be asked about again), which does not.
+     */
+    private suspend fun write(refused: (Exception) -> Boolean = { false }, block: suspend () -> Unit): Boolean {
         val ok = try {
             withContext(NonCancellable) { block() }
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (refused(e)) return false
             false
         }
         if (ok) _state.update { it.copy(failed = false) } else failed()
@@ -464,9 +562,17 @@ class TagsModel(
     private fun TagsSheet?.aboutTheTag() = this == TagsSheet.Rename || this == TagsSheet.Move || this == TagsSheet.Kind ||
         (this is TagsSheet.NewTag && parentId != null)
 
-    /** Whether a kind other than [except] has [name], as stored or as shown. */
+    /**
+     * Whether a kind other than [except] has [name], as stored or as shown; a default kind that still shows its built-in
+     * name has its name in every language (in English, "Funzione" is Function's).
+     */
     private fun kindTaken(stored: List<TagKind>, shown: List<KindRow>, except: String?, name: String) =
-        stored.any { it.id != except && sameItemName(it.name, name) } || shown.any { it.id != except && sameItemName(it.shownName, name) }
+        stored.any { it.id != except && sameItemName(it.name, name) } ||
+            shown.any { it.id != except && sameItemName(it.shownName, name) } ||
+            stored.any { k ->
+                k.id != except && DEFAULT_KIND_NAMES[k.id] == k.name &&
+                    AppLanguage.entries.any { sameItemName(stringsFor(it).kindName(k.id), name) }
+            }
 
     private fun shownName(kind: TagKind, str: Strings): String =
         if (DEFAULT_KIND_NAMES[kind.id] == kind.name) str.kindName(kind.id) else kind.name
@@ -475,12 +581,15 @@ class TagsModel(
     private fun deleteBody(str: Strings, p: TagDeletePreview): String {
         val parts = mutableListOf<String>()
         val parent = p.parent?.name
-        val renamed = p.moving.mapNotNull { m -> m.newName?.let { SubTagRenamed(m.tag.name, it, m.clash ?: m.tag.name) } }
+        val renamed = p.moving.mapNotNull { m ->
+            m.newName?.let { SubTagRenamed(m.tag.name, it, m.clash ?: m.tag.name, m.alongside) }
+        }
         if (p.moving.isNotEmpty()) {
             val first = p.moving.first().tag.name
             parts += when {
                 renamed.isEmpty() && parent == null -> str.deleteTagSubsTop(p.moving.size, first)
                 renamed.isEmpty() -> str.deleteTagSubsUnder(p.moving.size, first, requireNotNull(parent))
+                p.moving.size == 1 && renamed.single().alongside -> str.deleteTagRenamedAlongside(renamed.single(), parent)
                 p.moving.size == 1 -> str.deleteTagRenamed(renamed.single(), parent)
                 else -> str.deleteTagSubsRenamed(p.moving.size, renamed, parent)
             }

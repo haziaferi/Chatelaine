@@ -479,6 +479,85 @@ class ItemTagTest {
         assertTrue(names.any { it == "grey (wool)" || it == "Grey (wool)" })
     }
 
+    /**
+     * tags.md decision 4: the delete question says what happens before it acts. A delete given the preview the person
+     * saw is refused, changing nothing, when the renames or moves differ now (a clashing top-level tag synced in since);
+     * the refusal carries the preview as it is now, and a delete with that one goes ahead. A changed item count alone
+     * does not refuse it.
+     */
+    @Test
+    fun aDeleteWithAStalePreviewIsRefused() = run {
+        val fabric = inventory.addTag("fabric")
+        val red = inventory.addTag("red", fabric)
+        val item = inventory.addItem("ribbon")
+        inventory.tag(listOf(item), fabric)
+        val shown = inventory.deletePreview(fabric)
+        assertNull(shown.moving.single().newName)
+
+        val topRed = inventory.addTag("Red")
+        val refused = assertFailsWith<DeletePreviewChanged> { inventory.deleteTag(fabric, shown) }
+        assertEquals("red (fabric)", refused.now.moving.single().newName)
+        assertNotNull(inventory.getTag(fabric))
+        assertEquals(fabric, inventory.getTag(red)?.parentId)
+        assertEquals("red", inventory.getTag(red)?.name)
+        assertEquals(listOf(fabric), inventory.tagsOf(item).map { it.id })
+
+        // A new sub-tag moving up, or one moved away, is a change too.
+        val now = inventory.deletePreview(fabric)
+        val blue = inventory.addTag("blue", fabric)
+        assertFailsWith<DeletePreviewChanged> { inventory.deleteTag(fabric, now) }
+        inventory.setParent(blue, topRed)
+
+        // Only the item count changed: the delete goes ahead.
+        inventory.tag(listOf(inventory.addItem("lace")), fabric)
+        inventory.deleteTag(fabric, refused.now)
+        assertNull(inventory.getTag(fabric))
+        assertEquals("red (fabric)", inventory.getTag(red)?.name)
+        assertNull(inventory.getTag(red)?.parentId)
+    }
+
+    /**
+     * tags.md decision 4: two sub-tags of one name moving up together; the one renamed says it is because the other
+     * moves up too ([MovingSubTag.alongside]), not because one is already there.
+     */
+    @Test
+    fun aRenameBecauseOfASiblingMovingUpTooIsMarked() = run {
+        val wool = inventory.addTag("wool")
+        val a = inventory.addTag("grey", wool)
+        val b = inventory.addTag("black", wool)
+        LocalWrites(db, clock).edit(TAG, b, NAME) { mapOf("name" to "Grey") }
+        val moving = inventory.deletePreview(wool).moving
+        val renamed = moving.single { it.newName != null }
+        val kept = moving.single { it.newName == null }
+        assertTrue(renamed.alongside)
+        assertEquals(kept.tag.name, renamed.clash)
+        assertFalse(kept.alongside)
+        assertTrue(setOf(a, b) == moving.map { it.tag.id }.toSet())
+
+        // A top-level "grey" there already: both are renamed because of it.
+        inventory.addTag("GREY")
+        val both = inventory.deletePreview(wool).moving
+        assertTrue(both.all { it.newName != null && !it.alongside && it.clash == "GREY" })
+    }
+
+    /**
+     * tags.md decision 6: a kind removed with the count the person saw (0: no question) is refused, changing nothing,
+     * when the count differs now; the refusal carries the count now.
+     */
+    @Test
+    fun aKindRemovalWithAStaleCountIsRefused() = run {
+        val kind = inventory.addKind("colour")
+        val a = inventory.addTag("a")
+        inventory.setKind(a, kind)
+        val refused = assertFailsWith<KindTagCountChanged> { inventory.deleteKind(kind, expectedTags = 0) }
+        assertEquals(1, refused.now)
+        assertTrue(inventory.kinds().any { it.id == kind })
+        assertEquals(kind, inventory.getTag(a)?.kind)
+        inventory.deleteKind(kind, expectedTags = 1)
+        assertTrue(inventory.kinds().none { it.id == kind })
+        assertNull(inventory.getTag(a)?.kind)
+    }
+
     /** R47, tags.md decision 9: a kind's name is trimmed, never blank, and its own among the kinds. */
     @Test
     fun kindNamesAreTrimmedAndTheirOwn() = run {

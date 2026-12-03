@@ -209,7 +209,15 @@ interface Strings {
     fun deleteTagSubsUnder(n: Int, first: String, parent: String): String
     /** The one sub-tag moves up renamed (tags.md decision 4); [parent] null: to the top level. */
     fun deleteTagRenamed(rename: SubTagRenamed, parent: String?): String
-    /** [n] sub-tags move up, those in [renames] renamed; [parent] null: to the top level. */
+    /**
+     * As [deleteTagRenamed], renamed because [SubTagRenamed.clash] moves up too ([SubTagRenamed.alongside]; provisional
+     * wording, for the design pass).
+     */
+    fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?): String
+    /**
+     * [n] sub-tags move up, those in [renames] renamed, each "; “red” becomes …" in turn (one that met another moving up
+     * says it moves up too); [parent] null: to the top level.
+     */
     fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?): String
     /** [n] items lose the tag; after a rename the sentence names the tag, [renamedFrom]. */
     fun deleteTagItems(n: Int, renamedFrom: String?): String
@@ -235,8 +243,11 @@ interface Strings {
     fun dataFolderUnusable(folder: String): String
 }
 
-/** A sub-tag a delete renames: its [name], the [newName] it gets, and the [clash], the name already there. */
-data class SubTagRenamed(val name: String, val newName: String, val clash: String)
+/**
+ * A sub-tag a delete renames: its [name], the [newName] it gets, and the [clash], the name already there, or, when
+ * [alongside], the name of another sub-tag moving up with it.
+ */
+data class SubTagRenamed(val name: String, val newName: String, val clash: String, val alongside: Boolean = false)
 
 fun stringsFor(l: AppLanguage): Strings = when (l) {
     AppLanguage.EN -> EnStrings

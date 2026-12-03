@@ -357,8 +357,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * A sub-tag that would sit next to a sibling of its name at its new level (other sub-tags moving up with it
      * included) is renamed in the same write, "red (fabric)", or "red (fabric) 2" when that is taken too (tags.md
      * decision 4); [deletePreview] reads the same renames before the person is asked.
+     *
+     * Given the preview the person was asked with ([expected]), the delete goes ahead only when it still moves the same
+     * sub-tags to the same parent under the same names: else it changes nothing and throws [DeletePreviewChanged] with
+     * the preview as it is now (a sync came in between; "the delete question says so before it acts"). The item count
+     * is not compared.
      */
-    suspend fun deleteTag(tagId: String) {
+    suspend fun deleteTag(tagId: String, expected: TagDeletePreview? = null) {
         val childIds = mutableListOf<String>()
         val linkIds = mutableListOf<String>()
         val placeLinkIds = mutableListOf<String>()
@@ -367,6 +372,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         writes.write({
             val all = tags.allTags()
             val tag = requireNotNull(all.firstOrNull { it.id == tagId }) { "no tag $tagId" }
+            if (expected != null) {
+                val now = previewOf(all, tag)
+                if (!now.movesAs(expected)) throw DeletePreviewChanged(now)
+            }
             attachIds += fieldAttaches.attachesToTags(listOf(tagId)).map { it.id }
             childIds += tags.childrenOf(tagId).map { it.id }
             renames += subTagRenames(all, tag)
@@ -398,8 +407,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      */
     suspend fun deletePreview(tagId: String): TagDeletePreview {
         val all = tags.allTags()
+        return previewOf(all, requireNotNull(all.firstOrNull { it.id == tagId }) { "no tag $tagId" })
+    }
+
+    /** [deletePreview] of [tag] over [all], the tags as read now (also inside [deleteTag]'s transaction). */
+    private suspend fun previewOf(all: List<TagEntity>, tag: TagEntity): TagDeletePreview {
+        val tagId = tag.id
         val byId = all.associateBy { it.id }
-        val tag = requireNotNull(byId[tagId]) { "no tag $tagId" }
         val renames = subTagRenames(all, tag)
         val parent = tag.parentId?.let(byId::get)?.takeIf { it.id != tagId }
         val path = ArrayDeque<String>()
@@ -416,7 +430,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             tag = read.getValue(tagId),
             parent = parent?.let { read.getValue(it.id) },
             parentPath = path.toList(),
-            moving = children.map { c -> MovingSubTag(read.getValue(c.id), renames[c.id]?.newName, renames[c.id]?.clash) },
+            moving = children.map { c ->
+                val r = renames[c.id]
+                MovingSubTag(read.getValue(c.id), r?.newName, r?.clash, r?.alongside ?: false)
+            },
             items = items,
         )
     }
@@ -425,12 +442,14 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * The sub-tags of [tag] that its delete renames, by id: those that would meet a sibling of their name where they
      * move to, its parent's other children or, at the top level, the other top-level tags. Sub-tags that meet no one
      * keep their names first; the others, by name, take "name (tag)", then "name (tag) 2", "… 3", the first name that
-     * no one there has. [all] is every tag; pure, so the preview and the delete agree.
+     * no one there has. A clash with a tag already there is named first; one with another sub-tag moving up is marked
+     * [SubTagRename.alongside]. [all] is every tag; pure, so the preview and the delete agree.
      */
     private fun subTagRenames(all: List<TagEntity>, tag: TagEntity): Map<String, SubTagRename> {
         val children = all.filter { it.parentId == tag.id && it.id != tag.id }.sortedWith(byName { it.name to it.id })
         val childIds = children.map { it.id }.toSet()
-        val taken = all.filter { it.parentId == tag.parentId && it.id != tag.id && it.id !in childIds }.map { it.name }.toMutableList()
+        val there = all.filter { it.parentId == tag.parentId && it.id != tag.id && it.id !in childIds }.map { it.name }
+        val taken = there.toMutableList()
         val clashing = mutableListOf<Pair<TagEntity, String>>()
         for (c in children) {
             val clash = taken.firstOrNull { sameItemName(it, c.name) }
@@ -443,12 +462,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             var n = 2
             while (taken.any { sameItemName(it, name) }) name = "$base ${n++}"
             taken += name
-            renames[c.id] = SubTagRename(name, clash)
+            renames[c.id] = SubTagRename(name, clash, alongside = there.none { sameItemName(it, c.name) })
         }
         return renames
     }
 
-    private class SubTagRename(val newName: String, val clash: String)
+    private class SubTagRename(val newName: String, val clash: String, val alongside: Boolean)
 
     suspend fun getTag(tagId: String): Tag? = tags.tag(tagId)?.let { listOf(it).toTags().single() }
 
@@ -603,12 +622,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** How many tags have the kind [kindId] (tags.md decision 6: a kind no tag has goes without a question). */
     suspend fun kindTagCount(kindId: String): Int = tags.tagsOfKind(kindId).size
 
-    /** Removes the kind; its tags keep no kind (R47). */
-    suspend fun deleteKind(kindId: String) {
+    /**
+     * Removes the kind; its tags keep no kind (R47). Given the count the person saw ([expectedTags]; 0 when it went
+     * without a question, tags.md decision 6), it is removed only while that many tags have it: else nothing changes
+     * and [KindTagCountChanged] says how many have it now.
+     */
+    suspend fun deleteKind(kindId: String, expectedTags: Int? = null) {
         val tagIds = mutableListOf<String>()
         writes.write({
             require(kinds.kinds(listOf(kindId)).isNotEmpty()) { "no kind $kindId" }
             tagIds += tags.tagsOfKind(kindId).map { it.id }
+            if (expectedTags != null && tagIds.size != expectedTags) throw KindTagCountChanged(tagIds.size)
             mapOf(TAG_KIND to listOf(kindId), TAG to tagIds.toList())
         }) { store, _ ->
             val s = writes.clock.tick()
@@ -1006,8 +1030,24 @@ data class TagDeletePreview(
     val items: Int,
 )
 
-/** A sub-tag a delete moves up: [newName] when it is renamed (tags.md decision 4), [clash] the name it met there. */
-data class MovingSubTag(val tag: Tag, val newName: String?, val clash: String?)
+/**
+ * A sub-tag a delete moves up: [newName] when it is renamed (tags.md decision 4), [clash] the name it met there;
+ * [alongside] when that name is another sub-tag's moving up with it, not a tag already there.
+ */
+data class MovingSubTag(val tag: Tag, val newName: String?, val clash: String?, val alongside: Boolean = false)
+
+/** Whether this preview moves the same sub-tags, under the same names, to the same parent as [other]; items aside. */
+internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean =
+    parent?.id == other.parent?.id && moving.associate { it.tag.id to it.newName } == other.moving.associate { it.tag.id to it.newName }
+
+/**
+ * [Inventory.deleteTag] refused: the delete would no longer do what the person was asked about. [now] is what it
+ * would do now, to ask again with.
+ */
+class DeletePreviewChanged(val now: TagDeletePreview) : IllegalStateException("what deleting “${now.tag.name}” does has changed")
+
+/** [Inventory.deleteKind] refused: [now] tags have the kind, not the count the person saw. */
+class KindTagCountChanged(val now: Int) : IllegalStateException("$now tags have the kind now")
 
 /** This item or place with its "photo outdated" flag raised (R31); as it was when already raised. */
 internal fun Row.raisedOutdated(s: Stamp): Row =

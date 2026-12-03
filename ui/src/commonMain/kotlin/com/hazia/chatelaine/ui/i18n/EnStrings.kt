@@ -172,11 +172,17 @@ object EnStrings : Strings {
         if (n == 1) "Its sub-tag “$first” moves up to the top level." else "Its $n sub-tags move up to the top level."
     override fun deleteTagSubsUnder(n: Int, first: String, parent: String) =
         if (n == 1) "Its sub-tag “$first” moves up under “$parent”." else "Its $n sub-tags move up under “$parent”."
-    private fun because(r: SubTagRenamed, parent: String?) =
-        if (parent == null) "because a top-level “${r.clash}” is already there" else "because “$parent” already has a “${r.clash}”"
+    private fun because(r: SubTagRenamed, parent: String?) = when {
+        r.alongside -> "because “${r.clash}” moves up too"
+        parent == null -> "because a top-level “${r.clash}” is already there"
+        else -> "because “$parent” already has a “${r.clash}”"
+    }
     override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
         "Its sub-tag “${rename.name}” moves up " + (if (parent == null) "to the top level" else "under “$parent”") +
             ", renamed “${rename.newName}” ${because(rename, parent)}."
+    override fun deleteTagRenamedAlongside(rename: SubTagRenamed, parent: String?) =
+        "Its sub-tag “${rename.name}” moves up " + (if (parent == null) "to the top level" else "under “$parent”") +
+            ", renamed “${rename.newName}” because “${rename.clash}” moves up " + (if (parent == null) "too." else "there too.")
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Its $n sub-tags move up " + (if (parent == null) "to the top level" else "under “$parent”") + "; " +
             renames.joinToString("; ") { "“${it.name}” becomes “${it.newName}” ${because(it, parent)}" } + "."

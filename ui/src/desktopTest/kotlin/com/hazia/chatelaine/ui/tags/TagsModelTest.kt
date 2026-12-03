@@ -1,14 +1,39 @@
 package com.hazia.chatelaine.ui.tags
 
+import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.search.SearchModel
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,8 +44,32 @@ import kotlin.test.assertTrue
 /** The Tags screen's model (docs/design/tags.md) over a real database. */
 class TagsModelTest {
 
+    /** A model as the Tags screen on screen has it ([TagsModel.shown]), after its first read. */
     private suspend fun model(app: AppData, scope: CoroutineScope, strings: () -> Strings = { EnStrings }) =
-        TagsModel(app, scope, strings).also { m -> m.state.await { !it.loading } }
+        TagsModel(app, scope, strings).also { m ->
+            m.shown()
+            m.state.await { !it.loading }
+        }
+
+    /**
+     * [real], counting the uses of its inventory ([uses]; [onUse] runs at each, with its number) and the collectors of
+     * its changes now ([following]).
+     */
+    private class HookedApp(private val real: AppData) : AppData by real {
+        val uses = AtomicInteger()
+        val following = MutableStateFlow(0)
+        @Volatile var onUse: ((Int) -> Unit)? = null
+
+        override val inventory: Inventory
+            get() {
+                val n = uses.incrementAndGet()
+                onUse?.invoke(n)
+                return real.inventory
+            }
+
+        override fun changes(vararg tables: String): Flow<Unit> =
+            real.changes(*tables).onStart { following.update { it + 1 } }.onCompletion { following.update { it - 1 } }
+    }
 
     private fun TagsState.groupNames() = groups.map { it.title }
     private fun TagsState.namesIn(title: String) = groups.single { it.title == title }.tags.map { it.tag.name }
@@ -436,6 +485,8 @@ class TagsModelTest {
         assertEquals("", s.text)
         assertFalse(s.unplacedOnly)
         assertEquals(setOf(pins, hem), s.results.map { it.id }.toSet())
+        // The tag closes on the way: the next visit to Tags shows the list, not its page.
+        assertNull(m.state.await { it.openId == null }.open)
     }
 
     /** A write that fails shows the Item page's line where the undo bar sits (States); the next one that works clears it. */
@@ -454,5 +505,318 @@ class TagsModelTest {
         m.editDraft("gifts")
         assertTrue(m.submit())
         assertFalse(m.state.value.failed)
+    }
+
+    /** The sentence of one sub-tag moving up to the top level, renamed because [clash] is there already. */
+    private fun renameText(sub: String, newName: String, clash: String) =
+        "Its sub-tag “$sub” moves up to the top level, renamed “$newName” because a top-level “$clash” is already there."
+
+    /**
+     * Decision 4, the owner's option C: the delete question says what the delete does before it acts. A clash synced in
+     * after the question was asked: Delete is refused, nothing is deleted, and the question asks again naming the
+     * rename (Keep it focused, no failure line); Delete then goes ahead.
+     */
+    @Test
+    fun aDeleteWhoseRenamesChangedAsksAgain() = withApp { app, scope ->
+        val inv = app.inventory
+        val fabric = inv.addTag("fabric")
+        val red = inv.addTag("red", fabric)
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(fabric)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertEquals(
+            "Its sub-tag “red” moves up to the top level. This can’t be undone.",
+            m.state.await { it.question != null }.question!!.body,
+        )
+        // Off screen for a moment, so the question cannot follow the change before Delete.
+        m.hidden()
+        inv.addTag("Red")
+        assertFalse(m.confirmDelete())
+        assertNotNull(inv.getTag(fabric))
+        assertEquals(fabric, inv.getTag(red)?.parentId)
+        assertEquals("red", inv.getTag(red)?.name)
+        val s = m.state.value
+        assertFalse(s.failed)
+        assertEquals(fabric, s.openId)
+        assertEquals("${renameText("red", "red (fabric)", "Red")} This can’t be undone.", s.question?.body)
+
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getTag(fabric))
+        assertEquals("red (fabric)", inv.getTag(red)?.name)
+    }
+
+    /** Decision 4 and 6: an open question follows a sync while it shows: a clash that arrives, a kind's new tag. */
+    @Test
+    fun anOpenQuestionFollowsChanges() = withApp { app, scope ->
+        val inv = app.inventory
+        val fabric = inv.addTag("fabric")
+        inv.addTag("red", fabric)
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(fabric)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        m.state.await { it.question != null }
+        inv.addTag("Red")
+        m.state.await { it.question?.body == "${renameText("red", "red (fabric)", "Red")} This can’t be undone." }
+        m.cancelQuestion()
+
+        val colour = inv.addKind("colour")
+        inv.setKind(inv.addTag("a"), colour)
+        m.state.await { it.kinds.size == 6 }
+        m.requestRemoveKind(colour)
+        assertEquals(
+            "Its tag moves to No kind. The tag and its items stay. This can’t be undone.",
+            m.state.await { it.question != null }.question!!.body,
+        )
+        inv.setKind(inv.addTag("b"), colour)
+        m.state.await { it.question?.body == "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." }
+    }
+
+    /**
+     * Decision 6 made conditional (L3): Remove with a count that changed since the question is refused and asks again
+     * with the count now; a kind removed without a question (no tag had it) that a tag got meanwhile asks first.
+     */
+    @Test
+    fun aKindRemovalWhoseCountChangedAsksAgain() = withApp { app, scope ->
+        val inv = app.inventory
+        val hooked = HookedApp(app)
+        val colour = inv.addKind("colour")
+        val a = inv.addTag("a")
+        val m = model(hooked, scope)
+        m.state.await { it.kinds.size == 6 && it.groups.isNotEmpty() }
+        m.hidden()
+        hooked.following.await { it == 0 }
+
+        // No tag has it as Remove counts; "a" gets it before the removal writes.
+        val counted = hooked.uses.get() + 1
+        hooked.onUse = { n -> if (n == counted + 1) runBlocking { inv.setKind(a, colour) } }
+        m.requestRemoveKind(colour)
+        hooked.onUse = null
+        assertTrue(inv.kinds().any { it.id == colour })
+        assertEquals(colour, inv.getTag(a)?.kind)
+        assertFalse(m.state.value.failed)
+        assertEquals("Its tag moves to No kind. The tag and its items stay. This can’t be undone.", m.state.value.question?.body)
+
+        // A second tag gets it while the question shows (off screen, so it is not read): Remove asks again.
+        inv.setKind(inv.addTag("b"), colour)
+        assertFalse(m.confirmRemoveKind())
+        assertTrue(inv.kinds().any { it.id == colour })
+        assertEquals(
+            "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone.",
+            m.state.value.question?.body,
+        )
+        assertFalse(m.state.value.failed)
+        assertTrue(m.confirmRemoveKind())
+        assertTrue(inv.kinds().none { it.id == colour })
+        assertNull(inv.getTag(a)?.kind)
+    }
+
+    /** M2, the owner's option A: Tags reads only while its screen is on screen; shown again, it reads at once. */
+    @Test
+    fun readsOnlyWhileShown() = withApp { app, scope ->
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val hooked = HookedApp(app)
+        val m = TagsModel(hooked, scope)
+        inv.addItem("Pins")
+        delay(300)
+        assertEquals(0, hooked.uses.get())
+        assertEquals(0, hooked.following.value)
+        assertTrue(m.state.value.loading)
+
+        m.shown()
+        m.state.await { !it.loading && it.groups.isNotEmpty() }
+        hooked.following.await { it == 1 }
+        m.hidden()
+        hooked.following.await { it == 0 }
+        val read = hooked.uses.get()
+
+        // Off screen: an item tagged is not read; the last state stays.
+        inv.tag(listOf(inv.addItem("Thimble")), sewing)
+        delay(300)
+        assertEquals(read, hooked.uses.get())
+        assertEquals(0, m.state.value.groups.single().tags.single().items)
+
+        m.shown()
+        m.state.await { it.groups.single().tags.single().items == 1 }
+        assertTrue(hooked.uses.get() > read)
+    }
+
+    /** L2: two quick taps on Delete delete once, with no failure line. */
+    @Test
+    fun twoConfirmsAtOnceDeleteOnce() = withApp { app, scope ->
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        // The first tap is held where it derives its state, so the second comes in between.
+        val held = AtomicReference<Thread?>(null)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val m = model(app, scope) {
+            if (held.compareAndSet(Thread.currentThread(), null)) {
+                entered.countDown()
+                release.await()
+            }
+            EnStrings
+        }
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(sewing)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        m.state.await { it.question != null }
+        val one = Executors.newSingleThreadExecutor()
+        try {
+            val first = async(one.asCoroutineDispatcher()) {
+                held.set(Thread.currentThread())
+                m.confirmDelete()
+            }
+            check(entered.await(5, TimeUnit.SECONDS)) { "the first tap was not held" }
+            val second = async(Dispatchers.Default) { m.confirmDelete() }
+            val secondDone = withTimeout(5_000) { second.await() }
+            release.countDown()
+            val firstDone = withTimeout(5_000) { first.await() }
+            assertEquals(setOf(true, false), setOf(firstDone, secondDone))
+        } finally {
+            release.countDown()
+            one.shutdown()
+        }
+        assertNull(inv.getTag(sewing))
+        assertFalse(m.state.value.failed)
+    }
+
+    /** L4 is in [showItemsFiltersSearchByTheTag]. L5: a kind's rename field follows a language change while unchanged. */
+    @Test
+    fun aKindRenameFieldFollowsTheLanguage() = withApp { app, scope ->
+        var strings: Strings = EnStrings
+        val m = model(app, scope) { strings }
+        val function = m.state.value.kinds.first().id
+        m.openSheet(TagsSheet.RenameKind(function))
+        assertEquals("Function", m.state.value.draft)
+        strings = ItStrings
+        m.refresh()
+        assertEquals("Funzione", m.state.value.draft)
+        assertFalse(m.state.value.draftReady)
+        assertFalse(m.submit())
+        // A name the person typed stays.
+        m.editDraft("Scopo")
+        strings = EnStrings
+        m.refresh()
+        assertEquals("Scopo", m.state.value.draft)
+        assertTrue(m.state.value.draftReady)
+    }
+
+    /** L6: a default kind's name in the other language is taken too, while the kind still shows its built-in name. */
+    @Test
+    fun aKindsNameInTheOtherLanguageIsTaken() = withApp { app, scope ->
+        val en = model(app, scope)
+        en.openSheet(TagsSheet.NewKind)
+        en.editDraft("funzione ")
+        assertEquals("A kind called “funzione” exists already.", en.state.value.draftError)
+        assertFalse(en.state.value.draftReady)
+        assertFalse(en.submit())
+        val it = model(app, scope) { ItStrings }
+        it.openSheet(TagsSheet.RenameKind(it.state.value.kinds.last().id))
+        it.editDraft("Season")
+        assertEquals("Esiste già un tipo «Season».", it.state.value.draftError)
+        // Renamed, Function no longer holds "Funzione".
+        app.inventory.renameKind(en.state.value.kinds.first().id, "Purpose")
+        en.state.await { it.kinds.first().shownName == "Purpose" }
+        en.editDraft("Funzione")
+        assertNull(en.state.value.draftError)
+        assertTrue(en.state.value.draftReady)
+        assertEquals(5, app.inventory.kinds().size)
+    }
+
+    /** L7: several sub-tags renamed, joined with "; " in the order they are listed. */
+    @Test
+    fun severalRenamedSubTagsAreJoined() = withApp { app, scope ->
+        val inv = app.inventory
+        val fabric = inv.addTag("fabric")
+        inv.addTag("red", fabric)
+        inv.addTag("blue", fabric)
+        inv.addTag("green", fabric)
+        inv.addTag("Red")
+        inv.addTag("BLUE")
+        val m = model(app, scope)
+        m.state.await { st -> st.groups.sumOf { it.tags.size } == 3 }
+        m.open(fabric)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertEquals(
+            "Its 3 sub-tags move up to the top level; “blue” becomes “blue (fabric)” because a top-level “BLUE” is " +
+                "already there; “red” becomes “red (fabric)” because a top-level “Red” is already there. This can’t be undone.",
+            m.state.await { it.question != null }.question!!.body,
+        )
+    }
+
+    /**
+     * L1: two sub-tags of one name (made on two devices, then synced) moving up together; the one renamed is so
+     * because the other moves up too, and the question says that, not "a top-level … is already there".
+     */
+    @Test
+    fun twoSubTagsOfOneNameMovingUpSaySo() = runBlocking {
+        val dirs = List(3) { testDir() }
+        val a = testApp(dirs[0])
+        val b = testApp(dirs[1])
+        val folder = DirectorySyncFolder(File(dirs[2], "sync").also { it.mkdirs() }.toPath())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val wool = a.inventory.addTag("wool")
+            a.sync(folder)
+            b.sync(folder)
+            a.inventory.addTag("grey", wool)
+            b.inventory.addTag("Grey", wool)
+            a.sync(folder)
+            b.sync(folder)
+            a.sync(folder)
+            val moving = a.inventory.deletePreview(wool).moving
+            assertEquals(2, moving.size)
+            val renamed = moving.single { it.newName != null }
+            val kept = moving.single { it.newName == null }
+
+            var strings: Strings = EnStrings
+            val m = model(a, scope) { strings }
+            m.state.await { it.groups.isNotEmpty() }
+            m.open(wool)
+            m.state.await { it.open?.subTags?.size == 2 }
+            m.requestDelete()
+            assertEquals(
+                "Its 2 sub-tags move up to the top level; “${renamed.tag.name}” becomes “${renamed.newName}” because " +
+                    "“${kept.tag.name}” moves up too. This can’t be undone.",
+                m.state.await { it.question != null }.question!!.body,
+            )
+            strings = ItStrings
+            m.refresh()
+            assertEquals(
+                "Le sue 2 sottoetichette salgono al primo livello; «${renamed.tag.name}» diventa «${renamed.newName}», " +
+                    "perché sale anche «${kept.tag.name}». Non si può annullare.",
+                m.state.await { it.question?.title == "Eliminare «wool»?" }.question!!.body,
+            )
+            // The one-sub-tag form, at the top level and under a parent (provisional wording).
+            val r = SubTagRenamed("Grey", "Grey (wool)", "grey", alongside = true)
+            assertEquals(
+                "Its sub-tag “Grey” moves up to the top level, renamed “Grey (wool)” because “grey” moves up too.",
+                EnStrings.deleteTagRenamedAlongside(r, null),
+            )
+            assertEquals(
+                "Its sub-tag “Grey” moves up under “winter”, renamed “Grey (wool)” because “grey” moves up there too.",
+                EnStrings.deleteTagRenamedAlongside(r, "winter"),
+            )
+            assertEquals(
+                "La sua sottoetichetta «Grey» sale al primo livello e diventa «Grey (wool)», perché sale anche «grey».",
+                ItStrings.deleteTagRenamedAlongside(r, null),
+            )
+            assertEquals(
+                "La sua sottoetichetta «Grey» sale sotto «winter» e diventa «Grey (wool)», perché sale lì anche «grey».",
+                ItStrings.deleteTagRenamedAlongside(r, "winter"),
+            )
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            a.close()
+            b.close()
+            dirs.forEach { it.deleteRecursively() }
+        }
     }
 }

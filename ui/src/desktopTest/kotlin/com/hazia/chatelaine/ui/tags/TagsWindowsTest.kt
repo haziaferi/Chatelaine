@@ -1,7 +1,9 @@
 package com.hazia.chatelaine.ui.tags
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -158,6 +160,11 @@ class TagsWindowsTest {
         waitUntil(timeoutMillis = 5_000) { s.value.filters.map { it.id } == listOf(sewing) && s.value.results.size == 2 }
         assertEquals(setOf("Pins", "Hem tape"), s.value.results.map { it.name }.toSet())
         assertEquals("", s.value.text)
+
+        // Back on Tags: the list, with no tag open in the pane.
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("tag-row-0")
+        assertTrue(!exists("tag-pane"))
     }
 
     /** R37, decision 1: a kind is a heading over its top-level tags, "No kind" last; Kind: … changes it at once. */
@@ -197,6 +204,20 @@ class TagsWindowsTest {
         onNodeWithTag("tag-row-0").performClick()
         waitFor("tag-pane")
         onNodeWithTag("tag-pane").assertWidthIsEqualTo(size.getValue("pane"))
+        // The open tag's row has a `size-rule-strong` ink edge at its start, the other rows none; Edit kinds sits under
+        // a `size-rule-strong` ink rule, `space-l` below the list. The palette is the system's (light or dark).
+        fun at(tag: String, xDp: Float, yDp: Float? = null) = onNodeWithTag(tag).captureToImage().toPixelMap()
+            .let { it[(xDp * density.density).toInt(), yDp?.let { y -> (y * density.density).toInt() } ?: (it.height / 2)] }
+        waitUntil(timeoutMillis = 5_000) { at("tag-row-0", 0.5f) != at("tag-row-1", 0.5f) }
+        val p = listOf(Tokens.light, Tokens.dark).single { it.bg == at("tag-row-1", 0.5f) }
+        val strong = size.getValue("rule-strong").value
+        assertEquals(listOf(p.ink, p.ink, p.bg), listOf(at("tag-row-0", 0.5f), at("tag-row-0", strong - 0.5f), at("tag-row-0", strong + 0.5f)))
+        val l = Tokens.space.getValue("l").value
+        assertEquals(
+            listOf(p.bg, p.ink, p.ink, p.bg),
+            listOf(at("kinds-heading", 2f, l - 0.5f), at("kinds-heading", 2f, l + 0.5f), at("kinds-heading", 2f, l + strong - 0.5f),
+                at("kinds-heading", 2f, l + strong + 0.5f)),
+        )
         onNodeWithTag("tag-close").isSquareTarget()
         onNodeWithTag("tag-rename").isTarget()
         onNodeWithTag("tag-move").isTarget()
@@ -276,6 +297,26 @@ class TagsWindowsTest {
         keys { pressKey(Key.Escape) }
         waitFor("search-field")
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    /** Whether [tag] stays away for half a second (a question asked in the background would show by then). */
+    private fun ComposeUiTest.staysAway(tag: String) = runCatching { waitUntil(timeoutMillis = 500) { exists(tag) } }.isFailure
+
+    /** W5: Delete asks about the open tag only: with no pane open, or typed in a panel's field (F2's), it does nothing. */
+    @Test
+    fun deleteIsTheOpenTagsOnly() = withSession(::sewingSet) { f ->
+        waitFor("tag-row-0")
+        keys { pressKey(Key.Delete) }
+        assertTrue(staysAway("delete-dialog"))
+
+        onNodeWithTag("tag-row-0").performClick()
+        waitFor("tag-pane")
+        keys { pressKey(Key.F2) }
+        waitFor("rename-field")
+        keys("rename-field") { pressKey(Key.Delete) }
+        assertTrue(staysAway("delete-dialog"))
+        assertTrue(exists("rename-field"))
+        assertEquals(3, runBlocking { f.app.inventory.tags() }.size)
     }
 
     /** R152, decision 4 on Windows: Delete… asks, says the rename, and the pane closes after the delete. */
