@@ -31,10 +31,11 @@ interface AppData {
     suspend fun pendingExport(): Int
 
     /**
-     * Today's backup in [folder], the last seven kept; its name, or null while a database made anew after a corrupt one
-     * has neither read its own log back nor had a backup restored.
+     * Today's backup in [folder], named with this install's [tag] (`Settings.backupTag`; null: an untagged name), the
+     * last seven of this device kept and other devices' left alone; its name, or null while a database made anew after
+     * a corrupt one has neither read its own log back nor had a backup restored.
      */
-    suspend fun backup(folder: SyncFolder, now: Long): String?
+    suspend fun backup(folder: SyncFolder, now: Long, tag: String? = null): String?
 
     /** Merges the backup in [zip] as a peer's changes (R61). */
     suspend fun restore(zip: ByteArray): ImportReport

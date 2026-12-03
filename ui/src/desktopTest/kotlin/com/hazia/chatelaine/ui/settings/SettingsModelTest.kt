@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.app.backupIfDue
+import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.PickedFile
@@ -394,6 +395,57 @@ class SettingsModelTest {
         settings.update { it.copy(backupFolder = folder("backups")) }
         model.startBackups()
         assertEquals(1, started.get())
+    }
+
+    /**
+     * Round 3 (owner): the sync folder is refused as the backup folder, and the backup folder as the sync folder, by the
+     * same canonical path; each is said in its section, and the folder stays in use by the other one.
+     */
+    @Test
+    fun theSyncAndBackupFoldersAreNeverTheSame() = withSettings {
+        val sync = folder("sync")
+        files.nextFolder = sync
+        model.pickSyncFolder()
+        files.nextFolder = File(sync, "../sync").path // the same folder by another spelling
+        model.pickBackupFolder()
+        val refused = model.state.await { it.pickFailed == FolderKind.Backup }
+        assertTrue(refused.pickSameFolder)
+        assertNull(settings.settings.value.backupFolder)
+
+        val backups = folder("backups")
+        files.nextFolder = backups
+        model.pickBackupFolder()
+        model.state.await { it.pickFailed == null && it.backupFolderName == "backups" }
+        files.nextFolder = backups
+        model.pickSyncFolder()
+        val again = model.state.await { it.pickFailed == FolderKind.Sync }
+        assertTrue(again.pickSameFolder)
+        assertEquals(sync, settings.settings.value.syncFolder)
+        assertTrue(files.released.none { File(it).canonicalFile in setOf(File(sync).canonicalFile, File(backups).canonicalFile) })
+    }
+
+    /** Round 3 (owner): a backup newer than this device's clock gets its own message; the note stays. */
+    @Test
+    fun aBackupNewerThanTheClockSaysSo() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        val otherDir = testDir()
+        val db = File(otherDir, DATABASE_NAME)
+        val ahead = LocalAppData.open(db, otherDir, open = { openChatelaineDatabase(db) }, wallMillis = {
+            System.currentTimeMillis() + 3 * 86_400_000L
+        })
+        val zip = try {
+            val folder = File(otherDir, "backups")
+            val name = ahead.inventory.addItem("Pins").let { ahead.backup(DirectorySyncFolder(folder.toPath()), now) }
+            File(folder, assertNotNull(name)).readBytes()
+        } finally {
+            ahead.close()
+            otherDir.deleteRecursively()
+        }
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", zip)
+        assertNull(model.restoreBackup())
+        val state = model.state.await { it.restoreFailure != null }
+        assertEquals(RestoreFailure.ClockBehind, state.restoreFailure)
+        assertTrue(state.backupsHeld)
     }
 
     /**

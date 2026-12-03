@@ -112,6 +112,25 @@ class DailyBackupTest {
         assertEquals(now + hour, settings.settings.value.lastBackupMillis)
     }
 
+    /**
+     * R60: the backup carries this install's tag, made once and kept with the settings (outside the database), so it is
+     * the same after a restart and after the database is made anew.
+     */
+    @Test
+    fun theBackupTagIsMadeOnceAndKept() {
+        backupFolder(last = null)
+        val name = assertNotNull(backupIfDue(app()))
+        val tag = assertNotNull(settings.settings.value.backupTag)
+        assertTrue(Regex("[0-9a-z]{6}").matches(tag), tag)
+        assertTrue(name.endsWith("-$tag.zip"), name)
+        opened?.close()
+        opened = null
+
+        // A restart (a new store over the same file), with the database made anew after damage.
+        File(dir, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096))
+        assertEquals(tag, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")).settings.value.backupTag)
+    }
+
     /** A backup made while another folder was picked is not credited to the new folder, which still gets its own. */
     @Test
     fun aBackupAfterAFolderChangeIsNotCreditedToTheNewFolder() {

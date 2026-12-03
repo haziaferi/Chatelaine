@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.data.app
 
 import com.hazia.chatelaine.data.backup.BackupSchedule
+import com.hazia.chatelaine.data.backup.newBackupTag
 import com.hazia.chatelaine.data.sync.SyncFolder
 import kotlinx.coroutines.CancellationException
 
@@ -10,19 +11,23 @@ import kotlinx.coroutines.CancellationException
  * ([BackupSchedule.due]), or whenever [force]. Only a backup made records [now] as the last one, so a device that was
  * off for days makes one at start, and one held after a recovery is tried again next time. Returns its name, or null
  * when none was made. A backup that throws (the folder gone, its permission withdrawn) records [now] as
- * [Settings.backupFailedMillis], which Settings shows, and the error goes on to the caller; the next one made clears it.
+ * [Settings.backupFailedMillis] (the first failure's time, kept through retries), which Settings shows, and the error
+ * goes on to the caller, which retries; the next one made clears it. The backup is named with this install's
+ * [Settings.backupTag], made here the first time one is needed: kept with the settings, outside the database, so a
+ * database made anew after damage keeps it (R61).
  */
 suspend fun backupIfDue(app: AppData, settings: SettingsStore, folderOf: (String) -> SyncFolder, now: Long, force: Boolean = false): String? {
     val current = settings.settings.value
     val folder = current.backupFolder ?: return null
     if (!force && !BackupSchedule.due(current.lastBackupMillis, now)) return null
+    val tag = current.backupTag ?: settings.update { it.copy(backupTag = it.backupTag ?: newBackupTag()) }.backupTag
     val name = try {
-        app.backup(folderOf(folder), now)
+        app.backup(folderOf(folder), now, tag)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         // Only for the folder that failed: one picked meanwhile starts without the failure.
-        settings.update { if (it.backupFolder == folder) it.copy(backupFailedMillis = now) else it }
+        settings.update { if (it.backupFolder == folder) it.copy(backupFailedMillis = it.backupFailedMillis ?: now) else it }
         throw e
     } ?: return null
     // Credited only to the folder it was made in: one picked meanwhile gets its own.

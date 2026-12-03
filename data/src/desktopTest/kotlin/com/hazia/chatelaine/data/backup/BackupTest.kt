@@ -245,6 +245,45 @@ class BackupTest {
         assertTrue(old in left)
     }
 
+    /** Two devices back up into one folder (the phone and the PC on one cloud folder): each keeps its own seven. */
+    @Test
+    fun twoDevicesInOneFolderEachKeepTheirOwnSeven() {
+        val a = Phone("A")
+        val b = Phone("B")
+        (1..9).forEach { d ->
+            run { a.backup.daily(target, 20_000L * day + d * day, tag = "aaaaaa") }
+            run { b.backup.daily(target, 20_000L * day + d * day, tag = "bbbbbb") }
+        }
+        val names = target.list("")
+        assertEquals(7, names.count { it.endsWith("-aaaaaa.zip") })
+        assertEquals(7, names.count { it.endsWith("-bbbbbb.zip") })
+        assertEquals(14, names.size)
+    }
+
+    /**
+     * Untagged backups (made before tags) are pruned with this device's own; another device's, a sync tool's conflict
+     * copy and other files are left alone.
+     */
+    @Test
+    fun untaggedBackupsArePrunedWithThisDevicesOwn() {
+        val a = Phone("A")
+        (1..3).forEach { run { a.backup.write(target, 20_000L * day + it * day) } }
+        val conflict = "chatelaine-backup-1999-01-01.sync-conflict-20000101-000000-ABCDEFG.zip"
+        listOf(conflict, "chatelaine-backup-1999-01-01-zzzzzz.zip", "notes.txt").forEach { target.replace(it, byteArrayOf(1)) }
+        (4..9).forEach { run { a.backup.daily(target, 20_000L * day + it * day, tag = "aaaaaa") } }
+
+        val names = target.list("").toSet()
+        val own = names.filter { it.startsWith("chatelaine-backup-") && (it.endsWith("-aaaaaa.zip") || Regex(""".*-\d{2}\.zip""").matches(it)) }
+        assertEquals(7, own.size, "$names")
+        assertTrue(fileOf(20_000L + 1).let { it !in names }, "the oldest untagged one went")
+        assertTrue(fileOf(20_000L + 3) in names, "the newest untagged one is among the seven")
+        assertTrue(conflict in names && "chatelaine-backup-1999-01-01-zzzzzz.zip" in names && "notes.txt" in names)
+    }
+
+    /** The untagged name of a backup made on [days] since the epoch. */
+    private fun fileOf(days: Long): String =
+        "chatelaine-backup-${Instant.fromEpochMilliseconds(days * day).toLocalDateTime(TimeZone.currentSystemDefault()).date}.zip"
+
     /**
      * Two prunes of the same set at once (the phone's one-off backup and its daily one): the second finds the oldest
      * already gone, and that is no failure.

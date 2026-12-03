@@ -24,6 +24,9 @@ interface PlatformFiles {
 
     /** [ref] is no longer the sync or the backup folder: the access kept for it can go (the phone's grant). */
     fun release(ref: String) {}
+
+    /** [a] and [b] name the same folder: the same tree URI on the phone, the same canonical path on Windows. */
+    fun sameFolder(a: String, b: String): Boolean = a == b
 }
 
 /** No pickers and no folders: for a session that never picks one (most tests). */

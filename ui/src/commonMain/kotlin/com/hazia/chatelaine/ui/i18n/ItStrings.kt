@@ -231,6 +231,8 @@ object ItStrings : Strings {
         "L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con " +
             "Cambia cartella."
     override val pickFolderFailed = "Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla."
+    override val sameAsSyncFolder = "Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup."
+    override val sameAsBackupFolder = "Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione."
     override val pickFolder = "Scegli una cartella"
     override val changeFolder = "Cambia cartella"
     override val stopSyncing = "Interrompi la sincronizzazione"
@@ -281,6 +283,8 @@ object ItStrings : Strings {
     override val restoreFailed = "Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro."
     override fun restoreNotBackup(name: String) =
         "«$name» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip»."
+    override val restoreClockBehind =
+        "Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova."
     override val startBackupsTitle = "Avviare subito i backup?"
     override fun startBackupsBody(last: String?) = (if (last != null) "Il tuo ultimo backup è del $last. " else "") +
         "I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro " +

@@ -218,6 +218,8 @@ object EnStrings : Strings {
     override val backupFailed =
         "The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder."
     override val pickFolderFailed = "That folder can’t be opened. Pick another one, or check that the app may use it."
+    override val sameAsSyncFolder = "This is the sync folder. Pick another folder for backups."
+    override val sameAsBackupFolder = "This is the backup folder. Pick another folder for syncing."
     override val pickFolder = "Pick a folder"
     override val changeFolder = "Change folder"
     override val stopSyncing = "Stop syncing"
@@ -261,6 +263,7 @@ object EnStrings : Strings {
     override val restoreFailed = "The backup couldn’t be read. Try the same file again, or another one."
     override fun restoreNotBackup(name: String) =
         "“$name” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”."
+    override val restoreClockBehind = "This backup is newer than the device’s clock. Check the date and time, then try again."
     override val startBackupsTitle = "Start backups now?"
     override fun startBackupsBody(last: String?) = (if (last != null) "Your last backup is from $last. " else "") +
         "Backups start again from what this device has now. With one a day and the last 7 kept, the backups from " +

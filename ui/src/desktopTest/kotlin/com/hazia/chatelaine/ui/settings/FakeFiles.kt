@@ -63,6 +63,8 @@ class FakeFiles : PlatformFiles {
 
     override fun displayName(ref: String): String = File(ref).name
 
+    override fun sameFolder(a: String, b: String): Boolean = File(a).canonicalFile == File(b).canonicalFile
+
     private class Unreadable(private val ref: String) : SyncFolder {
         private fun gone(): Nothing = throw IOException("$ref can't be read")
         override fun list(dir: String): List<String> = gone()

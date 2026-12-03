@@ -43,4 +43,7 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
     }
 
     override fun displayName(ref: String): String = File(ref).name.ifEmpty { ref }
+
+    /** The same canonical path (Windows compares paths without case). */
+    override fun sameFolder(a: String, b: String): Boolean = File(a).canonicalFile == File(b).canonicalFile
 }

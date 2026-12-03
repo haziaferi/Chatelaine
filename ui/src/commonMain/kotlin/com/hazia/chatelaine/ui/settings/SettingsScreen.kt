@@ -132,7 +132,9 @@ internal fun SettingsContent(
             FolderRow("sync-folder", name, syncLine(s, state, now))
             if (state.sync.failure != null) FailureLine(s.syncFailed, "sync-failed")
         }
-        if (state.pickFailed == FolderKind.Sync) FailureLine(s.pickFolderFailed, "pick-failed")
+        if (state.pickFailed == FolderKind.Sync) {
+            FailureLine(if (state.pickSameFolder) s.sameAsBackupFolder else s.pickFolderFailed, "pick-failed")
+        }
         FolderButtons(
             picked = name != null, stem = "sync", clearLabel = s.stopSyncing,
             onPick = { model.launch { pickSyncFolder() } }, onClear = { model.launch { clearSyncFolder() } },
@@ -149,7 +151,9 @@ internal fun SettingsContent(
             if (state.backupFailure) FailureLine(s.backupFailed, "backup-failed")
             Meta(s.backupWhy, "backup-why", Modifier.padding(top = spaceToken("xs")))
         }
-        if (state.pickFailed == FolderKind.Backup) FailureLine(s.pickFolderFailed, "pick-failed")
+        if (state.pickFailed == FolderKind.Backup) {
+            FailureLine(if (state.pickSameFolder) s.sameAsSyncFolder else s.pickFolderFailed, "pick-failed")
+        }
         FolderButtons(
             picked = name != null, stem = "backup", clearLabel = s.stopBackups,
             onPick = { model.launch { pickBackupFolder() } }, onClear = { model.launch { clearBackupFolder() } },
@@ -313,6 +317,7 @@ private fun RecoveryNote(model: SettingsModel, state: SettingsState, kept: List<
                 when (failure) {
                     is RestoreFailure.NotBackup -> s.restoreNotBackup(failure.name)
                     RestoreFailure.Unreadable -> s.restoreFailed
+                    RestoreFailure.ClockBehind -> s.restoreClockBehind
                 },
                 Modifier.testTag("restore-failed").padding(top = spaceToken("s")),
                 textTag = "restore-failed-text", iconTag = "restore-failed-icon", inline = true,

@@ -243,6 +243,10 @@ interface Strings {
     val syncFailed: String
     val backupFailed: String
     val pickFolderFailed: String
+    /** The backup section's refusal: the folder picked is the sync folder. */
+    val sameAsSyncFolder: String
+    /** The sync section's refusal: the folder picked is the backup folder. */
+    val sameAsBackupFolder: String
     val pickFolder: String
     val changeFolder: String
     val stopSyncing: String
@@ -273,6 +277,8 @@ interface Strings {
     val restoring: String
     val restoreFailed: String
     fun restoreNotBackup(name: String): String
+    /** A backup refused because it is newer than this device's clock. */
+    val restoreClockBehind: String
     val startBackupsTitle: String
     /** [last] the last backup's day ([dayMonth]); null: none yet, and the first sentence goes. */
     fun startBackupsBody(last: String?): String

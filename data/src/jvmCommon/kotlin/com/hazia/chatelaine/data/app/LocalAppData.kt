@@ -89,7 +89,7 @@ class LocalAppData private constructor(
 
     override suspend fun pendingExport(): Int = db.syncDao().outboxCount()
 
-    override suspend fun backup(folder: SyncFolder, now: Long): String? = backups.daily(folder, now)
+    override suspend fun backup(folder: SyncFolder, now: Long, tag: String?): String? = backups.daily(folder, now, tag = tag)
 
     override suspend fun restore(zip: ByteArray): ImportReport = backups.restore(zip)
 

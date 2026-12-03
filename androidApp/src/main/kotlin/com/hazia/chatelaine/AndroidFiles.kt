@@ -95,6 +95,9 @@ class AndroidFiles(context: Context) : PlatformFiles {
 
     override fun folder(ref: String): SyncFolder = replacement?.folder(ref) ?: SafSyncFolder(context, Uri.parse(ref))
 
+    /** The same picked tree: its URI, as the picker gives it. */
+    override fun sameFolder(a: String, b: String): Boolean = replacement?.sameFolder(a, b) ?: (a == b)
+
     /** The grant kept for [ref] goes (the system keeps a limited number). One already gone is no matter. */
     override fun release(ref: String) {
         replacement?.let { return it.release(ref) }

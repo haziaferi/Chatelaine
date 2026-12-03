@@ -53,4 +53,33 @@ class DesktopBackupLoopTest {
             dir.deleteRecursively()
         }
     }
+
+    /**
+     * Round 3 (owner): a failed backup is said at once and tried again 3 times with doubling waits, then not until the
+     * next check.
+     */
+    @Test
+    fun aFailedBackupIsTriedAgainThreeTimes() {
+        val dir = Files.createTempDirectory("chatelaine-backups").toFile()
+        val db = File(dir, DATABASE_NAME)
+        val app = LocalAppData.open(db, dir, open = { openChatelaineDatabase(db) })
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            runBlocking { settings.update { it.copy(backupFolder = File(dir, "gone").path) } }
+            val tries = java.util.concurrent.atomic.AtomicInteger()
+            val failing = { ref: String -> tries.incrementAndGet(); throw java.io.IOException("$ref is gone") }
+            DesktopBackupLoop(app, settings, failing, scope, everyMillis = 60_000, retryMillis = 50).start()
+            runBlocking {
+                withTimeout(10_000) { settings.settings.first { it.backupFailedMillis != null } }
+                withTimeout(10_000) { while (tries.get() < 4) kotlinx.coroutines.delay(10) }
+                kotlinx.coroutines.delay(1_000) // the next try is a minute away
+            }
+            assertEquals(4, tries.get(), "the first try and 3 more")
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
 }

@@ -53,7 +53,7 @@ class BackupWorkerTest {
     private fun uniqueWork(): List<WorkInfo> =
         WorkManager.getInstance(context).getWorkInfosForUniqueWork(BackupWorker.UNIQUE_NAME).get()
 
-    /** The folder through the seam (a directory instead of a picked tree): one `chatelaine-backup-<date>.zip`. */
+    /** The folder through the seam (a directory instead of a picked tree): one `chatelaine-backup-<date>-<tag>.zip`. */
     @Test
     fun workerWritesToTheStoredFolder() {
         val folder = File(context.filesDir, "backups").apply { mkdirs() }
@@ -67,7 +67,7 @@ class BackupWorkerTest {
 
         val names = folder.list().orEmpty().toList()
         assertEquals(1, names.size)
-        assertTrue(names.single(), Regex("""chatelaine-backup-\d{4}-\d{2}-\d{2}\.zip""").matches(names.single()))
+        assertTrue(names.single(), Regex("""chatelaine-backup-\d{4}-\d{2}-\d{2}-[0-9a-z]{6}\.zip""").matches(names.single()))
         assertNotNull(context.settings.settings.value.lastBackupMillis)
     }
 
@@ -109,8 +109,27 @@ class BackupWorkerTest {
     fun dataThatWillNotOpenIsRecordedAsAFailedBackup() {
         BackupWorker.openData = { throw IllegalStateException("the database will not open") }
         runBlocking { context.settings.update { it.copy(backupFolder = "content://backups") } }
-        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(ListenableWorker.Result.retry(), runWorker())
         assertNotNull(context.settings.settings.value.backupFailedMillis)
+    }
+
+    /**
+     * Round 3 (owner): a failed backup is said at once and tried again 3 times, with growing waits (WorkManager's
+     * exponential backoff from 15 minutes); the fourth failure waits for the next daily run.
+     */
+    @Test
+    fun aFailedBackupIsTriedAgainThreeTimes() {
+        BackupWorker.folderOf = { _, ref -> throw java.io.IOException("$ref is gone") }
+        runBlocking {
+            context.appData().inventory.addItem("Pins")
+            context.settings.update { it.copy(backupFolder = "content://backups") }
+        }
+        val results = (0..3).map { attempt ->
+            runBlocking { TestListenableWorkerBuilder<BackupWorker>(context).setRunAttemptCount(attempt).build().doWork() }
+        }
+        assertEquals(List(3) { ListenableWorker.Result.retry() } + ListenableWorker.Result.failure(), results)
+        assertNotNull("set on the first failure, kept through the retries", context.settings.settings.value.backupFailedMillis)
+        assertNull(context.settings.settings.value.lastBackupMillis)
     }
 
     @Test

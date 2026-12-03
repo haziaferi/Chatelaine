@@ -31,6 +31,10 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it shows while backups wait for a recovery (`notice` due and `backupsHeld`) and goes once backups go on, while the note itself stays until hidden |
 | 10 | Progress while items are read back | none in v1 |
 | 11 | Anything to change | none |
+| 12 | One folder for both (owner, round 3: "Use the solutions that better fit real world case scenarios") | refused: the sync folder cannot be picked as the backup folder, nor the backup folder as the sync folder (same tree URI on the phone, same canonical path on Windows); said in the section, as `pick-failed` |
+| 13 | Devices sharing one backup folder (round 3) | each backup is named with the device's tag, `chatelaine-backup-YYYY-MM-DD-<tag>.zip` (6 lowercase base-36 characters, made once per install, kept in the settings outside the database so a recovery keeps it); a device keeps its own last 7 and untagged older ones, never another device's; the restore picker takes any backup zip |
+| 14 | A failed backup (round 3) | said at once (`backupFailed`), then tried again 3 times after 15, 30 and 60 minutes; after that, the next daily try |
+| 15 | A restore refused by the clock (round 3) | its own message, `restoreClockBehind` |
 
 ### Windows
 
@@ -83,6 +87,8 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
+| `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
+| `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |
@@ -108,6 +114,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `restoring` | Restoring… (the Restore button's label while a restore runs; disabled) | Ripristino in corso… |
 | `restoreFailed` | The backup couldn’t be read. Try the same file again, or another one. (a real backup that fails to merge) | Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro. |
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
+| `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
 | `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
 | `keepWaiting` | Keep waiting | Continua ad aspettare |
@@ -133,8 +140,11 @@ none, after a restore that failed, and once backups go on; the Start backups que
 - **A sync that fails while the note says "being read back":** the note stays as it is; the failure line under the
   sync folder carries the problem and its fix.
 - **A backup that fails** (the folder gone, its permission withdrawn): `backupFailed` under the backup folder's row; the
-  last backup's date stays.
+  last backup's date stays. It shows at once, and the backup is tried again after 15, 30 and 60 minutes (decision 14).
 - **A folder that can't be opened when picked:** `pickFolderFailed` in that section; the folder stays as it was.
+- **The other section's folder picked** (decision 12): `sameAsSyncFolder` or `sameAsBackupFolder` in that section, as
+  `pick-failed`; the folder stays as it was.
+- **A restore refused by the clock:** `restoreClockBehind` under the note's text.
 - **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends. A file that is not a
   backup: `restoreNotBackup`; a backup that can't be read or merged: `restoreFailed`.
 - **Windows** shows the same note states as the phone in its column; only "being read back" and the question are
@@ -190,3 +200,5 @@ of (the phone's kept grant).
 - "Stop syncing" and "Stop backups" as ghosts beside outlined buttons: one size, two weights.
 - Progress while items are read back ("412 items back so far").
 - "Show in folder" for the kept file on Windows.
+- An old kept file with backups going on (left from an earlier damage) shows the "backups go on" note until hidden;
+  accepted for v1 (owner, round 3).
