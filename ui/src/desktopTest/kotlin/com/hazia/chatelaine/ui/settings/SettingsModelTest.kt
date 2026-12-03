@@ -247,6 +247,37 @@ class SettingsModelTest {
         assertEquals(ResumedBy.Restore, state.resumedBy, "not carried over from the first damage")
     }
 
+    /** Fix round 6 (N3): a kept-file listing that failed drops no mark: the hidden note stays hidden. */
+    @Test
+    fun aListingThatFailedDropsNoMark() = runBlocking {
+        val dir = testDir()
+        val real = testApp(dir)
+        File(dir, kept).writeText("x")
+        val failing = java.util.concurrent.atomic.AtomicBoolean(false)
+        val app = object : com.hazia.chatelaine.data.app.AppData by real {
+            override suspend fun recovery() =
+                if (failing.get()) real.recovery().copy(keptFiles = emptyList(), keptFilesListed = false) else real.recovery()
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val model = AppSession(app, settings, scope, "en-GB", files = FakeFiles()).settingsScreen
+            model.state.await { it.notice != null }
+            assertTrue(model.dismissNotice())
+            failing.set(true)
+            model.refresh()
+            assertEquals(setOf(kept), settings.settings.value.dismissedNotices)
+            failing.set(false)
+            model.refresh()
+            model.setLanguage("it")
+            assertNull(model.state.await { it.language == "it" }.notice, "still hidden once the listing works again")
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            real.close()
+            dir.deleteRecursively()
+        }
+    }
+
     /** Fix round 5 (L1): Start backups after a restore ended the hold under the lock marks nothing. */
     @Test
     fun startBackupsMarksOnlyWhenItEndedTheHold() = runBlocking {
@@ -269,8 +300,8 @@ class SettingsModelTest {
             settings.update { it.copy(backupFolder = File(dir, "backups").also { f -> f.mkdirs() }.path) }
             session.settingsScreen.state.await { it.backupsHeld }
             session.settingsScreen.startBackups()
-            val state = session.settingsScreen.state.await { it.notice?.backupsHeld == false }
-            assertEquals(ResumedBy.Restore, state.resumedBy)
+            // The mark written before the hold ended was taken back: the note settles on "restored".
+            session.settingsScreen.state.await { it.notice?.backupsHeld == false && it.resumedBy == ResumedBy.Restore }
             assertTrue(settings.settings.value.backupsStartedFor.isEmpty())
             assertEquals(0, started.get(), "no backup asked for: Start backups did not start them")
         } finally {
@@ -327,9 +358,9 @@ class SettingsModelTest {
 
         model.askStartBackups()
         model.startBackups()
-        val state = model.state.await { it.notice?.backupsHeld == false && !it.restoring }
+        val state = model.state.await { it.resumedBy == ResumedBy.StartBackups }
         assertFalse(state.askingStartBackups)
-        assertEquals(ResumedBy.StartBackups, state.resumedBy)
+        assertEquals(false, state.notice?.backupsHeld)
         assertTrue(app.recovery().waitingForOwnLog, "earlier changes are still read back")
         assertEquals(setOf(kept), settings.settings.value.backupsStartedFor)
     }

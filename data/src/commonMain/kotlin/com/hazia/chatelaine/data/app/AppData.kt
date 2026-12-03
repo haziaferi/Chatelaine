@@ -55,8 +55,14 @@ interface AppData {
  * Where a recovery stands. [keptFiles] are the unopenable database files kept beside the database (R50), whose
  * presence alone makes the recovery notice [due], also after a crash that left the database unmarked;
  * [waitingForOwnLog] while the database made anew has not read its old log back; [backupsHeld] while backups wait for
- * that log or for a restored backup.
+ * that log or for a restored backup. [keptFilesListed] is false when the database's folder could not be listed:
+ * [keptFiles] is then empty for want of knowing, not because none is there.
  */
-data class RecoveryState(val keptFiles: List<String>, val waitingForOwnLog: Boolean, val backupsHeld: Boolean) {
+data class RecoveryState(
+    val keptFiles: List<String>,
+    val waitingForOwnLog: Boolean,
+    val backupsHeld: Boolean,
+    val keptFilesListed: Boolean = true,
+) {
     val due: Boolean get() = keptFiles.isNotEmpty()
 }

@@ -213,5 +213,7 @@ the sync status ignores a round on the old folder that ends after another was pi
 - "Stop syncing" and "Stop backups" as ghosts beside outlined buttons: one size, two weights.
 - Progress while items are read back ("412 items back so far").
 - "Show in folder" for the kept file on Windows.
+- A kept file deleted while the app is closed, then a damaged start that reuses its name, finds the old marks (hidden,
+  backups started) still there, as no read saw the file gone: not built.
 - An old kept file with backups going on (left from an earlier damage) shows the "backups go on" note until hidden;
   accepted for v1 (owner, round 3).

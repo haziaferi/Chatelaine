@@ -147,7 +147,8 @@ class SettingsModel(
         // hidden or backups marked as started for it.
         val kept = read.keptFiles.toSet()
         val s = settings.settings.value
-        if (!kept.containsAll(s.dismissedNotices) || !kept.containsAll(s.backupsStartedFor)) {
+        // Only from a listing that worked: a folder that could not be listed says nothing about which files are gone.
+        if (read.keptFilesListed && (!kept.containsAll(s.dismissedNotices) || !kept.containsAll(s.backupsStartedFor))) {
             try {
                 settings.update {
                     it.copy(dismissedNotices = it.dismissedNotices intersect kept, backupsStartedFor = it.backupsStartedFor intersect kept)
@@ -389,16 +390,35 @@ class SettingsModel(
             readRecovery()
             return
         }
+        // Marked first, so no reading of the ended hold finds it unmarked ("restored"); the names this call added go
+        // again when it did not end the hold (a restore ended it first, or it failed).
+        var added = emptySet<String>()
+        settings.update {
+            added = now.keptFiles.toSet() - it.backupsStartedFor
+            it.copy(backupsStartedFor = it.backupsStartedFor + added)
+        }
         val ended = try {
             app.startBackups()
         } catch (e: Exception) {
+            unmark(added)
             readRecovery()
             throw e
         }
-        // Marked only when this call ended the hold: one a restore ended first keeps saying "restored".
-        if (ended) settings.update { it.copy(backupsStartedFor = it.backupsStartedFor + now.keptFiles) }
+        if (!ended) unmark(added)
         readRecovery()
         if (ended && settings.settings.value.backupFolder != null) tell(onBackupsStarted)
+    }
+
+    /** Takes back the started-backups marks [names] this call added; one that cannot be written stays (said as started). */
+    private suspend fun unmark(names: Set<String>) {
+        if (names.isEmpty()) return
+        try {
+            settings.update { it.copy(backupsStartedFor = it.backupsStartedFor - names) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The next damage's own read drops marks for files that are gone; this one stays meanwhile.
+        }
     }
 
     /**

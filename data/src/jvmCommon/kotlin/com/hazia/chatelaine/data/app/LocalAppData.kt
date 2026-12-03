@@ -38,6 +38,13 @@ import java.io.File
  */
 fun keptFilesBeside(dbFile: File): List<String> = keptFileRecordsBeside(dbFile).map { it.name }
 
+/** As [keptFilesBeside], or null when the folder could not be listed (gone, unreadable): "none" told from "unknown". */
+fun keptFilesBesideOrNull(dbFile: File): List<String>? {
+    val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
+    val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) } ?: return null
+    return files.map { it.name }.sorted()
+}
+
 /** [keptFilesBeside] with each file's size and time, as the device id renewal tells one kept file from another. */
 fun keptFileRecordsBeside(dbFile: File): List<KeptFile> {
     val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
@@ -102,10 +109,12 @@ class LocalAppData private constructor(
 
     override suspend fun recovery(): RecoveryState {
         val ownLog = db.syncDao().ownLog()
+        val kept = keptFilesBesideOrNull(dbFile)
         return RecoveryState(
-            keptFiles = keptFilesBeside(dbFile),
+            keptFiles = kept.orEmpty(),
             waitingForOwnLog = ownLog?.recovered == true,
             backupsHeld = ownLog?.backupsHeld == true,
+            keptFilesListed = kept != null,
         )
     }
 

@@ -130,6 +130,16 @@ class LocalAppDataTest {
         }
     }
 
+    /** A folder that cannot be listed is "unknown" (null), not "no kept file". */
+    @Test
+    fun keptFilesTellNoneFromUnknown() {
+        val dir = tmp.newFolder("listed")
+        assertEquals(emptyList(), keptFilesBesideOrNull(File(dir, DATABASE_NAME)))
+        File(dir, kept).writeText("x")
+        assertEquals(listOf(kept), keptFilesBesideOrNull(File(dir, DATABASE_NAME)))
+        assertNull(keptFilesBesideOrNull(File(File(dir, "not-there"), DATABASE_NAME)))
+    }
+
     /** A new database that has not read its own log back, beside a kept file, as a crash before marking leaves it. */
     @Test
     fun keptFileBesideANewDatabaseRenews() {
