@@ -213,4 +213,17 @@ class SyncRunnerTest {
         assertEquals(2, calls, "the start, then one round for the two asked for during it and the write")
         assertFalse(runner.status.value.running)
     }
+
+    /** Another folder picked: what the runner said of the last one (its failure, its last good round) goes. */
+    @Test
+    fun forgetClearsTheLastFoldersStatus() = runTest {
+        val runner = runner(sync = { throw IOException("gone") })
+        runner.start()
+        runCurrent()
+        assertEquals("gone", runner.status.value.failure)
+
+        runner.forget()
+        assertNull(runner.status.value.failure)
+        assertNull(runner.status.value.lastDoneMillis)
+    }
 }

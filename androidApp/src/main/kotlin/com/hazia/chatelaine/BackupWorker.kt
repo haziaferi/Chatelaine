@@ -4,9 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.backupIfDue
 import com.hazia.chatelaine.data.sync.SafSyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
@@ -26,10 +29,19 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val process = applicationContext as ChatelaineApplication
         val settings = process.settings
-        if (settings.settings.value.backupFolder == null) return Result.success()
+        val folder = settings.settings.value.backupFolder ?: return Result.success()
+        val now = System.currentTimeMillis()
+        val app = try {
+            withContext(Dispatchers.IO) { openData(process) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The data would not open: said in Settings as a failed backup, as backupIfDue says one.
+            runCatching { settings.update { if (it.backupFolder == folder) it.copy(backupFailedMillis = now) else it } }
+            return Result.success()
+        }
         try {
-            val app = withContext(Dispatchers.IO) { process.appData() }
-            backupIfDue(app, settings, { folderOf(applicationContext, it) }, System.currentTimeMillis(), force = true)
+            backupIfDue(app, settings, { folderOf(applicationContext, it) }, now, force = true)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -40,6 +52,21 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     companion object {
         const val UNIQUE_NAME = "chatelaine-daily-backup"
+
+        /** The one-off backup after Start backups (settings.md decision 4). */
+        const val NOW_NAME = "chatelaine-backup-now"
+
+        /** How the worker opens the process's data. A seam for tests (one that fails to open). */
+        internal val PROCESS_DATA: (ChatelaineApplication) -> AppData = { it.appData() }
+
+        @Volatile
+        internal var openData: (ChatelaineApplication) -> AppData = PROCESS_DATA
+
+        /** A backup now, once (backups started after a recovery); one already asked for is replaced. */
+        fun runNow(context: Context) {
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<BackupWorker>().build())
+        }
 
         /** How the worker opens the stored folder: the picked tree. A seam for tests (a directory instead). */
         internal val SAF: (Context, String) -> SyncFolder = { context, ref -> SafSyncFolder(context, Uri.parse(ref)) }
@@ -57,9 +84,12 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(UNIQUE_NAME, policy, request)
         }
 
-        /** Stop backups: the daily work goes. */
+        /** Stop backups: the daily work goes, and a backup asked for now. */
         fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NAME)
+            WorkManager.getInstance(context).run {
+                cancelUniqueWork(UNIQUE_NAME)
+                cancelUniqueWork(NOW_NAME)
+            }
         }
     }
 }

@@ -37,8 +37,9 @@ class BackupWorkerTest {
     }
 
     @After
-    fun systemFolders() {
+    fun systemSeams() {
         BackupWorker.folderOf = BackupWorker.SAF
+        BackupWorker.openData = BackupWorker.PROCESS_DATA
     }
 
     private fun runWorker(): ListenableWorker.Result =
@@ -77,7 +78,26 @@ class BackupWorkerTest {
     fun clearingTheFolderCancelsIt() {
         backupFolderChanged(context, "content://backups")
         backupFolderChanged(context, null)
-        assertTrue(uniqueWork().all { it.state == WorkInfo.State.CANCELLED })
+        val work = uniqueWork()
+        assertTrue(work.isNotEmpty())
+        assertTrue(work.all { it.state == WorkInfo.State.CANCELLED })
+    }
+
+    /** Start backups (settings.md decision 4): one backup at once. */
+    @Test
+    fun startingBackupsRunsOneAtOnce() {
+        BackupWorker.runNow(context)
+        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(BackupWorker.NOW_NAME).get()
+        assertEquals(1, work.size)
+    }
+
+    /** Fix round 1 (L6): data that will not open in the worker is said in Settings as a failed backup. */
+    @Test
+    fun dataThatWillNotOpenIsRecordedAsAFailedBackup() {
+        BackupWorker.openData = { throw IllegalStateException("the database will not open") }
+        runBlocking { context.settings.update { it.copy(backupFolder = "content://backups") } }
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertNotNull(context.settings.settings.value.backupFailedMillis)
     }
 
     @Test

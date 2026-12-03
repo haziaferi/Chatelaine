@@ -56,6 +56,7 @@ class ChatelaineApplication : Application() {
             opened.value = AppSession(
                 app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
                 onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
+                onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },
             )
         }
     }

@@ -43,8 +43,8 @@ private const val SYNC_OUTBOX = "sync_outbox"
  * [files] are the platform's pickers and folders: [PlatformFiles.folder] turns the stored `settings.syncFolder` (a
  * path on Windows, a tree URI on the phone) into the folder the sync uses; one object per folder name, so the sync
  * keeps what it read with it. [onBackupFolderChanged] hears of a backup folder picked or stopped in Settings (the phone
- * schedules its daily work, Windows backs up at once). [scope] should allow blocking file access (the sync's rounds run
- * in it).
+ * schedules its daily work, Windows backs up at once); [onBackupsStarted] of backups started after a recovery (a backup
+ * at once). [scope] should allow blocking file access (the sync's rounds run in it).
  */
 class AppSession(
     val app: AppData,
@@ -53,6 +53,7 @@ class AppSession(
     deviceTag: String,
     val files: PlatformFiles = NoPlatformFiles,
     private val onBackupFolderChanged: (String?) -> Unit = {},
+    private val onBackupsStarted: () -> Unit = {},
     private val undoMillis: Long = UNDO_MILLIS,
 ) : QuickAddVisits, ItemPages {
     val nav = Navigator()
@@ -354,5 +355,6 @@ class AppSession(
     /** The Settings screen's model (docs/design/settings.md). */
     val settingsScreen = SettingsModel(
         app, settings, files, sync, scope, onBackupFolderChanged, deviceLanguage = AppLanguage.resolve(null, deviceTag),
+        onBackupsStarted = onBackupsStarted,
     )
 }

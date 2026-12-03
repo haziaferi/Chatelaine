@@ -25,6 +25,7 @@ suspend fun backupIfDue(app: AppData, settings: SettingsStore, folderOf: (String
         settings.update { if (it.backupFolder == folder) it.copy(backupFailedMillis = now) else it }
         throw e
     } ?: return null
-    settings.update { it.copy(lastBackupMillis = now, backupFailedMillis = null) }
+    // Credited only to the folder it was made in: one picked meanwhile gets its own.
+    settings.update { if (it.backupFolder == folder) it.copy(lastBackupMillis = now, backupFailedMillis = null) else it }
     return name
 }

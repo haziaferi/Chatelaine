@@ -95,6 +95,12 @@ class SyncRunner(
     /** A round now, or right after the one running. */
     fun syncNow() = ask(ALWAYS)
 
+    /**
+     * Another folder was picked, or none: what was said of the last folder (its last good round, its failure) goes; a
+     * round running keeps its running mark.
+     */
+    fun forget() = state.update { SyncStatus(running = it.running) }
+
     /** Stops the rounds; one running is cancelled. */
     fun stop() {
         job?.cancel()

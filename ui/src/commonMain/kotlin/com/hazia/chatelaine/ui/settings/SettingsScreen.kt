@@ -272,23 +272,25 @@ private fun RecoveryNote(model: SettingsModel, state: SettingsState, kept: List<
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
-    // The newest kept file is the last by name (setAsideDatabaseFiles' suffixes).
-    val newest = kept.last()
+    // The newest kept file is the last by name (setAsideDatabaseFiles' suffixes). None while backups are held means it
+    // was deleted meanwhile: the note goes on without its kept-file sentence.
+    val newest = kept.lastOrNull()
+    val keptLine = newest?.let { s.noticeKept(it, kept.size - 1) + " " }.orEmpty()
     val held = state.backupsHeld
     val title: String
     val body: String
     when (state.noticeKind) {
         NoticeKind.ReadBack -> {
             title = s.noticeSyncTitle
-            body = s.noticeKept(newest, kept.size - 1) + " " + s.noticeSyncBody
+            body = keptLine + s.noticeSyncBody
         }
         NoticeKind.Restore -> {
             title = s.noticeNoSyncTitle
-            body = s.noticeKept(newest, kept.size - 1) + " " + s.noticeNoSyncBody
+            body = keptLine + s.noticeNoSyncBody
         }
         else -> {
             title = s.noticeDoneTitle
-            body = s.noticeDoneBody(state.resumedBy ?: ResumedBy.Restore, newest)
+            body = s.noticeDoneBody(state.resumedBy ?: ResumedBy.Restore, newest.orEmpty())
         }
     }
     Column(

@@ -21,6 +21,9 @@ interface PlatformFiles {
 
     /** The folder [ref] names as the person knows it: its own name. */
     fun displayName(ref: String): String
+
+    /** [ref] is no longer the sync or the backup folder: the access kept for it can go (the phone's grant). */
+    fun release(ref: String) {}
 }
 
 /** No pickers and no folders: for a session that never picks one (most tests). */

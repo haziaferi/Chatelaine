@@ -17,8 +17,19 @@ class FakeFiles : PlatformFiles {
     @Volatile var nextZip: PickedFile? = null
     val unreadable: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /** The next zip picked cannot be read (a locked file): the pick throws. */
+    @Volatile var zipUnreadable = false
+
+    /** The folders let go of, in order. */
+    val released: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
     override suspend fun pickFolder(): String? = nextFolder
-    override suspend fun pickBackupZip(): PickedFile? = nextZip
+    override suspend fun pickBackupZip(): PickedFile? =
+        if (zipUnreadable) throw IOException("the file is locked") else nextZip
+
+    override fun release(ref: String) {
+        released += ref
+    }
 
     override fun folder(ref: String): SyncFolder =
         if (ref in unreadable) Unreadable(ref) else DirectorySyncFolder(File(ref).toPath())

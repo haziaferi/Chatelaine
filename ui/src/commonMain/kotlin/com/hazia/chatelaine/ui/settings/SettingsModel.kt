@@ -11,6 +11,7 @@ import com.hazia.chatelaine.ui.PlatformFiles
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,11 +24,12 @@ import kotlinx.coroutines.launch
 internal const val OWN_LOG_TABLE = "sync_own_log"
 
 /**
- * The recovery note as Settings shows it (settings.md, States): [recovery] when it is due and not hidden for every kept
- * file ([dismissed]), else null.
+ * The recovery note as Settings shows it (settings.md, States): [recovery] while backups are held, with or without a
+ * kept file (one deleted meanwhile must not leave backups off with nothing said), or when it is due and not hidden for
+ * every kept file ([dismissed]); else null.
  */
 fun dueNotice(recovery: RecoveryState?, dismissed: Set<String>): RecoveryState? =
-    recovery?.takeIf { r -> r.due && !r.keptFiles.all { it in dismissed } }
+    recovery?.takeIf { r -> r.backupsHeld || (r.due && !r.keptFiles.all { it in dismissed }) }
 
 /** How backups went on after a recovery (settings.md, "Which 'backups go on' text"). */
 enum class ResumedBy { OwnLog, Restore, StartBackups }
@@ -105,6 +107,7 @@ class SettingsModel(
     private val scope: CoroutineScope,
     private val onBackupFolderChanged: (String?) -> Unit,
     private val deviceLanguage: AppLanguage = AppLanguage.EN,
+    private val onBackupsStarted: () -> Unit = {},
 ) {
     private val recovery = MutableStateFlow<RecoveryState?>(null)
     private val local = MutableStateFlow(Local())
@@ -153,46 +156,94 @@ class SettingsModel(
             resumedBy = resumedBy,
             pickFailed = l.pickFailed,
             restoring = l.restoring,
-            restoreFailure = l.restoreFailure,
+            // A restore's failure is about the hold: it goes with it.
+            restoreFailure = l.restoreFailure.takeIf { notice?.backupsHeld == true },
             // The question goes with the hold it asks about.
             askingStartBackups = l.asking && notice?.backupsHeld == true,
             deviceLanguage = deviceLanguage,
         )
     }
 
-    /** Runs [block] in the screen's scope. */
-    fun launch(block: suspend SettingsModel.() -> Unit) {
-        scope.launch { block() }
+    /**
+     * Runs [block] in the screen's scope. Nothing it throws ends the app (settings that cannot be written, a scheduler
+     * not ready): the screen says what the record has a line for (a pick, a restore), and the rest ends quietly.
+     */
+    fun launch(block: suspend SettingsModel.() -> Unit): Job = scope.launch {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Nothing to say beyond what the block said; the screen shows the settings as they are.
+        }
     }
 
     /**
-     * The folder picker; a folder that can be opened becomes the sync folder and is synced at once. One that cannot is
-     * said in the section (`pickFolderFailed`), and the folder stays as it was. Nothing picked changes nothing.
+     * The folder picker; a folder that can be opened becomes the sync folder and is synced at once, and what was said
+     * of the last folder goes. One that cannot be opened, or settings that cannot be written, is said in the section
+     * (`pickFolderFailed`), and the folder stays as it was. Nothing picked changes nothing.
      */
     suspend fun pickSyncFolder() {
         val ref = pickOpenable(FolderKind.Sync) ?: return
-        settings.update { it.copy(syncFolder = ref) }
+        val before = settings.settings.value.syncFolder
+        if (!store(FolderKind.Sync) { it.copy(syncFolder = ref) }) return
+        if (before != ref) sync.forget()
+        letGo(before)
         sync.syncNow()
     }
 
     /** Stop syncing (decision 7): the setting is cleared; the folder and its files stay as they are. */
     suspend fun clearSyncFolder() {
         local.update { it.copy(pickFailed = null) }
+        val before = settings.settings.value.syncFolder
         settings.update { it.copy(syncFolder = null) }
+        sync.forget()
+        letGo(before)
     }
 
     /** As [pickSyncFolder], for the backup folder: the daily backup is then scheduled, its first one at once. */
     suspend fun pickBackupFolder() {
         val ref = pickOpenable(FolderKind.Backup) ?: return
-        settings.update { it.copy(backupFolder = ref, backupFailedMillis = null) }
-        onBackupFolderChanged(ref)
+        val before = settings.settings.value.backupFolder
+        if (!store(FolderKind.Backup) { it.copy(backupFolder = ref, backupFailedMillis = null) }) return
+        letGo(before)
+        tell { onBackupFolderChanged(ref) }
     }
 
     /** Stop backups (decision 7): the setting is cleared and the daily backup cancelled; the backups made stay. */
     suspend fun clearBackupFolder() {
         local.update { it.copy(pickFailed = null) }
+        val before = settings.settings.value.backupFolder
         settings.update { it.copy(backupFolder = null, backupFailedMillis = null) }
-        onBackupFolderChanged(null)
+        letGo(before)
+        tell { onBackupFolderChanged(null) }
+    }
+
+    /** Stores [change]; settings that cannot be written are said in [kind]'s section (false). */
+    private suspend fun store(kind: FolderKind, change: (Settings) -> Settings): Boolean = try {
+        settings.update(change)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        local.update { it.copy(pickFailed = kind) }
+        false
+    }
+
+    /** [ref], once neither the sync nor the backup folder, is let go of (the phone's kept grant). */
+    private fun letGo(ref: String?) {
+        if (ref == null) return
+        val now = settings.settings.value
+        if (ref != now.syncFolder && ref != now.backupFolder) runCatching { files.release(ref) }
+    }
+
+    /** Tells the platform; one that fails (a scheduler not ready) is not the screen's to show. */
+    private fun tell(call: () -> Unit) {
+        try {
+            call()
+        } catch (_: Exception) {
+            // The setting is stored: the phone schedules again at the next start, Windows backs up at the next check.
+        }
     }
 
     private suspend fun pickOpenable(kind: FolderKind): String? {
@@ -234,7 +285,9 @@ class SettingsModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
+                // Picked, but its bytes cannot be read (a locked file, a provider gone).
+                local.update { it.copy(restoreFailure = RestoreFailure.Unreadable) }
+                return null
             } ?: return null
             local.update { it.copy(restoring = true, restoreFailure = null) }
             return try {
@@ -270,14 +323,24 @@ class SettingsModel(
 
     /**
      * Start backups (decision 4): the hold ends without a restore ([AppData.startBackups]) and is marked for the kept
-     * files, so the note says backups started from what this device has now. Earlier changes are still read back.
+     * files, so the note says backups started from what this device has now, and with a backup folder set a backup is
+     * made at once ([onBackupsStarted]). Earlier changes are still read back. Nothing when the hold has already ended
+     * (a restore just ended it: the note keeps saying so).
      */
     suspend fun startBackups() {
         local.update { it.copy(asking = false) }
-        val kept = (recovery.value ?: app.recovery()).keptFiles
-        settings.update { it.copy(backupsStartedFor = it.backupsStartedFor + kept) }
-        app.startBackups()
-        readRecovery()
+        val now = app.recovery()
+        if (!now.backupsHeld) {
+            readRecovery()
+            return
+        }
+        settings.update { it.copy(backupsStartedFor = it.backupsStartedFor + now.keptFiles) }
+        try {
+            app.startBackups()
+        } finally {
+            readRecovery()
+        }
+        if (settings.settings.value.backupFolder != null) tell(onBackupsStarted)
     }
 
     /**

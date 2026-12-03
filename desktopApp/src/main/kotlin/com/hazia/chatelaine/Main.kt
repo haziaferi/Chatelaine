@@ -69,6 +69,7 @@ private fun run(dir: File, deviceTag: String) {
             val session = AppSession(
                 app, settings, scope, deviceTag, files = files,
                 onBackupFolderChanged = { if (it != null) backups.backupNow() },
+                onBackupsStarted = backups::backupNow,
             )
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {

@@ -95,6 +95,16 @@ class AndroidFiles(context: Context) : PlatformFiles {
 
     override fun folder(ref: String): SyncFolder = replacement?.folder(ref) ?: SafSyncFolder(context, Uri.parse(ref))
 
+    /** The grant kept for [ref] goes (the system keeps a limited number). One already gone is no matter. */
+    override fun release(ref: String) {
+        replacement?.let { return it.release(ref) }
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(ref), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
+
     /** The tree's own name as the provider shows it; else the last part of its document id ("Documents/Chatelaine"). */
     override fun displayName(ref: String): String {
         replacement?.let { return it.displayName(ref) }

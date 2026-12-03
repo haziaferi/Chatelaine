@@ -13,6 +13,9 @@ import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.data.app.Settings
+import com.hazia.chatelaine.data.app.SettingsStore
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +23,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +44,9 @@ class SettingsModelTest {
         val files: FakeFiles,
         val dir: File,
         val changed: MutableList<String?>,
+        val started: java.util.concurrent.atomic.AtomicInteger,
+        val uncaught: MutableList<Throwable>,
+        val store: BreakableStore,
     ) {
         val model get() = session.settingsScreen
         val settings get() = session.settings
@@ -51,17 +58,29 @@ class SettingsModelTest {
     /** A database file that will not open: the app makes a new one, keeps the old, and holds backups (R50). */
     private fun damaged(dir: File) = File(dir, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096))
 
+    /** The settings on disk, whose writes fail while [failing] (a full disk). */
+    private class BreakableStore(private val real: SettingsStore) : SettingsStore by real {
+        @Volatile var failing = false
+        override suspend fun update(change: (Settings) -> Settings): Settings =
+            if (failing) throw IOException("the disk is full") else real.update(change)
+    }
+
     private fun withSettings(before: (File) -> Unit = {}, block: suspend Fixture.() -> Unit) = runBlocking {
         val dir = testDir()
         before(dir)
         val app = testApp(dir)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> uncaught += e })
         try {
-            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val settings = BreakableStore(FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")))
             val files = FakeFiles()
             val changed = java.util.Collections.synchronizedList(mutableListOf<String?>())
-            val session = AppSession(app, settings, scope, "en-GB", files = files, onBackupFolderChanged = { changed += it })
-            Fixture(app, session, files, dir, changed).block()
+            val started = java.util.concurrent.atomic.AtomicInteger()
+            val session = AppSession(
+                app, settings, scope, "en-GB", files = files, onBackupFolderChanged = { changed += it },
+                onBackupsStarted = { started.incrementAndGet() },
+            )
+            Fixture(app, session, files, dir, changed, started, uncaught, settings).block()
         } finally {
             scope.coroutineContext.job.cancelAndJoin()
             app.close()
@@ -264,5 +283,141 @@ class SettingsModelTest {
         files.nextFolder = folder("backups")
         model.pickBackupFolder()
         model.state.await { !it.backupFailure }
+    }
+
+    /**
+     * Fix round 1 (M1): settings that cannot be written (a full disk) never crash the app: a pick says so in its
+     * section, and every other action ends quietly.
+     */
+    @Test
+    fun settingsThatCannotBeWrittenShowAFailureNotACrash() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        store.failing = true
+        files.nextFolder = folder("sync")
+        model.launch { pickSyncFolder() }.join()
+        assertEquals(FolderKind.Sync, model.state.await { it.pickFailed != null }.pickFailed)
+        assertNull(settings.settings.value.syncFolder)
+        model.launch { setLanguage("it") }.join()
+        model.launch { clearBackupFolder() }.join()
+        model.launch { startBackups() }.join()
+        files.nextFolder = folder("backups")
+        model.launch { pickBackupFolder() }.join()
+        model.state.await { it.pickFailed == FolderKind.Backup }
+        assertEquals(emptyList(), uncaught.toList())
+        assertNull(settings.settings.value.language)
+    }
+
+    /** M1: a scheduler that throws (WorkManager not ready) leaves the folder picked, with no crash. */
+    @Test
+    fun aFailingSchedulerIsNotACrash() = runBlocking {
+        val dir = testDir()
+        val app = testApp(dir)
+        val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> uncaught += e })
+        try {
+            val files = FakeFiles()
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val session = AppSession(
+                app, settings, scope, "en-GB", files = files,
+                onBackupFolderChanged = { throw IllegalStateException("WorkManager is not initialized") },
+            )
+            files.nextFolder = File(dir, "backups").also { it.mkdirs() }.path
+            session.settingsScreen.launch { pickBackupFolder() }.join()
+            session.settingsScreen.state.await { it.backupFolderName == "backups" }
+            assertEquals(emptyList(), uncaught.toList())
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** M2: a backup file that cannot be read (locked) says so; the note stays. */
+    @Test
+    fun aBackupFileThatCannotBeReadSaysSo() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        files.zipUnreadable = true
+        assertNull(model.restoreBackup())
+        val state = model.state.await { it.restoreFailure != null }
+        assertEquals(RestoreFailure.Unreadable, state.restoreFailure)
+        assertFalse(state.restoring)
+        assertTrue(state.backupsHeld)
+    }
+
+    /**
+     * M3: the kept file deleted while backups wait: the note (without its kept-file sentence), the "new ones wait" line
+     * and Search's pointer stay, with Restore and Start backups; Start backups ends them.
+     */
+    @Test
+    fun theHoldShowsWithNoKeptFile() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        assertTrue(File(dir, kept).delete())
+        model.refresh()
+        app.inventory.addItem("Pins") // Search reads again
+        val state = model.state.await { it.notice?.keptFiles?.isEmpty() == true }
+        assertTrue(state.backupsHeld)
+        assertEquals(NoticeKind.Restore, state.noticeKind)
+        session.search.state.await { it.backupsWaiting && it.results.isNotEmpty() }
+
+        model.startBackups()
+        model.state.await { it.notice == null && !it.backupsHeld }
+        session.search.state.await { !it.backupsWaiting }
+    }
+
+    /** L3: a restore's failure goes once the hold ends. */
+    @Test
+    fun aRestoreFailureGoesOnceTheHoldEnds() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        files.nextZip = PickedFile("notes.zip", "not a zip".encodeToByteArray())
+        model.restoreBackup()
+        model.state.await { it.restoreFailure != null }
+        model.startBackups()
+        model.state.await { it.resumedBy == ResumedBy.StartBackups && it.restoreFailure == null }
+    }
+
+    /** L4: Start backups after a restore already ended the hold changes nothing: the note keeps "restored". */
+    @Test
+    fun startBackupsAfterTheHoldEndedChangesNothing() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", backupOfPins())
+        assertNotNull(model.restoreBackup())
+        model.startBackups()
+        assertEquals(ResumedBy.Restore, model.state.await { it.notice?.backupsHeld == false }.resumedBy)
+        assertTrue(settings.settings.value.backupsStartedFor.isEmpty())
+        assertEquals(0, started.get())
+    }
+
+    /** Start backups makes a backup at once when a backup folder is set. */
+    @Test
+    fun startBackupsBacksUpAtOnce() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        settings.update { it.copy(backupFolder = folder("backups")) }
+        model.startBackups()
+        assertEquals(1, started.get())
+    }
+
+    /** L2: another sync folder starts without the last one's status. L5: a folder no longer used is let go of. */
+    @Test
+    fun changingFoldersForgetsTheOldStatusAndLetsGo() = withSettings {
+        val gone = folder("gone")
+        files.unreadable += gone
+        settings.update { it.copy(syncFolder = gone) }
+        session.sync.syncNow()
+        model.state.await { it.sync.failure != null }
+
+        val a = folder("a")
+        files.nextFolder = a
+        model.pickSyncFolder()
+        assertNull(session.sync.status.value.failure, "the failure was the old folder's")
+        assertEquals(listOf(gone), files.released.toList())
+
+        val b = folder("b")
+        settings.update { it.copy(backupFolder = a) }
+        files.nextFolder = b
+        model.pickSyncFolder()
+        assertEquals(listOf(gone), files.released.toList(), "a is still the backup folder")
+        model.clearSyncFolder()
+        model.clearBackupFolder()
+        assertEquals(listOf(gone, b, a), files.released.toList())
     }
 }

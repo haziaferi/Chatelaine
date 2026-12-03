@@ -216,6 +216,25 @@ class SettingsWindowsTest {
         onNodeWithTag("notice-body").assertTextContains("” (and 1 older one).", substring = true)
     }
 
+    /** Fix round 1 (M3): the kept file deleted while backups wait: the note stays, without its kept-file sentence. */
+    @Test
+    fun theHoldShowsWithNoKeptFile() = withSettings(before = ::damaged) { f ->
+        waitText("notice-title", "A backup brings your items back")
+        assertTrue(File(f.dir, kept).delete())
+        runBlocking {
+            f.session.settings.update { it.copy(backupFolder = f.folder("backups")) }
+            f.session.settingsScreen.refresh()
+        }
+        waitText(
+            "notice-body",
+            "Restore a backup, or pick the sync folder your other devices use. Until then, backups wait, so they don’t " +
+                "replace good ones.",
+        )
+        waitText("backup-folder-when", "No backup yet · backups wait")
+        onNodeWithTag("notice-restore").assertExists()
+        onNodeWithTag("notice-start-backups").assertExists()
+    }
+
     /** Decision 8: the device's language first, then each language in its own name; a pick applies at once. */
     @Test
     fun languageRows() = withSettings { f ->

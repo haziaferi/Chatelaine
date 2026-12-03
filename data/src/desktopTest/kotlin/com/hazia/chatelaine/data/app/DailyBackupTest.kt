@@ -111,4 +111,20 @@ class DailyBackupTest {
         assertNull(settings.settings.value.backupFailedMillis)
         assertEquals(now + hour, settings.settings.value.lastBackupMillis)
     }
+
+    /** A backup made while another folder was picked is not credited to the new folder, which still gets its own. */
+    @Test
+    fun aBackupAfterAFolderChangeIsNotCreditedToTheNewFolder() {
+        backupFolder(last = now - 48 * hour)
+        val app = app()
+        val other = tmp.newFolder("other").path
+        val changing = { path: String ->
+            runBlocking { settings.update { it.copy(backupFolder = other) } }
+            folderOf(path)
+        }
+
+        assertNotNull(runBlocking { backupIfDue(app, settings, changing, now) })
+        assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
+        assertEquals(other, settings.settings.value.backupFolder)
+    }
 }
