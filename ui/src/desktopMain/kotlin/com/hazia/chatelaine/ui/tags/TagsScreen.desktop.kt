@@ -194,7 +194,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "tags-back") }
+                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, { model.close(); nav.back() }, testTag = "tags-back") }
                 BasicText(s.tagsTitle, Modifier.testTag("tags-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
                 Tip(s.keyNewTag) {
                     ActionButton(

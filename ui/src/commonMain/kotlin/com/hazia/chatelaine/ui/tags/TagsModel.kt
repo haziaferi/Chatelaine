@@ -491,33 +491,34 @@ class TagsModel(
             at.id
         }
 
-        // The sheet's field: a name a sibling (or another kind) has is refused, with the message (decisions 7 and 9).
+        // The sheet's field: a name a sibling (or another kind) has is refused, with the message quoting the name it
+        // has, not the draft's spelling (decisions 7 and 9).
         val name = x.draft.trim()
         var error: String? = null
         var ready = false
         when (val sheet = x.sheet) {
             is TagsSheet.NewTag -> {
                 val parent = sheet.parentId?.let(snap.tree::get)
-                val taken = name.isNotEmpty() && snap.children[sheet.parentId].orEmpty().any { sameItemName(it.name, name) }
-                if (taken) error = if (parent == null) str.tagTakenTop(name) else str.tagTakenUnder(parent.name, name)
-                ready = name.isNotEmpty() && !taken && (sheet.parentId == null || parent != null)
+                val clash = if (name.isEmpty()) null else snap.children[sheet.parentId].orEmpty().firstOrNull { sameItemName(it.name, name) }
+                if (clash != null) error = if (parent == null) str.tagTakenTop(clash.name) else str.tagTakenUnder(parent.name, clash.name)
+                ready = name.isNotEmpty() && clash == null && (sheet.parentId == null || parent != null)
             }
             TagsSheet.Rename -> if (tag != null) {
                 val parent = tag.parentId?.let(snap.tree::get)
-                val taken = name.isNotEmpty() &&
-                    snap.children[tag.parentId].orEmpty().any { it.id != tag.id && sameItemName(it.name, name) }
-                if (taken) error = if (parent == null) str.tagTakenTop(name) else str.tagTakenUnder(parent.name, name)
-                ready = name.isNotEmpty() && name != tag.name && !taken
+                val clash = if (name.isEmpty()) null else
+                    snap.children[tag.parentId].orEmpty().firstOrNull { it.id != tag.id && sameItemName(it.name, name) }
+                if (clash != null) error = if (parent == null) str.tagTakenTop(clash.name) else str.tagTakenUnder(parent.name, clash.name)
+                ready = name.isNotEmpty() && name != tag.name && clash == null
             }
             TagsSheet.NewKind -> {
-                val taken = name.isNotEmpty() && kindTaken(snap.kinds, kinds, null, name)
-                if (taken) error = str.kindTaken(name)
-                ready = name.isNotEmpty() && !taken
+                val clash = if (name.isEmpty()) null else takenKind(snap.kinds, kinds, null, name)
+                if (clash != null) error = str.kindTaken(kindById[clash]?.shownName ?: name)
+                ready = name.isNotEmpty() && clash == null
             }
             is TagsSheet.RenameKind -> kindById[sheet.kindId]?.let { k ->
-                val taken = name.isNotEmpty() && kindTaken(snap.kinds, kinds, k.id, name)
-                if (taken) error = str.kindTaken(name)
-                ready = name.isNotEmpty() && name != k.shownName && !taken
+                val clash = if (name.isEmpty()) null else takenKind(snap.kinds, kinds, k.id, name)
+                if (clash != null) error = str.kindTaken(kindById[clash]?.shownName ?: name)
+                ready = name.isNotEmpty() && name != k.shownName && clash == null
             }
             else -> Unit
         }
@@ -571,16 +572,16 @@ class TagsModel(
         (this is TagsSheet.NewTag && parentId != null)
 
     /**
-     * Whether a kind other than [except] has [name], as stored or as shown; a default kind that still shows its built-in
-     * name has its name in every language (in English, "Funzione" is Function's).
+     * The id of a kind other than [except] that has [name], as stored or as shown, or null; a default kind that still
+     * shows its built-in name has its name in every language (in English, "Funzione" is Function's).
      */
-    private fun kindTaken(stored: List<TagKind>, shown: List<KindRow>, except: String?, name: String) =
-        stored.any { it.id != except && sameItemName(it.name, name) } ||
-            shown.any { it.id != except && sameItemName(it.shownName, name) } ||
-            stored.any { k ->
+    private fun takenKind(stored: List<TagKind>, shown: List<KindRow>, except: String?, name: String): String? =
+        stored.firstOrNull { it.id != except && sameItemName(it.name, name) }?.id
+            ?: shown.firstOrNull { it.id != except && sameItemName(it.shownName, name) }?.id
+            ?: stored.firstOrNull { k ->
                 k.id != except && DEFAULT_KIND_NAMES[k.id] == k.name &&
                     AppLanguage.entries.any { sameItemName(stringsFor(it).kindName(k.id), name) }
-            }
+            }?.id
 
     private fun shownName(kind: TagKind, str: Strings): String =
         if (DEFAULT_KIND_NAMES[kind.id] == kind.name) str.kindName(kind.id) else kind.name

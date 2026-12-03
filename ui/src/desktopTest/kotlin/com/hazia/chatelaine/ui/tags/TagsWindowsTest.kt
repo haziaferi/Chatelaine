@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -340,5 +342,57 @@ class TagsWindowsTest {
         waitGone("tag-pane")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tags() }.map { it.name }.toSet() == setOf("red", "red (fabric)") }
         assertNull(f.session.tags.state.value.openId)
+    }
+
+    /** The back arrow closes the open tag as Esc does, so the next visit to Tags shows the list with no pane. */
+    @Test
+    fun backArrowClosesTheOpenTag() = withSession(::sewingSet) { f ->
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitFor("tag-pane")
+        onNodeWithTag("tags-back").performClick()
+        waitFor("search-field")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        assertNull(f.session.tags.state.value.openId)
+        onNodeWithTag("nav-tags").performClick()
+        waitFor("tag-row-0")
+        assertTrue(!exists("tag-pane"))
+    }
+
+    /**
+     * Decision 6 on Windows: removing a kind that has tags asks, Keep it focused; Remove removes it and its tags go to No
+     * kind. Decision 9: Rename refuses a sibling's name in another case, quoting the sibling's stored name.
+     */
+    @Test
+    fun removeAKindWithTagsAndRenameToATakenName() = withSession({ app ->
+        val inv = app.inventory
+        val season = inv.kinds().single { it.name == "season" }.id
+        inv.addTag("fabric", kindId = season)
+        inv.addTag("wool", kindId = season)
+        inv.addTag("gifts")
+    }) { f ->
+        waitText("kind-group-0", "Season")
+        onNodeWithTag("kind-2").assertTextContains("Season", substring = true)
+        onNodeWithTag("kind-2-delete").performClick()
+        waitFor("kind-remove-dialog")
+        onNodeWithTag("kind-remove-title").assertTextEquals("Remove the kind “Season”?")
+        onNodeWithTag("kind-remove-body").assertTextEquals("Its 2 tags move to No kind. The tags and their items stay. This can’t be undone.")
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("kind-remove-keep").assertIsFocused() }.isSuccess }
+        assertEquals(5, runBlocking { f.app.inventory.kinds() }.size)
+        onNodeWithTag("kind-remove-confirm").performClick()
+        waitGone("kind-remove-dialog")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.kinds() }.size == 4 }
+        assertTrue(runBlocking { f.app.inventory.tags() }.all { it.kind == null })
+        waitText("kind-group-0", "No kind")
+        assertTrue(!exists("kind-group-1"))
+
+        // Rename "fabric" to "WOOL": the message quotes "wool" as stored, and Save stays off.
+        onNodeWithTag(rowOf("fabric")).performClick()
+        waitFor("tag-rename")
+        onNodeWithTag("tag-rename").performClick()
+        waitFor("rename-field")
+        onNodeWithTag("rename-field").performTextReplacement("WOOL")
+        waitFor("rename-error")
+        waitText("rename-error-text", "A top-level tag called “wool” exists already.")
+        onNodeWithTag("rename-save").assertIsNotEnabled()
     }
 }

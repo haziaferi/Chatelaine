@@ -143,7 +143,8 @@ class TagsModelTest {
     @Test
     fun moveLeavesOutItsOwnSubTreeAndMarksNowAndTakenParents() = withApp { app, scope ->
         val inv = app.inventory
-        val sewing = inv.addTag("sewing")
+        val function = inv.kinds().single { it.name == "function" }.id
+        val sewing = inv.addTag("sewing", kindId = function)
         val skirt = inv.addTag("red skirt", sewing)
         inv.addTag("hem", skirt)
         val crafts = inv.addTag("crafts")
@@ -174,6 +175,7 @@ class TagsModelTest {
         // Moved: the page stays open and says where it is now; a moved tag keeps its kind (decision 10).
         assertTrue(m.moveTo(wool))
         assertEquals(wool, inv.getTag(sewing)?.parentId)
+        assertEquals(function, inv.getTag(sewing)?.kind)
         val after = m.state.await { it.open?.pathLine == "Under winter › wool" }
         assertNull(after.sheet)
         assertEquals(sewing, after.openId)
@@ -183,6 +185,13 @@ class TagsModelTest {
         val again = m.state.await { it.moveTop != null && it.sheet == TagsSheet.Move }
         assertNull(again.moveTop!!.reason)
         assertEquals("now", again.moveTargets.single { it.path == "winter › wool" }.reason)
+
+        // Back at the top level, it shows in its kind's group, the kind kept all along (decision 10).
+        assertTrue(m.moveTo(null))
+        assertNull(inv.getTag(sewing)?.parentId)
+        assertEquals(function, inv.getTag(sewing)?.kind)
+        val top2 = m.state.await { st -> st.groups.any { g -> g.kindId == function && g.tags.any { it.tag.id == sewing } } }
+        assertEquals(listOf("sewing"), top2.namesIn("Function"))
     }
 
     /** A tag moved or deleted on another device while its page is open: the page closes (States). */
@@ -386,7 +395,8 @@ class TagsModelTest {
         val m = model(app, scope)
         m.openSheet(TagsSheet.NewKind)
         m.editDraft(" project")
-        assertEquals("A kind called “project” exists already.", m.state.value.draftError)
+        // The message quotes the kind as shown, not the draft's spelling.
+        assertEquals("A kind called “Project” exists already.", m.state.value.draftError)
         assertFalse(m.state.value.draftReady)
         assertFalse(m.submit())
         m.editDraft("")
@@ -396,7 +406,7 @@ class TagsModelTest {
         val it = model(app, scope) { ItStrings }
         it.openSheet(TagsSheet.RenameKind(it.state.value.kinds[1].id))
         it.editDraft("funzione")
-        assertEquals("Esiste già un tipo «funzione».", it.state.value.draftError)
+        assertEquals("Esiste già un tipo «Funzione».", it.state.value.draftError)
         assertEquals(5, app.inventory.kinds().size)
     }
 
@@ -417,7 +427,7 @@ class TagsModelTest {
         assertFalse(m.state.value.draftReady)
         assertFalse(m.submit())
         m.editDraft("Gifts ")
-        assertEquals("A top-level tag called “Gifts” exists already.", m.state.value.draftError)
+        assertEquals("A top-level tag called “gifts” exists already.", m.state.value.draftError)
         assertFalse(m.submit())
         m.editDraft(" cucito ")
         assertTrue(m.submit())
@@ -445,13 +455,14 @@ class TagsModelTest {
 
         m.openSheet(TagsSheet.NewTag(sewing))
         m.editDraft("Red Skirt")
-        assertEquals("“sewing” has a sub-tag called “Red Skirt” already.", m.state.value.draftError)
+        assertEquals("“sewing” has a sub-tag called “red skirt” already.", m.state.value.draftError)
         assertFalse(m.state.value.draftReady)
 
         // New tag: a top-level tag with no kind.
         m.openSheet(TagsSheet.NewTag(null))
         m.editDraft("SEWING")
-        assertEquals("A top-level tag called “SEWING” exists already.", m.state.value.draftError)
+        // The stored name, not the draft's spelling.
+        assertEquals("A top-level tag called “sewing” exists already.", m.state.value.draftError)
         m.editDraft("gifts")
         assertTrue(m.submit())
         assertNull(inv.tags().single { it.name == "gifts" }.kind)
@@ -761,13 +772,13 @@ class TagsModelTest {
         val en = model(app, scope)
         en.openSheet(TagsSheet.NewKind)
         en.editDraft("funzione ")
-        assertEquals("A kind called “funzione” exists already.", en.state.value.draftError)
+        assertEquals("A kind called “Function” exists already.", en.state.value.draftError)
         assertFalse(en.state.value.draftReady)
         assertFalse(en.submit())
         val it = model(app, scope) { ItStrings }
         it.openSheet(TagsSheet.RenameKind(it.state.value.kinds.last().id))
         it.editDraft("Season")
-        assertEquals("Esiste già un tipo «Season».", it.state.value.draftError)
+        assertEquals("Esiste già un tipo «Stagione».", it.state.value.draftError)
         // Renamed, Function no longer holds "Funzione".
         app.inventory.renameKind(en.state.value.kinds.first().id, "Purpose")
         en.state.await { it.kinds.first().shownName == "Purpose" }

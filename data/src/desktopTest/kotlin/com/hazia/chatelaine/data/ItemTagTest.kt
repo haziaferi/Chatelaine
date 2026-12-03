@@ -422,7 +422,6 @@ class ItemTagTest {
 
         assertEquals(sewing, preview.tag.id)
         assertEquals(crafts, preview.parent?.id)
-        assertEquals(listOf("crafts"), preview.parentPath)
         assertEquals(listOf(kit, skirt), preview.moving.map { it.tag.id })
         assertTrue(preview.moving.all { it.newName == null && it.clash == null })
         assertEquals(4, preview.items)

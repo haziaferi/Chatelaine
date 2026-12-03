@@ -416,20 +416,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val byId = all.associateBy { it.id }
         val renames = subTagRenames(all, tag)
         val parent = tag.parentId?.let(byId::get)?.takeIf { it.id != tagId }
-        val path = ArrayDeque<String>()
-        val seen = mutableSetOf<String>()
-        var at = parent
-        while (at != null && seen.add(at.id)) {
-            path.addFirst(at.name)
-            at = at.parentId?.let(byId::get)
-        }
         val children = all.filter { it.parentId == tagId && it.id != tagId }.sortedWith(byName { it.name to it.id })
         val read = (listOf(tag) + listOfNotNull(parent) + children).toTags().associateBy { it.id }
         val items = links.linksOfTag(tagId).filter { !it.suggested }.map { it.itemId }.distinct().size
         return TagDeletePreview(
             tag = read.getValue(tagId),
             parent = parent?.let { read.getValue(it.id) },
-            parentPath = path.toList(),
             moving = children.map { c ->
                 val r = renames[c.id]
                 MovingSubTag(read.getValue(c.id), r?.newName, r?.clash, r?.alongside ?: false)
@@ -1019,13 +1011,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
 /**
  * What deleting [tag] would do ([Inventory.deletePreview]): its sub-tags move up under [parent] (null: to the top
- * level), whose names from the root are [parentPath]; [moving] are those sub-tags by name; [items] the items that carry
- * [tag] itself and lose it.
+ * level); [moving] are those sub-tags by name; [items] the items that carry [tag] itself and lose it.
  */
 data class TagDeletePreview(
     val tag: Tag,
     val parent: Tag?,
-    val parentPath: List<String>,
     val moving: List<MovingSubTag>,
     val items: Int,
 )
