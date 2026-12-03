@@ -173,6 +173,12 @@ R60 and R61 pass as drawn; R03 (no alarm, no blame, no nagging) as read; R96 as 
   held; a restore of a file that is not a backup leaves the note and shows `restoreNotBackup`; a failing backup shows
   `backupFailed`; several kept files name the newest.
 
+**Built (Task 17).** As above, with these build choices: the file picker returns the file's name with its bytes
+(`PickedFile`), so `restoreNotBackup` can name it; a failed backup is kept as `Settings.backupFailedMillis` (set by
+`backupIfDue`, cleared by the next backup made or a folder picked), so the phone's background work and the screen see
+the same failure; the "backups go on" mark is `Settings.backupsStartedFor`; the extra test tags `notice-icon` and
+`settings-column` (Windows) let the tests measure the icon and the column.
+
 ## For the refinement pass
 
 - At 1920 the column leaves most of the window empty (as Search's content width).
