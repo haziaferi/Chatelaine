@@ -10,7 +10,7 @@ Windows layout approved 2026-11-30. Both on the v1 look (`docs/design/look.md`, 
 
 **Stage 2 functions** (purpose map, R100): search items by name or tag, with sub-tags (R81); see items not yet placed
 (the unplaced inbox); add or remove tags on several items at once (R05). Also: the way to Quick add, Tags and Settings;
-each row opens its Item page; the empty states; a one-line pointer to Settings while the recovery notice is due.
+each row opens its Item page; the empty states; a one-line pointer to Settings while backups wait for a recovery (`docs/design/settings.md`, decision 9).
 Not drawn: house or floor filter, moving several items, bulk field edits, expiring soon.
 
 ## Decisions (owner, 2026-11-30: "If there are no contradictions and it suits real world case scenarios, use default")
@@ -61,7 +61,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `pick-N`, `pick-new` | tag/pick (a sub-tag by its path, "sewing › buttons"), tag/new | height `size-target`, "on 1 of 2" type `meta` | same |
 | `remove-N` | tag/unassign | height `size-target`, "on 2 of 2" type `meta` | Windows: the same list in a panel |
 | `undo-text`, `undo` | the undo bar, edit/undo | fill `colour-selected`, edge `colour-edge`, type `meta`; Undo type `action` | same |
-| `search-failed-text`, `search-failed-icon` | a tag write that failed | the undo bar's place: Quick add's failure bar (warning icon `size-icon`, edge `colour-ink`, padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failure) | same |
+| `search-failed-text`, `search-failed-icon` | a tag write that failed | the undo bar's place: Quick add's failure bar (warning icon `size-icon`, edge `colour-error` (Task 16), padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failure) | same |
 | `unsaved-text`, `unsaved-icon`, `unsaved-open` | an Item page closed unsaved; item/open | the undo bar's place: the failure bar (as above) with Open, the undo bar's button (type `action`, height `size-target`) | same |
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
@@ -91,12 +91,12 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
 
 Results (no selection); selecting (boxes on every row, the toolbar); typing (matching tags above the field on the
 phone, under it on Windows; matching items in the list); the add-tag picker; the remove-tag list; the undo bar after a
-removal; no items yet (with the recovery pointer while the notice is due); no results; nothing unplaced (the filter on,
+removal; no items yet (with the recovery pointer while backups wait for a recovery); no results; nothing unplaced (the filter on,
 count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
   pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
-  failure bar (warning icon, ink edge, read out at once, a new bar for each failure). It stays for 10 s at most, as the
+  failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
   shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
   unsaved, then this bar, so it never hides the other two.
@@ -159,7 +159,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `clearSearch` | Clear search | Cancella la ricerca |
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
-| `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
+| `recoveryPointer` (reworded in Task 16; it shows until backups go on) | Your data file was replaced after damage. Details are in Settings. | Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |

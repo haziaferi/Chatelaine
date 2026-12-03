@@ -25,7 +25,7 @@ in Search's "Not placed" filter. Reached from Search's "New item". Not drawn: di
 | 9 | Windows layout | in Search's item pane (`size-pane`): "New item" or Ctrl+N turns the pane into Quick add, with the phone's content (title and ✕, field and Add, this visit's items, the undo bar at the pane's foot). The results, the search and the filters stay as they are. A click on a result, or the arrow keys in Search, show that item in the pane; "New item" or Ctrl+N brings Quick add back with this visit's list, and so does ✕ or Esc on that item, or its delete, here or on another device, after which Quick add says so where its undo bar sits (owner default, 2026-12-02: the visit is never left open out of sight). The visit ends on Esc or ✕. Size exception (R96): the pane's rows are the pane's width, not the results' |
 | 10 | The field's focus | the build's focus ring, as on the buttons; the same on every text field of this kind (Search's, and the tag pickers' fields) |
 | 11 | The field's label | the title "New item" names the field (`aria-labelledby`); the placeholder stays. A visible label is for the refinement pass |
-| 12 | A failed save | the name stays in the field; "Couldn’t save “Thimble”. Tap Add to try again." (Windows: "Press Enter to try again.") where the undo bar sits, with a warning icon and an ink edge so it does not look like the undo bar (no status colour in v1, design register). Add retries; the bar has no button of its own |
+| 12 | A failed save | the name stays in the field; "Couldn’t save “Thimble”. Tap Add to try again." (Windows: "Press Enter to try again.") where the undo bar sits, with a warning icon and an edge in `colour-error` (Task 16, `look.md`) so it does not look like the undo bar. Add retries; the bar has no button of its own |
 
 ## Elements
 
@@ -42,8 +42,8 @@ in Search's "Not placed" filter. Reached from Search's "New item". Not drawn: di
 | `added-count` | the heading over this visit's items | type `meta-strong`, `colour-sub` | same |
 | `added-N` | item/open | Search's phone row: name, then "not placed" (and the same-name note) | the same row form, the pane's width |
 | `undo-text`, `undo` | the undo bar after an add; edit/undo | as Search's undo bar, above the field | at the pane's foot; tooltip Ctrl+Z |
-| `save-failed-text` | a failed save | the undo bar's place; warning icon `size-icon`, edge `colour-ink`, padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failed attempt | same, at the pane's foot |
-| `save-failed-icon` | the failure bar's warning icon | `size-icon`, `colour-ink` | same |
+| `save-failed-text` | a failed save | the undo bar's place; warning icon `size-icon`, edge `colour-error` (Task 16; built in Task 17), padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failed attempt | same, at the pane's foot |
+| `save-failed-icon` | the failure bar's warning icon | `size-icon`, `colour-error` (Task 16) | same |
 
 Two widths are not tokens on purpose: the phone's Add at least 120 wide and the pane's at least 96 (Search's toolbar
 buttons wrap below 120).
