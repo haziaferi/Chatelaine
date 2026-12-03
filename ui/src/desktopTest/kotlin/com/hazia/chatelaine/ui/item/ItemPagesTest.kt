@@ -210,9 +210,14 @@ class ItemPagesTest {
         val a = real.inventory.addItem("Pins")
         val page = open(a)
         page.editNotes("one")
+        // The first end's save waits at the gate, so the page is still held when it is taken up again.
+        val gate = GatedApp.Gate(fail = false).also { app.gate = it }
         session.closeItemPage(a)
         session.closeItemPage(a) // nothing open: nothing to do
         assertSame(page, session.itemPage(a))
+        app.gate = null
+        gate.open.countDown()
+        waitUntil("the first end saved") { notes(a) == "one" }
         page.editNotes("two")
         session.closeItemPage(a)
         waitUntil("saved") { notes(a) == "two" && !session.itemPageClosing(a) }
