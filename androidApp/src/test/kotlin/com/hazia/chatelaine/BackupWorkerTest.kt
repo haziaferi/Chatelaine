@@ -96,6 +96,15 @@ class BackupWorkerTest {
         assertEquals(WorkInfo.State.CANCELLED, now.single().state)
     }
 
+    /** The daily and the one-off work back off exponentially from 15 minutes (settings.md decision 14). */
+    @Test
+    fun theWorkBacksOffExponentiallyFromFifteenMinutes() {
+        for (request in listOf(BackupWorker.dailyRequest(), BackupWorker.nowRequest())) {
+            assertEquals(androidx.work.BackoffPolicy.EXPONENTIAL, request.workSpec.backoffPolicy)
+            assertEquals(15L * 60_000, request.workSpec.backoffDelayDuration)
+        }
+    }
+
     /** Start backups (settings.md decision 4): one backup at once. */
     @Test
     fun startingBackupsRunsOneAtOnce() {

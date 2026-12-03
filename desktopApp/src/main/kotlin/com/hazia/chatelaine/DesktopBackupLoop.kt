@@ -24,9 +24,10 @@ const val BACKUP_RETRY_MILLIS = 15L * 60 * 1000
 /**
  * Windows' daily backup (R60): [backupIfDue] at start and every [everyMillis] while the app runs, into the folder the
  * settings name, opened through [folderOf]; [backupNow] makes one at once (a backup folder just picked, backups
- * started). A backup that fails is recorded in the settings by [backupIfDue] at once (Settings says so) and tried again
- * [BACKUP_RETRIES] times, after [retryMillis], then twice and four times that; then the next check tries again. Runs
- * in [scope], whose dispatcher should allow blocking file access.
+ * started). A backup that fails is recorded in the settings by [backupIfDue] at once (Settings says so) and, when it is
+ * the first failure since a backup was made, tried again [BACKUP_RETRIES] times, after [retryMillis], then twice and
+ * four times that; after that each hourly check tries once (SPEC R60). Runs in [scope], whose dispatcher should allow
+ * blocking file access.
  */
 class DesktopBackupLoop(
     private val app: AppData,
@@ -42,10 +43,13 @@ class DesktopBackupLoop(
     fun start(): Job = scope.launch {
         var force = false
         while (isActive) {
+            // The retries follow only the first failure since a backup was made; later failures wait for the next
+            // check (a recorded failure keeps the backup due, so each check tries once).
+            val firstFailure = settings.settings.value.backupFailedMillis == null
             var made = backup(force)
             var wait = retryMillis
             var retries = 0
-            while (!made && retries < BACKUP_RETRIES) {
+            while (!made && firstFailure && retries < BACKUP_RETRIES) {
                 // A request meanwhile (another folder picked) tries at once.
                 withTimeoutOrNull(wait) { asked.receive() }
                 made = backup(force = true)

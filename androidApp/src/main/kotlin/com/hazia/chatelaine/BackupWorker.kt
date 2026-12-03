@@ -6,7 +6,9 @@ import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -78,10 +80,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         /** A backup now, once (backups started after a recovery); one already asked for is replaced. */
         fun runNow(context: Context) {
-            val request = OneTimeWorkRequestBuilder<BackupWorker>()
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_FIRST_MINUTES, TimeUnit.MINUTES)
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, nowRequest())
         }
 
         /** How the worker opens the stored folder: the picked tree. A seam for tests (a directory instead). */
@@ -95,12 +94,20 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
          * once; otherwise (the app's start) one already queued is kept.
          */
         fun schedule(context: Context, replace: Boolean) {
-            val request = PeriodicWorkRequestBuilder<BackupWorker>(24, TimeUnit.HOURS)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_FIRST_MINUTES, TimeUnit.MINUTES)
-                .build()
+            val request = dailyRequest()
             val policy = if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(UNIQUE_NAME, policy, request)
         }
+
+        /** The daily work: every 24 hours, a failed run tried again from [RETRY_FIRST_MINUTES], doubling. */
+        internal fun dailyRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<BackupWorker>(24, TimeUnit.HOURS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_FIRST_MINUTES, TimeUnit.MINUTES)
+            .build()
+
+        /** The one-off backup, with the same backoff. */
+        internal fun nowRequest(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<BackupWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_FIRST_MINUTES, TimeUnit.MINUTES)
+            .build()
 
         /** Stop backups: the daily work goes, and a backup asked for now. */
         fun cancel(context: Context) {

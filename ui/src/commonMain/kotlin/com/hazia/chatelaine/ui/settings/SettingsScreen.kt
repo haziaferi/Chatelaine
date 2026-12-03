@@ -344,7 +344,11 @@ private fun RecoveryNote(model: SettingsModel, state: SettingsState, kept: List<
                     kind = if (state.syncFolderName == null) ButtonKind.Primary else ButtonKind.Secondary,
                     enabled = !state.restoring,
                 )
-                ActionButton(s.startBackupsNow, model::askStartBackups, testTag = "notice-start-backups", kind = ButtonKind.Ghost)
+                ActionButton(
+                    s.startBackupsNow, model::askStartBackups, testTag = "notice-start-backups", kind = ButtonKind.Ghost,
+                    // Not while a restore runs: it may end the hold itself.
+                    enabled = !state.restoring,
+                )
             } else {
                 ActionButton(s.hideNote, { model.launch { dismissNotice() } }, testTag = "notice-dismiss", kind = ButtonKind.Ghost)
             }

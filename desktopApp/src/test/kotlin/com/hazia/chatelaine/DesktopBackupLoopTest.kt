@@ -82,4 +82,38 @@ class DesktopBackupLoopTest {
             dir.deleteRecursively()
         }
     }
+
+    /**
+     * Fix round 5: a forced backup that fails with a good one under a day old (a folder just picked) is still tried
+     * again: 3 retries, then once at each check, without starting the retries again.
+     */
+    @Test
+    fun aFailedForcedBackupIsTriedAgainAtEachCheck() {
+        val dir = Files.createTempDirectory("chatelaine-backups").toFile()
+        val db = File(dir, DATABASE_NAME)
+        val app = LocalAppData.open(db, dir, open = { openChatelaineDatabase(db) })
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val now = 1_800_000_000_000L
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            runBlocking { settings.update { it.copy(backupFolder = File(dir, "gone").path, lastBackupMillis = now - 3_600_000) } }
+            val tries = java.util.concurrent.atomic.AtomicInteger()
+            val failing = { ref: String -> tries.incrementAndGet(); throw java.io.IOException("$ref is gone") }
+            val loop = DesktopBackupLoop(app, settings, failing, scope, wallMillis = { now }, everyMillis = 1_500, retryMillis = 20)
+            loop.start()
+            runBlocking {
+                kotlinx.coroutines.delay(300)
+                assertEquals(0, tries.get(), "not due at start: the last backup is an hour old")
+                loop.backupNow()
+                withTimeout(10_000) { while (tries.get() < 4) kotlinx.coroutines.delay(5) }
+                withTimeout(10_000) { while (tries.get() < 5) kotlinx.coroutines.delay(5) }
+                kotlinx.coroutines.delay(500) // retries would come within 140 ms
+            }
+            assertEquals(5, tries.get(), "the forced try, 3 retries, then one at the next check")
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
 }

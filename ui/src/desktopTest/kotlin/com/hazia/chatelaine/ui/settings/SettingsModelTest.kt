@@ -159,8 +159,7 @@ class SettingsModelTest {
     @Test
     fun noticeShowsWhileAKeptFileIsThere() {
         withSettings {
-            model.refresh()
-            assertNull(model.state.value.notice, "no kept file, no note")
+            assertNull(model.state.await { it.recoveryKnown }.notice, "no kept file, no note")
         }
         withSettings(before = ::damaged) {
             val state = model.state.await { it.notice != null }
@@ -213,13 +212,98 @@ class SettingsModelTest {
         assertTrue(model.dismissNotice())
         model.state.await { it.notice == null }
         model.refresh()
-        assertNull(model.state.value.notice, "still hidden for that file")
+        // A change that makes the state emit again, read with the recovery just read.
+        model.setLanguage("it")
+        assertNull(model.state.await { it.language == "it" }.notice, "still hidden for that file")
 
         // A second kept file later shows it again, naming the newest.
         File(dir, "$kept-1800000000000").writeText("y")
         model.refresh()
         val state = model.state.await { it.notice != null }
         assertEquals(listOf(kept, "$kept-1800000000000"), state.notice?.keptFiles)
+    }
+
+    /**
+     * Fix round 5 (L2): marks for a kept file that is gone go, so a later damage under the same name shows the note
+     * again, and is not said to have started backups.
+     */
+    @Test
+    fun marksForAKeptFileThatIsGoneGo() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        model.startBackups()
+        assertEquals(setOf(kept), settings.settings.value.backupsStartedFor)
+        assertTrue(model.dismissNotice())
+        assertEquals(setOf(kept), settings.settings.value.dismissedNotices)
+
+        assertTrue(File(dir, kept).delete())
+        model.refresh()
+        assertTrue(settings.settings.value.dismissedNotices.isEmpty())
+        assertTrue(settings.settings.value.backupsStartedFor.isEmpty())
+
+        // A second damage, kept under the same name.
+        File(dir, kept).writeText("damaged again")
+        model.refresh()
+        val state = model.state.await { it.notice != null }
+        assertEquals(ResumedBy.Restore, state.resumedBy, "not carried over from the first damage")
+    }
+
+    /** Fix round 5 (L1): Start backups after a restore ended the hold under the lock marks nothing. */
+    @Test
+    fun startBackupsMarksOnlyWhenItEndedTheHold() = runBlocking {
+        val dir = testDir()
+        damaged(dir)
+        val real = testApp(dir)
+        val zip = backupOfPins()
+        // A restore lands between Start backups' check and its end of the hold.
+        val racing = object : com.hazia.chatelaine.data.app.AppData by real {
+            override suspend fun startBackups(): Boolean {
+                real.restore(zip)
+                return real.startBackups()
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val started = java.util.concurrent.atomic.AtomicInteger()
+            val session = AppSession(racing, settings, scope, "en-GB", files = FakeFiles(), onBackupsStarted = { started.incrementAndGet() })
+            settings.update { it.copy(backupFolder = File(dir, "backups").also { f -> f.mkdirs() }.path) }
+            session.settingsScreen.state.await { it.backupsHeld }
+            session.settingsScreen.startBackups()
+            val state = session.settingsScreen.state.await { it.notice?.backupsHeld == false }
+            assertEquals(ResumedBy.Restore, state.resumedBy)
+            assertTrue(settings.settings.value.backupsStartedFor.isEmpty())
+            assertEquals(0, started.get(), "no backup asked for: Start backups did not start them")
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            real.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Fix round 5 (M2): a real backup cut short, under a backup's name, is "couldn't be read", not "not a backup". */
+    @Test
+    fun aBackupCutShortIsUnreadableNotNotABackup() = withSettings(before = ::damaged) {
+        model.state.await { it.backupsHeld }
+        val whole = backupOfPins()
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15-k3x9q2.zip", whole.copyOf(whole.size / 2))
+        assertNull(model.restoreBackup())
+        assertEquals(RestoreFailure.Unreadable, model.state.await { it.restoreFailure != null && !it.restoring }.restoreFailure)
+    }
+
+    /** Fix round 5 (M1): another backup folder starts with no last backup and no failure; the same one keeps its date. */
+    @Test
+    fun anotherBackupFolderStartsWithNoLastBackup() = withSettings {
+        val first = folder("first")
+        settings.update { it.copy(backupFolder = first, lastBackupMillis = now, backupFailedMillis = now) }
+        files.nextFolder = first
+        model.pickBackupFolder()
+        assertEquals(now, settings.settings.value.lastBackupMillis, "the same folder keeps its last backup")
+        assertNull(settings.settings.value.backupFailedMillis)
+
+        files.nextFolder = folder("second")
+        model.pickBackupFolder()
+        assertNull(settings.settings.value.lastBackupMillis)
+        assertNull(model.state.await { it.backupFolderName == "second" }.lastBackupMillis)
     }
 
     /** Decision 5: while backups wait, the note stays. */

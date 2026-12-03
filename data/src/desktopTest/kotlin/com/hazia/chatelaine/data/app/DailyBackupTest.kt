@@ -131,6 +131,15 @@ class DailyBackupTest {
         assertEquals(tag, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")).settings.value.backupTag)
     }
 
+    /** A recorded failure makes the backup due, even with a good one under a day old. */
+    @Test
+    fun aRecordedFailureMakesTheBackupDue() {
+        backupFolder(last = now - hour)
+        runBlocking { settings.update { it.copy(backupFailedMillis = now - 1) } }
+        assertNotNull(backupIfDue(app()))
+        assertNull(settings.settings.value.backupFailedMillis)
+    }
+
     /** A stored tag of another shape is replaced by a new one, saved, and used. */
     @Test
     fun aMisshapenTagIsReplaced() {

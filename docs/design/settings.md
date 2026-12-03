@@ -151,8 +151,11 @@ none, after a restore that failed, and once backups go on; the Start backups que
   `pick-failed`; a folder inside it `insideSyncFolder` / `insideBackupFolder`, one holding it `holdsSyncFolder` /
   `holdsBackupFolder`; the folder stays as it was.
 - **A restore refused by the clock:** `restoreClockBehind` under the note's text.
-- **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends. A file that is not a
-  backup: `restoreNotBackup`; a backup that can't be read or merged: `restoreFailed`.
+- **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends, and Start backups now…
+  with it. A file that is not a backup: `restoreNotBackup`; a backup that can't be read or merged, or a file named as
+  a backup that turns out damaged or cut short: `restoreFailed`.
+- **Another backup folder picked:** its row starts at "No backup yet", with no failure: the last backup is in the old
+  folder.
 - **Windows** shows the same note states as the phone in its column; only "being read back" and the question are
   drawn there.
 
@@ -198,7 +201,11 @@ wait" line and Search's pointer follow the backup hold itself, so a kept file de
 note up (by sync folder, "being read back" or "a backup brings your items back", without the kept-file sentence; a
 default pending the owner); Start backups makes a backup at once when a backup folder is set; a backup file that
 cannot be read shows `restoreFailed`; a restore's failure goes once the hold ends; a folder no longer used is let go
-of (the phone's kept grant).
+of (the phone's kept grant). Fix round 5: a recorded backup failure keeps the backup due, so a forced backup that
+failed is tried again at the next check; Windows runs the 15/30/60-minute retries only after the first failure since
+a backup was made; Start backups marks `backupsStartedFor` only when it ended the hold itself; the hidden-note and
+started-backups marks of a kept file that is gone are dropped, so a later damage under the same name starts afresh;
+the sync status ignores a round on the old folder that ends after another was picked.
 
 ## For the refinement pass
 

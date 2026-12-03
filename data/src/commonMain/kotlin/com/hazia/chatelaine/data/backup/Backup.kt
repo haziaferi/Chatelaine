@@ -64,6 +64,12 @@ fun isBackupTag(tag: String): Boolean = TAG.matches(tag)
 
 private val TAG = Regex("[0-9a-z]{6}")
 
+/** A backup's file name: its date, and the tag of the device that made it, if any. */
+private val BACKUP_NAME = Regex("""chatelaine-backup-(\d{4}-\d{2}-\d{2})(?:-([0-9a-z]{6}))?\.zip""")
+
+/** [name] is named as a backup is, with or without a device tag (`chatelaine-backup-2026-11-30-k3x9q2.zip`). */
+fun isBackupFileName(name: String): Boolean = BACKUP_NAME.matches(name)
+
 /**
  * Backup, export, restore and roll back (R60, R61).
  *
@@ -318,8 +324,7 @@ class Backup(
         const val BLOBS = "blobs/"
         const val FILE_PREFIX = "chatelaine-backup-"
 
-        /** A backup's name: its date, and the tag of the device that made it, if any. */
-        val NAME = Regex("""chatelaine-backup-(\d{4}-\d{2}-\d{2})(?:-([0-9a-z]{6}))?\.zip""")
+        val NAME = BACKUP_NAME
 
         /** [name] is a backup this device keeps among its seven: tagged [tag], or untagged. */
         fun isOwn(name: String, tag: String?): Boolean {

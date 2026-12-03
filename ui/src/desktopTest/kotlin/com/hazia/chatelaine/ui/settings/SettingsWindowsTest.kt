@@ -8,7 +8,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -67,7 +69,11 @@ class SettingsWindowsTest {
     /** A database file that will not open: the app makes a new one, keeps the old, and holds backups (R50). */
     private fun damaged(dir: File) = File(dir, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096))
 
-    private fun withSettings(before: (File) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+    private fun withSettings(
+        before: (File) -> Unit = {},
+        wrap: (LocalAppData) -> com.hazia.chatelaine.data.app.AppData = { it },
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
         val dir = testDir()
         before(dir)
         val app = testApp(dir)
@@ -75,7 +81,7 @@ class SettingsWindowsTest {
         try {
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val files = FakeFiles()
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB", files = files)
+            val session = AppSession(wrap(app), settings, scope, deviceTag = "en-GB", files = files)
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-settings")
@@ -214,6 +220,31 @@ class SettingsWindowsTest {
         waitFor("notice-body")
         onNodeWithTag("notice-body").assertTextContains("the old one is kept as “$kept-", substring = true)
         onNodeWithTag("notice-body").assertTextContains("” (and 1 older one).", substring = true)
+    }
+
+    /** Fix round 5 (L1): while a restore runs, Restore reads "Restoring…" and Start backups is not offered. */
+    private val restoreGate = java.util.concurrent.CountDownLatch(1)
+
+    @Test
+    fun startBackupsWaitsWhileARestoreRuns() = withSettings(before = ::damaged, wrap = { real ->
+        object : com.hazia.chatelaine.data.app.AppData by real {
+            override suspend fun restore(zip: ByteArray): com.hazia.chatelaine.data.sync.ImportReport {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { restoreGate.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+                return real.restore(zip)
+            }
+        }
+    }) { f ->
+        waitFor("notice-start-backups")
+        f.files.nextZip = PickedFile("notes.zip", "hello".encodeToByteArray())
+        onNodeWithTag("notice-restore").performClick()
+        try {
+            waitText("notice-restore", "Restoring…")
+            onNodeWithTag("notice-start-backups").assertIsNotEnabled()
+        } finally {
+            restoreGate.countDown()
+        }
+        waitFor("restore-failed")
+        onNodeWithTag("notice-start-backups").assertIsEnabled()
     }
 
     /** Fix round 1 (M3): the kept file deleted while backups wait: the note stays, without its kept-file sentence. */

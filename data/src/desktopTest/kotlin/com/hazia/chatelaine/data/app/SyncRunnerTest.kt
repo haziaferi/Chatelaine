@@ -226,4 +226,31 @@ class SyncRunnerTest {
         assertNull(runner.status.value.failure)
         assertNull(runner.status.value.lastDoneMillis)
     }
+
+    /** A round on the old folder that ends after [SyncRunner.forget] says nothing: neither its failure nor its end. */
+    @Test
+    fun aRoundOnTheOldFolderReportsNothingAfterForget() = runTest {
+        var fail = true
+        val runner = runner(sync = {
+            delay(10_000)
+            if (fail) throw IOException("old folder gone")
+            1
+        })
+        runner.start()
+        runCurrent()
+        assertEquals(true, runner.status.value.running)
+        runner.forget()
+        advanceTimeBy(11_000)
+        runCurrent()
+        assertNull(runner.status.value.failure, "the old folder's failure")
+        assertFalse(runner.status.value.running)
+
+        fail = false
+        runner.syncNow()
+        runCurrent()
+        runner.forget()
+        advanceTimeBy(11_000)
+        runCurrent()
+        assertNull(runner.status.value.lastDoneMillis, "the old folder's good round")
+    }
 }

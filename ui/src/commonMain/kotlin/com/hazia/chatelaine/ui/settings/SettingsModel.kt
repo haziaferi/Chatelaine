@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.app.SyncStatus
 import com.hazia.chatelaine.data.backup.BackupAheadOfClockException
+import com.hazia.chatelaine.data.backup.isBackupFileName
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.ui.FolderClash
 import com.hazia.chatelaine.ui.PlatformFiles
@@ -79,6 +80,8 @@ data class SettingsState(
     val askingStartBackups: Boolean = false,
     val deviceLanguage: AppLanguage = AppLanguage.EN,
     val pickClash: FolderClash? = null,
+    /** The recovery's state has been read at least once: until then [notice] says nothing either way. */
+    val recoveryKnown: Boolean = false,
 ) {
     /** Backups wait for a recovery: the note offers Restore and Start backups, and cannot be hidden (decision 5). */
     val backupsHeld: Boolean get() = notice?.backupsHeld == true
@@ -133,13 +136,29 @@ class SettingsModel(
     }
 
     private suspend fun readRecovery() {
-        try {
-            recovery.value = app.recovery()
+        val read = try {
+            app.recovery()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The last state stays; the next change reads again.
+            return // The last state stays; the next change reads again.
         }
+        // Marks for kept files no longer there go: a later damage can reuse the name, and must not find the note
+        // hidden or backups marked as started for it.
+        val kept = read.keptFiles.toSet()
+        val s = settings.settings.value
+        if (!kept.containsAll(s.dismissedNotices) || !kept.containsAll(s.backupsStartedFor)) {
+            try {
+                settings.update {
+                    it.copy(dismissedNotices = it.dismissedNotices intersect kept, backupsStartedFor = it.backupsStartedFor intersect kept)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Tried again at the next read.
+            }
+        }
+        recovery.value = read
     }
 
     private fun nameOf(ref: String): String = synchronized(names) {
@@ -166,6 +185,7 @@ class SettingsModel(
             pickFailed = l.pickFailed,
             pickClash = l.pickClash.takeIf { l.pickFailed != null },
             restoring = l.restoring,
+            recoveryKnown = r != null,
             // A restore's failure is about the hold: it goes with it.
             restoreFailure = l.restoreFailure.takeIf { notice?.backupsHeld == true },
             // The question goes with the hold it asks about.
@@ -215,7 +235,12 @@ class SettingsModel(
     suspend fun pickBackupFolder() {
         val ref = pickOpenable(FolderKind.Backup) ?: return
         val before = settings.settings.value.backupFolder
-        if (!store(FolderKind.Backup) { it.copy(backupFolder = ref, backupFailedMillis = null) }) return letGo(ref)
+        // Another folder starts with no backup in it, and none failing: the last one made is in the old folder.
+        val stored = store(FolderKind.Backup) {
+            if (it.backupFolder == ref) it.copy(backupFailedMillis = null)
+            else it.copy(backupFolder = ref, backupFailedMillis = null, lastBackupMillis = null)
+        }
+        if (!stored) return letGo(ref)
         letGo(before)
         tell { onBackupFolderChanged(ref) }
     }
@@ -319,8 +344,10 @@ class SettingsModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IllegalArgumentException) {
-                // Restoring ends in the same update the failure is said, so no state shows both at once.
-                local.update { it.copy(restoring = false, restoreFailure = RestoreFailure.NotBackup(picked.name)) }
+                // Restoring ends in the same update the failure is said, so no state shows both at once. A file named
+                // as a backup is one that was damaged or cut short, not some other file.
+                val failure = if (isBackupFileName(picked.name)) RestoreFailure.Unreadable else RestoreFailure.NotBackup(picked.name)
+                local.update { it.copy(restoring = false, restoreFailure = failure) }
                 null
             } catch (_: BackupAheadOfClockException) {
                 local.update { it.copy(restoring = false, restoreFailure = RestoreFailure.ClockBehind) }
@@ -362,13 +389,16 @@ class SettingsModel(
             readRecovery()
             return
         }
-        settings.update { it.copy(backupsStartedFor = it.backupsStartedFor + now.keptFiles) }
-        try {
+        val ended = try {
             app.startBackups()
-        } finally {
+        } catch (e: Exception) {
             readRecovery()
+            throw e
         }
-        if (settings.settings.value.backupFolder != null) tell(onBackupsStarted)
+        // Marked only when this call ended the hold: one a restore ended first keeps saying "restored".
+        if (ended) settings.update { it.copy(backupsStartedFor = it.backupsStartedFor + now.keptFiles) }
+        readRecovery()
+        if (ended && settings.settings.value.backupFolder != null) tell(onBackupsStarted)
     }
 
     /**

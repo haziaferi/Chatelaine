@@ -94,7 +94,11 @@ class LocalAppData private constructor(
     override suspend fun restore(zip: ByteArray): ImportReport = backups.restore(zip)
 
     // Under the import lock, as a backup's check of the hold and a restore's end of it are.
-    override suspend fun startBackups() = lock.mutex.withLock { db.syncDao().backupRestored() }
+    override suspend fun startBackups(): Boolean = lock.mutex.withLock {
+        val held = db.syncDao().ownLog()?.backupsHeld == true
+        if (held) db.syncDao().backupRestored()
+        held
+    }
 
     override suspend fun recovery(): RecoveryState {
         val ownLog = db.syncDao().ownLog()

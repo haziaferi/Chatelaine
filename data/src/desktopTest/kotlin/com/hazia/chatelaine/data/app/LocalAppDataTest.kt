@@ -360,7 +360,8 @@ class LocalAppDataTest {
         device(dir).use { a ->
             runBlocking { a.sync(folder) }
             assertNull(runBlocking { a.backup(backups, now) })
-            runBlocking { a.startBackups() }
+            assertTrue(runBlocking { a.startBackups() }, "this call ended the hold")
+            assertFalse(runBlocking { a.startBackups() }, "nothing left to end")
             val state = runBlocking { a.recovery() }
             assertFalse(state.backupsHeld)
             assertTrue(state.waitingForOwnLog, "the wait for the old log stays")

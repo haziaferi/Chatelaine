@@ -85,9 +85,7 @@ class SettingsPhoneTest {
         @Volatile var held = true
         override suspend fun recovery() = RecoveryState(listOf(kept), waitingForOwnLog = true, backupsHeld = held)
         override suspend fun restore(zip: ByteArray): ImportReport = real.restore(zip).also { held = false }
-        override suspend fun startBackups() {
-            held = false
-        }
+        override suspend fun startBackups(): Boolean = held.also { held = false }
     }
 
     private lateinit var files: TestFiles
