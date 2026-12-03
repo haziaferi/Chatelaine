@@ -20,7 +20,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | # | Decision | Answer |
 |---|---|---|
 | 1 | Saving | each field saves on its own: on Enter (Name, How many), on leaving the field, or on leaving the page. No Save button. In Notes, Enter makes a new line |
-| 2 | A blank name | refused: "An item needs a name. “Pins” is kept." under the field (`role="alert"`, warning icon, ink edge, as Quick add's failure bar); the stored name stays |
+| 2 | A blank name | refused: "An item needs a name. “Pins” is kept." under the field (`role="alert"`, warning icon and edge in `colour-error` (Task 16), as Quick add's failure bar); the stored name stays |
 | 3 | How many | − and + around the number, and an About switch (Search's chip, a check mark and `colour-selected` when on). An empty number is "not counted"; About needs a number: it is not shown with no number or at 0, and − is disabled at 0 or with no number (build) |
 | 4 | Earlier values | an "Earlier values" text button (clock icon) beside the label of a field that has any. Its sheet shows "Now: …" and each value another device's later edit replaced, with its date and Restore (outlined: there may be several). Only those values are kept (R54); this device's own earlier edits are not |
 | 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item; it does not offer the tags the item already has. As on Search (its "A new tag's name"), a name is refused only among siblings and the new tag is a top-level one: a name a top-level tag has offers no new tag (so a top-level tag the item carries offers nothing), while a name only a sub-tag has offers a new top-level tag (build; owner, 2026-12-02) |
@@ -149,7 +149,7 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
   `itemActionFailed`. Leaving the page waits for its saves. If one fails, the page comes back once, when nothing else
   is open there (phone: its screen; Windows: the pane). Otherwise, or on a second failure, Search shows
   `itemSaveFailedNamed` (or `itemSaveFailedMore`) with Open where its undo bar sits, drawn as the failure bar (warning
-  icon, ink edge, read out at once), not as the undo bar, with Open as the undo bar's button; Open takes the page up
+  icon and edge in `colour-error`, read out at once), not as the undo bar, with Open as the undo bar's button; Open takes the page up
   again with its drafts. Unsaved pages are kept until saved or the item is deleted; nothing is dropped.
 - **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 

@@ -10,21 +10,18 @@ rule, in the code for anything else.
   notice should key on the set-aside file being there, not on a flag. On a device with no sync folder it should offer
   restoring a backup, as that is what lets backups go on. It also needs a way out when the old log never arrives (the
   device never synced, the sync folder changed, or the old device folder was deleted): for example "Go on without the
-  old log", which ends the wait so backups go on.
+  old log", which ends the wait so backups go on. Designed in Task 16 (`docs/design/settings.md`, decisions 2–6:
+  "Start backups now…"); built in Task 17, which removes this entry.
 - **Daily backup.** `BackupWorker` is not scheduled yet. It must build its folder from a stored URI.
-- **Status colours.** The v1 look has no error, warning or success colour. Settings' design pass (Task 16) picks them
-  for a failed sync and the recovery notice, each fitted to the look's floors (7:1 for text, 3:1 for marks) and each
-  with a cue that is not colour (an icon or the wording). The failure bars wait for the same pick, a warning icon and an
-  ink edge for now: Quick add's failed save (`docs/design/quick-add.md`, decision 12), the Item page's failed save and
-  its refused blank name (`docs/design/item.md`, decision 2 and "A save that fails"), and Search's two: a failed tag
-  write, and an Item page closed unsaved, with Open (`docs/design/search.md`, States).
+- **Status colours: built ones to recolour.** Decided in Task 16 (`docs/design/look.md`, "Status colours"); Task 17
+  adds `colour-error` and `colour-info` to the tokens and gives the failure bars built so far their `colour-error` edge
+  and icon (Quick add, the Item page, Search, Tags), then removes this entry.
 - **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
   field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
 - **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
 - **Roll back.** A roll back leaves one history entry per value, with no single undo.
-- **Language names.** The Settings language list could show each language in its own name ("English", "Italiano") or
-  in the interface language ("Inglese"); own names let someone who switched by mistake find the way back.
-  `languageName` uses the interface language for now.
+- **Language names.** Decided in Task 16 (`docs/design/settings.md`, decision 8: each language in its own name);
+  `languageName` still uses the interface language until Task 17, which removes this entry.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
   it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.

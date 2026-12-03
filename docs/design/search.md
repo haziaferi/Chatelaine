@@ -96,7 +96,7 @@ count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
   pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
-  failure bar (warning icon, ink edge, read out at once, a new bar for each failure). It stays for 10 s at most, as the
+  failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
   shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
   unsaved, then this bar, so it never hides the other two.
@@ -159,7 +159,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `clearSearch` | Clear search | Cancella la ricerca |
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
-| `recoveryPointer` | Your data was set aside after damage and is being read back. Details are in Settings. | I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni. |
+| `recoveryPointer` (reworded in Task 16; it shows until backups go on) | Your data file was replaced after damage. Details are in Settings. | Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
