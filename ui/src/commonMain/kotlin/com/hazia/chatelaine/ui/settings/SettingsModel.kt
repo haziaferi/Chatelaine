@@ -319,13 +319,14 @@ class SettingsModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IllegalArgumentException) {
-                local.update { it.copy(restoreFailure = RestoreFailure.NotBackup(picked.name)) }
+                // Restoring ends in the same update the failure is said, so no state shows both at once.
+                local.update { it.copy(restoring = false, restoreFailure = RestoreFailure.NotBackup(picked.name)) }
                 null
             } catch (_: BackupAheadOfClockException) {
-                local.update { it.copy(restoreFailure = RestoreFailure.ClockBehind) }
+                local.update { it.copy(restoring = false, restoreFailure = RestoreFailure.ClockBehind) }
                 null
             } catch (_: Exception) {
-                local.update { it.copy(restoreFailure = RestoreFailure.Unreadable) }
+                local.update { it.copy(restoring = false, restoreFailure = RestoreFailure.Unreadable) }
                 null
             } finally {
                 readRecovery()

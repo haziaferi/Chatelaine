@@ -185,7 +185,7 @@ class SettingsModelTest {
         files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", backupOfPins())
         assertNotNull(model.restoreBackup())
         assertEquals(listOf("Pins"), app.inventory.items().map { it.name })
-        val state = model.state.await { it.notice?.backupsHeld == false }
+        val state = model.state.await { it.notice?.backupsHeld == false && !it.restoring }
         assertEquals(NoticeKind.Resumed, state.noticeKind)
         assertEquals(ResumedBy.Restore, state.resumedBy)
         assertFalse(state.restoring)
@@ -243,7 +243,7 @@ class SettingsModelTest {
 
         model.askStartBackups()
         model.startBackups()
-        val state = model.state.await { it.notice?.backupsHeld == false }
+        val state = model.state.await { it.notice?.backupsHeld == false && !it.restoring }
         assertFalse(state.askingStartBackups)
         assertEquals(ResumedBy.StartBackups, state.resumedBy)
         assertTrue(app.recovery().waitingForOwnLog, "earlier changes are still read back")
