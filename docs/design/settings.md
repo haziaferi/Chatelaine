@@ -28,7 +28,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 6 | The kept file | named in the note on both platforms (its file name); no "Show in folder" in v1 |
 | 7 | Stop syncing, Stop backups | no question: the setting is cleared, the folder and its files stay as they are, and picking it again carries on. Stop backups cancels the daily backup |
 | 8 | Language | "Same as the device (English)" first, then each language in its own name: "English", "Italiano" (the register's "Language names") |
-| 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it goes once backups go on |
+| 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it shows while backups wait for a recovery (`notice` due and `backupsHeld`) and goes once backups go on, while the note itself stays until hidden |
 | 10 | Progress while items are read back | none in v1 |
 | 11 | Anything to change | none |
 
@@ -46,7 +46,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
-| `settings-screen` | the Settings screen | the whole screen | the window's view |
+| `settings-screen` (build) | the Settings screen | the whole screen | the window's view |
 | `settings-back` | nav/back to Search | `size-target` square, bar | same, tooltip Esc; read "Back to Search" |
 | `settings-title` | "Settings" | type `title` | same |
 | `recovery-notice` | the recovery note, first on the page while due | edge `size-rule-strong` `colour-info`, radius `radius-control`, padding `space-m` | same, text at most 70 characters a line |
@@ -60,6 +60,8 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `sync-none`, `backup-none` | what the folder is for, before one is picked | type `meta`, `colour-sub` | same |
 | `sync-folder`, `backup-folder` (`-name`, `-when`) | the folder: icon, its name, when it last synced or backed up | row `size-target` min, rule `colour-rule`; type `name` and `meta` | same |
 | `sync-failed` | the failure line (`colour-error`, as `restore-failed`) | under the folder's row | same |
+| `backup-failed` (build) | the last backup couldn't be written: the same failure line under the backup folder's row | as `sync-failed` | same |
+| `pick-failed` (build) | a picked folder that can't be opened: the same failure line in the section that picked it | as `sync-failed` | same |
 | `backup-why` | "One backup a day; the last 7 are kept." | type `meta`, `colour-sub` | same |
 | `sync-pick`, `sync-change`, `backup-pick`, `backup-change` | folder/pick: "Pick a folder", "Change folder" | outlined button with the folder icon | same |
 | `sync-clear`, `backup-clear` | folder/clear: "Stop syncing", "Stop backups" | ghost | same |
@@ -74,23 +76,26 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 |---|---|---|
 | `settingsTitle` | Settings | Impostazioni |
 | `syncFolder` | Sync folder | Cartella di sincronizzazione |
-| `syncNone` | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. | Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata: i tuoi dispositivi condivideranno gli oggetti attraverso di essa. |
+| `syncNone` | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. | Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella. |
 | `syncedAt` | Synced today, %s (yesterday: "Synced yesterday, %s"; earlier: "Synced on %s") | Sincronizzato oggi alle %s (ieri: "Sincronizzato ieri alle %s"; prima: "Sincronizzato il %s") |
 | `lastSyncedAt` (with a failure) | Last synced %s (as `syncedAt`: "today, 10:42", "yesterday, 18:05"); never: "Not synced yet" | Ultima sincronizzazione %s ("oggi alle 10:42", "ieri alle 18:05"); mai: "Non ancora sincronizzato" |
-| `syncFailed` | The sync at %s couldn’t reach the folder. Check that it’s still there, or pick it again with Change folder. | La sincronizzazione delle %s non ha raggiunto la cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
+| `syncing` | Syncing… (the folder's line while a sync runs) | Sincronizzazione in corso… |
+| `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
+| `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
+| `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |
 | `backupFolder` | Backup folder | Cartella dei backup |
 | `backupNone` | No folder yet. Pick one, and a backup is made there each day; the last 7 are kept. | Ancora nessuna cartella. Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7. |
-| `lastBackup` | Last backup today, %s (as `syncedAt`); none yet: "No backup yet" | Ultimo backup oggi alle %s; nessuno: "Ancora nessun backup" |
+| `lastBackup` | Last backup today, %s (as `syncedAt`: "yesterday, %s", "on %s"); none yet: "No backup yet" | Ultimo backup oggi alle %s (come `syncedAt`: "ieri alle %s", "il %s"); nessuno: "Ancora nessun backup" |
 | `lastBackupHeld` | Last backup %s · new ones wait (none: "No backup yet · backups wait") | Ultimo backup %s · i nuovi aspettano (nessuno: "Ancora nessun backup · i backup aspettano") |
 | `backupWhy` | One backup a day; the last 7 are kept. | Un backup al giorno; si tengono gli ultimi 7. |
 | `stopBackups` | Stop backups | Interrompi i backup |
 | `language` | Language | Lingua |
-| `languageDevice` | Same as the device (%s) (the language it gives) | Come il dispositivo (%s) |
+| `languageDevice` | Same as the device (%s): the language the app uses with this choice, in its own name; a device in neither language gives "English" (R18's fallback) | Come il dispositivo (%s): "Come il dispositivo (English)", "Come il dispositivo (Italiano)" |
 | `languageOwnNames` | English · Italiano (each in its own language, in both interfaces) | English · Italiano |
-| `noticeKept` | The app’s data file was damaged, so a new one was made; the old one is kept as “%s”. | Il file dei dati dell’app si è danneggiato, quindi ne è stato creato uno nuovo; quello vecchio è conservato come «%s». |
+| `noticeKept` | The app’s data file was damaged, so a new one was made; the old one is kept as “%s”. (several kept files: the newest named, then "…as “%s” (and %d older ones).") | Il file dei dati dell’app si è danneggiato, quindi ne è stato creato uno nuovo; quello vecchio è conservato come «%s». (più file: "…come «%s» (e altri %d più vecchi).") |
 | `noticeSyncTitle` | Your items are being read back | Gli oggetti vengono riletti |
 | `noticeSyncBody` | (`noticeKept`) Your items come back as they’re read from the sync folder. Until then, backups wait, so they don’t replace good ones. | (`noticeKept`) Gli oggetti tornano man mano che vengono letti dalla cartella di sincronizzazione. Fino ad allora i backup aspettano, per non sostituire quelli buoni. |
 | `noticeNoSyncTitle` | A backup brings your items back | Un backup riporta i tuoi oggetti |
@@ -100,9 +105,11 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `restoreBackup` | Restore a backup… | Ripristina un backup… |
 | `startBackupsNow` | Start backups now… | Avvia subito i backup… |
 | `hideNote` | Hide this note | Nascondi questa nota |
+| `restoring` | Restoring… (the Restore button's label while a restore runs; disabled) | Ripristino in corso… |
+| `restoreFailed` | The backup couldn’t be read. Try the same file again, or another one. (a real backup that fails to merge) | Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro. |
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
-| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. |
+| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
 | `keepWaiting` | Keep waiting | Continua ad aspettare |
 | `startBackups` | Start backups | Avvia i backup |
 
@@ -118,8 +125,20 @@ none, after a restore that failed, and once backups go on; the Start backups que
   them back"; not held: "backups go on", with Hide this note.
 - **Picking a sync folder from the no-sync note** turns it into "being read back".
 - **A restore that merged** turns the note into "backups go on" (R61: it merges by stamps; nothing newer is lost).
+- **Several kept files** (more than one damage): the note names the newest and counts the others (`noticeKept`);
+  hiding it hides it for all of them; a newer kept file shows it again.
+- **Which "backups go on" text:** the log came back (`waitingForOwnLog` false), a backup restored, or Start backups;
+  the last two are told apart by a mark kept with the hold's end (see "For Task 17").
 - **Syncing now** (build): the folder's line reads "Syncing…" while it runs.
-- **A folder that can't be read when picked** (build): the failure line, with the folder kept unset.
+- **A sync that fails while the note says "being read back":** the note stays as it is; the failure line under the
+  sync folder carries the problem and its fix.
+- **A backup that fails** (the folder gone, its permission withdrawn): `backupFailed` under the backup folder's row; the
+  last backup's date stays.
+- **A folder that can't be opened when picked:** `pickFolderFailed` in that section; the folder stays as it was.
+- **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends. A file that is not a
+  backup: `restoreNotBackup`; a backup that can't be read or merged: `restoreFailed`.
+- **Windows** shows the same note states as the phone in its column; only "being read back" and the question are
+  drawn there.
 
 ## Interactions
 
@@ -140,6 +159,19 @@ at 320 dp and twice the text the note runs below the screen and scrolls into vie
 Windows at 1280 and 1920, normal and twice: nothing cut; the dialog covers the page while open. Against SPEC: R18, R51,
 R60 and R61 pass as drawn; R03 (no alarm, no blame, no nagging) as read; R96 as above. One design review
 (design-critique-plus); its fixes are in.
+
+## For Task 17 (the build)
+
+- **Data:** an `AppData` call that ends the backup hold without a restore (`startBackups()`: clears `backups_held`,
+  keeps the wait for the own log, so earlier changes are still read back), and a mark of it kept beside
+  `dismissedNotices` in `Settings` (the kept files it was made for), so "backups go on" says which way.
+- **Model:** `SettingsModel.startBackups()`; `SettingsState` gains the backup failure (`backupFailure`), the restore's
+  progress (`restoring`) and its failure, and the note's state (held or not, sync folder or none, how backups resumed).
+  `dismissNotice()` is refused while backups are held (decision 5). Search's pointer shows while
+  `notice?.backupsHeld == true`.
+- **Tests, besides the plan's:** Start backups clears the hold and keeps reading the own log; Hide is refused while
+  held; a restore of a file that is not a backup leaves the note and shows `restoreNotBackup`; a failing backup shows
+  `backupFailed`; several kept files name the newest.
 
 ## For the refinement pass
 

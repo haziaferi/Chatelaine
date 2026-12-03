@@ -55,7 +55,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `name-label`, `quantity-label`, `tags-label`, `notes-label` | field labels (headings below the title) | type `meta-strong`, `colour-sub`, row height `size-target` | same |
 | `name-earlier` (and per field) | history/open | text button, clock icon `size-icon-small`, type `meta`, height `size-target-min` | same |
 | `item-name` | item/name | as `search-field` (underline `colour-accent`, the focus ring), labelled by `name-label` | same |
-| `name-error`, `name-error-text`, `name-error-icon` | a blank name refused; its text; its warning icon | warning icon `size-icon`, edge `colour-ink`, padding `space-s` `space-m`, type `meta` | same |
+| `name-error`, `name-error-text`, `name-error-icon` | a blank name refused; its text; its warning icon | warning icon `size-icon`, edge and icon `colour-error` (Task 16), padding `space-s` `space-m`, type `meta` | same |
 | `item-state` | "Not placed" | pin icon `size-icon-small`, type `meta`, `colour-sub` | same |
 | `qty-less`, `qty-more` | quantity/less, quantity/more | `size-target` square, edge `colour-edge` | same |
 | `item-quantity` | quantity/count | as `item-name`, 96 wide, numeric keyboard | same |
