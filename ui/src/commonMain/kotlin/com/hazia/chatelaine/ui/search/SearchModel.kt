@@ -172,6 +172,16 @@ class SearchModel(
 
     fun removeTagFilter(tagId: String) = filterIds.update { it - tagId }
 
+    /**
+     * Tags' "Show its items" (tags.md, Interactions): Search with only [tagId] as a filter (its sub-tags included, as
+     * any filter) and an empty field; the "Not placed" filter goes too.
+     */
+    fun showTag(tagId: String) {
+        setText("")
+        setUnplacedOnly(false)
+        filterIds.value = listOf(tagId)
+    }
+
     fun setUnplacedOnly(on: Boolean) {
         unplacedOnly.value = on
         _state.update { it.copy(unplacedOnly = on) }

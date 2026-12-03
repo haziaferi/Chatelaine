@@ -67,6 +67,7 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `rename-title`, `rename-field`, `rename-error`, `rename-save` | Rename a tag or a kind, and New kind (decision 9): title, field, taken-name message, Save (New kind's button: `kind-add`) | New tag's sheet | New tag's panel |
 | `tag-count` | "4 carry “sewing”, 2 more through its sub-tags" | type `meta`, `colour-sub` | same |
 | `subtags-heading`, `subtags-none` | "Sub-tags"; "None yet." | as `kind-group-N`; type `meta` | same |
+| `subtag-row-N` (build) | a sub-tag's row on a tag's page or pane, as `tag-row-N` (the list keeps `tag-row-N`: on Windows both show at once) | as `tag-row-N` | same, never marked open |
 | `tag-new-sub` | tag/new-sub | full-width outlined button | same |
 | `tag-rename`, `tag-move`, `tag-kind` | the tag's commands | full-width outlined buttons | ghost buttons in the pane's header, tooltips F2, Ctrl+M |
 | `tag-delete` | tag/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" last in the header's commands, tooltip Delete |
@@ -75,6 +76,11 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `new-tag-label`, `new-tag-field`, `new-tag-error`, `new-tag-where`, `new-tag-add` | New tag: label, field, taken-name message, where it goes, Add | as the Item page's name field and its message; Add is the sheet's primary | same, in a panel |
 | `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question | the Item page's dialog | the Item page's Windows dialog |
 | `kind-remove-title`, `kind-remove-body`, `kind-remove-keep`, `kind-remove-confirm` | the remove-kind question | the same dialog | same |
+
+Test tags the build adds for its tests, not elements of their own: `tag-pane` (Windows' pane), `tags-panel` (Windows'
+panel), `delete-dialog` and `kind-remove-dialog` (the questions' dialogs), `tags-failed-text` and `tags-failed-icon`
+(the failure line), `new-tag-error-text` and `new-tag-error-icon`, `rename-error-text` and `rename-error-icon` (the
+taken-name messages).
 
 ## Strings
 
@@ -122,7 +128,8 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `deleteTagSubsTop` | Its %d sub-tags move up to the top level. (1: "Its sub-tag “%s” moves up to the top level.") | Le sue %d sottoetichette salgono al primo livello. (1: "La sua sottoetichetta «%s» sale al primo livello.") |
 | `deleteTagSubsUnder` | Its %d sub-tags move up under “%s”. (1: "Its sub-tag “%s” moves up under “%s”.") | Le sue %d sottoetichette salgono sotto «%s». (1: "La sua sottoetichetta «%s» sale sotto «%s».") |
 | `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sottoetichetta «%s» sale al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…sale sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
-| `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") | Le sue %d sottoetichette salgono al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…salgono sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") |
+| `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") Several renamed (build): each clause in the list's order, joined with "; ": "…; “blue” becomes “blue (fabric)” because a top-level “BLUE” is already there; “red” becomes “red (fabric)” because a top-level “Red” is already there." | Le sue %d sottoetichette salgono al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…salgono sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") Più d’una (build): ogni frase nell’ordine della lista, unite da "; ". |
+| `deleteTagSubsRenamed`, a clause renamed because another sub-tag of its name moves up too ("grey" and "Grey" under "wool"; build, provisional: wording for the design pass; only the several-sub-tags form can say it) | …; “%s” becomes “%s” because “%s” moves up too. (top level or under a parent alike) | …; «%s» diventa «%s», perché sale anche «%s». |
 | `deleteTagItems` | %d items lose this tag; nothing else changes. (1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”.") | %d oggetti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s».") |
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
@@ -146,6 +153,11 @@ picker; the kind picker; New tag, and its taken-name message; the delete questio
   apart by their counts; Rename fixes it; Move marks their parent "has a “…”" as for any taken name (build).
 - **A tag with no items.** No "Show its items"; the count line reads "No items carry it yet." (`tag-items`).
 - **A write that fails.** The Item page's `itemActionFailed` line where the undo bar sits (build).
+- **A question changed by a sync while it shows.** The delete or remove-kind question updates while open, so it says
+  what its change would do now (decision 4). A confirm the sync overtook (Delete or Remove pressed before the question
+  updated) is refused: nothing changes, and the question shows the new text, Keep it focused, with no extra line and no
+  failure line (owner default, 2026-12-03). A kind no tag has any more keeps the count it showed; its Remove then goes
+  ahead, as one without a question (build).
 
 ## Interactions
 

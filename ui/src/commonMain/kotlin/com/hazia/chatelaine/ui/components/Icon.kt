@@ -68,6 +68,12 @@ object LineIcons {
     val split = LineIcon(listOf(rect(3f, 4f, 5f, 12f, 1f), rect(12f, 4f, 5f, 12f, 1f)))
     val bin = LineIcon(listOf("M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"))
 
+    /** The Tags screen's (docs/design/tags.md), from its approved pages: rename, move under, kind, the top level. */
+    val pencil = LineIcon(listOf("M4 16l1-4 8-8 3 3-8 8z"))
+    val toTop = LineIcon(listOf("M10 16V5M5 10l5-5 5 5"))
+    val moveUnder = LineIcon(listOf("M10 3v10M6 9l4 4 4-4M4 17h12"))
+    val kind = LineIcon(listOf("M4 5h12M4 10h8M4 15h5"))
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 

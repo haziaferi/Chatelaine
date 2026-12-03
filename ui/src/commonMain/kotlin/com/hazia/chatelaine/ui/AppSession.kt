@@ -5,6 +5,8 @@ import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
+import com.hazia.chatelaine.ui.i18n.stringsFor
+import com.hazia.chatelaine.ui.tags.TagsModel
 import com.hazia.chatelaine.ui.item.ItemModel
 import com.hazia.chatelaine.ui.item.ItemPageState
 import com.hazia.chatelaine.ui.item.ItemPages
@@ -62,6 +64,11 @@ class AppSession(
      * open Quick add visit's undo of it (quick-add.md decision 5): Undo never deletes an item opened since.
      */
     val search = SearchModel(app, scope, undoMillis) { id -> quickAddVisit.value?.opening(id) }
+
+    /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
+    val tags = TagsModel(app, scope) { stringsFor(language.value) }.also { model ->
+        scope.launch { language.collect { model.refresh() } }
+    }
 
     /** Quick add's model while a visit lasts, else null: on Windows, whether the visit is open in Search's pane. */
     override val quickAddOpen: StateFlow<QuickAddModel?> = quickAddVisit.asStateFlow()

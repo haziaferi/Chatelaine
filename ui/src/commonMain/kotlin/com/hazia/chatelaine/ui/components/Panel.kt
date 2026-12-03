@@ -22,7 +22,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 /**
  * Windows' panel under a button, the phone sheet's counterpart: [width] wide (`size-panel`), a `colour-edge` outline,
  * its [title] in `name` type (`pop-title`) with a close ✕ (`pop-close`, its key as the tooltip [closeTip]), then
- * [content]. The screen places it and closes it on Esc or a click outside.
+ * [content]. The screen places it and closes it on Esc or a click outside. [titleTag] as the phone sheet's.
  */
 @Composable
 fun Panel(
@@ -31,6 +31,7 @@ fun Panel(
     modifier: Modifier = Modifier,
     width: Dp = sizeToken("panel"),
     closeTip: String? = null,
+    titleTag: String = "pop-title",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -48,7 +49,7 @@ fun Panel(
             horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(title, Modifier.testTag("pop-title").weight(1f), style = type("name", p.ink))
+            BasicText(title, Modifier.testTag(titleTag).weight(1f), style = type("name", p.ink))
             Tip(closeTip) { IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "pop-close") }
         }
         content()

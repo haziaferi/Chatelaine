@@ -335,9 +335,9 @@ class SearchWindowsTest {
     fun escOnAnotherScreenGoesBack() = withSession { f ->
         waitFor("nav-tags")
         onNodeWithTag("nav-tags").performClick()
-        waitFor("placeholder-title")
+        waitFor("tags-title")
         assertEquals(Route.Tags, f.session.nav.stack.value.last())
-        onNodeWithTag("placeholder-screen").performKeyInput { pressKey(Key.Escape) }
+        onNodeWithTag("tags-screen").performKeyInput { pressKey(Key.Escape) }
         waitFor("search-field")
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
     }
@@ -437,13 +437,13 @@ class SearchWindowsTest {
         removeSewingFromTwo()
         // Away and back within the time: the same bar, with the tag's name.
         onNodeWithTag("nav-tags").performClick()
-        waitFor("placeholder-screen")
-        onNodeWithTag("placeholder-screen").performKeyInput { pressKey(Key.Escape) }
+        waitFor("tags-screen")
+        onNodeWithTag("tags-screen").performKeyInput { pressKey(Key.Escape) }
         waitFor("undo-text")
         onNodeWithTag("undo-text").assertTextEquals("Removed “sewing” from 2 items")
         // Away past the time: gone when Search shows again.
         onNodeWithTag("nav-tags").performClick()
-        waitFor("placeholder-screen")
+        waitFor("tags-screen")
         Thread.sleep(3_500)
         f.session.nav.back()
         waitFor("search-field")
@@ -732,8 +732,9 @@ class SearchWindowsTest {
 
     @Test
     fun theStandInClosesWithClose() = withSession {
-        waitFor("nav-tags")
-        onNodeWithTag("nav-tags").performClick()
+        // Settings is still a stand-in (Tags is built, docs/design/tags.md).
+        waitFor("nav-settings")
+        onNodeWithTag("nav-settings").performClick()
         waitFor("placeholder-back")
         onNodeWithTag("placeholder-back").assert(hasContentDescription("Close"))
     }

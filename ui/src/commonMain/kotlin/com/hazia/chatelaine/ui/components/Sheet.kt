@@ -33,13 +33,15 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * closes the sheet), a page-coloured sheet under a `size-rule-strong` ink rule, its [title] (`sheet-title`) and a
  * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
  * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
- * screen above it; a [content] taller than the room left scrolls under the title.
+ * screen above it; a [content] taller than the room left scrolls under the title. [titleTag] names the title for a
+ * sheet whose record gives it a tag of its own (Tags' `rename-title`).
  */
 @Composable
 fun Sheet(
     title: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    titleTag: String = "sheet-title",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -67,7 +69,7 @@ fun Sheet(
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(title, Modifier.testTag("sheet-title").weight(1f), style = type("title", p.ink))
+                BasicText(title, Modifier.testTag(titleTag).weight(1f), style = type("title", p.ink))
                 IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "sheet-close")
             }
             Column(

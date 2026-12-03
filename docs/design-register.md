@@ -28,6 +28,19 @@ rule, in the code for anything else.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
   it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
+- **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
+  "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
+  wording without the 0, such as "2 through its sub-tags".
+- **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
+  "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
+  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
+  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
+- **Tags: Windows' two back arrows.** `tags-back` (to Search) and `tag-up` (to the parent tag) both read "Back" to a
+  screen reader. The design pass may name them apart, such as "Back to Search" and "Up to “sewing”".
+- **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates
+  in place, and a confirm the sync overtook is refused and shows the new text with no line saying why (owner default,
+  2026-12-03, `docs/design/tags.md`, States). The design pass decides whether it should say so with a line, such as
+  "This changed while you were looking."
 
 ## Stage 3 (places, photos and fields)
 

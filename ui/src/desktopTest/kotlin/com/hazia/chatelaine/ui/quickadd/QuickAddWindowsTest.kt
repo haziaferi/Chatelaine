@@ -555,7 +555,7 @@ class QuickAddWindowsTest {
         onNodeWithTag("row-1").performClick()
         waitFor("item-name")
         onNodeWithTag("nav-tags").performClick()
-        waitFor("placeholder-title")
+        waitFor("tags-title")
         f.session.nav.back()
         waitFor("row-4")
         onNodeWithTag("row-4").performMultiModalInput {
@@ -633,7 +633,7 @@ class QuickAddWindowsTest {
         onNodeWithTag("item-name").assertTextEquals(name)
         onNodeWithTag("nav-tags").performClick()
         // Tags shows, so Search leaves the screen.
-        waitFor("placeholder-title")
+        waitFor("tags-title")
         f.session.nav.back()
         waitFor("item-name")
         onNodeWithTag("item-name").assertTextEquals(name)

@@ -119,6 +119,95 @@ object ItStrings : Strings {
     override fun deletedItem(name: String) = "Eliminato «$name»"
     override val keySplit = "Ctrl+Maiusc+S"
     override val keyDelete = "Canc"
+    override val tagsTitle = "Etichette"
+    override val kindNone = "Nessun tipo"
+    override fun kindName(kindId: String) = when (kindId) {
+        "kind-function" -> "Funzione"
+        "kind-project" -> "Progetto"
+        "kind-season" -> "Stagione"
+        "kind-place-like" -> "Tipo luogo"
+        "kind-other" -> "Altro"
+        else -> kindId
+    }
+    override fun tagMeta(n: Int, subTags: Int) = when (subTags) {
+        0 -> items(n)
+        1 -> "${items(n)} · 1 sottoetichetta"
+        else -> "${items(n)} · $subTags sottoetichette"
+    }
+    override val newTag = "Nuova etichetta"
+    override val editKinds = "Modifica i tipi"
+    override val addKind = "Aggiungi un tipo"
+    override fun renameKindNamed(kind: String) = "Rinomina $kind"
+    override fun removeKindNamed(kind: String) = "Rimuovi $kind"
+    override val tagTopLevel = "Primo livello"
+    override fun tagUnder(path: String) = "Sotto $path"
+    override fun showItems(n: Int) = if (n == 1) "Mostra il suo oggetto" else "Mostra i suoi $n oggetti"
+    override fun tagCount(n: Int, tag: String, more: Int): String {
+        val own = if (n == 1) "1 ha «$tag»" else "$n hanno «$tag»"
+        return when (more) {
+            0 -> own
+            1 -> "$own, un altro tramite le sue sottoetichette"
+            else -> "$own, altri $more tramite le sue sottoetichette"
+        }
+    }
+    override val noItemsYet = "Nessun oggetto ha ancora questa etichetta."
+    override val subTags = "Sottoetichette"
+    override val noneYet = "Ancora nessuna."
+    override val newSubTag = "Nuova sottoetichetta"
+    override val rename = "Rinomina"
+    override val moveUnder = "Sposta sotto…"
+    override fun kindIs(kind: String) = "Tipo: $kind"
+    override val deleteTag = "Elimina etichetta"
+    override val deleteTagWindows = "Elimina…"
+    override fun moveTitle(tag: String) = "Sposta «$tag» sotto…"
+    override fun moveWhy(tag: String) =
+        "«$tag» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte."
+    override val findTag = "Trova un’etichetta"
+    override val now = "ora"
+    override fun hasChildNamed(tag: String) = "ha già «$tag»"
+    override fun kindTitle(tag: String) = "Tipo di «$tag»"
+    override val name = "Nome"
+    override val newTagWhere =
+        "Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo."
+    override fun newSubTagWhere(parent: String) = "Sotto «$parent», con il suo tipo."
+    override fun tagTakenTop(tag: String) = "Esiste già un’etichetta di primo livello «$tag»."
+    override fun tagTakenUnder(parent: String, tag: String) = "«$parent» ha già una sottoetichetta «$tag»."
+    override fun renameTagTitle(tag: String) = "Rinomina «$tag»"
+    override val newKindTitle = "Nuovo tipo"
+    override fun renameKindTitle(kind: String) = "Rinomina il tipo «$kind»"
+    override val save = "Salva"
+    override fun kindTaken(kind: String) = "Esiste già un tipo «$kind»."
+    override fun deleteTagTitle(tag: String) = "Eliminare «$tag»?"
+    override fun deleteTagSubsTop(n: Int, first: String) =
+        if (n == 1) "La sua sottoetichetta «$first» sale al primo livello." else "Le sue $n sottoetichette salgono al primo livello."
+    override fun deleteTagSubsUnder(n: Int, first: String, parent: String) =
+        if (n == 1) "La sua sottoetichetta «$first» sale sotto «$parent»." else "Le sue $n sottoetichette salgono sotto «$parent»."
+    private fun because(r: SubTagRenamed, parent: String?) = when {
+        r.alongside -> "perché sale anche «${r.clash}»"
+        parent == null -> "perché al primo livello c’è già «${r.clash}»"
+        else -> "perché «$parent» ha già «${r.clash}»"
+    }
+    override fun deleteTagRenamed(rename: SubTagRenamed, parent: String?) =
+        "La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»") +
+            " e diventa «${rename.newName}», ${because(rename, parent)}."
+    override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
+        "Le sue $n sottoetichette salgono " + (if (parent == null) "al primo livello" else "sotto «$parent»") + "; " +
+            renames.joinToString("; ") { "«${it.name}» diventa «${it.newName}», ${because(it, parent)}" } + "."
+    override fun deleteTagItems(n: Int, renamedFrom: String?) = when {
+        renamedFrom != null -> if (n == 1) "1 oggetto perde «$renamedFrom»." else "$n oggetti perdono «$renamedFrom»."
+        n == 1 -> "1 oggetto perde questa etichetta; nient’altro cambia."
+        else -> "$n oggetti perdono questa etichetta; nient’altro cambia."
+    }
+    override val cantUndo = "Non si può annullare."
+    override fun removeKindTitle(kind: String) = "Rimuovere il tipo «$kind»?"
+    override fun removeKindBody(n: Int) =
+        if (n == 1) "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. Non si può annullare."
+        else "Le sue $n etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare."
+    override val remove = "Rimuovi"
+    override val keyNewTag = "Ctrl+N"
+    override val keyRename = "F2"
+    override val keyMove = "Ctrl+M"
+    override val keyUp = "Alt+Freccia sinistra"
     override val comesLater = "Questa pagina arriva in una versione successiva."
     override val alreadyOpen = "Chatelaine è già aperta."
     override fun dataFolderUnusable(folder: String) = "Chatelaine non può usare la sua cartella dei dati: $folder"
