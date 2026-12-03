@@ -177,7 +177,12 @@ R60 and R61 pass as drawn; R03 (no alarm, no blame, no nagging) as read; R96 as 
 (`PickedFile`), so `restoreNotBackup` can name it; a failed backup is kept as `Settings.backupFailedMillis` (set by
 `backupIfDue`, cleared by the next backup made or a folder picked), so the phone's background work and the screen see
 the same failure; the "backups go on" mark is `Settings.backupsStartedFor`; the extra test tags `notice-icon` and
-`settings-column` (Windows) let the tests measure the icon and the column.
+`settings-column` (Windows) let the tests measure the icon and the column. Fix round 1: the note, its "· new ones
+wait" line and Search's pointer follow the backup hold itself, so a kept file deleted while backups wait leaves the
+note up (by sync folder, "being read back" or "a backup brings your items back", without the kept-file sentence; a
+default pending the owner); Start backups makes a backup at once when a backup folder is set; a backup file that
+cannot be read shows `restoreFailed`; a restore's failure goes once the hold ends; a folder no longer used is let go
+of (the phone's kept grant).
 
 ## For the refinement pass
 
