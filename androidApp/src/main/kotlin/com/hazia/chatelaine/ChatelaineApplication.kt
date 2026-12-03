@@ -51,7 +51,10 @@ class ChatelaineApplication : Application() {
         scope.launch {
             val app = appData()
             val settings = settings
-            if (settings.settings.value.backupFolder != null) BackupWorker.schedule(this@ChatelaineApplication, replace = false)
+            // A scheduler not ready must not keep the app from opening: the next start schedules again.
+            if (settings.settings.value.backupFolder != null) {
+                runCatching { BackupWorker.schedule(this@ChatelaineApplication, replace = false) }
+            }
             ensureActive()
             opened.value = AppSession(
                 app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,

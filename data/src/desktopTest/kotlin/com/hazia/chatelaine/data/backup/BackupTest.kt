@@ -245,6 +245,28 @@ class BackupTest {
         assertTrue(old in left)
     }
 
+    /**
+     * Two prunes of the same set at once (the phone's one-off backup and its daily one): the second finds the oldest
+     * already gone, and that is no failure.
+     */
+    @Test
+    fun twoPrunesOfTheSameSetBothSucceed() {
+        val a = Phone("A")
+        (10..13).forEach { run { a.backup.write(target, 20_000L * day + it * day) } }
+        val seen = target.list("")
+        // Lists what it held before either prune, and refuses to delete a file that is not there, as a strict folder may.
+        val stale = object : SyncFolder by target {
+            override fun list(dir: String) = seen
+            override fun delete(path: String) {
+                if (target.size(path) == null) throw java.nio.file.NoSuchFileException(path)
+                target.delete(path)
+            }
+        }
+        a.backup.prune(stale, keep = 3)
+        a.backup.prune(stale, keep = 3)
+        assertEquals(3, target.list("").size)
+    }
+
     @Test
     fun leftoverTempFilesAreClearedOnTheNextWrite() {
         val a = Phone("A")

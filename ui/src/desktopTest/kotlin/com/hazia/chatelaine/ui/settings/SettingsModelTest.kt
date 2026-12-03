@@ -396,6 +396,29 @@ class SettingsModelTest {
         assertEquals(1, started.get())
     }
 
+    /**
+     * Fix round 2: a picked folder not taken (it won't open, or the settings can't be written) is let go of, unless it is
+     * the other section's folder.
+     */
+    @Test
+    fun aPickedFolderNotTakenIsLetGo() = withSettings {
+        val bad = folder("bad")
+        files.unreadable += bad
+        files.nextFolder = bad
+        model.pickSyncFolder()
+        assertEquals(listOf(bad), files.released.toList())
+
+        val backups = folder("backups")
+        settings.update { it.copy(backupFolder = backups) }
+        val other = folder("other")
+        store.failing = true
+        files.nextFolder = other
+        model.pickSyncFolder()
+        files.nextFolder = backups
+        model.pickSyncFolder()
+        assertEquals(listOf(bad, other), files.released.toList(), "the backup folder is still in use")
+    }
+
     /** L2: another sync folder starts without the last one's status. L5: a folder no longer used is let go of. */
     @Test
     fun changingFoldersForgetsTheOldStatusAndLetsGo() = withSettings {
@@ -403,12 +426,19 @@ class SettingsModelTest {
         files.unreadable += gone
         settings.update { it.copy(syncFolder = gone) }
         session.sync.syncNow()
-        model.state.await { it.sync.failure != null }
+        model.state.await { it.sync.failure != null && !it.sync.running }
 
+        // The round on the new folder is held before it can end: the old folder's failure is gone meanwhile.
+        val gate = java.util.concurrent.CountDownLatch(1)
+        files.roundGate = gate
         val a = folder("a")
         files.nextFolder = a
         model.pickSyncFolder()
         assertNull(session.sync.status.value.failure, "the failure was the old folder's")
+        assertNull(session.sync.status.value.lastDoneMillis)
+        files.roundGate = null
+        gate.countDown()
+        model.state.await { it.sync.lastDoneMillis != null && it.sync.failure == null }
         assertEquals(listOf(gone), files.released.toList())
 
         val b = folder("b")

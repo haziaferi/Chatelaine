@@ -128,14 +128,21 @@ class Backup(
     /**
      * Deletes all but the newest [keep] backups in [target], newest by the date in the name; [protect], the file just
      * written, is never deleted even when its date sorts oldest (it takes one of the [keep] places). Other files are
-     * left alone.
+     * left alone. A file already gone (another prune of the same set, such as the phone's one-off backup beside its
+     * daily one) is no failure.
      */
     fun prune(target: SyncFolder, keep: Int = 7, protect: String? = null) {
         require(keep >= 1) { "keep at least one backup" }
         val names = target.list("").filter { NAME.matches(it) }.sortedDescending()
         val others = names.filter { it != protect }
         val room = if (protect != null && protect in names) keep - 1 else keep
-        others.drop(room).forEach { target.delete(it) }
+        others.drop(room).forEach { name ->
+            try {
+                target.delete(name)
+            } catch (e: Exception) {
+                if (target.size(name) != null) throw e
+            }
+        }
     }
 
     /** [write], then [prune]: what the daily backup does. Null when [write] made none. */

@@ -2,7 +2,9 @@ package com.hazia.chatelaine
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
@@ -21,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /** R60: the daily backup's work, run in the app's process with its data and settings. */
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +43,8 @@ class BackupWorkerTest {
     fun systemSeams() {
         BackupWorker.folderOf = BackupWorker.SAF
         BackupWorker.openData = BackupWorker.PROCESS_DATA
+        // No backup folder is left for the next test's app to schedule.
+        runBlocking { context.settings.update { it.copy(backupFolder = null, backupFailedMillis = null) } }
     }
 
     private fun runWorker(): ListenableWorker.Result =
@@ -77,10 +82,18 @@ class BackupWorkerTest {
     @Test
     fun clearingTheFolderCancelsIt() {
         backupFolderChanged(context, "content://backups")
+        // A backup asked for now and not run yet (delayed here, so the test scheduler leaves it waiting).
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            BackupWorker.NOW_NAME, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<BackupWorker>().setInitialDelay(1, TimeUnit.HOURS).build(),
+        )
         backupFolderChanged(context, null)
         val work = uniqueWork()
         assertTrue(work.isNotEmpty())
         assertTrue(work.all { it.state == WorkInfo.State.CANCELLED })
+        val now = WorkManager.getInstance(context).getWorkInfosForUniqueWork(BackupWorker.NOW_NAME).get()
+        assertEquals(1, now.size)
+        assertEquals(WorkInfo.State.CANCELLED, now.single().state)
     }
 
     /** Start backups (settings.md decision 4): one backup at once. */

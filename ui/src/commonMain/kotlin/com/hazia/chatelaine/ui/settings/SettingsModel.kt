@@ -186,7 +186,7 @@ class SettingsModel(
     suspend fun pickSyncFolder() {
         val ref = pickOpenable(FolderKind.Sync) ?: return
         val before = settings.settings.value.syncFolder
-        if (!store(FolderKind.Sync) { it.copy(syncFolder = ref) }) return
+        if (!store(FolderKind.Sync) { it.copy(syncFolder = ref) }) return letGo(ref)
         if (before != ref) sync.forget()
         letGo(before)
         sync.syncNow()
@@ -205,7 +205,7 @@ class SettingsModel(
     suspend fun pickBackupFolder() {
         val ref = pickOpenable(FolderKind.Backup) ?: return
         val before = settings.settings.value.backupFolder
-        if (!store(FolderKind.Backup) { it.copy(backupFolder = ref, backupFailedMillis = null) }) return
+        if (!store(FolderKind.Backup) { it.copy(backupFolder = ref, backupFailedMillis = null) }) return letGo(ref)
         letGo(before)
         tell { onBackupFolderChanged(ref) }
     }
@@ -264,6 +264,8 @@ class SettingsModel(
             false
         }
         local.update { it.copy(pickFailed = if (opens) null else kind) }
+        // The picker kept access to it (the phone's grant): a folder not taken lets it go.
+        if (!opens) letGo(ref)
         return ref.takeIf { opens }
     }
 

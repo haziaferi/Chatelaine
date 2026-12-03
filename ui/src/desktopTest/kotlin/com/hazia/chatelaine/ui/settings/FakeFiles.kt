@@ -31,8 +31,35 @@ class FakeFiles : PlatformFiles {
         released += ref
     }
 
-    override fun folder(ref: String): SyncFolder =
-        if (ref in unreadable) Unreadable(ref) else DirectorySyncFolder(File(ref).toPath())
+    /** Folders that open and list, but refuse every write (a sync into them fails). */
+    val writeFails: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * While set, a sync round waits for it: every write, and every listing below the folder's top (the top is what a
+     * pick lists to see that the folder opens).
+     */
+    @Volatile var roundGate: java.util.concurrent.CountDownLatch? = null
+
+    private fun held() {
+        roundGate?.await(10, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    override fun folder(ref: String): SyncFolder {
+        if (ref in unreadable) return Unreadable(ref)
+        val dir = DirectorySyncFolder(File(ref).toPath())
+        return object : SyncFolder by dir {
+            override fun list(dir2: String): List<String> {
+                if (dir2.isNotEmpty()) held()
+                return dir.list(dir2)
+            }
+
+            override fun replace(path: String, bytes: ByteArray) {
+                held()
+                if (ref in writeFails) throw IOException("$ref refuses writes")
+                dir.replace(path, bytes)
+            }
+        }
+    }
 
     override fun displayName(ref: String): String = File(ref).name
 
