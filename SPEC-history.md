@@ -473,3 +473,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-30 · R94 · changed · Evidence: look v1 picked on Search and results: squared with rules, sage accent; tokens in design/stage2/tokens.css · owner
 - 2026-12-03 · R60 · changed · backup names carry the install's tag; devices may share one backup folder, each keeping its own 7; the backup folder is never the sync folder; failed backups retried 3 times · owner
 - 2026-12-03 · R60 · changed · nor inside the sync folder or holding it; after the 3 retries Windows retries hourly, the phone daily · owner
+- 2026-12-05 · R152 · changed · a deleted item goes to the trash for 30 days, restorable whole; then deleted for good as before · owner
+- 2026-12-05 · R24 · changed · added maCat, Onde Guardei and My Price Log; Prepper marked GPL-3.0-only; boxorg's uses widened · owner

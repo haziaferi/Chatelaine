@@ -537,10 +537,13 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 |---|---|---|---|---|
 | `rh-id/a-personal-stuff` | GPL-3.0 | Java | yes | feature ideas (reminders) |
 | `stovocor/whohasmystuff` | GPL-3.0 | Kotlin | yes | lending (R105) |
-| `escapedcanadian/prepper` | GPL-3.0 | Kotlin | yes | moving a box with its contents, breadcrumb path, type-ahead picker, expiry badge, zip backup and restore, photo resize and rotation (`docs/reference-apps.md`) |
+| `escapedcanadian/prepper` (GitLab) | GPL-3.0-only | Kotlin | yes | moving a box with its contents, breadcrumb path, type-ahead picker, expiry badge, zip backup and restore, photo resize and rotation (`docs/reference-apps.md`) |
 | `PamCatten/hot-stuff` | Apache-2.0 | Kotlin | yes | starter room names and categories as place names and tags; archived |
 | `asmw/flindex` | MIT | Dart | no | NFC and QR container flows, ported, not copied |
-| `anderslum/boxorg` | MIT | TypeScript | no | photo-first box interface, as a reference |
+| `anderslum/boxorg` (Codeberg) | MIT | TypeScript | no | photo-first box interface; frames drawn around several things in one photo; session-first tag suggestions; results under place headings; as a reference |
+| `ItsAhadun/maCat` | GPL-3.0-only | Kotlin | yes | correction-first name field; shoot first, name afterwards; crop kept as a rectangle over the photo; trash before deletion |
+| `alunoadsnoite/onde-guardei` | MIT | Dart | no | search over the place path; "I moved it" with a move history; a logging draft that survives the app being closed; as a reference |
+| `ZornsLemma/my-price-log` | MIT | Kotlin | yes | price book: when a price was confirmed, stale bands, a verdict only with enough stores, store loyalty discounts |
 | `sysadminsmedia/homebox` | AGPL-3.0 | Go | no | data model and QR labels, as a reference |
 | `lcukerd/StuffList` | none | Java | no | look only |
 | The owner's earlier app (unpublished) | the owner's own, no licence file; code taken into Chatelaine is relicensed GPL-3.0 by the owner and recorded in `THIRD_PARTY.md` | Kotlin (KMP) | yes | sync engine and folder layer, version catalog, `:core`/`:data` split, typed units, app lock |
@@ -836,15 +839,15 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 | Deleted | What happens to what it held |
 |---|---|
-| an item | its photos are deleted with it, and its shopping-list and store-list entries go; its prices and past receipts stay |
+| an item | it goes to the trash for 30 days: hidden from search, lists and surfaces, and restorable whole (photos, tags, place, list entries). After 30 days, or when the user empties the trash (which asks first), it is deleted for good: its photos with it, and its shopping-list and store-list entries go; its prices and past receipts stay |
 | a place | the items and places inside move to its parent place; inside a site, to the site |
 | a site | the items directly inside become unplaced (R30); its places stay, with no site above them |
 | a tag | its sub-tags move to its parent tag, or become top-level; its items lose only that tag |
 | a module's tag (R151) | the delete warns that its items leave the module; their preset values are hidden, not deleted, as when the module is turned off |
 
-**Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item removes its photos and its list entries and keeps its prices and receipts; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+**Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-05 · owner · own words (the trash, 30 days)
 
 ## 5. Storage, sync and backup
 
@@ -2187,7 +2190,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R45 · Field presets: With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
 - R46 · Where a field attaches: A field attached to a tag appears on every item that carries the tag or one of its sub-tags, including items tagged later. A field added to one item appears only on that item. A preset for every item and wish appears on each while its module is on, and on none while it is off.
 - R47 · User-editable lists: The user can add, rename and remove tag kinds, homepage cards and widget content, and the change shows at once.
-- R152 · Deleting items, places and tags: Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item removes its photos and its list entries and keeps its prices and receipts; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+- R152 · Deleting items, places and tags: Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 - R48 · Local database: Each device opens its own database with the network off.
 - R49 · Database library: The shared data module builds with Room KMP for Android and for the desktop JVM, and stage 1's round-trip tests pass on both (R100).
 - R50 · A database that fails to open: In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).
