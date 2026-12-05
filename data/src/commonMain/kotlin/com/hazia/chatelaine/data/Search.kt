@@ -21,7 +21,7 @@ fun sameItemName(a: String, b: String): Boolean = a.trim().equals(b.trim(), igno
 
 /**
  * The order names are listed in: case ignored, a common accented letter read as its plain letter ("Èlica" among the
- * E's), and a run of digits compared by its value, so "box 2" comes before "box 10". Names equal but for accents put
+ * E's), and a run of digits 0-9 compared by its value, so "box 2" comes before "box 10". Names equal but for accents put
  * the plain letter first ("perche", then "perché"), then those equal but for leading zeros put fewer zeros first
  * ("box 2", then "box 02"); names equal but for case compare as 0, so a caller breaks the tie (by id).
  */
@@ -43,11 +43,11 @@ private fun compareLowered(x: String, y: String): Int {
     var accent = 0
     var zeros = 0
     while (i < x.length && j < y.length) {
-        if (x[i].isDigit() && y[j].isDigit()) {
+        if (isDigit(x[i]) && isDigit(y[j])) {
             val si = i
             val sj = j
-            while (i < x.length && x[i].isDigit()) i++
-            while (j < y.length && y[j].isDigit()) j++
+            while (i < x.length && isDigit(x[i])) i++
+            while (j < y.length && isDigit(y[j])) j++
             // The runs' values: lengths without leading zeros, then digit by digit, read in place.
             var p = si
             var q = sj
@@ -79,6 +79,12 @@ private fun compareLowered(x: String, y: String): Int {
         else -> zeros
     }
 }
+
+/**
+ * Only ASCII '0'..'9' make a digit run. Other scripts' digits ("３", "٣") compare as characters: taken into runs, they
+ * made the order cyclic ("３" < "55" < "a" < "３"), and a sort may throw on a comparison that is not transitive.
+ */
+private fun isDigit(c: Char): Boolean = c in '0'..'9'
 
 private const val ACCENTED = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ"
 private const val PLAIN = "aaaaaaceeeeiiiinooooouuuuyy"

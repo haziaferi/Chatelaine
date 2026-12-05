@@ -2,6 +2,7 @@ package com.hazia.chatelaine.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** [sortedByName] keeps exactly the order [byName] gave before keys were made once per row (Task 18). */
 class NameOrderTest {
@@ -40,7 +41,48 @@ class NameOrderTest {
         }
     }
 
-    /** compareNames as it was before Task 18's keys, kept verbatim as the reference. */
+    /** The cycle the old non-ASCII digit runs made is gone: full-width "３" now sorts after every ASCII name here. */
+    @Test
+    fun nonAsciiDigitsDoNotMakeACycle() {
+        val a = "３"
+        val b = "55"
+        val c = "a"
+        assertTrue(compareNames(b, c) < 0, "55 before a")
+        assertTrue(compareNames(c, a) < 0, "a before ３")
+        assertTrue(compareNames(b, a) < 0, "55 before ３, so no cycle")
+    }
+
+    /** Every triple of a small mixed set is ordered transitively, and sorting many such names never throws. */
+    @Test
+    fun orderIsTransitiveWithDigitsOfAnyScript() {
+        val set = listOf(
+            "３", "55", "a", "5", "05", "a5", "a３", "a05", "٣", "box ٣", "box 3", "box ３", "x²", "x2", "½", "1½", "",
+            "Z", "é", "e9", "e10", "１０", "10", "0",
+        )
+        for (x in set) for (y in set) {
+            assertEquals(-Integer.signum(compareNames(y, x)), Integer.signum(compareNames(x, y)), "antisymmetry \"$x\" \"$y\"")
+            for (z in set) {
+                if (compareNames(x, y) <= 0 && compareNames(y, z) <= 0) {
+                    assertTrue(compareNames(x, z) <= 0, "\"$x\" <= \"$y\" <= \"$z\" but not \"$x\" <= \"$z\"")
+                }
+            }
+        }
+        val random = java.util.Random(7)
+        val pieces = listOf("３", "٣", "１０", "7", "12", "007", "a", "B", "é", " ", "x")
+        val many = List(100) { (1..random.nextInt(5) + 1).joinToString("") { pieces[random.nextInt(pieces.size)] } }
+        repeat(50) { seed ->
+            val shuffled = many.shuffled(java.util.Random(seed.toLong()))
+            val sorted = shuffled.sortedWith(nameOrder())
+            for (k in 1 until sorted.size) assertTrue(compareNames(sorted[k - 1], sorted[k]) <= 0, "sorted order at $k")
+            shuffled.mapIndexed { i, n -> Row(n, "id$i") }.sortedByName({ it.name }, { it.id })
+        }
+    }
+
+    /**
+     * compareNames as it was before Task 18's keys, kept verbatim as the reference but for one change: only ASCII
+     * '0'..'9' make a digit run. The old Char.isDigit also took other scripts' digits ("３", "٣") into runs, which
+     * made the order cyclic ("３" < "55" < "a" < "３") and could make a sort throw; those now compare as characters.
+     */
     private fun oldCompareNames(a: String, b: String): Int {
         val x = a.lowercase()
         val y = b.lowercase()
@@ -49,11 +91,11 @@ class NameOrderTest {
         var accent = 0
         var zeros = 0
         while (i < x.length && j < y.length) {
-            if (x[i].isDigit() && y[j].isDigit()) {
+            if (x[i] in '0'..'9' && y[j] in '0'..'9') {
                 val si = i
                 val sj = j
-                while (i < x.length && x[i].isDigit()) i++
-                while (j < y.length && y[j].isDigit()) j++
+                while (i < x.length && x[i] in '0'..'9') i++
+                while (j < y.length && y[j] in '0'..'9') j++
                 val p = x.substring(si, i).trimStart('0')
                 val q = y.substring(sj, j).trimStart('0')
                 if (p.length != q.length) return p.length - q.length
