@@ -476,3 +476,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-05 · R152 · changed · a deleted item goes to the trash for 30 days, restorable whole; then deleted for good as before · owner
 - 2026-12-05 · R24 · changed · added maCat, Onde Guardei and My Price Log; Prepper marked GPL-3.0-only; boxorg's uses widened · owner
 - 2026-12-05 · Glossary · changed · added Trash · owner
+- 2026-12-05 · R23 · changed · other projects' code is rewritten from its ideas, not copied; only the earlier app's code is taken in as it is · owner
+- 2026-12-05 · R24 · changed · Copy is no for every row but the earlier app; the licence stays GPL-3.0 (R12 unchanged) · owner
