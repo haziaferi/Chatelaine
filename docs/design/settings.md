@@ -90,9 +90,9 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
 | `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
 | `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. |
-| `holdsSyncFolder` | The sync folder is inside this folder. Pick one outside it for backups. | La cartella di sincronizzazione è dentro questa cartella. Scegline una fuori per i backup. |
+| `holdsSyncFolder` | The sync folder and the backup folder need to be separate. The sync folder is on this path. Pick a different one for backups. (owner, 2026-12-05) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup. |
 | `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. |
-| `holdsBackupFolder` | The backup folder is inside this folder. Pick one outside it for syncing. | La cartella dei backup è dentro questa cartella. Scegline una fuori per la sincronizzazione. |
+| `holdsBackupFolder` | The sync folder and the backup folder need to be separate. The backup folder is on this path. Pick a different one for syncing. (mirror of the owner's wording) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |

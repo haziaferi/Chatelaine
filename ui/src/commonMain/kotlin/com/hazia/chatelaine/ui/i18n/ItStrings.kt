@@ -236,11 +236,11 @@ object ItStrings : Strings {
     override val insideSyncFolder =
         "Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup."
     override val holdsSyncFolder =
-        "La cartella di sincronizzazione è dentro questa cartella. Scegline una fuori per i backup."
+        "La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup."
     override val insideBackupFolder =
         "Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione."
     override val holdsBackupFolder =
-        "La cartella dei backup è dentro questa cartella. Scegline una fuori per la sincronizzazione."
+        "La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione."
     override val pickFolder = "Scegli una cartella"
     override val changeFolder = "Cambia cartella"
     override val stopSyncing = "Interrompi la sincronizzazione"
