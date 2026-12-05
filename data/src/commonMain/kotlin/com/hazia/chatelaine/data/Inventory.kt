@@ -516,7 +516,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             (text.isEmpty() || item.name.contains(text, ignoreCase = true) || carried.any { it in byText }) &&
                 byFilter.values.all { tree -> carried.any { it in tree } } &&
                 (!query.unplacedOnly || (item.placeId == null && !item.away))
-        }.sortedWith(byName { it.name to it.id })
+        }.sortedByName({ it.name }, { it.id })
     }
 
     /**
