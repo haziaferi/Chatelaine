@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -74,11 +75,27 @@ class CloseSessionTest {
         app.stuck = CountDownLatch(1)
 
         val start = TimeSource.Monotonic.markNow()
-        val stopped = closeSession(session::flush, scope)
+        val stopped = closeSession(session::flush, scope, flushMillis = 500, stopMillis = 500)
         val took = start.elapsedNow()
 
         assertFalse(stopped, "the stuck write cannot have finished")
-        assertTrue(took < 4.5.seconds, "the close took $took")
+        assertTrue(took < 2.5.seconds, "the close took $took")
+    }
+
+    /**
+     * N3: a healthy round still in blocking I/O (a backup being written to a slow drive) cannot be cancelled out of it.
+     * The close waits for it, within the default limit, rather than ending the process under it.
+     */
+    @Test
+    fun aSlowRoundIsWaitedFor() = withSession { _, _, _, scope ->
+        val writing = CountDownLatch(1)
+        scope.launch {
+            writing.countDown()
+            Thread.sleep(2_500) // blocking I/O: cancelling the scope does not interrupt it
+        }
+        writing.await()
+
+        assertTrue(closeSession(null, scope), "a round of 2.5 s must be waited for")
     }
 
     /** L4: a flush that throws still stops the rounds. */

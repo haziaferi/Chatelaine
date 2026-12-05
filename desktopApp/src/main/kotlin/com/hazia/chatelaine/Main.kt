@@ -96,9 +96,13 @@ private fun run(dir: File, deviceTag: String) {
         } finally {
             val stopped = runBlocking { closeSession(session?.let { s -> s::flush }, scope) }
             if (!stopped) {
-                // A write that never returns would hold the database's close, and so the folder's lock, for ever.
-                // Ending the process lets the system release both; SQLite's journal keeps the file whole.
-                System.err.println("Chatelaine: a write did not finish; ending without waiting for it")
+                // Something still runs past the limits: a write that never returns, or a round stuck in I/O far
+                // longer than a slow drive takes. Waiting on it would hold the database's close, and so the folder's
+                // lock, for ever. The process ends under it instead: the system releases both, SQLite's journal keeps
+                // the database whole, and a backup or sync file cut short is only a `.tmp-` file: the next backup or
+                // export deletes it (Backup.write, FolderSync.export), and a photo's is written again and moved, or
+                // deleted once its file stands (BlobSync.exchange).
+                System.err.println("Chatelaine: a write or a round did not finish; ending without waiting for it")
                 exitProcess(1)
             }
         }
@@ -108,8 +112,12 @@ private fun run(dir: File, deviceTag: String) {
 /** How long closing the window waits for the open pages' drafts to save. */
 private const val FLUSH_MILLIS = 3_000L
 
-/** How long closing the window then waits for the sync rounds and backup checks to stop. */
-private const val STOP_MILLIS = 1_000L
+/**
+ * How long closing the window then waits for the sync rounds and backup checks to stop. Cancelling one does not
+ * interrupt the blocking file I/O it may be in (a backup being written, a log being exported): the wait lets a healthy
+ * round on a slow drive or a busy network folder end on its own. Past it, the process ends under the round.
+ */
+private const val STOP_MILLIS = 5_000L
 
 /**
  * What closing the window does before the database closes. [flush] (the session's) saves what was typed, as a job of
