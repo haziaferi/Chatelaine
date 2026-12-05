@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.data
 
+import androidx.room.useWriterConnection
 import com.hazia.chatelaine.core.sync.HybridClock
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -61,6 +62,32 @@ class TagItemCountsTest {
         )
         assertEquals(mapOf(red to 3), inventory.subTreeItemCounts(listOf(red)))
         assertEquals(emptyMap(), inventory.subTreeItemCounts(emptyList()))
+    }
+
+    /**
+     * The count queries join neither item nor tag: they rely on the foreign keys holding on the connection that writes.
+     * Opened as the app opens it, after a read, a raw delete of an item on the writer takes its links with it.
+     */
+    @Test
+    fun writerEnforcesForeignKeysSoCountsNeedNoJoin() = run {
+        val sewing = inventory.addTag("sewing")
+        val pins = inventory.addItem("pins")
+        val zip = inventory.addItem("zip")
+        inventory.tag(listOf(pins, zip), sewing)
+        assertEquals(mapOf(sewing to 2), inventory.tagItemCounts()) // a read first, as the app does
+
+        val (enforced, links) = db.useWriterConnection { c ->
+            val on = c.usePrepared("PRAGMA foreign_keys") { st -> st.step(); st.getLong(0) }
+            c.usePrepared("DELETE FROM item WHERE id = ?") { st -> st.bindText(1, pins); st.step() }
+            on to c.usePrepared("SELECT COUNT(*) FROM item_tag WHERE item_id = ?") { st ->
+                st.bindText(1, pins); st.step(); st.getLong(0)
+            }
+        }
+
+        assertEquals(1L, enforced, "PRAGMA foreign_keys on the writer")
+        assertEquals(0L, links, "the deleted item's links went with it")
+        assertEquals(mapOf(sewing to 1), inventory.tagItemCounts())
+        assertEquals(mapOf(sewing to 1), inventory.subTreeItemCounts(listOf(sewing)))
     }
 
     @Test
