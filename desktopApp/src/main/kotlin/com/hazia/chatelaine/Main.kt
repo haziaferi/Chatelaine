@@ -28,15 +28,18 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
+import kotlin.system.exitProcess
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
 private val WINDOW = DpSize(1280.dp, 800.dp)
@@ -91,12 +94,12 @@ private fun run(dir: File, deviceTag: String) {
                 }
             }
         } finally {
-            runBlocking {
-                // What was typed on an open Item page, a held one or a Quick add visit is saved first, within a
-                // short limit, so a stuck write cannot keep the process from ending.
-                session?.let { withTimeoutOrNull(FLUSH_MILLIS) { it.flush() } }
-                // The rounds stop before the database closes, also when the window ends by an error.
-                scope.coroutineContext.job.cancelAndJoin()
+            val stopped = runBlocking { closeSession(session?.let { s -> s::flush }, scope) }
+            if (!stopped) {
+                // A write that never returns would hold the database's close, and so the folder's lock, for ever.
+                // Ending the process lets the system release both; SQLite's journal keeps the file whole.
+                System.err.println("Chatelaine: a write did not finish; ending without waiting for it")
+                exitProcess(1)
             }
         }
     }
@@ -104,6 +107,35 @@ private fun run(dir: File, deviceTag: String) {
 
 /** How long closing the window waits for the open pages' drafts to save. */
 private const val FLUSH_MILLIS = 3_000L
+
+/** How long closing the window then waits for the sync rounds and backup checks to stop. */
+private const val STOP_MILLIS = 1_000L
+
+/**
+ * What closing the window does before the database closes. [flush] (the session's) saves what was typed, as a job of
+ * its own in [scope] whose wait ends after [flushMillis] even when a write in it cannot be cancelled; a flush that
+ * fails is logged. Then [scope] (the rounds, the checks, a flush still running) is cancelled, its end awaited for at
+ * most [stopMillis]. True when everything stopped: the database may close. False when something did not, as a write
+ * that never returns: the caller must not wait on the database for it.
+ */
+internal suspend fun closeSession(
+    flush: (suspend () -> Unit)?,
+    scope: CoroutineScope,
+    flushMillis: Long = FLUSH_MILLIS,
+    stopMillis: Long = STOP_MILLIS,
+): Boolean {
+    if (flush != null) {
+        try {
+            withTimeoutOrNull(flushMillis) { scope.async { flush() }.await() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            System.err.println("Chatelaine: saving the open pages failed: $e")
+        }
+    }
+    // The rounds stop before the database closes, also when the window ends by an error or the flush failed.
+    return withTimeoutOrNull(stopMillis) { scope.coroutineContext.job.cancelAndJoin() } != null
+}
 
 /**
  * The data in [dir], or the failure that kept the database from opening. A damaged file never fails here: the open
