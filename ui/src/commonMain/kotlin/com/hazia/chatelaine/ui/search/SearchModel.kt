@@ -203,7 +203,7 @@ class SearchModel(
         val results = inventory.search(SearchQuery(pass.text, pass.filterIds.toSet(), pass.unplacedOnly))
         val rows = inventory.tagsOfItems(results.map { it.id }).mapValues { (_, tags) -> rowLabels(tags, tree) }
         val matches = inventory.matchingTags(pass.text)
-        val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
+        val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches)
         val backupsWaiting = dueNotice(app.recovery(), dismissedNotices())?.backupsHeld == true
         val filters = pass.filterIds.map(tree::getValue)
         val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
@@ -224,24 +224,9 @@ class SearchModel(
     }
 
     /** For each of [matches], the items carrying it or one of its sub-tags (accepted), as its filter would show. */
-    private suspend fun filterCounts(matches: List<Tag>, tree: Map<String, Tag>): Map<String, Int> {
-        val children = tree.values.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
-        val carried = app.inventory.tagsOfItems(app.inventory.items().map { it.id }).values
-            .map { tags -> tags.mapTo(HashSet()) { it.id } }
-        return matches.associate { tag ->
-            val subtree = subTree(tag.id, children)
-            tag.id to carried.count { ids -> ids.any { it in subtree } }
-        }
-    }
-
-    private fun subTree(rootId: String, children: Map<String, List<String>>): Set<String> {
-        val seen = mutableSetOf<String>()
-        val todo = ArrayDeque(listOf(rootId))
-        while (todo.isNotEmpty()) {
-            val id = todo.removeLast()
-            if (seen.add(id)) todo += children[id].orEmpty()
-        }
-        return seen
+    private suspend fun filterCounts(matches: List<Tag>): Map<String, Int> {
+        val counts = app.inventory.subTreeItemCounts(matches.map { it.id })
+        return matches.associate { it.id to (counts[it.id] ?: 0) }
     }
 
     private companion object {

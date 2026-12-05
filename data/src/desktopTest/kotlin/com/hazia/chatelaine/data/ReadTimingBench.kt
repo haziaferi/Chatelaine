@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.data
 
 import com.hazia.chatelaine.core.sync.HybridClock
+import androidx.room.useReaderConnection
 import com.hazia.chatelaine.data.sync.readChunked
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -25,6 +26,8 @@ class ReadTimingBench {
                 seed(inv, total)
                 println("BENCH " + measure(inv))
                 println("BENCH-AB " + linkReads(db, inv.items().map { it.id }))
+                println("BENCH-MODEL " + modelReads(inv))
+                println("BENCH-SQL " + countQueries(db, inv.items().size))
             }
         } finally {
             db.close()
@@ -44,8 +47,16 @@ class ReadTimingBench {
         byTag.forEach { (tag, items) -> items.chunked(500).forEach { inv.tag(it, tag) } }
     }
 
-    /** As TagsModel.read: tags, kinds, every item's tags and the per-tag counts. */
+    /** As TagsModel.read: tags, kinds, each tag's own count and its sub-tree's, counted in the database. */
     private suspend fun tagsRead(inv: Inventory) {
+        val tags = inv.tags()
+        inv.kinds()
+        inv.tagItemCounts()
+        inv.subTreeItemCounts(tags.map { it.id })
+    }
+
+    /** As TagsModel.read before fix 3: every item's tags read, the counts made in Kotlin. */
+    private suspend fun oldTagsRead(inv: Inventory) {
         inv.tags()
         inv.kinds()
         val carried = inv.tagsOfItems(inv.items().map { it.id }).values.map { ts -> ts.mapTo(HashSet()) { it.id } }
@@ -55,6 +66,16 @@ class ReadTimingBench {
 
     /** As SearchModel.read with [text] typed: results, their tags, the matching tags and their filter counts. */
     private suspend fun searchRead(inv: Inventory, text: String) {
+        inv.tags().associateBy { it.id }
+        val results = inv.search(SearchQuery(text))
+        inv.tagsOfItems(results.map { it.id })
+        val matches = inv.matchingTags(text)
+        if (matches.isEmpty()) return
+        inv.subTreeItemCounts(matches.map { it.id })
+    }
+
+    /** As SearchModel.read before fix 3: filter counts from every item's tags. */
+    private suspend fun oldSearchRead(inv: Inventory, text: String) {
         val tree = inv.tags().associateBy { it.id }
         val results = inv.search(SearchQuery(text))
         inv.tagsOfItems(results.map { it.id })
@@ -67,6 +88,44 @@ class ReadTimingBench {
             carried.count { ids -> ids.any { it in sub } }
         }
     }
+
+    /** Ways to write the own-count query, run raw and timed in turn; with each one's query plan. */
+    private suspend fun countQueries(db: ChatelaineDatabase, items: Int): String {
+        val queries = listOf(
+            "joins+distinct" to "SELECT item_tag.tag_id, COUNT(DISTINCT item_tag.item_id) FROM item_tag " +
+                "JOIN item ON item.id = item_tag.item_id JOIN tag ON tag.id = item_tag.tag_id " +
+                "WHERE item_tag.suggested = 0 GROUP BY item_tag.tag_id",
+            "joins+count" to "SELECT item_tag.tag_id, COUNT(*) FROM item_tag " +
+                "JOIN item ON item.id = item_tag.item_id JOIN tag ON tag.id = item_tag.tag_id " +
+                "WHERE item_tag.suggested = 0 GROUP BY item_tag.tag_id",
+            "nojoin+distinct" to "SELECT tag_id, COUNT(DISTINCT item_id) FROM item_tag WHERE suggested = 0 GROUP BY tag_id",
+            "nojoin+count" to "SELECT tag_id, COUNT(*) FROM item_tag WHERE suggested = 0 GROUP BY tag_id",
+        )
+        val plans = mutableListOf<String>()
+        for ((name, sql) in queries) {
+            plans += name + ": " + db.useReaderConnection { c ->
+                c.usePrepared("EXPLAIN QUERY PLAN $sql") { st ->
+                    buildList { while (st.step()) add(st.getText(3)) }.joinToString(", ")
+                }
+            }
+        }
+        return interleaved(items, queries.map { (name, sql) ->
+            name to suspend { db.useReaderConnection { c -> c.usePrepared(sql) { st -> while (st.step()) st.getLong(1) } } }
+        }) + "\n    PLANS " + plans.joinToString(" | ")
+    }
+
+    /** The model reads before and after fix 3, timed in turn. */
+    private suspend fun modelReads(inv: Inventory): String = interleaved(
+        inv.items().size,
+        listOf(
+            "Tags read old" to { oldTagsRead(inv) },
+            "Tags read new" to { tagsRead(inv) },
+            "Search tag old" to { oldSearchRead(inv, "sample tag 1") },
+            "Search tag new" to { searchRead(inv, "sample tag 1") },
+            "Search all old" to { oldSearchRead(inv, "") },
+            "Search all new" to { searchRead(inv, "") },
+        ),
+    )
 
     /** The ways to read every item's accepted tags, timed in turn so the machine's load falls on each alike. */
     private suspend fun linkReads(db: ChatelaineDatabase, ids: List<String>): String {
@@ -96,6 +155,11 @@ class ReadTimingBench {
                 }
             },
         )
+        return interleaved(ids.size, ways)
+    }
+
+    /** Each of [ways] timed once per round, round after round, so the machine's load falls on each alike. */
+    private suspend fun interleaved(items: Int, ways: List<Pair<String, suspend () -> Unit>>): String {
         val times = ways.associate { it.first to mutableListOf<Double>() }
         repeat(WARMUPS + RUNS) { run ->
             for ((name, way) in ways) {
@@ -104,7 +168,7 @@ class ReadTimingBench {
                 if (run >= WARMUPS) times.getValue(name) += (System.nanoTime() - start) / 1_000_000.0
             }
         }
-        return "items ${ids.size}: " + times.entries.joinToString("; ") { (name, t) ->
+        return "items $items: " + times.entries.joinToString("; ") { (name, t) ->
             t.sort()
             "$name %.1f [%.1f-%.1f]".format((t[RUNS / 2 - 1] + t[RUNS / 2]) / 2, t.first(), t.last())
         }
@@ -132,6 +196,9 @@ class ReadTimingBench {
             "tagsOfItems(all)" to median { inv.tagsOfItems(ids) },
             "search(\"\")" to median { inv.search(SearchQuery("")) },
             "matchingTags" to median { inv.matchingTags("sample tag 1") },
+            "tagItemCounts" to median { inv.tagItemCounts() },
+            "subTreeItemCounts(all)" to median { inv.subTreeItemCounts(inv.tags().map { it.id }) },
+            "subTreeItemCounts(8)" to median { inv.subTreeItemCounts(inv.matchingTags("sample tag 1").map { it.id }) },
             "sort byName" to median { items.shuffled(java.util.Random(1)).sortedWith(byName { it.name to it.id }) },
             "sortedByName" to median { items.shuffled(java.util.Random(1)).sortedByName({ it.name }, { it.id }) },
         )

@@ -560,6 +560,20 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     }
 
     /**
+     * For each tag that any item carries, how many items carry the tag itself (accepted; a suggestion does not count,
+     * nor a sub-tag's items): counted in one query, without reading the items or their links.
+     */
+    suspend fun tagItemCounts(): Map<String, Int> = links.ownItemCounts().associate { it.tagId to it.items }
+
+    /**
+     * For each of [tagIds], how many items carry it or one of its sub-tags at any depth (accepted), each item once, as
+     * Search's filter by that tag would show them; a tag with none (or no such tag) is left out. Counted in the
+     * database, a fixed number of queries.
+     */
+    suspend fun subTreeItemCounts(tagIds: Collection<String>): Map<String, Int> =
+        readChunked(tagIds.distinct()) { links.subTreeItemCounts(it) }.associate { it.tagId to it.items }
+
+    /**
      * Gives the tag a new name (R151): one edit of its name, so its parent, kind, links and module stay. A name a
      * sibling has is refused, as for [addTag].
      */
