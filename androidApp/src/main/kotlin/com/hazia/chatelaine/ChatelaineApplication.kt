@@ -1,6 +1,7 @@
 package com.hazia.chatelaine
 
 import android.app.Application
+import android.util.Log
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
@@ -9,14 +10,12 @@ import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.ui.AppSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.Locale
@@ -30,11 +29,20 @@ import java.util.Locale
  */
 class ChatelaineApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val opened = MutableStateFlow<AppSession?>(null)
     private var data: LocalAppData? = null
 
+    /** The data opened and the session made, or the failure held ([Opening]). */
+    private val opening = Opening(scope, onFailure = { Log.e(TAG, "the data would not open", it) }) { makeSession() }
+
     /** Null until the data is open; the activity shows the theme's surface meanwhile. */
-    val session: StateFlow<AppSession?> = opened.asStateFlow()
+    val session: StateFlow<AppSession?> = opening.value
+
+    /**
+     * True when the data would not open: the activity says so instead of a blank surface. A damaged file never gets
+     * here (the open sets it aside, R50); a full storage, an I/O error or a failed set-aside does. [retryOpen] tries
+     * again.
+     */
+    val openFailed: StateFlow<Boolean> = opening.failed
 
     /** This device's settings, one store per process (read when first used, blocking). */
     val settings: FileSettingsStore by lazy { FileSettingsStore(File(filesDir, "$LOCAL_DIR/settings.json")) }
@@ -48,20 +56,30 @@ class ChatelaineApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch {
-            val app = appData()
-            val settings = settings
-            // A scheduler not ready must not keep the app from opening: the next start schedules again.
-            if (settings.settings.value.backupFolder != null) {
-                runCatching { BackupWorker.schedule(this@ChatelaineApplication, replace = false) }
-            }
-            ensureActive()
-            opened.value = AppSession(
-                app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
-                onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
-                onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },
-            )
+        opening.start()
+    }
+
+    /** When the data would not open, tries again (the app brought back, space freed meanwhile); else nothing. */
+    fun retryOpen() = opening.retry()
+
+    /** Opens the data and makes the session (blocking: run off the main thread). */
+    private suspend fun makeSession(): AppSession {
+        val app = appData()
+        val settings = settings
+        // A scheduler not ready must not keep the app from opening: the next start schedules again.
+        if (settings.settings.value.backupFolder != null) {
+            runCatching { BackupWorker.schedule(this@ChatelaineApplication, replace = false) }
         }
+        currentCoroutineContext().ensureActive()
+        return AppSession(
+            app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
+            onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
+            onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },
+        )
+    }
+
+    private companion object {
+        const val TAG = "Chatelaine"
     }
 
     /** Never called on a phone; Robolectric calls it after each test, and the next test opens its own data. */

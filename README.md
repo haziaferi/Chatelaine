@@ -1,8 +1,20 @@
 # Chatelaine
 
-A home inventory for Android that keeps stored things in view, so what is in a closed box stays present in mind.
+A home inventory for an Android phone and a Windows PC that keeps stored things in view, so what is in a closed box
+stays present in mind.
 
-Status: stage 1 (data model, sync and backup) is built, with no screens yet; stage 2 is next. See [SPEC.md](SPEC.md) (R100) for the stages.
+Status: stage 2 (logging and tags) is built; its gate, the walks on the phone and the PC, is next. See
+[SPEC.md](SPEC.md) (R100) for the stages.
+
+## Build and run
+
+From the repository's folder, in Git Bash or another POSIX shell (`./gradlew`):
+
+- Phone, debug build installed on a connected device: `./gradlew :androidApp:installDebug`
+- Windows: `./gradlew :desktopApp:run`; set `CHATELAINE_DATA_DIR` to use a scratch data folder
+- Windows debug harness (add, edit, list, sync, backup from the command line): `./gradlew :desktopApp:harness --args="list"`
+- All tests and both builds: `./gradlew :core:desktopTest :data:desktopTest :data:testAndroidHostTest :ui:desktopTest :androidApp:testDebugUnitTest :desktopApp:test :androidApp:assembleDebug :desktopApp:jar`
+- The publish check CI runs: `python tools/publish_check.py .`
 
 How changes land: through a pull request whose checks (`publish-check`, `build` and CodeQL) pass, merged on the owner's go-ahead; nothing is pushed straight to `main`; no version tags. The merge method is picked per pull request and named in its description:
 

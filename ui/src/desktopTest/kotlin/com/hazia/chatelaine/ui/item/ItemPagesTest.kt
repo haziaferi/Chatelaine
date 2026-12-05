@@ -6,8 +6,16 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -223,5 +231,45 @@ class ItemPagesTest {
         waitUntil("saved") { notes(a) == "two" && !session.itemPageClosing(a) }
         assertTrue(unsaved().isEmpty())
         assertEquals(null, session.openItemPage)
+    }
+
+    /**
+     * M2: Windows' window closes with notes typed in the pane and a held page unsaved. [AppSession.flush], called before
+     * the scope stops, saves both: the app opened again reads them.
+     */
+    @Test
+    fun closingTheAppSavesThePaneAndTheHeldPages() = runBlocking {
+        val dir = testDir()
+        val real = testApp(dir)
+        val app = GatedApp(real)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = AppSession(app, FileSettingsStore(File(testDir(), "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        val a = real.inventory.addItem("Pins")
+        val b = real.inventory.addItem("Thimble")
+        // A is held unsaved: its end failed while B opened.
+        val pageA = session.itemPage(a).also { it.state.await { s -> !s.loading } }
+        pageA.editNotes("In the tin")
+        app.failing = true
+        val pageB = session.itemPage(b)
+        waitUntil("A held") { session.unsavedItems.value.map { it.itemId } == listOf(a) }
+        app.failing = false
+        real.inventory.addTag("poke")
+        pageB.state.await { !it.loading }
+        // Notes typed in the pane, never committed; then the window closes.
+        pageB.editNotes("On the shelf")
+        pageB.editName("Brass thimble")
+        withTimeout(3_000) { session.flush() }
+        scope.coroutineContext.job.cancelAndJoin()
+        real.close()
+
+        val again = testApp(dir)
+        try {
+            assertEquals("In the tin", again.inventory.getItem(a)?.notes)
+            assertEquals("On the shelf", again.inventory.getItem(b)?.notes)
+            assertEquals("Brass thimble", again.inventory.getItem(b)?.name)
+        } finally {
+            again.close()
+            dir.deleteRecursively()
+        }
     }
 }

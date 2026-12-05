@@ -33,4 +33,19 @@ class KeepFileOnCorruptionDriver : SQLiteDriver {
         @Suppress("RestrictedApi") // the only public wrapper for a framework SQLiteDatabase
         return AndroidSQLiteConnection(database)
     }
+
+    /**
+     * A connection that cannot write, with the same no-op corruption handler, for the open's page check: the
+     * framework sets no journal mode on a read-only connection, so a damaged file is kept as it was found.
+     */
+    fun openReadOnly(fileName: String): SQLiteConnection {
+        val database = SQLiteDatabase.openDatabase(
+            fileName,
+            null,
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            DatabaseErrorHandler { },
+        )
+        @Suppress("RestrictedApi")
+        return AndroidSQLiteConnection(database)
+    }
 }

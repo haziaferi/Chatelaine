@@ -471,10 +471,12 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-26 · R96 · changed · sizes compared within one platform's screens · owner
 - 2026-11-26 · R100 · changed · stage 2 scope: toolbar, look, minimal Settings, both layouts; walks on phone and PC; fields in stage 3; R82 in stage 5 · owner
 - 2026-11-30 · R94 · changed · Evidence: look v1 picked on Search and results: squared with rules, sage accent; tokens in design/stage2/tokens.css · owner
-- 2026-12-03 · R60 · changed · backup names carry the install's tag; devices may share one backup folder, each keeping its own 7; the backup folder is never the sync folder; failed backups retried 3 times · owner
+- 2026-12-03 · R60 · changed · backup names carry the install's tag; devices sharing a backup folder keep their own 7; never the sync folder; 3 retries · owner
 - 2026-12-03 · R60 · changed · nor inside the sync folder or holding it; after the 3 retries Windows retries hourly, the phone daily · owner
 - 2026-12-05 · R152 · changed · a deleted item goes to the trash for 30 days, restorable whole; then deleted for good as before · owner
 - 2026-12-05 · R24 · changed · added maCat, Onde Guardei and My Price Log; Prepper marked GPL-3.0-only; boxorg's uses widened · owner
-- 2026-12-05 · Glossary · changed · added Trash · owner
+- 2026-12-05 · spec · changed · glossary: added Trash · owner
 - 2026-12-05 · R23 · changed · other projects' code is rewritten from its ideas, not copied; only the earlier app's code is taken in as it is · owner
 - 2026-12-05 · R24 · changed · Copy is no for every row but the earlier app; the licence stays GPL-3.0 (R12 unchanged) · owner
+- 2026-12-05 · R96 · changed · exceptions a design record accepts as inherent (look-alikes) or as outliers (sizes) are allowed; Evidence names stage 2's · owner
+- 2026-12-05 · R100 · changed · stage 3 holds the trash for deleted items (R152); stage 2's "recovery notice" now reads "recovery note", as built · owner

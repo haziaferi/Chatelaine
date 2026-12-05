@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.hazia.chatelaine.data.ChatelaineDatabase
 import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.DatabaseOpen
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -25,14 +28,18 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
+import kotlin.system.exitProcess
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
 private val WINDOW = DpSize(1280.dp, 800.dp)
@@ -59,34 +66,98 @@ fun main() {
  */
 private fun run(dir: File, deviceTag: String) {
     val dbFile = File(dir, DATABASE_NAME)
-    LocalAppData.shared(dbFile, dir, open = { openChatelaineDatabase(dbFile) }).use { app ->
+    val opened = openAppData(dbFile, dir)
+    val app = opened.getOrElse { failure ->
+        // Damage is recovered from inside the open (the file set aside); anything else (a lock, a full disk, a
+        // set-aside that failed) leaves the file as it was, and says so instead of ending without a word.
+        System.err.println("Chatelaine: the database would not open: $failure")
+        oneLine(deviceTag, height = 240.dp) { databaseUnopenable(dir.path) }
+        return
+    }
+    app.use {
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var session: AppSession? = null
         try {
             var frame: java.awt.Window? = null
             val files = DesktopFiles { frame }
             val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
-            val session = AppSession(
+            val shown = AppSession(
                 app, settings, scope, deviceTag, files = files,
                 onBackupFolderChanged = { if (it != null) backups.backupNow() },
                 onBackupsStarted = backups::backupNow,
-            )
+            ).also { session = it }
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
                     frame = window
-                    ChatelaineApp(session)
+                    ChatelaineApp(shown)
                 }
             }
         } finally {
-            // The rounds stop before the database closes, also when the window ends by an error.
-            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            val stopped = runBlocking { closeSession(session?.let { s -> s::flush }, scope) }
+            if (!stopped) {
+                // Something still runs past the limits: a write that never returns, or a round stuck in I/O far
+                // longer than a slow drive takes. Waiting on it would hold the database's close, and so the folder's
+                // lock, for ever. The process ends under it instead: the system releases both, SQLite's journal keeps
+                // the database whole, and a backup or sync file cut short is only a `.tmp-` file: the next backup or
+                // export deletes it (Backup.write, FolderSync.export), and a photo's is written again and moved, or
+                // deleted once its file stands (BlobSync.exchange).
+                System.err.println("Chatelaine: a write or a round did not finish; ending without waiting for it")
+                exitProcess(1)
+            }
         }
     }
 }
 
-/** A one-line window: a second start, or a data folder that cannot be used. */
-private fun oneLine(deviceTag: String, text: Strings.() -> String) = application(exitProcessOnExit = false) {
-    Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, 160.dp))) {
+/** How long closing the window waits for the open pages' drafts to save. */
+private const val FLUSH_MILLIS = 3_000L
+
+/**
+ * How long closing the window then waits for the sync rounds and backup checks to stop. Cancelling one does not
+ * interrupt the blocking file I/O it may be in (a backup being written, a log being exported): the wait lets a healthy
+ * round on a slow drive or a busy network folder end on its own. Past it, the process ends under the round.
+ */
+private const val STOP_MILLIS = 5_000L
+
+/**
+ * What closing the window does before the database closes. [flush] (the session's) saves what was typed, as a job of
+ * its own in [scope] whose wait ends after [flushMillis] even when a write in it cannot be cancelled; a flush that
+ * fails is logged. Then [scope] (the rounds, the checks, a flush still running) is cancelled, its end awaited for at
+ * most [stopMillis]. True when everything stopped: the database may close. False when something did not, as a write
+ * that never returns: the caller must not wait on the database for it.
+ */
+internal suspend fun closeSession(
+    flush: (suspend () -> Unit)?,
+    scope: CoroutineScope,
+    flushMillis: Long = FLUSH_MILLIS,
+    stopMillis: Long = STOP_MILLIS,
+): Boolean {
+    if (flush != null) {
+        try {
+            withTimeoutOrNull(flushMillis) { scope.async { flush() }.await() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            System.err.println("Chatelaine: saving the open pages failed: $e")
+        }
+    }
+    // The rounds stop before the database closes, also when the window ends by an error or the flush failed.
+    return withTimeoutOrNull(stopMillis) { scope.coroutineContext.job.cancelAndJoin() } != null
+}
+
+/**
+ * The data in [dir], or the failure that kept the database from opening. A damaged file never fails here: the open
+ * sets it aside and starts a fresh one (R50). What does fail (a locked file, a full disk) leaves the file untouched.
+ */
+internal fun openAppData(
+    dbFile: File,
+    dir: File,
+    open: () -> DatabaseOpen<ChatelaineDatabase> = { openChatelaineDatabase(dbFile) },
+): Result<LocalAppData> = runCatching { LocalAppData.shared(dbFile, dir, open = open) }
+
+/** A one-line window: a second start, a data folder that cannot be used, or a database that would not open. */
+private fun oneLine(deviceTag: String, height: Dp = 160.dp, text: Strings.() -> String) = application(exitProcessOnExit = false) {
+    Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, height))) {
         ChatelaineTheme(AppLanguage.resolve(null, deviceTag), isSystemInDarkTheme()) {
             val p = LocalPalette.current
             val body = Tokens.type.getValue("body")

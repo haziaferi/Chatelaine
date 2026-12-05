@@ -4,29 +4,6 @@ Open questions found while building, each waiting for the stage or design pass t
 reviews only log them). Remove an entry once it is decided, and record the decision where it belongs: in SPEC.md for a
 rule, in the code for anything else.
 
-## Stage 2 (first screens)
-
-- **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
-  field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
-- **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
-- **Roll back.** A roll back leaves one history entry per value, with no single undo.
-- **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
-  it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
-  end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
-- **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
-  "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
-  wording without the 0, such as "2 through its sub-tags".
-- **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
-  "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
-  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
-  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
-- **Tags: Windows' two back arrows.** `tags-back` (to Search) and `tag-up` (to the parent tag) both read "Back" to a
-  screen reader. The design pass may name them apart, such as "Back to Search" and "Up to “sewing”".
-- **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates
-  in place, and a confirm the sync overtook is refused and shows the new text with no line saying why (owner default,
-  2026-12-03, `docs/design/tags.md`, States). The design pass decides whether it should say so with a line, such as
-  "This changed while you were looking."
-
 ## Stage 3 (places, photos and fields)
 
 - **The trash (R152, owner 2026-12-05).** Built item delete is permanent today; it becomes a move to the trash for 30
@@ -45,13 +22,16 @@ rule, in the code for anything else.
   exist.
 - **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
   code (with R88's labels).
-
 - **Blocker: photos in memory.** Backup and restore hold every photo in memory (entries map, zip, SAF read-back).
   Stream them to a temp file before the camera arrives.
 - **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
   `fieldsFor(place)`.
+- **Which edits mark a photo outdated (R31).** Rename, notes, quantity, away, split and field values raise the flag
+  today; tags do not. Under one reading, any change to the item record counts, so tags should too. Under the other,
+  only changes a photo would show count (quantity, split, a place's contents), so rename, notes and fields should not.
+- **Regions on item photos.** Whether an item's photo may carry regions, as a place's can.
 
-## Stage 4 (photos and the logging form)
+## Stage 4 (recognition and the logging form)
 
 - **The guessed name inside the text field (maCat).** A proposal's name already in an editable field, so a correction
   is one tap; a candidate for the correction-first form (O-R79), weighed in its task model.
@@ -66,23 +46,19 @@ rule, in the code for anything else.
   session (`docs/design/item.md`); the photo logging form's draft, with its corrected lines, should survive Android
   closing the app mid-correction. Onde Guardei hit a race on its draft's temp file: write it whole, then rename.
 
-- **Which edits mark a photo outdated (R31).** Rename, notes, quantity, away, split and field values raise the flag
-  today; tags do not. Under one reading, any change to the item record counts, so tags should too. Under the other,
-  only changes a photo would show count (quantity, split, a place's contents), so rename, notes and fields should not.
-- **Regions on item photos.** Whether an item's photo may carry regions, as a place's can.
-
 ## Stage 7 (clear-box surfaces)
 
-- **Label sheet presets with printer calibration (HomeBox, ideas only: AGPL).** Sheet layouts by preset, with an x/y
-  offset the user sets once for their printer (R88).
-- **One widget kind per entry, each with its own "stale" flag (solyto, ideas only: AGPL).** For the home-screen widget
-  (R87).
+- **Label sheet presets with printer calibration (HomeBox).** Sheet layouts by preset, with an x/y offset the user
+  sets once for their printer (R88).
+- **One widget kind per entry, each with its own "stale" flag (solyto).** For the home-screen widget (R87).
+
+Both are ideas only: their projects are AGPL-3.0, and every source is rewritten (R23) whether or not R24 lists it.
 
 ## Stage 10 (modules)
 
-- **Price book details (My Price Log, MIT).** When each price was last confirmed, with a one-tap confirm and undo;
-  fresh, stale and old bands; a good/bad verdict only when enough stores have recent prices; a loyalty discount per
-  store (R132, R134, R135, R141, R144).
+- **Price book details (My Price Log).** When each price was last confirmed, with a one-tap confirm and undo; fresh,
+  stale and old bands; a good/bad verdict only when enough stores have recent prices; a loyalty discount per store
+  (R132, R134, R135, R141, R144).
 - **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
   date, beside R109's label reading.
 
@@ -103,8 +79,46 @@ rule, in the code for anything else.
 - **Retired device logs.** A recovered device takes a new id (R59); its old id's log stays in the folder, read as a
   peer's that no longer writes, and nothing clears it yet.
 
+## Backup and restore screen (later)
+
+- **Roll back.** A roll back leaves one history entry per value, with no single undo. Settings leaves roll back to
+  this screen (`docs/design/settings.md`).
+
+## Refinement pass (after v1)
+
+Stage 2's open questions, moved here when its gate closes; each screen's own list is in its design record ("For the
+refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md`).
+
+- **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
+  field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
+- **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
+  it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
+  end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
+- **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
+  "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
+  wording without the 0, such as "2 through its sub-tags".
+- **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
+  "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
+  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
+  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
+- **Tags: the up arrow's name.** On Windows `tags-back` reads "Back to Search"; `tag-up` (to the parent tag) still
+  reads "Back" to a screen reader. The design pass may name it "Up to “sewing”".
+- **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates
+  in place, and a confirm the sync overtook is refused and shows the new text with no line saying why (owner default,
+  2026-12-03, `docs/design/tags.md`, States). The design pass decides whether it should say so with a line, such as
+  "This changed while you were looking."
+- **Tags: the refused question blinks; Tags reads while the app is in the background** (Task 15's review, left for
+  v1).
+- **Search reads every item per query** (Task 2's review). Timed at the stage 2 gate (Task 18) at 1,000 and 5,000
+  items; a faster path only if that timing asks for one.
+- **A failed "Start backups" is silent** (Task 17, v1).
+- **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
+  storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
+  seen as the sync folder (`docs/design/settings.md`, decision 12).
+
 ## Before release
 
+- **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
 - **Full palettes.** The look is v1 (owner, 2026-11-30): look B with a sage accent, the system font. The owner settles
   full palettes, and any other refinement of the look, once the app is complete.
 - **Second sync tool (R57).** Test a second folder-sync tool.

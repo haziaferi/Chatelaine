@@ -143,7 +143,7 @@ class SelectionModelTest {
         model.state.await { it.tagNames == null }
         app.failing = true
         model.setPickerOpen(true)
-        delay(300)
+        app.awaitFailure()
         assertEquals(null, model.state.value.tagNames)
         app.failing = false
         assertEquals(listOf("sewing"), model.state.await { it.tagNames != null }.tagNames)
@@ -399,7 +399,7 @@ class SelectionModelTest {
 
         app.failing = true
         real.inventory.tag(listOf(pins), sewing)
-        delay(300)
+        app.awaitFailure()
         assertTrue(model.state.value.tagCounts.isEmpty())
 
         app.failing = false
@@ -413,7 +413,8 @@ class SelectionModelTest {
         val sewing = app.inventory.addTag("sewing")
         val ids = listOf("fabric scissors", "pins").map { app.inventory.addItem(it) }
         app.inventory.tag(ids, sewing)
-        val model = SelectionModel(app, scope, undoMillis = 300)
+        // A time well past the check below, so a slow machine cannot reach it first.
+        val model = SelectionModel(app, scope, undoMillis = 2_000)
         ids.forEach(model::toggle)
 
         model.removeTag(sewing)

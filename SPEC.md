@@ -542,7 +542,7 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 | `stovocor/whohasmystuff` | GPL-3.0 | Kotlin | no | lending (R105) |
 | `escapedcanadian/prepper` (GitLab) | GPL-3.0-only | Kotlin | no | moving a box with its contents, breadcrumb path, type-ahead picker, expiry badge, zip backup and restore, photo resize and rotation (`docs/reference-apps.md`) |
 | `PamCatten/hot-stuff` | Apache-2.0 | Kotlin | no | starter room names and categories as place names and tags; archived |
-| `asmw/flindex` | MIT | Dart | no | NFC and QR container flows, ported, not copied |
+| `asmw/flindex` | MIT | Dart | no | NFC and QR container flows, rewritten (R23) |
 | `anderslum/boxorg` (Codeberg) | MIT | TypeScript | no | photo-first box interface; frames drawn around several things in one photo; session-first tag suggestions; results under place headings; as a reference |
 | `ItsAhadun/maCat` | GPL-3.0-only | Kotlin | no | correction-first name field; shoot first, name afterwards; crop kept as a rectangle over the photo; trash before deletion |
 | `alunoadsnoite/onde-guardei` | MIT | Dart | no | search over the place path; "I moved it" with a move history; a logging draft that survives the app being closed; as a reference |
@@ -553,7 +553,7 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Acceptance:** none: a list of sources; R23 says how their code is taken in.
 
-**Since:** 2026-11-22 · owner · agreed rewording
+**Since:** 2026-12-05 · owner · agreed rewording
 
 ## 4. Items, places and tags
 
@@ -848,6 +848,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 | a tag | its sub-tags move to its parent tag, or become top-level; its items lose only that tag |
 | a module's tag (R151) | the delete warns that its items leave the module; their preset values are hidden, not deleted, as when the module is turned off |
 
+**Evidence:** Not checked: the built item delete is still permanent until stage 3 builds the trash (R100). Open for stage 3's design pass (`docs/design-register.md`, Stage 3): how the trash and its 30 days sync, whether backups hold trashed items, whether "in the trash" is an item state (R30), and where a trashed item comes back when its place was deleted meanwhile. Deleted for good means the permanent purge registry (R59).
+
 **Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 
 **Since:** 2026-12-05 · owner · own words (the trash, 30 days)
@@ -1007,7 +1009,7 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Acceptance:** Export → import passes stage 1's round-trip tests (R100); an eighth daily backup leaves seven.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-03 · owner · agreed rewording
 
 ### D-R61 · Restoring a backup
 
@@ -1435,9 +1437,11 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** The same element reads and acts the same on every screen, on the phone and on Windows; controls at the same level keep the same size and place among the screens of one platform (R14).
 
-**Acceptance:** Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, and the size check finds same-purpose elements the same size across phases and across the screens of one platform.
+**Evidence:** Stage 2's accepted exceptions: 14 look-alike pairs (Item W5, 12; Tags W6, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`).
 
-**Since:** 2026-11-26 · owner · agreed rewording
+**Acceptance:** Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, except pairs a screen's design record accepts as inherent, and the size check finds same-purpose elements the same size across phases and across the screens of one platform, except outliers a design record accepts.
+
+**Since:** 2026-12-05 · owner · agreed rewording
 
 ## 10. Modules and the shopping list
 
@@ -2073,8 +2077,8 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 |---|---|---|---|
 | 0 Foundations | the spec; purpose map scored on the axes of R91; screen-by-purpose decisions; reference apps walked on the Snapdragon 845 phone; throwaway spike: small LLM and open-vocabulary recognition timed against R65 on the target phones; Compose Multiplatform window running on Android and Windows (R102) | owner approves the spec and the purpose map's Inventory screens (R90); spike timings recorded (`docs/evidence/stage0-recognition.md`); KMP spike run recorded (`docs/evidence/stage0-kmp.md`) | — |
 | 1 Data and safety | data model (items, places, tags with parents and kept-together, photos, states, custom fields, history); database; backup and export; change-file sync | round-trip tests: export → import, two-device sync with conflicts, a corrupted database is kept, not deleted | — |
-| 2 Logging and tags | quick add by name; unplaced inbox; item editor; tags with parents; bulk tag add and remove through one selection toolbar; search including sub-tags, matching item and tag names as written, ignoring case; the look as theme tokens (R94); a minimal Settings: the sync folder, the backup folder with the daily backup, the app's language (R18) and the recovery notice; each screen in a phone layout and a Windows layout (R14) | owner-approved screens built, each layout approved on its own; R05 passes; walked on the owner's phone and on the Windows PC | R05 |
-| 3 Places and photos | place tree; camera (phone only, R21); item and place photos; settled-area path; place contents view; in use / away; move and bulk move; the custom fields screen, fields on the Item and place pages (R43–R46), and the Inventory module's fields: expiry date, opened on, months after opening (R97) | R09 passes; the move part of R11 passes; R44 passes for items and places | R09 |
+| 2 Logging and tags | quick add by name; unplaced inbox; item editor; tags with parents; bulk tag add and remove through one selection toolbar; search including sub-tags, matching item and tag names as written, ignoring case; the look as theme tokens (R94); a minimal Settings: the sync folder, the backup folder with the daily backup, the app's language (R18) and the recovery note; each screen in a phone layout and a Windows layout (R14) | owner-approved screens built, each layout approved on its own; R05 passes; walked on the owner's phone and on the Windows PC | R05 |
+| 3 Places and photos | place tree; camera (phone only, R21); item and place photos; settled-area path; place contents view; in use / away; move and bulk move; the custom fields screen, fields on the Item and place pages (R43–R46), and the Inventory module's fields: expiry date, opened on, months after opening (R97); the trash for deleted items (R152) | R09 passes; the move part of R11 passes; R44 passes for items and places | R09 |
 | 4 Recognition | small open-vocabulary recognition model on phone and PC (PC works on synced phone photos); suggestions from photos; count; split a photo into items; bulk clear of suggestions; expiry dates read from labels (R109) | the bar of R65 is met on both target phones; R06, R07 and R08 pass | R06, R07, R08 |
 | 5 Suggestions and grouping | embedding model; personal nearest-neighbour layer; tag suggestions for new items; kept-together tags with home and away views; search across languages (R82) | suggestions accepted or corrected in one tap; R11 passes fully; R82 passes | R11 |
 | 6 Visual map | automatic stylised place map with rearrangeable blocks; filter search by house or floor; fallback results from other places | R10 passes | R10 |
@@ -2088,7 +2092,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 
 **Acceptance:** Each stage closes only when its done-when holds and, from stage 2 on, after a walk on a real device: the phone, and the Windows PC when the stage changes a Windows screen.
 
-**Since:** 2026-11-26 · owner · agreed rewording
+**Since:** 2026-12-05 · owner · agreed rewording
 
 ### D-R101 · Order of stages 4 to 6
 
@@ -2230,7 +2234,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R90 · Purpose map: The owner approves the spec and the purpose map's Inventory screens, as stage 0's gate requires (R100); each other module's screens are confirmed when that module is designed (R97, stage 10).
 - R91 · Scoring axes: Scored as controls, every reference app's total is below the chosen map's; while one is not, the axes are revised with the owner before the map is approved.
 - R93 · Screens before building: Every screen built is owner-approved, as stage 2's gate requires (R100).
-- R96 · Consistent elements: Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, and the size check finds same-purpose elements the same size across phases and across the screens of one platform.
+- R96 · Consistent elements: Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, except pairs a screen's design record accepts as inherent, and the size check finds same-purpose elements the same size across phases and across the screens of one platform, except outliers a design record accepts.
 - R97 · Modules: Each module passes its own scenarios, written with the owner, as stage 10's gate requires (R100).
 - R151 · Module tags: Turning Pantry on for the first time, with the interface in English, creates the tag "consumable"; an item tagged only "soap", inside "consumable", is a Pantry item with Pantry's presets. After the tag is renamed, the item keeps them. Turning Pantry off hides its counting unit and minimum stock, and turning it on again shows their earlier values. Wardrobe behaves the same with "wearable".
 - R112 · Shopping module: With Shopping on and Pantry off, a non-consumable thing can be put on the list as a wish (R117) and ticked as bought. With Pantry on, a low-stock item shows as a suggestion and joins the list only after one tap. With Shopping off, no list, price book, comparison or savings export appears.

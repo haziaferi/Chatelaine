@@ -57,12 +57,28 @@ class FailingApp(private val real: AppData) : AppData by real {
     /** When set, the next use of the inventory (and only that one) waits until it is counted down. */
     @Volatile var nextUseGate: java.util.concurrent.CountDownLatch? = null
 
+    /** How many uses have failed so far: a test waits for one before it asserts what a failure leaves. */
+    val failures = java.util.concurrent.atomic.AtomicInteger()
+
     override val inventory: Inventory
         get() {
             synchronized(this) { nextUseGate.also { nextUseGate = null } }?.await()
             if (delayMillis > 0) Thread.sleep(delayMillis)
-            return if (failing) throw IllegalStateException("a forced failure") else real.inventory
+            if (failing) {
+                failures.incrementAndGet()
+                throw IllegalStateException("a forced failure")
+            }
+            return real.inventory
         }
+
+    /** Waits, up to five seconds, until more than [before] uses have failed. */
+    fun awaitFailure(before: Int = 0) {
+        val end = System.currentTimeMillis() + 5_000
+        while (failures.get() <= before) {
+            check(System.currentTimeMillis() < end) { "no use of the inventory failed" }
+            Thread.sleep(5)
+        }
+    }
 }
 
 /**
