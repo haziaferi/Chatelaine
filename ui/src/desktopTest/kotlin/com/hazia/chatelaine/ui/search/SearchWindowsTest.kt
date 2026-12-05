@@ -51,6 +51,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -71,9 +72,11 @@ class SearchWindowsTest {
     private fun withSession(
         seed: suspend (LocalAppData) -> Unit = {},
         undoMillis: Long = UNDO_MILLIS,
+        before: (File) -> Unit = {},
         check: suspend ComposeUiTest.(Fixture) -> Unit,
     ) {
         val dir = testDir()
+        before(dir)
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
@@ -342,17 +345,20 @@ class SearchWindowsTest {
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
     }
 
+    /** A database file that will not open: the app makes a new one, keeps the old, and holds backups (R50). */
+    private fun damaged(dir: File) = File(dir, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096))
+
     @Test
-    fun emptyStatesAndTheRecoveryPointer() = withSession { f ->
+    fun emptyStatesAndTheRecoveryPointer() = withSession(before = ::damaged) { f ->
         // No items yet.
         waitFor("empty-title")
         onNodeWithTag("empty-title").assertTextEquals("No items yet")
         // With nothing to filter, the "Not placed" filter is left out (as drawn).
         assertTrue(onAllNodes(hasTestTag("filter-not-placed")).fetchSemanticsNodes().isEmpty())
-        // A kept unopenable file beside the database makes the notice due: the pointer to Settings shows.
-        File(f.dir, "$DATABASE_NAME$UNOPENABLE_SUFFIX-1").writeText("x")
-        runBlocking { f.app.inventory.addItem("Pins") }
+        // Backups wait for a recovery: the pointer to Settings shows (settings.md decision 9).
         waitFor("recovery-note")
+        onNodeWithText("Your data file was replaced after damage. Details are in Settings.").assertExists()
+        runBlocking { f.app.inventory.addItem("Pins") }
         waitFor("filter-not-placed")
         // Nothing matching, and Clear search.
         onNodeWithTag("search-field").performTextInput("zzz")
@@ -363,6 +369,24 @@ class SearchWindowsTest {
         waitRows(1)
         onNodeWithTag("recovery-settings").performClick()
         waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+    }
+
+    /** Decision 9: the pointer goes once backups go on (here by Start backups), while Settings' note stays. */
+    @Test
+    fun thePointerGoesOnceBackupsGoOn() = withSession(before = ::damaged) { f ->
+        waitFor("recovery-note")
+        runBlocking { f.session.settingsScreen.startBackups() }
+        waitGone("recovery-note")
+        assertTrue(f.session.settingsScreen.state.value.notice != null, "the note itself stays until hidden")
+    }
+
+    /** A kept file beside a database whose backups go on (one left from stage 1): no pointer. */
+    @Test
+    fun aKeptFileWithBackupsGoingOnShowsNoPointer() = withSession { f ->
+        File(f.dir, "$DATABASE_NAME$UNOPENABLE_SUFFIX-1").writeText("x")
+        runBlocking { f.app.inventory.addItem("Pins") }
+        waitRows(1)
+        assertTrue(onAllNodes(hasTestTag("recovery-note")).fetchSemanticsNodes().isEmpty())
     }
 
     // ---- Fix round 1 ----
@@ -731,11 +755,13 @@ class SearchWindowsTest {
     }
 
     @Test
-    fun theStandInClosesWithClose() = withSession {
-        // Settings is still a stand-in (Tags is built, docs/design/tags.md).
+    fun settingsOpensAndGoesBack() = withSession {
+        // Settings is built (docs/design/settings.md): its back arrow reads "Back to Search".
         waitFor("nav-settings")
         onNodeWithTag("nav-settings").performClick()
-        waitFor("placeholder-back")
-        onNodeWithTag("placeholder-back").assert(hasContentDescription("Close"))
+        waitFor("settings-back")
+        onNodeWithTag("settings-back").assert(hasContentDescription("Back to Search"))
+        onNodeWithTag("settings-back").performClick()
+        waitFor("search-field")
     }
 }

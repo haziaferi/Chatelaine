@@ -22,12 +22,14 @@ import com.hazia.chatelaine.data.sync.ImportLock
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.data.sync.PlainLines
 import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.data.sync.backupRestored
 import com.hazia.chatelaine.data.sync.loadClock
 import com.hazia.chatelaine.data.sync.markRecovered
 import com.hazia.chatelaine.data.syncedTables
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -35,6 +37,13 @@ import java.io.File
  * `<name>.unopenable`, sorted. What the recovery notice and the device id renewal key on.
  */
 fun keptFilesBeside(dbFile: File): List<String> = keptFileRecordsBeside(dbFile).map { it.name }
+
+/** As [keptFilesBeside], or null when the folder could not be listed (gone, unreadable): "none" told from "unknown". */
+fun keptFilesBesideOrNull(dbFile: File): List<String>? {
+    val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
+    val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) } ?: return null
+    return files.map { it.name }.sorted()
+}
 
 /** [keptFilesBeside] with each file's size and time, as the device id renewal tells one kept file from another. */
 fun keptFileRecordsBeside(dbFile: File): List<KeptFile> {
@@ -87,16 +96,25 @@ class LocalAppData private constructor(
 
     override suspend fun pendingExport(): Int = db.syncDao().outboxCount()
 
-    override suspend fun backup(folder: SyncFolder, now: Long): String? = backups.daily(folder, now)
+    override suspend fun backup(folder: SyncFolder, now: Long, tag: String?): String? = backups.daily(folder, now, tag = tag)
 
     override suspend fun restore(zip: ByteArray): ImportReport = backups.restore(zip)
 
+    // Under the import lock, as a backup's check of the hold and a restore's end of it are.
+    override suspend fun startBackups(): Boolean = lock.mutex.withLock {
+        val held = db.syncDao().ownLog()?.backupsHeld == true
+        if (held) db.syncDao().backupRestored()
+        held
+    }
+
     override suspend fun recovery(): RecoveryState {
         val ownLog = db.syncDao().ownLog()
+        val kept = keptFilesBesideOrNull(dbFile)
         return RecoveryState(
-            keptFiles = keptFilesBeside(dbFile),
+            keptFiles = kept.orEmpty(),
             waitingForOwnLog = ownLog?.recovered == true,
             backupsHeld = ownLog?.backupsHeld == true,
+            keptFilesListed = kept != null,
         )
     }
 

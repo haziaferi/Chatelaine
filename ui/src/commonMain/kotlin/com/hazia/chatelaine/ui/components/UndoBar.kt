@@ -80,8 +80,8 @@ private fun BarAction(label: String, onClick: () -> Unit, testTag: String) {
 
 /**
  * The bar after a failed save, where the undo bar sits (Quick add's decision 12): the warning icon and [text]
- * (`save-failed-text`) in `meta`, on `colour-selected` inside a `colour-ink` edge, so it does not look like the undo
- * bar. Read out at once (role="alert"). Most have no button (the screen's own action tries again); [onAction] adds one,
+ * (`save-failed-text`) in `meta`, on `colour-selected` inside an edge; edge and icon in `colour-error` (look.md,
+ * "Status colours"), the text in ink, so it does not look like the undo bar. Read out at once (role="alert"). Most have no button (the screen's own action tries again); [onAction] adds one,
  * drawn as the undo bar's ([actionLabel], [actionTag]: Search's "Open" on an Item page not saved), the bar then as
  * tall as the undo bar. [inline] is the Item page's refused name under its field (`name-error`): no fill, padding
  * `space-s` `space-m`, as drawn there.
@@ -115,12 +115,12 @@ fun FailureBar(
             .semantics { liveRegion = LiveRegionMode.Assertive }
             .clip(shape)
             .background(if (inline) Color.Transparent else p.selected)
-            .border(sizeToken("rule"), p.ink, shape)
+            .border(sizeToken("rule"), p.error, shape)
             .then(padding),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.ink)
+        Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.error)
         BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
         if (action != null) BarAction(actionLabel, action, actionTag)
     }

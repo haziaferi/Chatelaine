@@ -31,13 +31,22 @@ interface AppData {
     suspend fun pendingExport(): Int
 
     /**
-     * Today's backup in [folder], the last seven kept; its name, or null while a database made anew after a corrupt one
-     * has neither read its own log back nor had a backup restored.
+     * Today's backup in [folder], named with this install's [tag] (`Settings.backupTag`; null: an untagged name), the
+     * last seven of this device kept and other devices' left alone; its name, or null while a database made anew after
+     * a corrupt one has neither read its own log back nor had a backup restored.
      */
-    suspend fun backup(folder: SyncFolder, now: Long): String?
+    suspend fun backup(folder: SyncFolder, now: Long, tag: String? = null): String?
 
     /** Merges the backup in [zip] as a peer's changes (R61). */
     suspend fun restore(zip: ByteArray): ImportReport
+
+    /**
+     * Ends the backup hold after a recovery without a restore (settings.md decision 4, "Start backups"): backups go on
+     * from what this device has now. Only the hold ends: the wait for the own log stays, so earlier changes that arrive
+     * later are still read back. Nothing when backups are not held. True when this call ended the hold (checked under
+     * the import lock, so a restore that ended it first makes this false).
+     */
+    suspend fun startBackups(): Boolean
 
     suspend fun recovery(): RecoveryState
 }
@@ -46,8 +55,14 @@ interface AppData {
  * Where a recovery stands. [keptFiles] are the unopenable database files kept beside the database (R50), whose
  * presence alone makes the recovery notice [due], also after a crash that left the database unmarked;
  * [waitingForOwnLog] while the database made anew has not read its old log back; [backupsHeld] while backups wait for
- * that log or for a restored backup.
+ * that log or for a restored backup. [keptFilesListed] is false when the database's folder could not be listed:
+ * [keptFiles] is then empty for want of knowing, not because none is there.
  */
-data class RecoveryState(val keptFiles: List<String>, val waitingForOwnLog: Boolean, val backupsHeld: Boolean) {
+data class RecoveryState(
+    val keptFiles: List<String>,
+    val waitingForOwnLog: Boolean,
+    val backupsHeld: Boolean,
+    val keptFilesListed: Boolean = true,
+) {
     val due: Boolean get() = keptFiles.isNotEmpty()
 }

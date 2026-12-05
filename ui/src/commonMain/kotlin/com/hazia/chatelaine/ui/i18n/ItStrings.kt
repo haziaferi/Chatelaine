@@ -1,8 +1,10 @@
 package com.hazia.chatelaine.ui.i18n
 
+import com.hazia.chatelaine.ui.settings.ResumedBy
+
 object ItStrings : Strings {
     override fun languageName(l: AppLanguage): String = when (l) {
-        AppLanguage.EN -> "Inglese"
+        AppLanguage.EN -> "English"
         AppLanguage.IT -> "Italiano"
     }
 
@@ -43,7 +45,7 @@ object ItStrings : Strings {
     override val emptyUnplacedTitle = "Ogni cosa ha il suo posto"
     override val emptyUnplacedBody = "Qui compaiono i nuovi oggetti senza posto."
     override val recoveryPointer =
-        "I dati danneggiati sono stati messi da parte e vengono riletti. I dettagli sono nelle Impostazioni."
+        "Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni."
     override val colName = "Nome"
     override val colTags = "Etichette"
     override val keyFind = "Ctrl+F"
@@ -208,7 +210,97 @@ object ItStrings : Strings {
     override val keyRename = "F2"
     override val keyMove = "Ctrl+M"
     override val keyUp = "Alt+Freccia sinistra"
-    override val comesLater = "Questa pagina arriva in una versione successiva."
+    override val settingsTitle = "Impostazioni"
+    override val backToSearch = "Torna a Cerca"
+    override val syncFolder = "Cartella di sincronizzazione"
+    override val syncNone =
+        "Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene " +
+            "allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella."
+    private fun relative(m: Moment) = when (m.day) {
+        Day.Today -> "oggi alle ${m.clock()}"
+        Day.Yesterday -> "ieri alle ${m.clock()}"
+        Day.Earlier -> "il ${shortDate(m.date, m.month, m.hour, m.minute)}"
+    }
+    override fun syncedAt(m: Moment) = "Sincronizzato ${relative(m)}"
+    override fun lastSyncedAt(m: Moment?) = if (m == null) "Non ancora sincronizzato" else "Ultima sincronizzazione ${relative(m)}"
+    override val syncing = "Sincronizzazione in corso…"
+    override val syncFailed =
+        "L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo " +
+            "con Cambia cartella."
+    override val backupFailed =
+        "L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con " +
+            "Cambia cartella."
+    override val pickFolderFailed = "Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla."
+    override val sameAsSyncFolder = "Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup."
+    override val sameAsBackupFolder = "Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione."
+    override val insideSyncFolder =
+        "Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup."
+    override val holdsSyncFolder =
+        "La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup."
+    override val insideBackupFolder =
+        "Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione."
+    override val holdsBackupFolder =
+        "La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione."
+    override val pickFolder = "Scegli una cartella"
+    override val changeFolder = "Cambia cartella"
+    override val stopSyncing = "Interrompi la sincronizzazione"
+    override val backupFolder = "Cartella dei backup"
+    override val backupNone = "Ancora nessuna cartella. Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7."
+    override fun lastBackup(m: Moment?) = if (m == null) "Ancora nessun backup" else "Ultimo backup ${relative(m)}"
+    override fun lastBackupHeld(m: Moment?) = if (m == null) {
+        "Ancora nessun backup · i backup aspettano"
+    } else {
+        val at = when (m.day) {
+            Day.Today -> "oggi alle ${m.clock()}"
+            Day.Yesterday -> "ieri alle ${m.clock()}"
+            Day.Earlier -> shortDate(m.date, m.month, m.hour, m.minute)
+        }
+        "Ultimo backup $at · i nuovi aspettano"
+    }
+    override val backupWhy = "Un backup al giorno; si tengono gli ultimi 7."
+    override val stopBackups = "Interrompi i backup"
+    override val language = "Lingua"
+    override fun languageDevice(l: AppLanguage) = "Come il dispositivo (${languageName(l)})"
+    override fun noticeKept(newest: String, older: Int) =
+        "Il file dei dati dell’app si è danneggiato, quindi ne è stato creato uno nuovo; quello vecchio è conservato " +
+            "come «$newest»" + when (older) {
+                0 -> "."
+                1 -> " (e un altro più vecchio)."
+                else -> " (e altri $older più vecchi)."
+            }
+    override val noticeSyncTitle = "Gli oggetti vengono riletti"
+    override val noticeSyncBody =
+        "Gli oggetti tornano man mano che vengono letti dalla cartella di sincronizzazione. Fino ad allora i backup " +
+            "aspettano, per non sostituire quelli buoni."
+    override val noticeNoSyncTitle = "Un backup riporta i tuoi oggetti"
+    override val noticeNoSyncBody =
+        "Ripristina un backup, o scegli la cartella di sincronizzazione degli altri dispositivi. Fino ad allora i " +
+            "backup aspettano, per non sostituire quelli buoni."
+    override val noticeDoneTitle = "I backup riprendono"
+    override fun noticeDoneBody(by: ResumedBy, kept: String) = when (by) {
+        ResumedBy.Restore -> "È stato ripristinato un backup, quindi gli oggetti di prima sono tornati."
+        ResumedBy.OwnLog -> "Gli oggetti di prima sono tornati dalla cartella di sincronizzazione."
+        ResumedBy.StartBackups ->
+            "I backup ripartono da ciò che questo dispositivo ha ora; le modifiche di prima che arrivano più tardi " +
+                "vengono comunque rilette."
+    } + " Il file danneggiato è ancora conservato come «$kept»."
+    override val restoreBackup = "Ripristina un backup…"
+    override val startBackupsNow = "Avvia subito i backup…"
+    override val hideNote = "Nascondi questa nota"
+    override val restoring = "Ripristino in corso…"
+    override val restoreFailed = "Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro."
+    override fun restoreNotBackup(name: String) =
+        "«$name» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip»."
+    override val restoreClockBehind =
+        "Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova."
+    override val startBackupsTitle = "Avviare subito i backup?"
+    override fun startBackupsBody(last: String?) = (if (last != null) "Il tuo ultimo backup è del $last. " else "") +
+        "I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro " +
+        "una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, " +
+        "vengono comunque rilette."
+    override fun dayMonth(day: Int, month: Int) = "$day ${months[month - 1]}"
+    override val keepWaiting = "Continua ad aspettare"
+    override val startBackups = "Avvia i backup"
     override val alreadyOpen = "Chatelaine è già aperta."
     override fun dataFolderUnusable(folder: String) = "Chatelaine non può usare la sua cartella dei dati: $folder"
 }

@@ -130,6 +130,16 @@ class LocalAppDataTest {
         }
     }
 
+    /** A folder that cannot be listed is "unknown" (null), not "no kept file". */
+    @Test
+    fun keptFilesTellNoneFromUnknown() {
+        val dir = tmp.newFolder("listed")
+        assertEquals(emptyList(), keptFilesBesideOrNull(File(dir, DATABASE_NAME)))
+        File(dir, kept).writeText("x")
+        assertEquals(listOf(kept), keptFilesBesideOrNull(File(dir, DATABASE_NAME)))
+        assertNull(keptFilesBesideOrNull(File(File(dir, "not-there"), DATABASE_NAME)))
+    }
+
     /** A new database that has not read its own log back, beside a kept file, as a crash before marking leaves it. */
     @Test
     fun keptFileBesideANewDatabaseRenews() {
@@ -335,6 +345,42 @@ class LocalAppDataTest {
             assertTrue(away.renameTo(oldDir))
             runBlocking { a.sync(folder) }
             assertNotNull(runBlocking { a.backup(backups, now) }, "backups resume once the old log was read")
+        }
+    }
+
+    /**
+     * settings.md decision 4: Start backups ends the hold without a restore, and only the hold: the database still waits
+     * for its old log, which is read back when it arrives.
+     */
+    @Test
+    fun startBackupsEndsTheHoldAndKeepsReadingTheOldLog() {
+        val dir = tmp.newFolder("a")
+        val syncDir = tmp.newFolder("sync")
+        val folder = DirectorySyncFolder(syncDir.toPath())
+        val backups = DirectorySyncFolder(tmp.newFolder("backups").toPath())
+        val old = device(dir).use { a ->
+            runBlocking { a.inventory.addItem("pins"); a.sync(folder) }
+            a.deviceId
+        }
+        corrupt(dir)
+        val oldDir = File(syncDir, "devices/$old")
+        val away = File(tmp.root, "away")
+        assertTrue(oldDir.renameTo(away))
+
+        device(dir).use { a ->
+            runBlocking { a.sync(folder) }
+            assertNull(runBlocking { a.backup(backups, now) })
+            assertTrue(runBlocking { a.startBackups() }, "this call ended the hold")
+            assertFalse(runBlocking { a.startBackups() }, "nothing left to end")
+            val state = runBlocking { a.recovery() }
+            assertFalse(state.backupsHeld)
+            assertTrue(state.waitingForOwnLog, "the wait for the old log stays")
+            assertNotNull(runBlocking { a.backup(backups, now) }, "backups go on")
+
+            assertTrue(away.renameTo(oldDir))
+            runBlocking { a.sync(folder) }
+            assertEquals(listOf("pins"), names(a), "the old log is still read back")
+            assertFalse(runBlocking { a.recovery() }.waitingForOwnLog)
         }
     }
 }

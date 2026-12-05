@@ -992,7 +992,9 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 | Subject | Value |
 |---|---|
-| File | one zip per backup, `chatelaine-backup-YYYY-MM-DD.zip` |
+| File | one zip per backup, `chatelaine-backup-YYYY-MM-DD-<tag>.zip`, `<tag>` this install's 6 lowercase base-36 characters, made once and kept through a database recovery; untagged `chatelaine-backup-YYYY-MM-DD.zip` from earlier builds still restore |
+| Shared folder | devices may share one backup folder: each keeps only its own (and untagged) backups among its 7, never another device's; the backup folder is never the sync folder, nor inside it or holding it |
+| Failed backup | said in Settings at once; tried again after 15, 30 and 60 minutes; Windows then retries at each hourly check, the phone at its next daily run |
 | Contents | every record as JSON lines with its sync stamps (R61), the purge registry, and the photos named by their hash (R56) |
 | Automatic backup | once a day; the last 7 are kept |
 | Manual export | the same format, to a folder the user picks |

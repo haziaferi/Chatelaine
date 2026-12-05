@@ -11,6 +11,8 @@ import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.settings.OWN_LOG_TABLE
+import com.hazia.chatelaine.ui.settings.dueNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -30,8 +32,9 @@ import kotlinx.coroutines.launch
  * [resultsText] is the text those results belong to (the empty state names it, not a text still being read).
  * [rowTags] are each result's tag labels for its row ([rowLabels]); [tagMatchCounts] how many items each of
  * [tagMatches] would show as a filter, sub-tags included; [unplacedCount] how many of [results] have no place and are
- * not away. [loading] until the first results are read. [recoveryDue] while the recovery notice is due
- * (`RecoveryState.due`), read again with the results: the screen then points to Settings. [tagLabels] are the paths,
+ * not away. [loading] until the first results are read. [backupsWaiting] while backups wait for a recovery (the note
+ * due, not hidden, and backups held: settings.md decision 9), read again with the results and after each change to the
+ * own-log mark: the screen then points to Settings. [tagLabels] are the paths,
  * by tag id, of [tagMatches] and [filters] ("fabric › red"; a top-level tag its name), for the type-ahead and the chips.
  */
 data class SearchState(
@@ -45,7 +48,7 @@ data class SearchState(
     val rowTags: Map<String, List<String>> = emptyMap(),
     val tagMatchCounts: Map<String, Int> = emptyMap(),
     val resultsText: String = "",
-    val recoveryDue: Boolean = false,
+    val backupsWaiting: Boolean = false,
     val tagLabels: Map<String, String> = emptyMap(),
 )
 
@@ -77,13 +80,14 @@ sealed interface SearchNotice {
  * Search and its results (docs/design/search.md): text over item and tag names with sub-tags (R81), tag filters, the
  * unplaced inbox, and the [selection]. Results are read again after every change to items, tags, their links or
  * places, made here or elsewhere; a filter whose tag was deleted is dropped. A read that fails leaves the last state
- * as it was, and the next change reads again.
+ * as it was, and the next change reads again. [dismissedNotices] are the kept files the recovery note was hidden for.
  */
 @OptIn(FlowPreview::class)
 class SearchModel(
     private val app: AppData,
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
+    private val dismissedNotices: () -> Set<String> = { emptySet() },
     private val onShowInPane: (String) -> Unit = {},
 ) {
     val selection = SelectionModel(app, scope, undoMillis)
@@ -100,7 +104,7 @@ class SearchModel(
         var first = true
         val typed = text.debounce { if (first) 0L.also { first = false } else TYPING_PAUSE_MS }
         scope.launch {
-            combine(typed, filterIds, unplacedOnly, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE)) { t, f, u, _ ->
+            combine(typed, filterIds, unplacedOnly, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, OWN_LOG_TABLE)) { t, f, u, _ ->
                 Pass(t, f, u)
             }.collectLatest { pass ->
                 try {
@@ -200,7 +204,7 @@ class SearchModel(
         val rows = inventory.tagsOfItems(results.map { it.id }).mapValues { (_, tags) -> rowLabels(tags, tree) }
         val matches = inventory.matchingTags(pass.text)
         val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches, tree)
-        val recoveryDue = app.recovery().due
+        val backupsWaiting = dueNotice(app.recovery(), dismissedNotices())?.backupsHeld == true
         val filters = pass.filterIds.map(tree::getValue)
         val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
         _state.update {
@@ -214,7 +218,7 @@ class SearchModel(
                 unplacedCount = results.count { item -> item.placeId == null && !item.away },
                 resultsText = pass.text,
                 loading = false,
-                recoveryDue = recoveryDue,
+                backupsWaiting = backupsWaiting,
             )
         }
     }

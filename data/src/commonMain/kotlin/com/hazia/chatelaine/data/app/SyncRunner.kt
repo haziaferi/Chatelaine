@@ -95,6 +95,18 @@ class SyncRunner(
     /** A round now, or right after the one running. */
     fun syncNow() = ask(ALWAYS)
 
+    /** Each [forget] starts a new one; a round reports only while the generation it started under is current. */
+    private val generation = MutableStateFlow(0)
+
+    /**
+     * Another folder was picked, or none: what was said of the last folder (its last good round, its failure) goes; a
+     * round running keeps its running mark, and what it ends with is not said (it was the old folder's).
+     */
+    fun forget() {
+        generation.update { it + 1 }
+        state.update { SyncStatus(running = it.running) }
+    }
+
     /** Stops the rounds; one running is cancelled. */
     fun stop() {
         job?.cancel()
@@ -107,25 +119,30 @@ class SyncRunner(
     private fun quiet(writes: Flow<Unit>) = writes.debounce(quietMillis)
 
     private suspend fun round(onlyIfPending: Boolean) {
+        val gen = generation.value
         try {
             val target = folder() ?: return
             // Asked when the round starts: a round that just ran may have exported what the write queued.
             if (onlyIfPending && pending() == 0) return
             state.update { it.copy(running = true) }
             sync(target)
-            state.value = SyncStatus(lastDoneMillis = wallMillis())
+            val done = wallMillis()
+            state.update { if (generation.value == gen) SyncStatus(running = it.running, lastDoneMillis = done) else it }
         } catch (e: CancellationException) {
             // The runner stopped: the cancellation goes on. One the sync threw while the runner runs is a failure.
             currentCoroutineContext().ensureActive()
-            failed(e)
+            failed(e, gen)
         } catch (e: Exception) {
-            failed(e)
+            failed(e, gen)
         } finally {
             state.update { it.copy(running = false) }
         }
     }
 
-    private fun failed(e: Exception) = state.update { it.copy(failure = e.message ?: e.toString()) }
+    /** Says [e] as the failure, unless the folder changed since [gen] ([forget]): then it was the old folder's. */
+    private fun failed(e: Exception, gen: Int = generation.value) = state.update {
+        if (generation.value == gen) it.copy(failure = e.message ?: e.toString()) else it
+    }
 
     private companion object {
         const val NONE = 0

@@ -31,6 +31,10 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it shows while backups wait for a recovery (`notice` due and `backupsHeld`) and goes once backups go on, while the note itself stays until hidden |
 | 10 | Progress while items are read back | none in v1 |
 | 11 | Anything to change | none |
+| 12 | One folder for both (owner, round 3: "Use the solutions that better fit real world case scenarios") | refused: the sync folder cannot be picked as the backup folder, nor the backup folder as the sync folder, nor a folder inside the other or holding it (round 4); by tree document id within one provider on the phone, by canonical path on Windows, whole parts only. Said in the section, as `pick-failed`. Known limit: one storage reached through another provider (Downloads beside the device's storage) is not seen as the same, nor on Windows one folder under another spelling (a mapped drive and its network path, a `subst` drive, a junction) |
+| 13 | Devices sharing one backup folder (round 3) | each backup is named with the device's tag, `chatelaine-backup-YYYY-MM-DD-<tag>.zip` (6 lowercase base-36 characters, made once per install, kept in the settings outside the database so a recovery keeps it); a device keeps its own last 7 and untagged older ones, never another device's; the restore picker takes any backup zip |
+| 14 | A failed backup (round 3) | said at once (`backupFailed`), then tried again 3 times after 15, 30 and 60 minutes; after that Windows retries at each hourly check, the phone at its next daily run |
+| 15 | A restore refused by the clock (round 3) | its own message, `restoreClockBehind` |
 
 ### Windows
 
@@ -83,6 +87,12 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
+| `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
+| `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
+| `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. |
+| `holdsSyncFolder` | The sync folder and the backup folder need to be separate. The sync folder is on this path. Pick a different one for backups. (owner, 2026-12-05) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup. |
+| `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. |
+| `holdsBackupFolder` | The sync folder and the backup folder need to be separate. The backup folder is on this path. Pick a different one for syncing. (mirror of the owner's wording) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |
@@ -108,6 +118,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `restoring` | Restoring… (the Restore button's label while a restore runs; disabled) | Ripristino in corso… |
 | `restoreFailed` | The backup couldn’t be read. Try the same file again, or another one. (a real backup that fails to merge) | Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro. |
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
+| `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
 | `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
 | `keepWaiting` | Keep waiting | Continua ad aspettare |
@@ -133,10 +144,18 @@ none, after a restore that failed, and once backups go on; the Start backups que
 - **A sync that fails while the note says "being read back":** the note stays as it is; the failure line under the
   sync folder carries the problem and its fix.
 - **A backup that fails** (the folder gone, its permission withdrawn): `backupFailed` under the backup folder's row; the
-  last backup's date stays.
+  last backup's date stays. It shows at once, and the backup is tried again after 15, 30 and 60 minutes, then hourly
+  on Windows and at the next daily run on the phone (decision 14).
 - **A folder that can't be opened when picked:** `pickFolderFailed` in that section; the folder stays as it was.
-- **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends. A file that is not a
-  backup: `restoreNotBackup`; a backup that can't be read or merged: `restoreFailed`.
+- **The other section's folder picked** (decision 12): `sameAsSyncFolder` or `sameAsBackupFolder` in that section, as
+  `pick-failed`; a folder inside it `insideSyncFolder` / `insideBackupFolder`, one holding it `holdsSyncFolder` /
+  `holdsBackupFolder`; the folder stays as it was.
+- **A restore refused by the clock:** `restoreClockBehind` under the note's text.
+- **A restore running:** the Restore button reads "Restoring…" and is disabled until it ends, and Start backups now…
+  with it. A file that is not a backup: `restoreNotBackup`; a backup that can't be read or merged, or a file named as
+  a backup that turns out damaged or cut short: `restoreFailed`.
+- **Another backup folder picked:** its row starts at "No backup yet", with no failure: the last backup is in the old
+  folder.
 - **Windows** shows the same note states as the phone in its column; only "being read back" and the question are
   drawn there.
 
@@ -173,9 +192,28 @@ R60 and R61 pass as drawn; R03 (no alarm, no blame, no nagging) as read; R96 as 
   held; a restore of a file that is not a backup leaves the note and shows `restoreNotBackup`; a failing backup shows
   `backupFailed`; several kept files name the newest.
 
+**Built (Task 17).** As above, with these build choices: the file picker returns the file's name with its bytes
+(`PickedFile`), so `restoreNotBackup` can name it; a failed backup is kept as `Settings.backupFailedMillis` (set by
+`backupIfDue`, cleared by the next backup made or a folder picked), so the phone's background work and the screen see
+the same failure; the "backups go on" mark is `Settings.backupsStartedFor`; the extra test tags `notice-icon` and
+`settings-column` (Windows) let the tests measure the icon and the column. Fix round 1: the note, its "· new ones
+wait" line and Search's pointer follow the backup hold itself, so a kept file deleted while backups wait leaves the
+note up (by sync folder, "being read back" or "a backup brings your items back", without the kept-file sentence; a
+default pending the owner); Start backups makes a backup at once when a backup folder is set; a backup file that
+cannot be read shows `restoreFailed`; a restore's failure goes once the hold ends; a folder no longer used is let go
+of (the phone's kept grant). Fix round 5: a recorded backup failure keeps the backup due, so a forced backup that
+failed is tried again at the next check; Windows runs the 15/30/60-minute retries only after the first failure since
+a backup was made; Start backups marks `backupsStartedFor` only when it ended the hold itself; the hidden-note and
+started-backups marks of a kept file that is gone are dropped, so a later damage under the same name starts afresh;
+the sync status ignores a round on the old folder that ends after another was picked.
+
 ## For the refinement pass
 
 - At 1920 the column leaves most of the window empty (as Search's content width).
 - "Stop syncing" and "Stop backups" as ghosts beside outlined buttons: one size, two weights.
 - Progress while items are read back ("412 items back so far").
 - "Show in folder" for the kept file on Windows.
+- A kept file deleted while the app is closed, then a damaged start that reuses its name, finds the old marks (hidden,
+  backups started) still there, as no read saw the file gone: not built.
+- An old kept file with backups going on (left from an earlier damage) shows the "backups go on" note until hidden;
+  accepted for v1 (owner, round 3).

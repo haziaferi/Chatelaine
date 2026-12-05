@@ -32,6 +32,7 @@ import com.hazia.chatelaine.data.sync.stamp
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.random.Random
 import kotlin.time.Instant
 
 /** The zip of a backup as a set of named entries: `records.jsonl`, `purges.jsonl` and `blobs/<hash>`. Platform code. */
@@ -47,10 +48,35 @@ interface BackupArchive {
 data class RollBackReport(val written: Int, val missingParent: Int, val purgedOwner: Int)
 
 /**
+ * A restore refused before anything was written: the backup holds records stamped more than a day past this device's
+ * clock ([LineGuard]). Applied, they would win every later edit; the clock is to be set right first.
+ */
+class BackupAheadOfClockException(message: String) : IllegalStateException(message)
+
+/** A new device tag for backup names: 6 lowercase base-36 characters, made once per install (`Settings.backupTag`). */
+fun newBackupTag(random: Random = Random.Default): String {
+    val alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+    return String(CharArray(6) { alphabet[random.nextInt(alphabet.length)] })
+}
+
+/** [tag] has a backup tag's shape: 6 lowercase base-36 characters, as [newBackupTag] makes them. */
+fun isBackupTag(tag: String): Boolean = TAG.matches(tag)
+
+private val TAG = Regex("[0-9a-z]{6}")
+
+/** A backup's file name: its date, and the tag of the device that made it, if any. */
+private val BACKUP_NAME = Regex("""chatelaine-backup-(\d{4}-\d{2}-\d{2})(?:-([0-9a-z]{6}))?\.zip""")
+
+/** [name] is named as a backup is, with or without a device tag (`chatelaine-backup-2026-11-30-k3x9q2.zip`). */
+fun isBackupFileName(name: String): Boolean = BACKUP_NAME.matches(name)
+
+/**
  * Backup, export, restore and roll back (R60, R61).
  *
- * A backup is one zip, `chatelaine-backup-YYYY-MM-DD.zip` (the date of `now` on this device's calendar, as the person
- * reads it), holding
+ * A backup is one zip, `chatelaine-backup-YYYY-MM-DD-<tag>.zip`: the date of `now` on this device's calendar, as the
+ * person reads it, and this install's tag ([newBackupTag]), so devices that share one backup folder never take each
+ * other's places among the kept seven. Without a tag (the debug harness, backups made before tags) the name is
+ * `chatelaine-backup-YYYY-MM-DD.zip`. It holds
  * - `records.jsonl`: every row of every synced table as one [RecordCodec] line with all its groups and their sync
  *   stamps, parents before children, the very lines a sync folder holds;
  * - `purges.jsonl`: the purge registry, as [RecordCodec] purge lines;
@@ -88,18 +114,20 @@ class Backup(
     internal var afterTableRead: suspend (String) -> Unit = {}
 
     /**
-     * Writes the backup of everything held now to [target] as `chatelaine-backup-<date of [now]>.zip` and returns its
-     * name; null, and nothing written, while a database made anew after a corrupt one has not read its own folder
-     * files back nor had a backup restored (`OwnLogEntity.backupsHeld`, kept in the database): it would miss what those
-     * hold, and seven such days would rotate out every good backup. Rows,
+     * Writes the backup of everything held now to [target] as `chatelaine-backup-<date of [now]>-<[tag]>.zip` (no tag:
+     * `chatelaine-backup-<date>.zip`) and returns its name; null, and nothing written, while a database made anew after
+     * a corrupt one has not read its own folder files back nor had a backup restored (`OwnLogEntity.backupsHeld`, kept
+     * in the database): it would miss what those hold, and seven such days would rotate out every good backup. Rows,
      * purges and photo hashes are read in one transaction, so the backup is one moment of the database; the photo
      * files are read after it. The file takes its name only through [SyncFolder.replace], so a crash leaves the old
-     * file of that name or the whole new one; temp files an earlier crash left in [target] are deleted first.
+     * file of that name or the whole new one; temp files an earlier crash left in [target] are deleted first, this
+     * device's and untagged ones only (another device sharing the folder may be writing its own).
      * Writing on the same day again replaces the day's file.
      */
-    suspend fun write(target: SyncFolder, now: Long): String? = importLock.mutex.withLock {
+    suspend fun write(target: SyncFolder, now: Long, tag: String? = null): String? = importLock.mutex.withLock {
         if (dao.ownLog()?.backupsHeld == true) return@withLock null
-        target.list("").filter { it.startsWith(TEMP_PREFIX + FILE_PREFIX) }.forEach { target.delete(it) }
+        target.list("").filter { it.startsWith(TEMP_PREFIX) && isOwn(it.removePrefix(TEMP_PREFIX), tag) }
+            .forEach { target.delete(it) }
 
         val rows = StringBuilder()
         val purges = StringBuilder()
@@ -120,26 +148,37 @@ class Backup(
             val bytes = blobs.read(hash) ?: continue
             if (sha256Hex(bytes) == hash) entries["$BLOBS$hash"] = bytes
         }
-        val name = fileName(now)
+        val name = fileName(now, tag)
         target.replace(name, archive.pack(entries))
         name
     }
 
     /**
-     * Deletes all but the newest [keep] backups in [target], newest by the date in the name; [protect], the file just
-     * written, is never deleted even when its date sorts oldest (it takes one of the [keep] places). Other files are
-     * left alone.
+     * Deletes all but the newest [keep] of this device's backups in [target]: those tagged [tag], and untagged ones
+     * (made before tags, or by the debug harness), newest by the date in the name; [protect], the file just written,
+     * is never deleted even when its date sorts oldest (it takes one of the [keep] places). Another device's backups
+     * (another tag), sync-tool conflict copies and other files are left alone. A file already gone (another prune of
+     * the same set, such as the phone's one-off backup beside its daily one) is no failure.
      */
-    fun prune(target: SyncFolder, keep: Int = 7, protect: String? = null) {
+    fun prune(target: SyncFolder, keep: Int = 7, protect: String? = null, tag: String? = null) {
         require(keep >= 1) { "keep at least one backup" }
-        val names = target.list("").filter { NAME.matches(it) }.sortedDescending()
+        // By date, newest first; on one date the tagged name (the longer) before the untagged one.
+        val names = target.list("").filter { isOwn(it, tag) }
+            .sortedWith(compareByDescending<String> { dateOf(it) }.thenByDescending { it.length })
         val others = names.filter { it != protect }
         val room = if (protect != null && protect in names) keep - 1 else keep
-        others.drop(room).forEach { target.delete(it) }
+        others.drop(room).forEach { name ->
+            try {
+                target.delete(name)
+            } catch (e: Exception) {
+                if (target.size(name) != null) throw e
+            }
+        }
     }
 
-    /** [write], then [prune]: what the daily backup does. Null when [write] made none. */
-    suspend fun daily(target: SyncFolder, now: Long, keep: Int = 7): String? = write(target, now)?.also { prune(target, keep, protect = it) }
+    /** [write], then [prune], both as [tag]'s: what the daily backup does. Null when [write] made none. */
+    suspend fun daily(target: SyncFolder, now: Long, keep: Int = 7, tag: String? = null): String? =
+        write(target, now, tag)?.also { prune(target, keep, protect = it, tag = tag) }
 
     /**
      * Merges the backup in [zip] into this database as a peer's changes: per group the newer stamp wins, and a version
@@ -149,16 +188,18 @@ class Backup(
      * database made anew after a corrupt one backs up again once a restore is done (`SyncDao.backupRestored`).
      *
      * @throws IllegalArgumentException when [zip] is not a complete backup.
-     * @throws IllegalStateException before anything is written, when a record is stamped more than a day past this
-     *   device's clock ([LineGuard]): applied, it would win every later edit; fix the clock and restore again.
+     * @throws BackupAheadOfClockException before anything is written, when a record is stamped more than a day past
+     *   this device's clock ([LineGuard]): applied, it would win every later edit; fix the clock and restore again.
      */
     suspend fun restore(zip: ByteArray): ImportReport = importLock.mutex.withLock {
         val entries = unpack(zip)
         val lines = completeLines(entries.getValue(PURGES), 0) + completeLines(entries.getValue(RECORDS), 0)
         val wall = wallMillis()
         val ahead = lines.count { line -> importer.readable(line.text)?.let { LineGuard.isAhead(it, wall) } == true }
-        check(ahead == 0) {
-            "the backup holds $ahead records stamped more than a day ahead of this device's clock; set the clock right and restore again"
+        if (ahead > 0) {
+            throw BackupAheadOfClockException(
+                "the backup holds $ahead records stamped more than a day ahead of this device's clock; set the clock right and restore again",
+            )
         }
         for ((name, bytes) in entries) {
             val hash = name.takeIf { it.startsWith(BLOBS) }?.removePrefix(BLOBS)?.takeIf { BlobName.isValid(it) } ?: continue
@@ -272,14 +313,26 @@ class Backup(
         return entries
     }
 
-    private fun fileName(now: Long): String =
-        "$FILE_PREFIX${Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date}.zip"
+    private fun fileName(now: Long, tag: String?): String {
+        val date = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date
+        return if (tag == null) "$FILE_PREFIX$date.zip" else "$FILE_PREFIX$date-$tag.zip"
+    }
 
     private companion object {
         const val RECORDS = "records.jsonl"
         const val PURGES = "purges.jsonl"
         const val BLOBS = "blobs/"
         const val FILE_PREFIX = "chatelaine-backup-"
-        val NAME = Regex("""chatelaine-backup-\d{4}-\d{2}-\d{2}\.zip""")
+
+        val NAME = BACKUP_NAME
+
+        /** [name] is a backup this device keeps among its seven: tagged [tag], or untagged. */
+        fun isOwn(name: String, tag: String?): Boolean {
+            val m = NAME.matchEntire(name) ?: return false
+            val its = m.groupValues[2]
+            return its.isEmpty() || its == tag
+        }
+
+        fun dateOf(name: String): String = NAME.matchEntire(name)?.groupValues?.get(1).orEmpty()
     }
 }

@@ -17,7 +17,6 @@ import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.openChatelaineDatabase
-import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.i18n.AppLanguage
@@ -33,7 +32,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.nio.file.Path
 import java.util.Locale
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
@@ -56,7 +54,8 @@ fun main() {
 
 /**
  * Opens the data and shows the app until its window closes. `exitProcessOnExit = false`: closing the window returns
- * here, so the sync rounds stop, then the database closes, then the caller lets go of the lock.
+ * here, so the sync rounds and the backup checks stop, then the database closes, then the caller lets go of the lock.
+ * The daily backup runs while the app does ([DesktopBackupLoop]); a backup folder picked in Settings makes one at once.
  */
 private fun run(dir: File, deviceTag: String) {
     val dbFile = File(dir, DATABASE_NAME)
@@ -64,9 +63,17 @@ private fun run(dir: File, deviceTag: String) {
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val session = AppSession(app, settings, scope, deviceTag, syncFolderOf = { folder -> DirectorySyncFolder(Path.of(folder)) })
+            var frame: java.awt.Window? = null
+            val files = DesktopFiles { frame }
+            val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
+            val session = AppSession(
+                app, settings, scope, deviceTag, files = files,
+                onBackupFolderChanged = { if (it != null) backups.backupNow() },
+                onBackupsStarted = backups::backupNow,
+            )
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
+                    frame = window
                     ChatelaineApp(session)
                 }
             }

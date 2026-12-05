@@ -92,4 +92,78 @@ class DailyBackupTest {
         assertEquals(emptyList(), written())
         assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
     }
+
+    /**
+     * settings.md States: a backup that cannot be written (the folder gone) is recorded as failed, the last backup's
+     * date kept, and the error passed on; the next backup made clears the failure.
+     */
+    @Test
+    fun aFailedBackupIsRecordedUntilOneIsMade() {
+        backupFolder(last = now - 48 * hour)
+        val app = app()
+        val gone = { _: String -> DirectorySyncFolder(File(tmp.root, "gone/not-a-dir").also { it.parentFile.writeText("x") }.toPath()) }
+
+        runCatching { runBlocking { backupIfDue(app, settings, gone, now) } }.also { assertTrue(it.isFailure) }
+        assertEquals(now, settings.settings.value.backupFailedMillis)
+        assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
+
+        assertNotNull(runBlocking { backupIfDue(app, settings, folderOf, now + hour, force = true) })
+        assertNull(settings.settings.value.backupFailedMillis)
+        assertEquals(now + hour, settings.settings.value.lastBackupMillis)
+    }
+
+    /**
+     * R60: the backup carries this install's tag, made once and kept with the settings (outside the database), so it is
+     * the same after a restart and after the database is made anew.
+     */
+    @Test
+    fun theBackupTagIsMadeOnceAndKept() {
+        backupFolder(last = null)
+        val name = assertNotNull(backupIfDue(app()))
+        val tag = assertNotNull(settings.settings.value.backupTag)
+        assertTrue(Regex("[0-9a-z]{6}").matches(tag), tag)
+        assertTrue(name.endsWith("-$tag.zip"), name)
+        opened?.close()
+        opened = null
+
+        // A restart (a new store over the same file), with the database made anew after damage.
+        File(dir, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096))
+        assertEquals(tag, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")).settings.value.backupTag)
+    }
+
+    /** A recorded failure makes the backup due, even with a good one under a day old. */
+    @Test
+    fun aRecordedFailureMakesTheBackupDue() {
+        backupFolder(last = now - hour)
+        runBlocking { settings.update { it.copy(backupFailedMillis = now - 1) } }
+        assertNotNull(backupIfDue(app()))
+        assertNull(settings.settings.value.backupFailedMillis)
+    }
+
+    /** A stored tag of another shape is replaced by a new one, saved, and used. */
+    @Test
+    fun aMisshapenTagIsReplaced() {
+        backupFolder(last = null)
+        runBlocking { settings.update { it.copy(backupTag = "Not A Tag") } }
+        val name = assertNotNull(backupIfDue(app()))
+        val tag = assertNotNull(settings.settings.value.backupTag)
+        assertTrue(Regex("[0-9a-z]{6}").matches(tag), tag)
+        assertTrue(name.endsWith("-$tag.zip"), name)
+    }
+
+    /** A backup made while another folder was picked is not credited to the new folder, which still gets its own. */
+    @Test
+    fun aBackupAfterAFolderChangeIsNotCreditedToTheNewFolder() {
+        backupFolder(last = now - 48 * hour)
+        val app = app()
+        val other = tmp.newFolder("other").path
+        val changing = { path: String ->
+            runBlocking { settings.update { it.copy(backupFolder = other) } }
+            folderOf(path)
+        }
+
+        assertNotNull(runBlocking { backupIfDue(app, settings, changing, now) })
+        assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
+        assertEquals(other, settings.settings.value.backupFolder)
+    }
 }

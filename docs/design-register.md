@@ -6,22 +6,10 @@ rule, in the code for anything else.
 
 ## Stage 2 (first screens)
 
-- **Recovery notice.** A database made anew after a corrupt one waits for its own log before backing up again. The
-  notice should key on the set-aside file being there, not on a flag. On a device with no sync folder it should offer
-  restoring a backup, as that is what lets backups go on. It also needs a way out when the old log never arrives (the
-  device never synced, the sync folder changed, or the old device folder was deleted): for example "Go on without the
-  old log", which ends the wait so backups go on. Designed in Task 16 (`docs/design/settings.md`, decisions 2–6:
-  "Start backups now…"); built in Task 17, which removes this entry.
-- **Daily backup.** `BackupWorker` is not scheduled yet. It must build its folder from a stored URI.
-- **Status colours: built ones to recolour.** Decided in Task 16 (`docs/design/look.md`, "Status colours"); Task 17
-  adds `colour-error` and `colour-info` to the tokens and gives the failure bars built so far their `colour-error` edge
-  and icon (Quick add, the Item page, Search, Tags), then removes this entry.
 - **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
   field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
 - **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
 - **Roll back.** A roll back leaves one history entry per value, with no single undo.
-- **Language names.** Decided in Task 16 (`docs/design/settings.md`, decision 8: each language in its own name);
-  `languageName` still uses the interface language until Task 17, which removes this entry.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
   it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
@@ -64,6 +52,9 @@ rule, in the code for anything else.
 - **Photo temp files.** A `blobs/.tmp-<hash>` with no whole file beside it is never cleared: it may be another device's
   write in progress. It can be left by a crash during the first upload of a photo that was deleted before the retry.
 - **History and backups.** History is not in backups.
+- **Another device's half-done swap.** `SafSyncFolder` finishes any `.tmp-old-<name>` it finds in a directory it
+  reads, not only this device's; in a backup folder two devices write at once, it could finish another's swap early.
+  The folder object does not know the device's tag, so it cannot tell them apart cheaply.
 - **Retired device logs.** A recovered device takes a new id (R59); its old id's log stays in the folder, read as a
   peer's that no longer writes, and nothing clears it yet.
 

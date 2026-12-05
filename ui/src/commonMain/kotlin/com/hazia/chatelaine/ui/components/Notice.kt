@@ -14,8 +14,8 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
- * The recovery pointer (`recovery-note`), shown while the recovery notice is due: [text] in `meta` inside a
- * `colour-edge` outline, and a Settings button (`recovery-settings`) that leads to the details.
+ * The recovery pointer (`recovery-note`), shown while backups wait for a recovery (settings.md decision 9): [text] in
+ * `meta` inside a `colour-edge` outline, and a Settings button (`recovery-settings`) that leads to the details.
  */
 @Composable
 fun Notice(

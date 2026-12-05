@@ -40,7 +40,7 @@ Selection, filters and text stay in greyscale.
 
 **Status colours (Task 16, owner 2026-12-03 "Use the defaults for v1").** Conventional red and blue, only their
 lightness moved, fitted to 7:1 against the page in each theme. Each is drawn only as an edge and an icon beside words in
-`colour-ink`, never as the state's only cue (WCAG 1.4.1). Task 17 adds both to `tokens.css` and `Tokens.kt`.
+`colour-ink`, never as the state's only cue (WCAG 1.4.1). Both are in `tokens.css` and `Tokens.kt` (Task 17).
 
 | Token | Light | Dark | Role |
 |---|---|---|---|

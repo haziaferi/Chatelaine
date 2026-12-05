@@ -17,12 +17,16 @@ import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import java.util.Locale
 
-/** The app's one screen host: edge to edge, the theme's surface until the session is ready, then the app. */
+/**
+ * The app's one screen host: edge to edge, the theme's surface until the session is ready, then the app. It holds the
+ * system's pickers for Settings ([AndroidFiles.attach]).
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as ChatelaineApplication
+        app.files.attach(this)
         setContent {
             val session by app.session.collectAsState()
             val ready = session

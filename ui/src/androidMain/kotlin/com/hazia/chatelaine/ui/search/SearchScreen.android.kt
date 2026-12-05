@@ -92,7 +92,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             SearchTopBar(nav)
-            if (state.recoveryDue) {
+            if (state.backupsWaiting) {
                 Notice(
                     { nav.open(Route.Settings) },
                     Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("xs")),
