@@ -8,18 +8,14 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.ui.AppSession
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.Locale
@@ -33,19 +29,20 @@ import java.util.Locale
  */
 class ChatelaineApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val opened = MutableStateFlow<AppSession?>(null)
     private var data: LocalAppData? = null
 
-    private val failed = MutableStateFlow<String?>(null)
+    /** The data opened and the session made, or the failure held ([Opening]). */
+    private val opening = Opening(scope, onFailure = { Log.e(TAG, "the data would not open", it) }) { makeSession() }
 
     /** Null until the data is open; the activity shows the theme's surface meanwhile. */
-    val session: StateFlow<AppSession?> = opened.asStateFlow()
+    val session: StateFlow<AppSession?> = opening.value
 
     /**
-     * The folder of a database that would not open, else null: the activity says so instead of a blank surface. A
-     * damaged file never gets here (the open sets it aside, R50); a full disk, a lock or a failed set-aside does.
+     * True when the data would not open: the activity says so instead of a blank surface. A damaged file never gets
+     * here (the open sets it aside, R50); a full storage, an I/O error or a failed set-aside does. [retryOpen] tries
+     * again.
      */
-    val openFailure: StateFlow<String?> = failed.asStateFlow()
+    val openFailed: StateFlow<Boolean> = opening.failed
 
     /** This device's settings, one store per process (read when first used, blocking). */
     val settings: FileSettingsStore by lazy { FileSettingsStore(File(filesDir, "$LOCAL_DIR/settings.json")) }
@@ -59,27 +56,22 @@ class ChatelaineApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch { start(::appData) }
+        opening.start()
     }
 
-    /** Opens the data with [open] and makes the session; a failure to open is kept in [openFailure], not thrown. */
-    internal suspend fun start(open: () -> LocalAppData) {
-        val app = try {
-            open()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "the database would not open", e)
-            failed.value = getDatabasePath(DATABASE_NAME).parent.orEmpty()
-            return
-        }
+    /** When the data would not open, tries again (the app brought back, space freed meanwhile); else nothing. */
+    fun retryOpen() = opening.retry()
+
+    /** Opens the data and makes the session (blocking: run off the main thread). */
+    private suspend fun makeSession(): AppSession {
+        val app = appData()
         val settings = settings
         // A scheduler not ready must not keep the app from opening: the next start schedules again.
         if (settings.settings.value.backupFolder != null) {
             runCatching { BackupWorker.schedule(this@ChatelaineApplication, replace = false) }
         }
         currentCoroutineContext().ensureActive()
-        opened.value = AppSession(
+        return AppSession(
             app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
             onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
             onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },

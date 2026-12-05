@@ -306,4 +306,7 @@ object ItStrings : Strings {
     override fun databaseUnopenable(folder: String) =
         "Chatelaine non è riuscita ad aprire il suo file dei dati in $folder. Non è stato eliminato nulla. " +
             "Chiudi gli altri programmi che potrebbero usarlo, poi riavvia Chatelaine."
+    override val databaseUnopenablePhone =
+        "Chatelaine non è riuscita ad aprire i suoi dati. Non è stato eliminato nulla. " +
+            "Libera un po’ di spazio, poi riapri Chatelaine."
 }

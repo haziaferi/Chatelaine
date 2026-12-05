@@ -280,4 +280,6 @@ object EnStrings : Strings {
     override fun databaseUnopenable(folder: String) =
         "Chatelaine couldn’t open its data file in $folder. Nothing was deleted. " +
             "Close any other program that may be using it, then start Chatelaine again."
+    override val databaseUnopenablePhone =
+        "Chatelaine couldn’t open its data. Nothing was deleted. Free some storage space, then open Chatelaine again."
 }

@@ -37,29 +37,35 @@ class MainActivity : ComponentActivity() {
         app.files.attach(this)
         setContent {
             val session by app.session.collectAsState()
-            val failure by app.openFailure.collectAsState()
-            AppHost(session, failure)
+            val failed by app.openFailed.collectAsState()
+            AppHost(session, failed)
         }
+    }
+
+    /** Back on screen after the data would not open (space freed meanwhile): it tries again. */
+    override fun onStart() {
+        super.onStart()
+        (application as ChatelaineApplication).retryOpen()
     }
 }
 
 /**
- * The app once [session] is ready; before that, the theme's surface. When the database would not open, the line that
- * says so, naming the [failedFolder] it is in, instead of a surface that never changes.
+ * The app once [session] is ready; before that, the theme's surface. When the data would not open ([failed]), the line
+ * that says so, instead of a surface that never changes.
  */
 @Composable
-internal fun AppHost(session: AppSession?, failedFolder: String?) {
-    if (session != null && failedFolder == null) {
+internal fun AppHost(session: AppSession?, failed: Boolean) {
+    if (session != null && !failed) {
         ChatelaineApp(session)
         return
     }
     ChatelaineTheme(AppLanguage.resolve(null, Locale.getDefault().toLanguageTag()), isSystemInDarkTheme()) {
         val p = LocalPalette.current
         Box(Modifier.fillMaxSize().background(p.bg)) {
-            if (failedFolder != null) {
+            if (failed) {
                 val body = Tokens.type.getValue("body")
                 BasicText(
-                    LocalStrings.current.databaseUnopenable(failedFolder),
+                    LocalStrings.current.databaseUnopenablePhone,
                     Modifier.safeDrawingPadding().padding(Tokens.space.getValue("gutter")),
                     style = TextStyle(color = p.ink, fontSize = body.size, lineHeight = body.line, fontWeight = body.weight),
                 )
