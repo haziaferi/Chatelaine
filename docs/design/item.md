@@ -178,7 +178,8 @@ drawn, and R152 as it stood before the trash (2026-12-05; the trash comes in sta
 
 ## For the refinement pass
 
-- Undo for this device's own edits (a name changed by mistake), beyond R54's replaced values.
+- Undo for this device's own edits (a name changed by mistake), beyond R54's replaced values: decided for stage 3
+  (owner 2026-12-05, R52 kept as written; see the design register).
 - The open row's marker and the pane's width at 1920 (W6).
 - Whether the title should be the item's name.
 - A way to discard an unsaved page from Search's notice (today it stays until a save works or the item is deleted).

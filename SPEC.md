@@ -900,9 +900,12 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Every record has a globally unique id and a modification history.
 
+**Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own
+edits. The owner kept the rule as written; stage 3 builds the rest (design register, Stage 3).
+
 **Acceptance:** Every record has a unique id, and every change to it adds an entry to its history.
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-12-05 · owner · own words ("Go with 1")
 
 ### D-R53 · No shared database file
 

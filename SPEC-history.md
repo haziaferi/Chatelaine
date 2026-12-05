@@ -480,3 +480,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-05 · R24 · changed · Copy is no for every row but the earlier app; the licence stays GPL-3.0 (R12 unchanged) · owner
 - 2026-12-05 · R96 · changed · exceptions a design record accepts as inherent (look-alikes) or as outliers (sizes) are allowed; Evidence names stage 2's · owner
 - 2026-12-05 · R100 · changed · stage 3 holds the trash for deleted items (R152); stage 2's "recovery notice" now reads "recovery note", as built · owner
+- 2026-12-05 · R52 · changed · kept as written; Evidence: history holds only merge-replaced values so far, own edits come in stage 3 · owner

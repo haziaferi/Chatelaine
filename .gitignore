@@ -51,3 +51,6 @@ models/
 
 # Gradle build logs
 build-logs/
+
+# Implementation plans: working notes, kept out of the public repo
+docs/plans/
