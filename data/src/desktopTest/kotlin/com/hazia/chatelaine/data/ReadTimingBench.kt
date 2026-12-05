@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.data
 
 import com.hazia.chatelaine.core.sync.HybridClock
+import com.hazia.chatelaine.data.sync.readChunked
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -23,6 +24,7 @@ class ReadTimingBench {
             for (total in listOf(1_000, 5_000)) {
                 seed(inv, total)
                 println("BENCH " + measure(inv))
+                println("BENCH-AB " + linkReads(db, inv.items().map { it.id }))
             }
         } finally {
             db.close()
@@ -63,6 +65,48 @@ class ReadTimingBench {
         matches.forEach { tag ->
             val sub = HashSet<String>().apply { add(tag.id); children[tag.id]?.let(::addAll) }
             carried.count { ids -> ids.any { it in sub } }
+        }
+    }
+
+    /** The ways to read every item's accepted tags, timed in turn so the machine's load falls on each alike. */
+    private suspend fun linkReads(db: ChatelaineDatabase, ids: List<String>): String {
+        val links = db.itemTagDao()
+        val tags = db.tagDao()
+        val ways = listOf<Pair<String, suspend () -> Unit>>(
+            "old tagsOfItems" to {
+                val accepted = readChunked(ids) { links.linksOfItems(it) }.filter { !it.suggested }
+                val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.map { it.toTag() }.associateBy { it.id }
+                val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
+                ids.associateWith { id -> byItem[id].orEmpty().mapNotNull { byId[it] }.sortedWith(byName { it.name to it.id }) }
+            },
+            "pairs tagsOfItems" to {
+                val accepted = readChunked(ids) { links.acceptedPairsOfItems(it) }
+                val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.map { it.toTag() }.associateBy { it.id }
+                val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
+                ids.associateWith { id -> byItem[id].orEmpty().mapNotNull { byId[it] }.sortedWith(byName { it.name to it.id }) }
+            },
+            "pairs+rank tagsOfItems" to {
+                val accepted = readChunked(ids) { links.acceptedPairsOfItems(it) }
+                val sorted = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.map { it.toTag() }
+                    .sortedByName({ it.name }, { it.id })
+                val rank = HashMap<String, Int>().apply { sorted.forEachIndexed { i, t -> put(t.id, i) } }
+                val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
+                ids.associateWith { id ->
+                    byItem[id].orEmpty().mapNotNull { rank[it] }.sorted().map { sorted[it] }
+                }
+            },
+        )
+        val times = ways.associate { it.first to mutableListOf<Double>() }
+        repeat(WARMUPS + RUNS) { run ->
+            for ((name, way) in ways) {
+                val start = System.nanoTime()
+                way()
+                if (run >= WARMUPS) times.getValue(name) += (System.nanoTime() - start) / 1_000_000.0
+            }
+        }
+        return "items ${ids.size}: " + times.entries.joinToString("; ") { (name, t) ->
+            t.sort()
+            "$name %.1f [%.1f-%.1f]".format((t[RUNS / 2 - 1] + t[RUNS / 2]) / 2, t.first(), t.last())
         }
     }
 

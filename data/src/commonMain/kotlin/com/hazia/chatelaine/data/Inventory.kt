@@ -480,7 +480,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      */
     suspend fun tagsOfItems(itemIds: List<String>): Map<String, List<Tag>> {
         val ids = itemIds.distinct()
-        val accepted = readChunked(ids) { links.linksOfItems(it) }.filter { !it.suggested }
+        val accepted = readChunked(ids) { links.acceptedPairsOfItems(it) }
         val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.toTags().associateBy { it.id }
         val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
         return ids.associateWith { id ->
