@@ -173,8 +173,8 @@ Layout: phone at 320 and 412 dp, normal and twice the text size, keyboard up: no
 1920, normal and twice: no fit errors; panels and the dialog cover the page while open (Esc closes them). Kept: the undo
 bar follows the control it takes back (as on Search); the blank-name message pushes the page down while it shows; the
 split picker's count moves between the two split sheets. WCAG 2.2 AA pass: labels named in markup (`aria-labelledby`),
-field labels as headings under the title, Keep it focused. Against SPEC: R14, R18, R26, R28, R54, R94, R95, R152 pass as
-drawn; R96 with W5. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
+field labels as headings under the title, Keep it focused. Against SPEC: R14, R18, R26, R28, R54, R94, R95 pass as
+drawn, and R152 as it stood before the trash (2026-12-05; the trash comes in stage 3); R96 with W5. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
 
 ## For the refinement pass
 

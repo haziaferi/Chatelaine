@@ -88,7 +88,5 @@ Sizes in sp (dp at the default text scale), one ratio (a major second's steps: 1
 
 The values live in `design/stage2/tokens.css` and `ui/.../theme/Tokens.kt`; `TokensTest` fails when they differ.
 
-## Left for the Search design pass (layout, not look)
-
-Tags and Settings as plain words at the top, far from the thumb; "Remove tag" beside "Add tag" with no undo; "Select
-all" and "Deselect" as small links; what a row tap does; "Unplaced" on the filter and "not placed" on the rows.
+The layout questions this workshop left open went to Search's design pass, which decided them
+(`docs/design/search.md`).

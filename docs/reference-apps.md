@@ -1,6 +1,6 @@
 # Reference apps (stage 0, 2026-10-28)
 
-The seven open-source apps from SPEC R24, inventoried as baselines and controls for the purpose map (SPEC R90, R91). Four were walked on an older Snapdragon 845 phone. Prepper and hot-stuff need Android 13 and StuffList was never published, so those three were read from source. Per-app inventories and 54 screenshots are kept in a private folder outside the repository.
+Seven of the apps in SPEC R24 (StuffList has no licence), inventoried as baselines and controls for the purpose map (SPEC R90, R91). Four were walked on an older Snapdragon 845 phone. Prepper and hot-stuff need Android 13 and StuffList was never published, so those three were read from source. Per-app inventories and 54 screenshots are kept in a private folder outside the repository.
 
 ## The apps in brief
 
@@ -62,7 +62,7 @@ From Prepper (GPL-3.0-only), under `app/src/main/java/io/github/escapedcanadian/
 - `export/CsvExportManager.kt`, `export/CsvImportManager.kt`: zip backup and restore (Android/JVM).
 - `util/PhotoHelper.kt`: photo resize and rotation fix (Android).
 
-From hot-stuff (Apache-2.0): `app/src/main/res/values/arrays.xml`, 58 room names and 63 categories, as starter place names and tags.
+From hot-stuff (Apache-2.0): `app/src/main/res/values/arrays.xml`, 58 room names and 63 categories, read as the idea for starter place names and tags; Chatelaine's own lists are written anew (R23).
 
 StuffList has no licence: ideas only (photo grid, reminder at the moment of need, "Add more" in the add form), written from scratch if used.
 

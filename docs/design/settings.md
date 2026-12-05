@@ -60,6 +60,9 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `notice-dismiss` | notice/dismiss, "Hide this note" (decision 5) | ghost | same |
 | `restore-failed` | a picked file that is not a backup | the failure message: warning icon and edge in `colour-error`, text in ink, `role="alert"`, under the note's text | same |
 | `start-backups-title`, `-body`, `-keep`, `-confirm` | the question (decision 4) | the Item page's dialog | the Item page's Windows dialog |
+
+Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Windows' column) and
+`start-backups-dialog` (the question's surface).
 | `sync-heading`, `backup-heading`, `language-heading` | section headings | type `meta-strong`, `colour-sub` | same |
 | `sync-none`, `backup-none` | what the folder is for, before one is picked | type `meta`, `colour-sub` | same |
 | `sync-folder`, `backup-folder` (`-name`, `-when`) | the folder: icon, its name, when it last synced or backed up | row `size-target` min, rule `colour-rule`; type `name` and `meta` | same |
@@ -92,6 +95,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. |
 | `holdsSyncFolder` | The sync folder and the backup folder need to be separate. The sync folder is on this path. Pick a different one for backups. (owner, 2026-12-05) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup. |
 | `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. |
+| `backToSearch` (Windows, read by a screen reader) | Back to Search | Torna a Cerca |
 | `holdsBackupFolder` | The sync folder and the backup folder need to be separate. The backup folder is on this path. Pick a different one for syncing. (mirror of the owner's wording) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |

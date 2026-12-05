@@ -65,9 +65,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `unsaved-text`, `unsaved-icon`, `unsaved-open` | an Item page closed unsaved; item/open | the undo bar's place: the failure bar (as above) with Open, the undo bar's button (type `action`, height `size-target`) | same |
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
-| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
-| `placeholder-screen`, `placeholder-title`, `placeholder-back`, `placeholder-text` | the stand-in for a screen not built yet (Tags, Settings): its title, close (✕, read "Close"), one line | type `title`; ✕ `size-target`; the line `meta` `colour-sub` | same |
-| `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
+| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same || `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
 
 On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
 
@@ -163,9 +161,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
-| `keyEscape` (Windows tooltip) | Esc | Esc |
-| `comesLater` (stand-in) | This page comes in a later version. | Questa pagina arriva in una versione successiva. |
-| `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
+| `keyEscape` (Windows tooltip) | Esc | Esc || `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
 
 The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
