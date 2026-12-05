@@ -211,6 +211,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 | Reference app | Another app scored beside Chatelaine's plans, as a baseline to improve upon or as a control that must lose. |
 | Stage | One step of the stage plan. |
 | Done-when | The check that ends a stage. |
+| Trash | Where a deleted item waits for 30 days, hidden everywhere else and restorable whole, before it is deleted for good (R152). |
 
 ## 1. Purpose and jobs
 

@@ -32,8 +32,10 @@ rule, in the code for anything else.
 - **The trash (R152, owner 2026-12-05).** Built item delete is permanent today; it becomes a move to the trash for 30
   days. Open for its design: how a trashed item and its 30 days sync (a stamp, so any device purges at day 30); its
   photos kept in the sync folder until then; backups hold trashed items; where the trash is reached (Settings or
-  Search); restore returns it to its place, or unplaced if the place is gone; "Empty trash" asks first. Places and
-  tags keep today's delete.
+  Search); restore returns it to its place, or unplaced if the place is gone; "Empty trash" asks first; whether
+  "in the trash" is an item state (R30); what a trashed item's prices and list entries show meanwhile (R118). The
+  Item page's delete question says "This can’t be undone." (`docs/design/item.md`, `deleteBody`): its wording
+  changes with the trash, in both languages. Places and tags keep today's delete.
 - **Search over the place path (Onde Guardei).** An item's searchable text could include its place path ("kitchen ›
   drawer 2"), with every query word required. Today search matches names and tags as written (R100 stage 2); the
   design pass decides whether words may match across name, tags and path, and whether accents are folded.
