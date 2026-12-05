@@ -195,6 +195,69 @@ class DatabaseRecoveryTest {
         }
     }
 
+    /**
+     * Pages lost from the free list (space no table uses, no data lost): quick_check complains, but the file is not
+     * damaged where it matters. It opens as it is, with its items, and nothing is set aside.
+     */
+    @Test
+    fun aFreeListComplaintAloneOpensWithTheItems() {
+        val dir = tempDir()
+        val file = File(dir, DATABASE_NAME)
+        openChatelaineDatabase(file).database.let { db ->
+            val inventory = Inventory(db, LocalWrites(db, HybridClock("x", System::currentTimeMillis)))
+            runBlocking { repeat(5) { inventory.addItem("item $it") } }
+            db.close()
+        }
+        val freePages = BundledSQLiteDriver().open(file.path).use { c ->
+            // Every change in the file itself (no WAL left over), so the header patched below is the one read.
+            c.prepare("PRAGMA journal_mode = DELETE").use { it.step() }
+            // Room's file vacuums itself; a file that does not keeps freed pages on its free list.
+            c.execSQL("PRAGMA auto_vacuum = NONE")
+            c.execSQL("VACUUM")
+            c.execSQL("CREATE TABLE filler(b BLOB)")
+            repeat(20) { c.execSQL("INSERT INTO filler VALUES (zeroblob(4000))") }
+            c.execSQL("DROP TABLE filler")
+            c.prepare("PRAGMA freelist_count").use { s -> s.step(); s.getLong(0) }
+        }
+        assertTrue(freePages > 0, "no free pages to lose")
+        // The free list forgotten: its pages are now used by nothing and listed nowhere ("never used").
+        val bytes = file.readBytes()
+        for (i in 32 until 40) bytes[i] = 0
+        file.writeBytes(bytes)
+        val report = BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
+        }
+        assertTrue(report != listOf("ok") && report.any { "never used" in it }, "the setup made no free-list complaint: $report")
+        assertFalse(quickCheckShowsDamage(report), "$report")
+
+        val open = openChatelaineDatabase(file)
+        try {
+            assertFalse(open.recovered)
+            assertFalse(dir.list()!!.any { UNOPENABLE_SUFFIX in it })
+            val inventory = Inventory(open.database, LocalWrites(open.database, HybridClock("x", System::currentTimeMillis)))
+            assertEquals(5, runBlocking { inventory.items() }.size)
+        } finally {
+            open.database.close()
+        }
+    }
+
+    /** Which quick_check complaints set the file aside: damage to pages or trees, not lost space or a bad value. */
+    @Test
+    fun onlyPageAndTreeDamageCountsAsDamage() {
+        val header = "*** in database main ***\n"
+        assertFalse(quickCheckShowsDamage(listOf("ok")))
+        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7: never used", "Page 8: never used")))
+        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7 is never used")))
+        assertFalse(quickCheckShowsDamage(listOf("NULL value in item.name")))
+        assertFalse(quickCheckShowsDamage(listOf("CHECK constraint failed in item")))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Tree 5 page 5 cell 0: invalid page number 99")))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Page 7: never used", "On tree page 9 cell 2: 2nd reference to page 12")))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Freelist: size is 3 but should be 5")))
+        assertTrue(quickCheckShowsDamage(listOf("database disk image is malformed")))
+        assertTrue(quickCheckShowsDamage(listOf("something no SQLite version has said yet")), "unknown complaints count as damage")
+        assertTrue(quickCheckShowsDamage(emptyList()), "no answer at all is not ok")
+    }
+
     @Test
     fun theOpenCheckFailureCountsAsCorruption() {
         assertTrue(isCorruptDatabase(DatabaseCheckFailed("*** in database main ***")))

@@ -50,6 +50,33 @@ fun <T> openOrRecover(
  */
 class DatabaseCheckFailed(val report: String) : RuntimeException("PRAGMA quick_check: $report")
 
+/** What starts each first complaint about a database's pages; the complaint itself follows it. */
+private const val CHECK_HEADER = "*** in database main ***"
+
+/** Complaints that lose no data and break no read: pages listed nowhere (lost space), a stored value a rule refuses. */
+private val harmless = listOf(
+    Regex("""^Page \d+:? (is )?never used$"""),
+    Regex("""^NULL value in \S+$"""),
+    Regex("""^CHECK constraint failed in \S+$"""),
+)
+
+/**
+ * Whether `PRAGMA quick_check`'s [report] (its rows) shows damage that sets the file aside. The rule: only damage to
+ * pages and trees does (a page that will not read, a cell or a child out of place, a page used twice, a free list
+ * that does not add up, "malformed"): reads would fail or return the wrong rows, now or after the next write. Pages
+ * used by nothing ("never used": space lost, no data) and a value a NOT NULL or CHECK rule refuses are logged and the
+ * file opens as it is, since setting a whole inventory aside for them would lose more than it saves. Any complaint
+ * not known to be harmless counts as damage, and so does no answer at all.
+ */
+fun quickCheckShowsDamage(report: List<String>): Boolean {
+    if (report == listOf("ok")) return false
+    if (report.isEmpty()) return true
+    return report.flatMap { it.lines() }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && it != CHECK_HEADER }
+        .any { line -> harmless.none { it.matches(line) } }
+}
+
 /** True when [failure] or one of its causes reports SQLITE_CORRUPT or SQLITE_NOTADB, or is a [DatabaseCheckFailed]. */
 expect fun isCorruptDatabase(failure: Throwable): Boolean
 

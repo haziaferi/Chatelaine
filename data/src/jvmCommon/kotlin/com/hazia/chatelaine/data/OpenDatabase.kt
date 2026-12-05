@@ -12,11 +12,13 @@ import java.io.File
 /**
  * The one way the app opens its database on either platform: through [openOrRecover], so a
  * corrupt file is set aside rather than lost. Blocks while it probes; call it off the main thread.
+ * [openReadOnly] opens a connection that cannot write, for the page check.
  */
 internal fun openDatabase(
     file: File,
     builder: () -> RoomDatabase.Builder<ChatelaineDatabase>,
     driver: SQLiteDriver,
+    openReadOnly: (String) -> SQLiteConnection,
     now: () -> Long = System::currentTimeMillis,
 ): DatabaseOpen<ChatelaineDatabase> {
     file.parentFile?.mkdirs()
@@ -26,9 +28,9 @@ internal fun openDatabase(
         probe = { db ->
             // quick_check reads every page, so damage past the schema page (a table's or an index's interior) is
             // found here, where the file can still be set aside, instead of by a later read that would leave the app
-            // stuck. It runs on its own connection before Room's open, which rewrites the triggers: a damaged file is
-            // kept as it was found.
-            checkPages(driver, file.path)
+            // stuck. It runs on its own read-only connection before Room's open, which rewrites the triggers: a
+            // damaged file is kept as it was found.
+            checkPages(openReadOnly, file)
             // Room opens lazily; a real read forces the open, schema creation and migrations.
             runBlocking { db.useReaderConnection { it.usePrepared("SELECT count(*) FROM sqlite_master") { s -> s.step() } } }
         },
@@ -45,15 +47,23 @@ internal fun openDatabase(
     }
 }
 
-/** Throws [DatabaseCheckFailed] when `PRAGMA quick_check` on [path] reports anything but `ok`. */
-private fun checkPages(driver: SQLiteDriver, path: String) {
-    val connection = driver.open(path)
+/**
+ * Runs `PRAGMA quick_check` on [file] and throws [DatabaseCheckFailed] when its report shows damage to pages or trees
+ * ([quickCheckShowsDamage] has the rule); a lesser complaint is logged and the file opens as it is. A file not there
+ * yet, or empty (a first start), has nothing to check: a read-only open could not make it.
+ */
+private fun checkPages(openReadOnly: (String) -> SQLiteConnection, file: File) {
+    if (!file.exists() || file.length() == 0L) return
+    val connection = openReadOnly(file.path)
     val report = try {
-        connection.prepare("PRAGMA quick_check").use { s -> if (s.step()) s.getText(0) else "no result" }
+        connection.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
     } finally {
         connection.close()
     }
-    if (report != "ok") throw DatabaseCheckFailed(report)
+    if (report == listOf("ok")) return
+    val text = report.joinToString(" | ") { it.replace('\n', ' ') }
+    if (quickCheckShowsDamage(report)) throw DatabaseCheckFailed(text)
+    System.err.println("Chatelaine: the database opens with a minor complaint from quick_check: $text")
 }
 
 /**
