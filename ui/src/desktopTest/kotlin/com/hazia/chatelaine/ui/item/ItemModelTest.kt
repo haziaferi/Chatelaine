@@ -329,6 +329,20 @@ class ItemModelTest {
         assertEquals(7L, app.inventory.getItem(id)?.count)
     }
 
+    /** L2: a count typed past a Long's length is cut to nine digits, and saves as typed instead of erasing the count. */
+    @Test
+    fun aVeryLongCountIsCutToNineDigitsAndKeepsTheCount() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        app.inventory.setQuantity(id, 12, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 12L }
+        m.editCount("12345678901234567890123")
+        assertEquals("123456789", m.state.value.draftCount)
+        assertTrue(m.commitCount())
+        assertEquals(123_456_789L, app.inventory.getItem(id)?.count)
+        m.close()
+    }
+
     /** Fix H1: a failed save shows the bar and keeps the draft; the same save again tries again. */
     @Test
     fun aFailedNameSaveShowsTheBarAndKeepsTheDraft() = withApp { real, scope ->

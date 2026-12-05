@@ -19,6 +19,7 @@ import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.search.SearchNotice
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.settings.SettingsModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -299,6 +300,27 @@ class AppSession(
             }
             if (move(p, p.copy(held = p.held - id + (id to Held(model, token, unsaved = true))))) return
         }
+    }
+
+    /**
+     * Saves what the person typed before the process ends (Windows' window closing): ends the open Item page, then
+     * waits until it and every held page have saved their drafts ([ItemModel.finish]: a held page that failed before
+     * tries again), and until the Quick add visit's saves are done. A write that fails stays failed: nothing more can
+     * be done for it here. Call it before [scope] is cancelled, under a time limit.
+     */
+    suspend fun flush() {
+        closeItemPage()
+        val p = pages.value
+        for (model in listOfNotNull(p.open) + p.held.values.map { it.model }) {
+            try {
+                model.finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // One page's unexpected failure must not keep the others from saving.
+            }
+        }
+        quickAddVisit.value?.awaitSaves()
     }
 
     /** For tests only: whether a page for [itemId] is being ended, its saves still running (tests wait for it). */

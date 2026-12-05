@@ -277,4 +277,7 @@ object EnStrings : Strings {
     override val startBackups = "Start backups"
     override val alreadyOpen = "Chatelaine is already open."
     override fun dataFolderUnusable(folder: String) = "Chatelaine cannot use its data folder: $folder"
+    override fun databaseUnopenable(folder: String) =
+        "Chatelaine couldn’t open its data file in $folder. Nothing was deleted. " +
+            "Close any other program that may be using it, then start Chatelaine again."
 }

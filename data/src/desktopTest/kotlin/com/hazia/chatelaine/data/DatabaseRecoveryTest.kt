@@ -3,6 +3,8 @@ package com.hazia.chatelaine.data
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import com.hazia.chatelaine.core.sync.HybridClock
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.random.Random
@@ -152,6 +154,51 @@ class DatabaseRecoveryTest {
 
         assertTrue(open.recovered)
         assertContentEquals(bytes, File(file.path + UNOPENABLE_SUFFIX).readBytes())
+    }
+
+    /**
+     * Only the item table's root page is damaged: the header, the schema page and Room's own tables read fine, so a
+     * probe of sqlite_master alone passes and only a later read of the items would fail. The open check must find it.
+     */
+    @Test
+    fun aDatabaseDamagedOnlyInOneTablesPageIsSetAside() {
+        val dir = tempDir()
+        val file = File(dir, DATABASE_NAME)
+        openChatelaineDatabase(file).database.let { db ->
+            val inventory = Inventory(db, LocalWrites(db, HybridClock("x", System::currentTimeMillis)))
+            runBlocking { repeat(200) { inventory.addItem("item $it with a name long enough to fill pages") } }
+            db.close()
+        }
+        val itemRoot = BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = '$ITEM'").use { s -> s.step(); s.getLong(0).toInt() }
+        }
+        val bytes = file.readBytes()
+        val pageSize = ((bytes[16].toInt() and 0xFF) shl 8) or (bytes[17].toInt() and 0xFF)
+        assertTrue(itemRoot > 1 && itemRoot * pageSize <= bytes.size, "item root page $itemRoot")
+        for (i in (itemRoot - 1) * pageSize until itemRoot * pageSize) bytes[i] = 0x5A
+        file.writeBytes(bytes)
+
+        // The old probe, on a copy so the file under test stays byte for byte: the damage is invisible to it.
+        val copy = File(tempDir(), DATABASE_NAME).apply { writeBytes(bytes) }
+        BundledSQLiteDriver().open(copy.path).use { c ->
+            c.prepare("SELECT count(*) FROM sqlite_master").use { s -> assertTrue(s.step()) }
+        }
+
+        val open = openChatelaineDatabase(file)
+        try {
+            assertTrue(open.recovered)
+            assertContentEquals(bytes, File(file.path + UNOPENABLE_SUFFIX).readBytes())
+            val fresh = Inventory(open.database, LocalWrites(open.database, HybridClock("x", System::currentTimeMillis)))
+            assertTrue(runBlocking { fresh.items() }.isEmpty())
+        } finally {
+            open.database.close()
+        }
+    }
+
+    @Test
+    fun theOpenCheckFailureCountsAsCorruption() {
+        assertTrue(isCorruptDatabase(DatabaseCheckFailed("*** in database main ***")))
+        assertTrue(isCorruptDatabase(IllegalStateException("wrapped", DatabaseCheckFailed("x"))))
     }
 
     @Test

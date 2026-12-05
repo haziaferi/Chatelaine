@@ -10,14 +10,16 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /**
- * Stage 1 debug harness (provisional, not a product screen; stage 2 replaces it). Run from the repository root:
+ * Stage 1 debug harness (provisional, not a product screen). It lives in its own `harness` source set, so it is not in
+ * the Windows jar; the Windows app itself does not use it. Run from the repository root:
  *
  *     ./gradlew :desktopApp:harness --args="--data build/harness-data add hammer"
  *
  * Actions: `add <name>`, `edit <id> <name>`, `list` (id, name, and the names later edits overwrote, from History),
  * `sync <folder>` (export, import and photo exchange until nothing changes), `backup <folder>`.
  * `--data <dir>` (anywhere in the arguments; default `build/harness-data`) holds the database, the photo files and
- * `identity/device-id`. Two data folders on one PC make two devices.
+ * `identity/device-id`. Two data folders on one PC make two devices. It takes the folder's single-instance lock, as
+ * the app does ([startIn]), so it never opens a folder the app (or another harness run) has open.
  */
 fun main(args: Array<String>) {
     val rest = args.toMutableList()
@@ -31,6 +33,15 @@ fun main(args: Array<String>) {
     val action = rest.firstOrNull() ?: usage("no action")
     val operands = rest.drop(1)
 
+    val lock = when (val start = startIn(dataDir)) {
+        is Start.Open -> start.lock
+        Start.AlreadyOpen -> usage("${dataDir.path} is open in Chatelaine or another harness run")
+        is Start.Unusable -> usage("cannot use the data folder ${start.folder}")
+    }
+    lock.use { runAction(dataDir, action, operands) }
+}
+
+private fun runAction(dataDir: File, action: String, operands: List<String>) {
     val dbFile = File(dataDir, DATABASE_NAME)
     LocalAppData.shared(dbFile, dataDir, open = { openChatelaineDatabase(dbFile) }).use {
         runBlocking {

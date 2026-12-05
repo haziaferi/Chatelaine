@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.hazia.chatelaine.data.ChatelaineDatabase
 import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.DatabaseOpen
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -31,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 
@@ -59,34 +63,61 @@ fun main() {
  */
 private fun run(dir: File, deviceTag: String) {
     val dbFile = File(dir, DATABASE_NAME)
-    LocalAppData.shared(dbFile, dir, open = { openChatelaineDatabase(dbFile) }).use { app ->
+    val opened = openAppData(dbFile, dir)
+    val app = opened.getOrElse { failure ->
+        // Damage is recovered from inside the open (the file set aside); anything else (a lock, a full disk, a
+        // set-aside that failed) leaves the file as it was, and says so instead of ending without a word.
+        System.err.println("Chatelaine: the database would not open: $failure")
+        oneLine(deviceTag, height = 240.dp) { databaseUnopenable(dir.path) }
+        return
+    }
+    app.use {
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var session: AppSession? = null
         try {
             var frame: java.awt.Window? = null
             val files = DesktopFiles { frame }
             val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
-            val session = AppSession(
+            val shown = AppSession(
                 app, settings, scope, deviceTag, files = files,
                 onBackupFolderChanged = { if (it != null) backups.backupNow() },
                 onBackupsStarted = backups::backupNow,
-            )
+            ).also { session = it }
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
                     frame = window
-                    ChatelaineApp(session)
+                    ChatelaineApp(shown)
                 }
             }
         } finally {
-            // The rounds stop before the database closes, also when the window ends by an error.
-            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            runBlocking {
+                // What was typed on an open Item page, a held one or a Quick add visit is saved first, within a
+                // short limit, so a stuck write cannot keep the process from ending.
+                session?.let { withTimeoutOrNull(FLUSH_MILLIS) { it.flush() } }
+                // The rounds stop before the database closes, also when the window ends by an error.
+                scope.coroutineContext.job.cancelAndJoin()
+            }
         }
     }
 }
 
-/** A one-line window: a second start, or a data folder that cannot be used. */
-private fun oneLine(deviceTag: String, text: Strings.() -> String) = application(exitProcessOnExit = false) {
-    Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, 160.dp))) {
+/** How long closing the window waits for the open pages' drafts to save. */
+private const val FLUSH_MILLIS = 3_000L
+
+/**
+ * The data in [dir], or the failure that kept the database from opening. A damaged file never fails here: the open
+ * sets it aside and starts a fresh one (R50). What does fail (a locked file, a full disk) leaves the file untouched.
+ */
+internal fun openAppData(
+    dbFile: File,
+    dir: File,
+    open: () -> DatabaseOpen<ChatelaineDatabase> = { openChatelaineDatabase(dbFile) },
+): Result<LocalAppData> = runCatching { LocalAppData.shared(dbFile, dir, open = open) }
+
+/** A one-line window: a second start, a data folder that cannot be used, or a database that would not open. */
+private fun oneLine(deviceTag: String, height: Dp = 160.dp, text: Strings.() -> String) = application(exitProcessOnExit = false) {
+    Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, height))) {
         ChatelaineTheme(AppLanguage.resolve(null, deviceTag), isSystemInDarkTheme()) {
             val p = LocalPalette.current
             val body = Tokens.type.getValue("body")

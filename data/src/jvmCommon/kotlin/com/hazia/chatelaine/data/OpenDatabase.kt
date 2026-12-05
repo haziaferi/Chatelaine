@@ -23,8 +23,13 @@ internal fun openDatabase(
     val tracked = TrackingDriver(driver)
     return openOrRecover(
         build = { builder().setDriver(tracked).setQueryCoroutineContext(Dispatchers.IO).addCallback(SchemaTriggers()).build() },
-        // Room opens lazily; a real read forces the open, schema creation and migrations.
         probe = { db ->
+            // quick_check reads every page, so damage past the schema page (a table's or an index's interior) is
+            // found here, where the file can still be set aside, instead of by a later read that would leave the app
+            // stuck. It runs on its own connection before Room's open, which rewrites the triggers: a damaged file is
+            // kept as it was found.
+            checkPages(driver, file.path)
+            // Room opens lazily; a real read forces the open, schema creation and migrations.
             runBlocking { db.useReaderConnection { it.usePrepared("SELECT count(*) FROM sqlite_master") { s -> s.step() } } }
         },
         close = {
@@ -38,6 +43,17 @@ internal fun openDatabase(
         // leave the next one to compact the own log, or back up the near-empty database, before reading it back.
         if (open.recovered) runBlocking { open.database.syncDao().markRecovered() }
     }
+}
+
+/** Throws [DatabaseCheckFailed] when `PRAGMA quick_check` on [path] reports anything but `ok`. */
+private fun checkPages(driver: SQLiteDriver, path: String) {
+    val connection = driver.open(path)
+    val report = try {
+        connection.prepare("PRAGMA quick_check").use { s -> if (s.step()) s.getText(0) else "no result" }
+    } finally {
+        connection.close()
+    }
+    if (report != "ok") throw DatabaseCheckFailed(report)
 }
 
 /**

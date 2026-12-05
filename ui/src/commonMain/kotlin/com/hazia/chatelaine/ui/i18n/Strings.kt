@@ -298,6 +298,11 @@ interface Strings {
     val alreadyOpen: String
     /** Windows: the data [folder] cannot be made or written. */
     fun dataFolderUnusable(folder: String): String
+    /**
+     * Both platforms: the database file in [folder] would not open for a reason other than damage (a lock, a full
+     * disk, a failed set-aside). Nothing was deleted; another program may be holding it.
+     */
+    fun databaseUnopenable(folder: String): String
 }
 
 /**

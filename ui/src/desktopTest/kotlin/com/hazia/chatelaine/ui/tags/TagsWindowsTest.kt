@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -349,6 +351,8 @@ class TagsWindowsTest {
     fun backArrowClosesTheOpenTag() = withSession(::sewingSet) { f ->
         onNodeWithTag(rowOf("sewing")).performClick()
         waitFor("tag-pane")
+        // It reads as Settings' does (M9): where it goes, not just "Back".
+        onNodeWithTag("tags-back").assert(hasContentDescription("Back to Search"))
         onNodeWithTag("tags-back").performClick()
         waitFor("search-field")
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)

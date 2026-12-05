@@ -116,6 +116,9 @@ enum class ItemFailure { Change, Action }
 /** How a count reads in its field: digits, or empty when not counted. */
 private fun Item.countText() = count?.toString() ?: ""
 
+/** The most digits How many's field takes: 999,999,999 is far past any count at home, and always fits a Long. */
+const val MAX_COUNT_DIGITS = 9
+
 /**
  * One item's page (R25, R26, R28, R54, R152). The item is read again after every change to items, tags or their
  * links, here or elsewhere; a read that fails leaves the last state. A field being edited keeps its draft when a sync
@@ -284,9 +287,12 @@ class ItemModel(
 
     // ---- How many (decision 3, R26) ----
 
-    /** Typing in How many's field: only digits are kept. */
+    /**
+     * Typing in How many's field: only digits are kept, and at most [MAX_COUNT_DIGITS] of them, so the count always
+     * reads as a number (a longer one would not fit a Long, and would save as "not counted").
+     */
     fun editCount(text: String) = _state.update {
-        it.copy(draftCount = text.filter(Char::isDigit), countEdit = it.countEdit.copy(dirty = true))
+        it.copy(draftCount = text.filter(Char::isDigit).take(MAX_COUNT_DIGITS), countEdit = it.countEdit.copy(dirty = true))
     }
 
     /** Puts back the stored count (Esc while typing it); false when nothing was being typed. */

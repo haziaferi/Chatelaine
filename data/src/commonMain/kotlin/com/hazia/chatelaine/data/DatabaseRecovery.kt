@@ -44,7 +44,13 @@ fun <T> openOrRecover(
     return DatabaseOpen(second, recovered = true, keptAs = kept)
 }
 
-/** True when [failure] or one of its causes reports SQLITE_CORRUPT or SQLITE_NOTADB. */
+/**
+ * The open check (`PRAGMA quick_check`) found damage that no statement has hit yet, such as a table's
+ * interior page. [isCorruptDatabase] accepts it, so the file is set aside like any other corrupt one.
+ */
+class DatabaseCheckFailed(val report: String) : RuntimeException("PRAGMA quick_check: $report")
+
+/** True when [failure] or one of its causes reports SQLITE_CORRUPT or SQLITE_NOTADB, or is a [DatabaseCheckFailed]. */
 expect fun isCorruptDatabase(failure: Throwable): Boolean
 
 /** True when [failure] or one of its causes reports SQLITE_CONSTRAINT: a CHECK trigger, a foreign key or a unique key refused a write. */

@@ -118,7 +118,7 @@ class SearchModelTest {
 
         app.failing = true
         real.inventory.rename(pins, "glass pins")
-        delay(300)
+        app.awaitFailure()
         assertEquals(listOf("pins"), model.state.value.names())
 
         app.failing = false
