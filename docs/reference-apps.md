@@ -52,9 +52,9 @@ Walked counts are measured; source counts are estimated from the navigation code
 | Trip packing (taken / brought back) | StuffList | close to "in use / away" and lending |
 | Calendar entries, in-app help, unit conversion | Who Has My Stuff, hot-stuff, Prepper | not planned; unit handling comes with typed units (R44) |
 
-## Code worth borrowing (SPEC R23)
+## Code worth reading (rewritten, not copied: SPEC R23)
 
-From Prepper (GPL-3.0), under `app/src/main/java/io/github/escapedcanadian/prepper/`:
+From Prepper (GPL-3.0-only), under `app/src/main/java/io/github/escapedcanadian/prepper/`:
 - `data/repository/ContainerRepository.kt`: move a box with everything inside; needs a guard against moving a box into itself.
 - `ui/components/ContainerBreadcrumb.kt`: tappable "location › … › box" path.
 - `ui/components/SearchableDropdown.kt`: type-ahead picker that can create a missing entry.

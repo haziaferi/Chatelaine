@@ -211,6 +211,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 | Reference app | Another app scored beside Chatelaine's plans, as a baseline to improve upon or as a control that must lose. |
 | Stage | One step of the stage plan. |
 | Done-when | The check that ends a stage. |
+| Trash | Where a deleted item waits for 30 days, hidden everywhere else and restorable whole, before it is deleted for good (R152). |
 
 ## 1. Purpose and jobs
 
@@ -519,28 +520,33 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 ### D-R23 · Borrowing code
 
-**Rule:** Chatelaine is a new codebase, not a copy of an existing app. Single source files from the projects that R24 marks for copying may be copied in where useful; each keeps its licence notice and is listed in `THIRD_PARTY.md`.
+**Rule:** Chatelaine is a new codebase, not a copy of an existing app. Other projects' code is read for its ideas and rewritten in Chatelaine's own code, not copied or translated line by line. Only code from the owner's earlier app (R24) is taken in as it is, and each such file is listed in `THIRD_PARTY.md`.
 
-**Acceptance:** A script, run like the publish check, finds every copied file's licence notice and its line in `THIRD_PARTY.md`.
+**Why:** The licence stays GPL-3.0 with every option the owner holds over it, and the reference apps' code is mostly Android-only, so it would be rewritten for Chatelaine's shared code anyway.
+
+**Acceptance:** A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
 
 **Not:** Forking one reference app as the base: its structure and look would fight the purpose map (R90) and the look (R94).
 
-**Since:** 2026-11-22 · owner · agreed rewording
+**Since:** 2026-12-05 · owner · own words ("Rewrite.")
 
 ### D-R24 · Sources to borrow from
 
-**Rule:** The projects below are read and borrowed from for the use each row gives; code is copied only from a row whose Copy column says yes. Spot It (marked spots on a photo), Nestmer (visual map of rooms) and Store & Forget (photo-first entry) are design references, not open source.
+**Rule:** The projects below are read and borrowed from for the use each row gives, rewritten as R23 says; the Copy column marks the one source whose code is taken in as it is. Spot It (marked spots on a photo), Nestmer (visual map of rooms) and Store & Forget (photo-first entry) are design references, not open source.
 
 **Values:**
 
 | Project | Licence | Language | Copy | Use |
 |---|---|---|---|---|
-| `rh-id/a-personal-stuff` | GPL-3.0 | Java | yes | feature ideas (reminders) |
-| `stovocor/whohasmystuff` | GPL-3.0 | Kotlin | yes | lending (R105) |
-| `escapedcanadian/prepper` | GPL-3.0 | Kotlin | yes | moving a box with its contents, breadcrumb path, type-ahead picker, expiry badge, zip backup and restore, photo resize and rotation (`docs/reference-apps.md`) |
-| `PamCatten/hot-stuff` | Apache-2.0 | Kotlin | yes | starter room names and categories as place names and tags; archived |
+| `rh-id/a-personal-stuff` | GPL-3.0 | Java | no | feature ideas (reminders) |
+| `stovocor/whohasmystuff` | GPL-3.0 | Kotlin | no | lending (R105) |
+| `escapedcanadian/prepper` (GitLab) | GPL-3.0-only | Kotlin | no | moving a box with its contents, breadcrumb path, type-ahead picker, expiry badge, zip backup and restore, photo resize and rotation (`docs/reference-apps.md`) |
+| `PamCatten/hot-stuff` | Apache-2.0 | Kotlin | no | starter room names and categories as place names and tags; archived |
 | `asmw/flindex` | MIT | Dart | no | NFC and QR container flows, ported, not copied |
-| `anderslum/boxorg` | MIT | TypeScript | no | photo-first box interface, as a reference |
+| `anderslum/boxorg` (Codeberg) | MIT | TypeScript | no | photo-first box interface; frames drawn around several things in one photo; session-first tag suggestions; results under place headings; as a reference |
+| `ItsAhadun/maCat` | GPL-3.0-only | Kotlin | no | correction-first name field; shoot first, name afterwards; crop kept as a rectangle over the photo; trash before deletion |
+| `alunoadsnoite/onde-guardei` | MIT | Dart | no | search over the place path; "I moved it" with a move history; a logging draft that survives the app being closed; as a reference |
+| `ZornsLemma/my-price-log` | MIT | Kotlin | no | price book: when a price was confirmed, stale bands, a verdict only with enough stores, store loyalty discounts |
 | `sysadminsmedia/homebox` | AGPL-3.0 | Go | no | data model and QR labels, as a reference |
 | `lcukerd/StuffList` | none | Java | no | look only |
 | The owner's earlier app (unpublished) | the owner's own, no licence file; code taken into Chatelaine is relicensed GPL-3.0 by the owner and recorded in `THIRD_PARTY.md` | Kotlin (KMP) | yes | sync engine and folder layer, version catalog, `:core`/`:data` split, typed units, app lock |
@@ -836,15 +842,15 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 | Deleted | What happens to what it held |
 |---|---|
-| an item | its photos are deleted with it, and its shopping-list and store-list entries go; its prices and past receipts stay |
+| an item | it goes to the trash for 30 days: hidden from search, lists and surfaces, and restorable whole (photos, tags, place, list entries). After 30 days, or when the user empties the trash (which asks first), it is deleted for good: its photos with it, and its shopping-list and store-list entries go; its prices and past receipts stay |
 | a place | the items and places inside move to its parent place; inside a site, to the site |
 | a site | the items directly inside become unplaced (R30); its places stay, with no site above them |
 | a tag | its sub-tags move to its parent tag, or become top-level; its items lose only that tag |
 | a module's tag (R151) | the delete warns that its items leave the module; their preset values are hidden, not deleted, as when the module is turned off |
 
-**Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item removes its photos and its list entries and keeps its prices and receipts; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+**Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-05 · owner · own words (the trash, 30 days)
 
 ## 5. Storage, sync and backup
 
@@ -2164,7 +2170,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R18 · Languages: A dictated list of ten things becomes ten items, in Italian and in English, as stage 8's gate requires (R100).
 - R21 · Desk companion: The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 - R22 · Publishing rules: The publish check reports no finding before each commit and push, and in CI, and a read of the new text finds none of the kinds above.
-- R23 · Borrowing code: A script, run like the publish check, finds every copied file's licence notice and its line in `THIRD_PARTY.md`.
+- R23 · Borrowing code: A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
 - R25 · Item: An item saved with only a name is stored and found by search. Each field in its Values can be set and survives export and import.
 - R26 · Quantity and counts: A suggested count shows as "about N" and can be edited. With a switch on, suggestions in its scope ask for an exact count; with both off, every suggestion is approximate.
 - R28 · Identical things: R06 passes with the three headphones saved as one item with a count of three.
@@ -2187,7 +2193,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R45 · Field presets: With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
 - R46 · Where a field attaches: A field attached to a tag appears on every item that carries the tag or one of its sub-tags, including items tagged later. A field added to one item appears only on that item. A preset for every item and wish appears on each while its module is on, and on none while it is off.
 - R47 · User-editable lists: The user can add, rename and remove tag kinds, homepage cards and widget content, and the change shows at once.
-- R152 · Deleting items, places and tags: Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item removes its photos and its list entries and keeps its prices and receipts; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+- R152 · Deleting items, places and tags: Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 - R48 · Local database: Each device opens its own database with the network off.
 - R49 · Database library: The shared data module builds with Room KMP for Android and for the desktop JVM, and stage 1's round-trip tests pass on both (R100).
 - R50 · A database that fails to open: In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).

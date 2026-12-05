@@ -29,6 +29,23 @@ rule, in the code for anything else.
 
 ## Stage 3 (places, photos and fields)
 
+- **The trash (R152, owner 2026-12-05).** Built item delete is permanent today; it becomes a move to the trash for 30
+  days. Open for its design: how a trashed item and its 30 days sync (a stamp, so any device purges at day 30); its
+  photos kept in the sync folder until then; backups hold trashed items; where the trash is reached (Settings or
+  Search); restore returns it to its place, or unplaced if the place is gone; "Empty trash" asks first; whether
+  "in the trash" is an item state (R30); what a trashed item's prices and list entries show meanwhile (R118). The
+  Item page's delete question says "This can’t be undone." (`docs/design/item.md`, `deleteBody`): its wording
+  changes with the trash, in both languages. Places and tags keep today's delete.
+- **Search over the place path (Onde Guardei).** An item's searchable text could include its place path ("kitchen ›
+  drawer 2"), with every query word required. Today search matches names and tags as written (R100 stage 2); the
+  design pass decides whether words may match across name, tags and path, and whether accents are folded.
+- **"I moved it" (Onde Guardei).** An explicit move action, with the item's earlier places shown from its history
+  (R52). Fits stage 3's move and bulk move.
+- **Results under place headings; "#12" for box 12 (boxorg).** For the place contents view and Search once places
+  exist.
+- **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
+  code (with R88's labels).
+
 - **Blocker: photos in memory.** Backup and restore hold every photo in memory (entries map, zip, SAF read-back).
   Stream them to a temp file before the camera arrives.
 - **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
@@ -36,10 +53,38 @@ rule, in the code for anything else.
 
 ## Stage 4 (photos and the logging form)
 
+- **The guessed name inside the text field (maCat).** A proposal's name already in an editable field, so a correction
+  is one tap; a candidate for the correction-first form (O-R79), weighed in its task model.
+- **Frames drawn around several things in one photo (boxorg, maCat).** The user draws a frame per thing; each becomes
+  a line, the crop kept as a rectangle over the original photo. A hand step, not a cut-out model, so R75 stands; for
+  R08 when recognition misses.
+- **Shoot first, name afterwards (maCat).** The camera stays open between shots during the first big tidy; the photos
+  wait in the unplaced inbox to be named.
+- **Session-first tag suggestions (boxorg).** Tags used earlier in this session first, then prefix matches, at most 12;
+  a half-typed tag kept when the field loses focus. Weighed against R39 and stage 5's suggestions.
+- **A logging draft that survives the app being closed (Onde Guardei).** Item page drafts live in memory for the
+  session (`docs/design/item.md`); the photo logging form's draft, with its corrected lines, should survive Android
+  closing the app mid-correction. Onde Guardei hit a race on its draft's temp file: write it whole, then rename.
+
 - **Which edits mark a photo outdated (R31).** Rename, notes, quantity, away, split and field values raise the flag
   today; tags do not. Under one reading, any change to the item record counts, so tags should too. Under the other,
   only changes a photo would show count (quantity, split, a place's contents), so rename, notes and fields should not.
 - **Regions on item photos.** Whether an item's photo may carry regions, as a place's can.
+
+## Stage 7 (clear-box surfaces)
+
+- **Label sheet presets with printer calibration (HomeBox, ideas only: AGPL).** Sheet layouts by preset, with an x/y
+  offset the user sets once for their printer (R88).
+- **One widget kind per entry, each with its own "stale" flag (solyto, ideas only: AGPL).** For the home-screen widget
+  (R87).
+
+## Stage 10 (modules)
+
+- **Price book details (My Price Log, MIT).** When each price was last confirmed, with a one-tap confirm and undo;
+  fresh, stale and old bands; a good/bad verdict only when enough stores have recent prices; a loyalty discount per
+  store (R132, R134, R135, R141, R144).
+- **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
+  date, beside R109's label reading.
 
 ## Sync (design pass)
 
