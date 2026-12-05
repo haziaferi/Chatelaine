@@ -12,6 +12,7 @@ From the repository's folder, in Git Bash or another POSIX shell (`./gradlew`):
 
 - Phone, debug build installed on a connected device: `./gradlew :androidApp:installDebug`
 - Windows: `./gradlew :desktopApp:run`; set `CHATELAINE_DATA_DIR` to use a scratch data folder
+- Windows debug harness (add, edit, list, sync, backup from the command line): `./gradlew :desktopApp:harness --args="list"`
 - All tests and both builds: `./gradlew :core:desktopTest :data:desktopTest :data:testAndroidHostTest :ui:desktopTest :androidApp:testDebugUnitTest :desktopApp:test :androidApp:assembleDebug :desktopApp:jar`
 - The publish check CI runs: `python tools/publish_check.py .`
 

@@ -232,6 +232,9 @@ class SettingsModelTest {
         model.state.await { it.backupsHeld }
         model.startBackups()
         assertEquals(setOf(kept), settings.settings.value.backupsStartedFor)
+        // The model's state catches up with the settings write on its own collector; dismissing before it does
+        // finds the notice still holding backups and is refused.
+        model.state.await { !it.backupsHeld }
         assertTrue(model.dismissNotice())
         assertEquals(setOf(kept), settings.settings.value.dismissedNotices)
 
