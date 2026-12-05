@@ -196,8 +196,9 @@ class DatabaseRecoveryTest {
     }
 
     /**
-     * Pages lost from the free list (space no table uses, no data lost): quick_check complains, but the file is not
-     * damaged where it matters. It opens as it is, with its items, and nothing is set aside.
+     * Pages lost from the free list of a file that does not vacuum itself (auto_vacuum 0: space no table uses, no data
+     * lost): quick_check complains, but the file is not damaged where it matters. It opens as it is, with its items,
+     * nothing is set aside, and it takes writes.
      */
     @Test
     fun aFreeListComplaintAloneOpensWithTheItems() {
@@ -228,7 +229,7 @@ class DatabaseRecoveryTest {
             c.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
         }
         assertTrue(report != listOf("ok") && report.any { "never used" in it }, "the setup made no free-list complaint: $report")
-        assertFalse(quickCheckShowsDamage(report), "$report")
+        assertFalse(quickCheckShowsDamage(report, autoVacuum = 0), "$report")
 
         val open = openChatelaineDatabase(file)
         try {
@@ -236,26 +237,111 @@ class DatabaseRecoveryTest {
             assertFalse(dir.list()!!.any { UNOPENABLE_SUFFIX in it })
             val inventory = Inventory(open.database, LocalWrites(open.database, HybridClock("x", System::currentTimeMillis)))
             assertEquals(5, runBlocking { inventory.items() }.size)
+            // The file takes writes as before: the lost pages are only space.
+            runBlocking { inventory.addItem("one more") }
+            assertEquals(6, runBlocking { inventory.items() }.size)
         } finally {
             open.database.close()
         }
     }
 
-    /** Which quick_check complaints set the file aside: damage to pages or trees, not lost space or a bad value. */
+    /**
+     * N1: the app's own files vacuum themselves (auto_vacuum FULL, the default on both platforms). There a page used by
+     * nothing is one the pointer map has lost track of, and the next commit's vacuum can fail on it: set aside.
+     */
+    @Test
+    fun aPageNeverUsedInAVacuumingFileIsSetAside() {
+        val dir = tempDir()
+        val file = File(dir, DATABASE_NAME)
+        openChatelaineDatabase(file).database.let { db ->
+            val inventory = Inventory(db, LocalWrites(db, HybridClock("x", System::currentTimeMillis)))
+            runBlocking { repeat(5) { inventory.addItem("item $it") } }
+            db.close()
+        }
+        val mode = BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("PRAGMA auto_vacuum").use { s -> s.step(); s.getLong(0) }
+        }
+        assertEquals(1L, mode, "the app's file is expected to vacuum itself")
+        // One page more, used by nothing: the header's page count says the file holds it.
+        val bytes = file.readBytes()
+        val pageSize = ((bytes[16].toInt() and 0xFF) shl 8) or (bytes[17].toInt() and 0xFF)
+        val pages = bytes.size / pageSize + 1
+        for ((i, shift) in listOf(24, 16, 8, 0).withIndex()) bytes[28 + i] = (pages ushr shift).toByte()
+        val grown = bytes + ByteArray(pageSize)
+        file.writeBytes(grown)
+        val report = BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
+        }
+        assertTrue(report.any { "never used" in it }, "the setup made no never-used complaint: $report")
+
+        val open = openChatelaineDatabase(file)
+        open.database.close()
+
+        assertTrue(open.recovered)
+        assertContentEquals(grown, File(file.path + UNOPENABLE_SUFFIX).readBytes())
+    }
+
+    /**
+     * N2: a crash in the middle of a write left a hot rollback journal (a phone low on memory keeps its journal beside
+     * the file). The read-only check cannot roll it back; the open must, as it always did, and keep what was committed.
+     */
+    @Test
+    fun aHotJournalIsRolledBackAndNothingIsSetAside() {
+        val dir = tempDir()
+        val file = File(dir, DATABASE_NAME)
+        openChatelaineDatabase(file).database.let { db ->
+            val inventory = Inventory(db, LocalWrites(db, HybridClock("x", System::currentTimeMillis)))
+            runBlocking { repeat(5) { inventory.addItem("item $it") } }
+            db.close()
+        }
+        val crashed = File(tempDir(), DATABASE_NAME)
+        BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("PRAGMA journal_mode = DELETE").use { it.step() }
+            c.execSQL("PRAGMA cache_size = 2")
+            c.execSQL("BEGIN IMMEDIATE")
+            c.execSQL("UPDATE $ITEM SET name = 'never committed'")
+            c.execSQL("CREATE TABLE filler(b BLOB)")
+            repeat(50) { c.execSQL("INSERT INTO filler VALUES (zeroblob(4000))") }
+            // The files as a crash now would leave them: the journal beside a file part written.
+            File(file.path).copyTo(crashed)
+            File(file.path + "-journal").copyTo(File(crashed.path + "-journal"))
+            c.execSQL("ROLLBACK")
+        }
+        assertTrue(File(crashed.path + "-journal").length() > 0, "no journal was written")
+
+        val open = openChatelaineDatabase(crashed)
+        try {
+            assertFalse(open.recovered, "a hot journal is not damage")
+            assertFalse(crashed.parentFile.list()!!.any { UNOPENABLE_SUFFIX in it })
+            val inventory = Inventory(open.database, LocalWrites(open.database, HybridClock("x", System::currentTimeMillis)))
+            val names = runBlocking { inventory.items() }.map { it.name }.sorted()
+            assertEquals((0 until 5).map { "item $it" }, names)
+        } finally {
+            open.database.close()
+        }
+    }
+
+    /**
+     * Which quick_check complaints set the file aside: damage to pages or trees, and a NULL in a column the app reads
+     * as never null (N4: every read of that row would throw). Not lost space in a file that does not vacuum, nor a
+     * CHECK the schema does not have.
+     */
     @Test
     fun onlyPageAndTreeDamageCountsAsDamage() {
         val header = "*** in database main ***\n"
-        assertFalse(quickCheckShowsDamage(listOf("ok")))
-        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7: never used", "Page 8: never used")))
-        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7 is never used")))
-        assertFalse(quickCheckShowsDamage(listOf("NULL value in item.name")))
-        assertFalse(quickCheckShowsDamage(listOf("CHECK constraint failed in item")))
-        assertTrue(quickCheckShowsDamage(listOf(header + "Tree 5 page 5 cell 0: invalid page number 99")))
-        assertTrue(quickCheckShowsDamage(listOf(header + "Page 7: never used", "On tree page 9 cell 2: 2nd reference to page 12")))
-        assertTrue(quickCheckShowsDamage(listOf(header + "Freelist: size is 3 but should be 5")))
-        assertTrue(quickCheckShowsDamage(listOf("database disk image is malformed")))
-        assertTrue(quickCheckShowsDamage(listOf("something no SQLite version has said yet")), "unknown complaints count as damage")
-        assertTrue(quickCheckShowsDamage(emptyList()), "no answer at all is not ok")
+        assertFalse(quickCheckShowsDamage(listOf("ok"), autoVacuum = 1))
+        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7: never used", "Page 8: never used"), autoVacuum = 0))
+        assertFalse(quickCheckShowsDamage(listOf(header + "Page 7 is never used"), autoVacuum = 0))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Page 7: never used"), autoVacuum = 1))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Page 7: never used"), autoVacuum = 2))
+        assertTrue(quickCheckShowsDamage(listOf("NULL value in item.name"), autoVacuum = 0))
+        assertFalse(quickCheckShowsDamage(listOf("CHECK constraint failed in item"), autoVacuum = 1))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Tree 5 page 5 cell 0: invalid page number 99"), autoVacuum = 0))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Page 7: never used", "On tree page 9 cell 2: 2nd reference to page 12"), autoVacuum = 0))
+        assertTrue(quickCheckShowsDamage(listOf(header + "Freelist: size is 3 but should be 5"), autoVacuum = 0))
+        assertTrue(quickCheckShowsDamage(listOf("database disk image is malformed"), autoVacuum = 0))
+        assertTrue(quickCheckShowsDamage(listOf("something no SQLite version has said yet"), autoVacuum = 0), "unknown complaints count as damage")
+        assertTrue(quickCheckShowsDamage(emptyList(), autoVacuum = 0), "no answer at all is not ok")
     }
 
     @Test

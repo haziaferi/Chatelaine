@@ -53,24 +53,31 @@ class DatabaseCheckFailed(val report: String) : RuntimeException("PRAGMA quick_c
 /** What starts each first complaint about a database's pages; the complaint itself follows it. */
 private const val CHECK_HEADER = "*** in database main ***"
 
-/** Complaints that lose no data and break no read: pages listed nowhere (lost space), a stored value a rule refuses. */
-private val harmless = listOf(
-    Regex("""^Page \d+:? (is )?never used$"""),
-    Regex("""^NULL value in \S+$"""),
-    Regex("""^CHECK constraint failed in \S+$"""),
-)
+/** A page used by nothing and listed nowhere. */
+private val neverUsed = Regex("""^Page \d+:? (is )?never used$""")
 
 /**
- * Whether `PRAGMA quick_check`'s [report] (its rows) shows damage that sets the file aside. The rule: only damage to
- * pages and trees does (a page that will not read, a cell or a child out of place, a page used twice, a free list
- * that does not add up, "malformed"): reads would fail or return the wrong rows, now or after the next write. Pages
- * used by nothing ("never used": space lost, no data) and a value a NOT NULL or CHECK rule refuses are logged and the
- * file opens as it is, since setting a whole inventory aside for them would lose more than it saves. Any complaint
- * not known to be harmless counts as damage, and so does no answer at all.
+ * A row a CHECK constraint refuses. The schema declares none (its rules are triggers, which check writes only), so no
+ * read relies on one holding: such a row reads as any other.
  */
-fun quickCheckShowsDamage(report: List<String>): Boolean {
+private val checkFailed = Regex("""^CHECK constraint failed in \S+$""")
+
+/**
+ * Whether `PRAGMA quick_check`'s [report] (its rows) shows damage that sets the file aside; [autoVacuum] is the file's
+ * `PRAGMA auto_vacuum` (0 none, 1 full, 2 incremental). The rule: damage to pages and trees does (a page that will not
+ * read, a cell or a child out of place, a page used twice, a free list that does not add up, "malformed"): reads would
+ * fail or return the wrong rows, now or after the next write. So does a NULL in a NOT NULL column: the app reads those
+ * columns as never null, so every read of that row would throw (sync or a restore brings the data back). Two
+ * complaints are logged and the file opens as it is, since setting a whole inventory aside for them would lose more
+ * than it saves: pages used by nothing ("never used": space lost, no data), but only in a file that does not vacuum
+ * itself (in one that does, the app's own, such a page is one the pointer map lost, and the next commit's vacuum can
+ * fail on it), and a CHECK complaint ([checkFailed]). Any complaint not known to be harmless counts as damage, and so
+ * does no answer at all.
+ */
+fun quickCheckShowsDamage(report: List<String>, autoVacuum: Long): Boolean {
     if (report == listOf("ok")) return false
     if (report.isEmpty()) return true
+    val harmless = listOfNotNull(neverUsed.takeIf { autoVacuum == 0L }, checkFailed)
     return report.flatMap { it.lines() }
         .map { it.trim() }
         .filter { it.isNotEmpty() && it != CHECK_HEADER }
@@ -79,6 +86,12 @@ fun quickCheckShowsDamage(report: List<String>): Boolean {
 
 /** True when [failure] or one of its causes reports SQLITE_CORRUPT or SQLITE_NOTADB, or is a [DatabaseCheckFailed]. */
 expect fun isCorruptDatabase(failure: Throwable): Boolean
+
+/**
+ * True when [failure] or one of its causes reports SQLITE_READONLY (any of its kinds): a read-only connection that
+ * met what only a writer can do, such as a hot journal to roll back.
+ */
+expect fun isReadOnlyFailure(failure: Throwable): Boolean
 
 /** True when [failure] or one of its causes reports SQLITE_CONSTRAINT: a CHECK trigger, a foreign key or a unique key refused a write. */
 expect fun isConstraintViolation(failure: Throwable): Boolean

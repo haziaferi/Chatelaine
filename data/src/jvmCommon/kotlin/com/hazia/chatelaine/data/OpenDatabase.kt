@@ -49,20 +49,32 @@ internal fun openDatabase(
 
 /**
  * Runs `PRAGMA quick_check` on [file] and throws [DatabaseCheckFailed] when its report shows damage to pages or trees
- * ([quickCheckShowsDamage] has the rule); a lesser complaint is logged and the file opens as it is. A file not there
- * yet, or empty (a first start), has nothing to check: a read-only open could not make it.
+ * ([quickCheckShowsDamage] has the rule, which also needs the file's `PRAGMA auto_vacuum`); a lesser complaint is
+ * logged and the file opens as it is. A file not there yet, or empty (a first start), has nothing to check: a read-only
+ * open could not make it.
+ *
+ * A read-only connection cannot roll back a hot journal (a crash in the middle of a write, with the journal kept
+ * beside the file): it fails with SQLITE_READONLY. Then the check is skipped, and Room's read-write open rolls the
+ * journal back as it always did; damage past that is still met by the first read.
  */
 private fun checkPages(openReadOnly: (String) -> SQLiteConnection, file: File) {
     if (!file.exists() || file.length() == 0L) return
-    val connection = openReadOnly(file.path)
-    val report = try {
-        connection.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
-    } finally {
-        connection.close()
+    val (report, autoVacuum) = try {
+        val connection = openReadOnly(file.path)
+        try {
+            val rows = connection.prepare("PRAGMA quick_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
+            rows to connection.prepare("PRAGMA auto_vacuum").use { s -> if (s.step()) s.getLong(0) else 0L }
+        } finally {
+            connection.close()
+        }
+    } catch (e: Exception) {
+        if (!isReadOnlyFailure(e)) throw e
+        System.err.println("Chatelaine: the page check needs a writer here (a journal to roll back); the open does it: $e")
+        return
     }
     if (report == listOf("ok")) return
     val text = report.joinToString(" | ") { it.replace('\n', ' ') }
-    if (quickCheckShowsDamage(report)) throw DatabaseCheckFailed(text)
+    if (quickCheckShowsDamage(report, autoVacuum)) throw DatabaseCheckFailed(text)
     System.err.println("Chatelaine: the database opens with a minor complaint from quick_check: $text")
 }
 
