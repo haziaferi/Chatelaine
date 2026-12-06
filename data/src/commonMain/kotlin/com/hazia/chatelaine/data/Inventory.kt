@@ -480,7 +480,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      */
     suspend fun tagsOfItems(itemIds: List<String>): Map<String, List<Tag>> {
         val ids = itemIds.distinct()
-        val accepted = readChunked(ids) { links.linksOfItems(it) }.filter { !it.suggested }
+        val accepted = readChunked(ids) { links.acceptedPairsOfItems(it) }
         val byId = readChunked(accepted.map { it.tagId }.distinct()) { tags.tags(it) }.toTags().associateBy { it.id }
         val byItem = accepted.groupBy({ it.itemId }, { it.tagId })
         return ids.associateWith { id ->
@@ -516,7 +516,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             (text.isEmpty() || item.name.contains(text, ignoreCase = true) || carried.any { it in byText }) &&
                 byFilter.values.all { tree -> carried.any { it in tree } } &&
                 (!query.unplacedOnly || (item.placeId == null && !item.away))
-        }.sortedWith(byName { it.name to it.id })
+        }.sortedByName({ it.name }, { it.id })
     }
 
     /**
@@ -558,6 +558,20 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             .map { TagCount(it, counts.getValue(it.id)) }
             .sortedWith(compareBy<TagCount> { -it.items }.then(byName { it.tag.name to it.tag.id }))
     }
+
+    /**
+     * For each tag that any item carries, how many items carry the tag itself (accepted; a suggestion does not count,
+     * nor a sub-tag's items): counted in one query, without reading the items or their links.
+     */
+    suspend fun tagItemCounts(): Map<String, Int> = links.ownItemCounts().associate { it.tagId to it.items }
+
+    /**
+     * For each of [tagIds], how many items carry it or one of its sub-tags at any depth (accepted), each item once, as
+     * Search's filter by that tag would show them; a tag with none (or no such tag) is left out. Counted in the
+     * database, a fixed number of queries.
+     */
+    suspend fun subTreeItemCounts(tagIds: Collection<String>): Map<String, Int> =
+        readChunked(tagIds.distinct()) { links.subTreeItemCounts(it) }.associate { it.tagId to it.items }
 
     /**
      * Gives the tag a new name (R151): one edit of its name, so its parent, kind, links and module stay. A name a

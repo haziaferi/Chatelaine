@@ -3,6 +3,7 @@ package com.hazia.chatelaine
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -126,6 +127,20 @@ class HarnessActivity : ComponentActivity() {
                 Button("List") { act("list") { "listed" } }
                 Button("Sync") { act("sync") { "synced in ${data.sync(syncFolder())} round(s)" } }
                 Button("Backup") { act("backup") { data.backup(backupTarget(), System.currentTimeMillis()) ?: "no backup now: re-reading its own log" } }
+            }
+            // Task 18's timing: only with no sync or backup folder picked, so the sample items stay on this phone.
+            Row {
+                for (total in listOf(1_000, 5_000)) {
+                    Button("Seed $total") {
+                        act("seed") {
+                            check(folder == null && backupFolder == null) { "clear the app data first: a folder is picked" }
+                            "seeded ${HarnessTiming.seed(data.inventory, total)}"
+                        }
+                    }
+                }
+                Button("Time") {
+                    act("time") { HarnessTiming.measure(data.inventory).also { Log.i("ChatelaineTiming", it) } }
+                }
             }
             LazyColumn {
                 items(items) { item ->

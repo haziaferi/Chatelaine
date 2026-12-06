@@ -242,4 +242,22 @@ class SearchTest {
         assertEquals(emptyList(), found.getValue("no such item"))
         assertFalse(rake in found)
     }
+
+    /** More items than one read takes: every item still gets its tags, each tag read as the app reads it. */
+    @Test
+    fun tagsOfItemsReadsPastOneChunk() = run {
+        val sewing = inventory.addTag("sewing")
+        val red = inventory.addTag("red skirt", sewing)
+        val items = (1..520).map { inventory.addItem("item $it") }
+        inventory.tag(items.take(500), red)
+        inventory.tag(items.drop(10), sewing)
+
+        val found = inventory.tagsOfItems(items.reversed() + items.first())
+
+        assertEquals(items.toSet(), found.keys)
+        assertEquals(listOf("red skirt"), found.getValue(items[0]).map { it.name })
+        assertEquals(listOf("red skirt", "sewing"), found.getValue(items[10]).map { it.name })
+        assertEquals(listOf("sewing"), found.getValue(items[519]).map { it.name })
+        assertEquals(sewing, found.getValue(items[499]).first().parentId)
+    }
 }

@@ -21,29 +21,48 @@ fun sameItemName(a: String, b: String): Boolean = a.trim().equals(b.trim(), igno
 
 /**
  * The order names are listed in: case ignored, a common accented letter read as its plain letter ("Èlica" among the
- * E's), and a run of digits compared by its value, so "box 2" comes before "box 10". Names equal but for accents put
+ * E's), and a run of digits 0-9 compared by its value, so "box 2" comes before "box 10". Names equal but for accents put
  * the plain letter first ("perche", then "perché"), then those equal but for leading zeros put fewer zeros first
  * ("box 2", then "box 02"); names equal but for case compare as 0, so a caller breaks the tie (by id).
  */
-fun compareNames(a: String, b: String): Int {
-    val x = a.lowercase()
-    val y = b.lowercase()
+fun compareNames(a: String, b: String): Int = compareLowered(a.lowercase(), b.lowercase())
+
+/**
+ * A name made ready for [compareNames]'s order once: a sort of many rows makes one key per row instead of lowering
+ * both names' case at every comparison. Compares exactly as [compareNames] compares the names.
+ */
+class NameKey(name: String) : Comparable<NameKey> {
+    private val lowered = name.lowercase()
+    override fun compareTo(other: NameKey): Int = compareLowered(lowered, other.lowered)
+}
+
+/** [compareNames] of two names already in lower case. */
+private fun compareLowered(x: String, y: String): Int {
     var i = 0
     var j = 0
     var accent = 0
     var zeros = 0
     while (i < x.length && j < y.length) {
-        if (x[i].isDigit() && y[j].isDigit()) {
+        if (isDigit(x[i]) && isDigit(y[j])) {
             val si = i
             val sj = j
-            while (i < x.length && x[i].isDigit()) i++
-            while (j < y.length && y[j].isDigit()) j++
-            val p = x.substring(si, i).trimStart('0')
-            val q = y.substring(sj, j).trimStart('0')
-            if (p.length != q.length) return p.length - q.length
-            val c = p.compareTo(q)
-            if (c != 0) return c
+            while (i < x.length && isDigit(x[i])) i++
+            while (j < y.length && isDigit(y[j])) j++
+            // The runs' values: lengths without leading zeros, then digit by digit, read in place.
+            var p = si
+            var q = sj
+            while (p < i && x[p] == '0') p++
+            while (q < j && y[q] == '0') q++
+            if (i - p != j - q) return (i - p) - (j - q)
+            while (p < i) {
+                if (x[p] != y[q]) return x[p] - y[q]
+                p++
+                q++
+            }
             if (zeros == 0) zeros = (i - si) - (j - sj)
+        } else if (x[i] == y[j]) {
+            i++
+            j++
         } else {
             val p = plainLetter(x[i])
             val q = plainLetter(y[j])
@@ -61,11 +80,18 @@ fun compareNames(a: String, b: String): Int {
     }
 }
 
+/**
+ * Only ASCII '0'..'9' make a digit run. Other scripts' digits ("３", "٣") compare as characters: taken into runs, they
+ * made the order cyclic ("３" < "55" < "a" < "３"), and a sort may throw on a comparison that is not transitive.
+ */
+private fun isDigit(c: Char): Boolean = c in '0'..'9'
+
 private const val ACCENTED = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ"
 private const val PLAIN = "aaaaaaceeeeiiiinooooouuuuyy"
 
 /** A lower-case letter with a common Latin accent as its plain letter ("è" as "e"); any other character as it is. */
-private fun plainLetter(c: Char): Char = ACCENTED.indexOf(c).let { if (it < 0) c else PLAIN[it] }
+private fun plainLetter(c: Char): Char =
+    if (c < ACCENTED[0]) c else ACCENTED.indexOf(c).let { if (it < 0) c else PLAIN[it] }
 
 /** [compareNames] as a comparator, for names themselves. */
 fun nameOrder(): Comparator<String> = Comparator(::compareNames)
@@ -76,6 +102,18 @@ fun <T> byName(key: (T) -> Pair<String, String>): Comparator<T> = Comparator { a
     val (bn, bi) = key(b)
     compareNames(an, bn).let { if (it != 0) it else ai.compareTo(bi) }
 }
+
+/**
+ * These rows in [byName]'s order, each row's name made a [NameKey] once rather than read again at every comparison:
+ * the same order, for a list long enough that the comparisons cost (Search's results).
+ */
+fun <T> Iterable<T>.sortedByName(name: (T) -> String, id: (T) -> String): List<T> {
+    val keyed = map { Keyed(NameKey(name(it)), id(it), it) }.toMutableList()
+    keyed.sortWith { a, b -> a.key.compareTo(b.key).let { if (it != 0) it else a.id.compareTo(b.id) } }
+    return keyed.map { it.row }
+}
+
+private class Keyed<T>(val key: NameKey, val id: String, val row: T)
 
 /**
  * Those of [itemIds] whose name another of [items] also has, as [sameItemName] compares names; an id not among

@@ -156,7 +156,8 @@ class TagsModel(
         val children: Map<String?, List<Tag>>,
         val kinds: List<TagKind>,
         val own: Map<String, Int>,
-        val carried: List<Set<String>>,
+        /** Per tag, the items carrying it or a sub-tag, each once. */
+        val shown: Map<String, Int>,
     )
 
     @Volatile
@@ -189,10 +190,9 @@ class TagsModel(
         val inv = app.inventory
         val tags = inv.tags()
         val kinds = inv.kinds()
-        val carried = inv.tagsOfItems(inv.items().map { it.id }).values.map { ts -> ts.mapTo(HashSet()) { it.id } }
-        val own = HashMap<String, Int>()
-        carried.forEach { set -> set.forEach { own[it] = (own[it] ?: 0) + 1 } }
-        snap = Snapshot(tags, tags.associateBy { it.id }, tags.groupBy { it.parentId }, kinds, own, carried)
+        val own = inv.tagItemCounts()
+        val shown = inv.subTreeItemCounts(tags.map { it.id })
+        snap = Snapshot(tags, tags.associateBy { it.id }, tags.groupBy { it.parentId }, kinds, own, shown)
         // An open question is read again, so it says what its change would do now (decision 4): a delete's renames
         // and moves, a kind's tags. A tag gone closes its question with its page; a kind no tag has now keeps the
         // count it showed (its Remove then goes ahead without one).
@@ -467,8 +467,7 @@ class TagsModel(
         val tag = x.openId?.let(snap.tree::get)
         val open = tag?.let { t ->
             val parent = t.parentId?.let(snap.tree::get)
-            val subtree = subTree(t.id, snap.children)
-            val show = snap.carried.count { set -> set.any { it in subtree } }
+            val show = snap.shown[t.id] ?: 0
             val own = snap.own[t.id] ?: 0
             OpenTag(
                 tag = t,
