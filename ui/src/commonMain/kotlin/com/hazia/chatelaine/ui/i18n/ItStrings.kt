@@ -153,6 +153,30 @@ object ItStrings : Strings {
         }
     }
     override val noItemsYet = "Nessun oggetto ha ancora questa etichetta."
+    override val addItems = "Aggiungi oggetti…"
+    override fun addItemsTitle(tag: String) = "Aggiungi oggetti a «$tag»"
+    override fun pickedCount(add: Int, remove: Int, hidden: Int): String {
+        if (add == 0 && remove == 0) return "Spunta gli oggetti da etichettare"
+        val parts = listOfNotNull(
+            (if (add == 1) "1 scelto" else "$add scelti").takeIf { add > 0 },
+            (if (remove == 1) "1 tolto" else "$remove tolti").takeIf { remove > 0 },
+        ).joinToString(", ")
+        return if (hidden > 0) "$parts · $hidden non mostrati" else parts
+    }
+    override fun saveTagging(add: Int, remove: Int) = when {
+        remove == 0 && add == 0 -> "Aggiungi oggetti"
+        remove == 0 -> "Aggiungi a ${items(add)}"
+        add == 0 -> "Togli da ${items(remove)}"
+        else -> "Aggiungi $add · togli $remove"
+    }
+    override fun throughSubTag(path: String) = "tramite «$path»"
+    override val leaveTitle = "Uscire senza salvare?"
+    override fun leaveBody(add: Int, remove: Int, tag: String) =
+        if (remove == 0) (if (add == 1) "L’oggetto scelto non avrà «$tag»." else "I $add oggetti scelti non avranno «$tag».")
+        else "Le modifiche su ${items(add + remove)} non verranno salvate: «$tag» resta com’era."
+    override val keepPicking = "Continua a scegliere"
+    override val leave = "Esci"
+    override val selectionCleared = "Selezione azzerata"
     override val subTags = "Sottoetichette"
     override val noneYet = "Ancora nessuna."
     override val newSubTag = "Nuova sottoetichetta"

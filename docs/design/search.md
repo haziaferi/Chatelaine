@@ -111,6 +111,12 @@ count 0).
 - **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers,
   in the type-ahead's matching tags and on a filter chip, so two sub-tags of the same name ("fabric › red", "paint › red")
   tell apart. A top-level tag shows its name alone.
+- **The Add picker before typing** (phone walk, 2026-12-06): every tag, by path, each with how many of the selected
+  items carry it; typing narrows the list.
+- **Back clears a selection with Undo** (owner, 2026-12-06): back (Esc on Windows) clears the selection and leaves the
+  undo bar, "Selection cleared · Undo", for 10 s or until the next action; Undo brings the selection back. No question
+  first: Search is daily, and a slip of back costs one tap to undo. ✕ on the toolbar clears without it (a deliberate
+  clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete.
 
 ## Interactions
 
@@ -148,6 +154,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `tagsHeading` | Tags | Etichette |
 | `itemsHeading` | Items | Oggetti |
 | `removedTag` | Removed “%1$s” from %2$d items | Tolta «%1$s» da %2$d oggetti |
+| `selectionCleared` | Selection cleared | Selezione azzerata |
 | `undo` | Undo | Annulla |
 | `close` (a11y) | Close | Chiudi |
 | `emptyItemsTitle` | No items yet | Ancora nessun oggetto |

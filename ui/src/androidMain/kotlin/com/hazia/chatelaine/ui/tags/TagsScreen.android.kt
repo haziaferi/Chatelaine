@@ -46,6 +46,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -105,7 +106,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                             }
                         }
                     } else {
-                        TagPage(open, model, { showItemsInSearch(model, search, nav) }, actsTop = spaceToken("l")) {
+                        TagPage(open, model, { showItemsInSearch(model, search, nav) }, actsTop = spaceToken("l"), onAddItems = { nav.open(Route.TagItems(open.tag.id)) }) {
                             ActionButton(
                                 s.rename, { model.openSheet(TagsSheet.Rename) }, testTag = "tag-rename", kind = ButtonKind.Secondary,
                                 modifier = Modifier.fillMaxWidth(), icon = LineIcons.pencil, contentStart = true,

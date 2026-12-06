@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.stringsFor
+import com.hazia.chatelaine.ui.tags.TagItemsModel
 import com.hazia.chatelaine.ui.tags.TagsModel
 import com.hazia.chatelaine.ui.item.ItemModel
 import com.hazia.chatelaine.ui.item.ItemPageState
@@ -76,6 +77,24 @@ class AppSession(
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
     val tags = TagsModel(app, scope) { stringsFor(language.value) }.also { model ->
         scope.launch { language.collect { model.refresh() } }
+    }
+
+    private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)
+
+    /**
+     * The picking screen's model for [tagId]: the open one when it is that tag's (a rotation keeps the picks), else a
+     * new one, the older one closed. [closeTagItems] ends it when its route leaves the stack.
+     */
+    fun tagItems(tagId: String): TagItemsModel {
+        tagItemsPage.value?.let { if (it.tagId == tagId) return it }
+        val made = TagItemsModel(app, scope, tagId, undoMillis)
+        tagItemsPage.getAndUpdate { made }?.close()
+        return made
+    }
+
+    /** Ends [model]'s picking screen, if it is still the open one. */
+    fun closeTagItems(model: TagItemsModel) {
+        if (tagItemsPage.compareAndSet(model, null)) model.close()
     }
 
     /** Quick add's model while a visit lasts, else null: on Windows, whether the visit is open in Search's pane. */

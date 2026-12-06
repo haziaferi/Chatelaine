@@ -700,8 +700,10 @@ class SearchWindowsTest {
         onNodeWithTag("tag-add").performClick()
         waitFor("pop-field")
         onNodeWithTag("pop-field").performTextInput("buttons")
-        waitFor("pick-0")
-        onNodeWithTag("pick-0").assertTextContains("sewing › buttons", substring = true)
+        // Every tag shows before the typing narrows them (the picker lists them all at first).
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("pick-0").assertTextContains("sewing › buttons", substring = true) }.isSuccess
+        }
         waitFor("pick-new")
         onNodeWithTag("pick-new").assertTextContains("Add “buttons” as a new tag", substring = true)
         onNodeWithTag("pick-new").performClick()

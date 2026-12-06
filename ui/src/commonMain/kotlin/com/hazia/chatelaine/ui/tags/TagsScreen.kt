@@ -215,19 +215,28 @@ internal fun TagPage(
     onShowItems: () -> Unit,
     actsTop: androidx.compose.ui.unit.Dp,
     anchor: (String) -> Modifier = { Modifier },
+    onAddItems: () -> Unit = {},
     buttons: @Composable ColumnScope.() -> Unit = {},
 ) {
     val s = LocalStrings.current
     Crumb(open.pathLine, "tag-path", Modifier.padding(top = spaceToken("xs")))
-    if (open.showItems > 0) {
-        Column(Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = actsTop, bottom = spaceToken("s"))) {
+    // "Add items…" under "Show its items", or alone when no item carries it (owner, 2026-12-06).
+    Column(
+        Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = actsTop, bottom = spaceToken("s")),
+        verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+    ) {
+        if (open.showItems > 0) {
             ActionButton(
                 s.showItems(open.showItems), onShowItems, testTag = "tag-items", kind = ButtonKind.Primary,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        ActionButton(
+            s.addItems, onAddItems, testTag = "tag-add-items", kind = ButtonKind.Secondary,
+            modifier = Modifier.fillMaxWidth(), icon = LineIcons.plus,
+        )
     }
-    Crumb(open.countLine, "tag-count", Modifier.padding(top = if (open.showItems > 0) spaceToken("xs") else spaceToken("s")))
+    Crumb(open.countLine, "tag-count", Modifier.padding(top = spaceToken("xs")))
     GroupHeading(s.subTags, "subtags-heading")
     if (open.subTags.isEmpty()) Crumb(s.noneYet, "subtags-none")
     open.subTags.forEachIndexed { i, row -> TagListRow(row, { model.open(row.tag.id) }, "subtag-row-$i") }

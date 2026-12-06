@@ -172,6 +172,38 @@ class ItemTagTest {
         assertEquals(0, db.itemTagDao().allLinks().size)
     }
 
+    /**
+     * A tag page's "Add items…" saves its picks in one write (owner, 2026-12-06): the tag goes on some items and off
+     * others; the parent an item also carries stays, since only this tag's links change.
+     */
+    @Test
+    fun retagAddsAndRemovesInOneWrite() = run {
+        val (thread, pins, zip) = listOf("Red thread", "Pins", "Zip").map { inventory.addItem(it) }
+        val sewing = inventory.addTag("sewing")
+        val redSkirt = inventory.addTag("red skirt", parentId = sewing)
+        inventory.tag(listOf(thread), sewing)
+        inventory.tag(listOf(thread, pins), redSkirt)
+
+        inventory.retag(redSkirt, add = listOf(zip, pins), remove = listOf(thread))
+
+        assertEquals(listOf(sewing), inventory.tagsOf(thread).map { it.id })
+        assertEquals(listOf(redSkirt), inventory.tagsOf(pins).map { it.id })
+        assertEquals(listOf(redSkirt), inventory.tagsOf(zip).map { it.id })
+    }
+
+    /** Nothing half done: an item gone before the save refuses the whole write, removals included. */
+    @Test
+    fun retagWithAMissingItemChangesNothing() = run {
+        val (thread, pins) = listOf("Red thread", "Pins").map { inventory.addItem(it) }
+        val redSkirt = inventory.addTag("red skirt")
+        inventory.tag(listOf(thread), redSkirt)
+
+        assertFailsWith<IllegalArgumentException> { inventory.retag(redSkirt, add = listOf(pins, "gone"), remove = listOf(thread)) }
+
+        assertEquals(listOf(redSkirt), inventory.tagsOf(thread).map { it.id })
+        assertTrue(inventory.tagsOf(pins).isEmpty())
+    }
+
     /** R152: sub-tags move to the parent; items lose only that tag. */
     @Test
     fun deletingTagMovesSubTagsUp() = run {

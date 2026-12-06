@@ -84,7 +84,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     PickerOpen(selection, panel != TagPanel.None)
 
     SystemBack(enabled = panel != TagPanel.None || selecting) {
-        if (panel != TagPanel.None) picker = TagPanel.None else selection.clear()
+        if (panel != TagPanel.None) picker = TagPanel.None else selection.clearWithUndo()
     }
 
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }

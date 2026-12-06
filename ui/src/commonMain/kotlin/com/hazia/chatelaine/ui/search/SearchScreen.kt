@@ -164,10 +164,12 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     val unsaved by items.unsavedItems.collectAsState()
     val s = LocalStrings.current
     val removal = sel.lastRemoval
+    val cleared = sel.lastCleared
     when {
         removal != null -> UndoBar(
             s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
         )
+        cleared != null -> UndoBar(s.selectionCleared, model.selection::undoClear, modifier)
         notice != null -> UndoBar(noticeText(s, notice), null, modifier)
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
         else -> WriteFailedBar(sel, modifier)
