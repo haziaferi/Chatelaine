@@ -313,7 +313,10 @@ class QuickAddModelTest {
             session.endQuickAdd(m) // Esc, which does not reopen: its waiter waits too
             assertTrue(m.savePending, "both ends were asked for while the save was pending")
             gate.countDown()
-            m.state.await { it.failedName == "Thimble" && !m.savePending }
+            // Each waited for on its own: the failure shows in the state a moment before the save stops being pending,
+            // and a wait on the state alone would not look again once it had (it timed out on CI).
+            m.state.await { it.failedName == "Thimble" }
+            withTimeout(5_000) { m.awaitSaves() }
             // The current end has acted once its token is gone (no timing). The called-off waiter cannot act; the short
             // pause only gives it the chance to, so the test would see it if it did.
             withTimeout(5_000) { while (session.quickAddEnding) kotlinx.coroutines.delay(10) }

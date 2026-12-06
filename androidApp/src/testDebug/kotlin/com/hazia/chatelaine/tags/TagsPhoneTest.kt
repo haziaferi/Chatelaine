@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,6 +121,12 @@ class TagsPhoneTest {
         val s = session.search.state
         compose.waitUntil(timeoutMillis = 5_000) { s.value.filters.map { it.id } == listOf(sewing) && s.value.results.size == 2 }
         assertEquals(setOf("Pins", "Hem tape"), s.value.results.map { it.name }.toSet())
+
+        // Back from there shows the whole list, not the app closing (phone walk, 2026-12-06).
+        back()
+        compose.waitUntil(timeoutMillis = 5_000) { s.value.filters.isEmpty() && s.value.results.size == 3 }
+        assertFalse(compose.activity.isFinishing)
+        assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
     }
 
     /** R37, decision 1: a kind is a heading over its top-level tags, "No kind" last; Kind: … changes it. */

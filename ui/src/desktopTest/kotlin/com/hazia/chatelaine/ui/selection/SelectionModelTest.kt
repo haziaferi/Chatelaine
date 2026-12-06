@@ -437,4 +437,57 @@ class SelectionModelTest {
             while (app.inventory.tags().none { it.name == "red skirt" }) delay(20)
         }
     }
+
+    /** The Add picker with nothing typed lists every tag, by path (phone walk, 2026-12-06), each with its count. */
+    @Test
+    fun anOpenPickerListsEveryTagBeforeTyping() = withApp { app, scope ->
+        val pins = app.inventory.addItem("Pins")
+        val sewing = app.inventory.addTag("sewing")
+        val red = app.inventory.addTag("red skirt", parentId = sewing)
+        app.inventory.addTag("cleaning")
+        app.inventory.tag(listOf(pins), red)
+        val model = SelectionModel(app, scope)
+        model.toggle(pins)
+        assertTrue(model.state.await { it.tagCounts.isNotEmpty() }.pickMatches.isEmpty())
+
+        model.setPickerOpen(true)
+        val open = model.state.await { it.pickMatches.size == 3 }
+        assertEquals(listOf("cleaning", "sewing", "sewing › red skirt"), open.pickMatches.map { open.pickLabels[it.tag.id] })
+        assertEquals(listOf(0, 0, 1), open.pickMatches.map { it.items })
+
+        model.setPickText("clea")
+        assertEquals(listOf("cleaning"), model.state.await { it.pickMatches.size == 1 }.pickMatches.map { it.tag.name })
+    }
+
+    /** Back clears a selection with Undo (owner, 2026-12-06): Undo brings it back; the next action ends the chance. */
+    @Test
+    fun backClearsTheSelectionWithUndo() = withApp { app, scope ->
+        val ids = listOf("Pins", "Zip", "Thread").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        ids.forEach(model::toggle)
+
+        model.clearWithUndo()
+        assertTrue(model.state.value.selected.isEmpty())
+        assertEquals(ids.toSet(), model.state.value.lastCleared)
+        model.undoClear()
+        assertEquals(ids.toSet(), model.state.value.selected)
+        assertNull(model.state.value.lastCleared)
+
+        model.clearWithUndo()
+        model.toggle(ids[0])
+        assertNull(model.state.value.lastCleared)
+        model.undoClear()
+        assertEquals(setOf(ids[0]), model.state.value.selected)
+    }
+
+    /** The chance to undo a clear ends after the undo bar's time. */
+    @Test
+    fun theUndoOfAClearEndsOnTime() = withApp { app, scope ->
+        val pins = app.inventory.addItem("Pins")
+        val model = SelectionModel(app, scope, undoMillis = 300)
+        model.toggle(pins)
+        model.clearWithUndo()
+        model.state.await { it.lastCleared == null }
+        assertTrue(model.state.value.selected.isEmpty())
+    }
 }

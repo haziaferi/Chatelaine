@@ -20,6 +20,7 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
 import com.hazia.chatelaine.ui.search.SearchScreen
 import com.hazia.chatelaine.ui.settings.SettingsScreen
+import com.hazia.chatelaine.ui.tags.TagItemsScreen
 import com.hazia.chatelaine.ui.tags.TagsScreen
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -74,6 +75,12 @@ fun ChatelaineApp(session: AppSession) {
                     }
                 }
                 Route.Tags -> TagsScreen(session.tags, nav, session.search)
+                is Route.TagItems -> {
+                    val model = session.tagItems(top.tagId)
+                    TagItemsScreen(model, nav)
+                    // Its picks end when its route leaves the stack (not for a rotation).
+                    DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeTagItems(model) } }
+                }
                 Route.Settings -> SettingsScreen(session.settingsScreen, nav)
             }
         }

@@ -179,6 +179,46 @@ meaning across the app (the tag icon on every tag; + for every add; ✕ for "rem
 tags); rows outweigh the primary (as on Search). Against SPEC: R34, R35, R37, R38, R47 and R152 pass as drawn; R96 with
 W6. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
 
+## Adding items from a tag (owner, 2026-12-06, from the stage 2 phone walk)
+
+A tag's page could show its items but not take new ones: tagging always started from Search. "Add items…" starts
+from the tag.
+
+| # | Decision | Chosen |
+|---|---|---|
+| A1 | The way in | "Add items…" (outlined, + icon) on every tag page and pane: under "Show its items" when items carry the tag, alone where it would be when none does. "No items carry it yet." stays a line, not a button: a button says what tapping does |
+| A2 | The picking screen | Search with selection on from the start: every item, the search field, the matching tags and the filter chips as on Search; the title "Add items to “red skirt”"; a tap anywhere on a row ticks or unticks it, and rows have no › (nothing opens from here) |
+| A3 | Items that carry the tag | shown ticked; unticking one takes the tag off it on save, and only this tag: a parent the item carries itself stays |
+| A4 | Items that carry it only through a sub-tag (a parent's page) | ticked, the box in `colour-sub`, "through “red skirt”" on the row; not changeable here (it would mean removing the sub-tag) |
+| A5 | Picks and searches | the picks stay whatever the search shows, so items can be gathered from several searches; the save bar counts all of them: "6 picked, 1 unticked · 3 not shown" |
+| A6 | Saving | the primary at the foot names what it does: "Add to 6 items", "Remove from 1 item", "Add 6 · remove 1"; disabled with nothing to save. One write (nothing half done); then back to the tag page. While it saves, ticks wait (a tick then would be lost when the screen leaves) |
+| A7 | Back (Esc on Windows) | the keyboard first (Android), then a narrowed list (text, chips, "Not placed") comes back whole, all at once, picks kept; then, with picks not saved, the question; with none, back to the tag. ✕ acts as back on the whole list |
+| A8 | The question | "Leave without saving?" / "The 6 items you picked won’t be tagged “red skirt”." (with removals: "Your changes to 7 items won’t be saved: “red skirt” stays as it was."); Keep picking (outlined, focused) and Leave (filled), the Tags delete question's layout |
+| A9 | Windows | the same screen in the window, as Search's layout (field at the top, grid rows, the content width); Ctrl+F finds, Ctrl+S saves, Esc as A7; the tag's pane has "Add items…" under "Show its items" |
+| A10 | One recorded look-alike (R96) | "Add items…" in the tag's pane and "Add a kind" at the list's foot, both on the wide Windows page: the same + and the verb "Add", by the rule of one glyph per meaning (Checks, kept warnings); an outlined button against a ghost one |
+
+Elements: `tag-add-items` (tag/add-items); `tag-items-title`, `tag-items-close`; rows `row-N` with `row-N-select`;
+`suggest-tag-N`; `picked-count`, `tag-items-save` (tag/save-items, the screen's one primary); `leave-dialog`,
+`leave-title`, `leave-body`, `leave-keep`, `leave-confirm`; `tag-items-failed-text` after a failed save (the Item
+page's `itemActionFailed`).
+
+| Key | English | Italiano |
+|---|---|---|
+| `addItems` | Add items… | Aggiungi oggetti… |
+| `addItemsTitle` | Add items to “%s” | Aggiungi oggetti a «%s» |
+| `pickedCount` | %d picked, %d unticked · %d not shown (none: "Tick the items to tag") | %d scelti, %d tolti · %d non mostrati (1: "1 scelto", "1 tolto", "1 non mostrato"; nessuno: "Spunta gli oggetti da etichettare") |
+| `saveTagging` | Add to %d items · Remove from %d items · Add %d · remove %d (none: "Add items", disabled) | Aggiungi a %d oggetti · Togli da %d oggetti · Aggiungi %d · togli %d (nessuno: "Aggiungi oggetti") |
+| `throughSubTag` | through “%s” | tramite «%s» |
+| `leaveTitle` | Leave without saving? | Uscire senza salvare? |
+| `leaveBody` | The %d items you picked won’t be tagged “%s”. / Your changes to %d items won’t be saved: “%s” stays as it was. | I %d oggetti scelti non avranno «%s». / Le modifiche su %d oggetti non verranno salvate: «%s» resta com’era. |
+| `keepPicking`, `leave` | Keep picking · Leave | Continua a scegliere · Esci |
+
+Pages: `tags-phone-tag` and `tags-phone-tag-empty` (with the button), `tags-phone-pick`, `tags-phone-pick-filtered`,
+`tags-phone-pick-leave`, and the Windows `tags-windows-pick` (and `-wide`), `tags-windows-pick-leave`; the Tags pages
+redrawn with the button. Checks over the whole approved set, light and dark: look-alikes 16 (the 14 recorded, and A10),
+size outliers 1 (Quick add's recorded one), contrast fails 0, phone targets under 40 dp 0. The picking screen and the
+tag page with "Add items…" were walked on the phone and approved for v1 (owner, 2026-12-06).
+
 ## For the refinement pass
 
 - Delete's place in a pane's commands: last here, first on the Item pane.

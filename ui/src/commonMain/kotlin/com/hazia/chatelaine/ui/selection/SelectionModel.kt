@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.search.tagPath
 import kotlinx.coroutines.CancellationException
@@ -53,6 +54,7 @@ data class SelectionState(
     val writeFailed: Boolean = false,
     val failures: Int = 0,
     val pickLabels: Map<String, String> = emptyMap(),
+    val lastCleared: Set<String>? = null,
 )
 
 /**
@@ -139,6 +141,28 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     fun clear() = select { emptySet() }
 
+    /**
+     * Back (Esc on Windows) clears the selection, and keeps it for [undoClear] as the undo bar does after a removal:
+     * for [UNDO_MILLIS], or until the next action (owner, 2026-12-06: a long selection is work a slip of back loses).
+     */
+    fun clearWithUndo() {
+        // A copy: its identity tells this clear's timer from a later one's, even when Undo brought back the same set.
+        val was = selected.value.toSet()
+        if (was.isEmpty()) return
+        clear()
+        _state.update { it.copy(lastCleared = was) }
+        scope.launch {
+            delay(undoMillis)
+            _state.update { if (it.lastCleared === was) it.copy(lastCleared = null) else it }
+        }
+    }
+
+    /** Brings back the selection [clearWithUndo] cleared; items deleted meanwhile leave it on the next read. */
+    fun undoClear() {
+        val was = _state.value.lastCleared ?: return
+        select { was }
+    }
+
     /** The tag picker's text; [SelectionState.pickMatches] follow 150 ms after the last keystroke. */
     fun setPickText(text: String) {
         pickText.value = text
@@ -209,7 +233,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         _state.update { it.copy(selected = next, writeFailed = false) }
     }
 
-    private fun endUndo() = _state.update { it.copy(lastRemoval = null) }
+    private fun endUndo() = _state.update { it.copy(lastRemoval = null, lastCleared = null) }
 
     /** The ids of [ids] that are still items; the others leave the selection. */
     private suspend fun present(ids: Set<String>): List<String> {
@@ -237,9 +261,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
             }
         }
         val counts = if (s.isEmpty()) emptyList() else inventory.tagCounts(s.toList())
-        val matches = inventory.matchingTags(text)
         // Every tag, only while a picker is open: for the new-tag check (top-level names) and the rows' paths.
         val tree = if (open) inventory.tags().associateBy { it.id } else emptyMap()
+        // Nothing typed in an open picker: every tag, by path, so there is something to pick before typing (walk).
+        val matches = if (open && text.isBlank()) {
+            tree.values.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }.map { it.first }
+        } else {
+            inventory.matchingTags(text)
+        }
         val names = if (open) tree.values.filter { it.parentId == null }.map { it.name } else null
         val labels = if (open) (matches + counts.map { it.tag }).associate { it.id to tagPath(it, tree) } else emptyMap()
         val carried = counts.associate { it.tag.id to it.items }

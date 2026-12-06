@@ -173,6 +173,25 @@ interface Strings {
     /** "4 carry “sewing”, 2 more through its sub-tags"; [more] 0 leaves the second part out. */
     fun tagCount(n: Int, tag: String, more: Int): String
     val noItemsYet: String
+
+    // Adding items from a tag's page (tags.md, "Adding items from a tag"; owner, 2026-12-06).
+    /** The tag page's button that opens the picking screen. */
+    val addItems: String
+    /** The picking screen's title: "Add items to “red skirt”". */
+    fun addItemsTitle(tag: String): String
+    /** The picks so far: "6 picked, 1 unticked · 3 not shown"; none: an invitation to tick. */
+    fun pickedCount(add: Int, remove: Int, hidden: Int): String
+    /** The save button, naming what it does: "Add to 6 items", "Remove from 1 item", "Add 6 · remove 1". */
+    fun saveTagging(add: Int, remove: Int): String
+    /** A row that carries the tag only through a sub-tag, on the parent's picking screen: "through “red skirt”". */
+    fun throughSubTag(path: String): String
+    val leaveTitle: String
+    /** Leaving with picks not saved: what is lost. */
+    fun leaveBody(add: Int, remove: Int, tag: String): String
+    val keepPicking: String
+    val leave: String
+    /** Search's undo bar after back cleared a selection. */
+    val selectionCleared: String
     val subTags: String
     val noneYet: String
     val newSubTag: String

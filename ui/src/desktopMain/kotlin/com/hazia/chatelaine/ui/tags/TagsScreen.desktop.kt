@@ -72,6 +72,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlin.math.roundToInt
@@ -214,7 +215,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                     )
                 }
                 if (open != null) {
-                    key(open.tag.id) { TagPane(open, model, ::anchored) { showItemsInSearch(model, search, nav) } }
+                    key(open.tag.id) { TagPane(open, model, ::anchored, { nav.open(Route.TagItems(open.tag.id)) }) { showItemsInSearch(model, search, nav) } }
                 }
             }
         }
@@ -272,7 +273,7 @@ private fun anchorOf(sheet: TagsSheet, state: TagsState): String = when (sheet) 
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagPane(open: OpenTag, model: TagsModel, anchored: (String) -> Modifier, onShowItems: () -> Unit) {
+private fun TagPane(open: OpenTag, model: TagsModel, anchored: (String) -> Modifier, onAddItems: () -> Unit, onShowItems: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Column(
@@ -324,7 +325,7 @@ private fun TagPane(open: OpenTag, model: TagsModel, anchored: (String) -> Modif
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-            TagPage(open, model, onShowItems, actsTop = spaceToken("m"), anchor = anchored)
+            TagPage(open, model, onShowItems, actsTop = spaceToken("m"), anchor = anchored, onAddItems = onAddItems)
         }
     }
 }

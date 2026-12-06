@@ -113,9 +113,17 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
   "This changed while you were looking."
 - **Tags: the refused question blinks; Tags reads while the app is in the background** (Task 15's review, left for
   v1).
-- **Search reads every item per query** (Task 2's review). Timed at the stage 2 gate (Task 18) at 1,000 and 5,000
-  items; a faster path only if that timing asks for one.
+- **Search reads every item per query** (Task 2's review). Timed at the stage 2 gate (Task 18, on the phone): at
+  1,000 items every read is under 50 ms; at 5,000, Search showing every item takes 201 ms and typing a tag name 117 ms,
+  accepted by the owner for v1 (2026-12-06). For very large collections: load Search's list in pages (read and sort
+  the ids, then each page's rows and tags as it scrolls into view).
 - **A failed "Start backups" is silent** (Task 17, v1).
+- **Kinds apart from tags** (owner, 2026-12-06). "Edit kinds" sits at the end of the Tags list, which makes one long
+  page. Kinds could have a screen of their own, or a bottom sheet opened from the list, so tags and kinds are edited
+  apart and neither list runs on.
+- **Unsaved picks when the app closes.** "Add items…" asks before back or ✕ drops unsaved picks, but closing the
+  Windows window, or the phone ending the app in the background, drops them without a question (v1). A later pass may
+  ask on closing the window, or keep the picks as the Item page keeps its drafts.
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).

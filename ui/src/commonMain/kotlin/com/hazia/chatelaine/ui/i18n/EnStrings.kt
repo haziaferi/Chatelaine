@@ -144,6 +144,27 @@ object EnStrings : Strings {
         }
     }
     override val noItemsYet = "No items carry it yet."
+    override val addItems = "Add items…"
+    override fun addItemsTitle(tag: String) = "Add items to “$tag”"
+    override fun pickedCount(add: Int, remove: Int, hidden: Int): String {
+        if (add == 0 && remove == 0) return "Tick the items to tag"
+        val parts = listOfNotNull("$add picked".takeIf { add > 0 }, "$remove unticked".takeIf { remove > 0 }).joinToString(", ")
+        return if (hidden > 0) "$parts · $hidden not shown" else parts
+    }
+    override fun saveTagging(add: Int, remove: Int) = when {
+        remove == 0 && add == 0 -> "Add items"
+        remove == 0 -> "Add to ${items(add)}"
+        add == 0 -> "Remove from ${items(remove)}"
+        else -> "Add $add · remove $remove"
+    }
+    override fun throughSubTag(path: String) = "through “$path”"
+    override val leaveTitle = "Leave without saving?"
+    override fun leaveBody(add: Int, remove: Int, tag: String) =
+        if (remove == 0) "The ${if (add == 1) "item" else "$add items"} you picked won’t be tagged “$tag”."
+        else "Your changes to ${items(add + remove)} won’t be saved: “$tag” stays as it was."
+    override val keepPicking = "Keep picking"
+    override val leave = "Leave"
+    override val selectionCleared = "Selection cleared"
     override val subTags = "Sub-tags"
     override val noneYet = "None yet."
     override val newSubTag = "New sub-tag"

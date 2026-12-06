@@ -49,6 +49,8 @@ fun ItemRow(
     wide: Boolean = false,
     open: Boolean = false,
     notes: List<String> = emptyList(),
+    locked: Boolean = false,
+    opens: Boolean = true,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -71,7 +73,7 @@ fun ItemRow(
         // Selected or not only while selecting; otherwise a reader would say "not selected" on every row.
         .semantics { if (selecting) this.selected = selected }
     val box = @Composable {
-        CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select")
+        CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select", enabled = !locked)
     }
     if (wide) {
         Row(
@@ -82,7 +84,7 @@ fun ItemRow(
             if (showBox) box() else Spacer(Modifier.size(sizeToken("target")))
             BasicText(name, Modifier.weight(1f), style = type("name", p.ink))
             BasicText(meta, Modifier.weight(1f), style = type("meta", p.sub))
-            Icon(LineIcons.chevron, color = p.sub)
+            if (opens) Icon(LineIcons.chevron, color = p.sub)
         }
     } else {
         Row(
@@ -98,7 +100,7 @@ fun ItemRow(
                 BasicText(name, style = type("name", p.ink))
                 if (meta.isNotEmpty()) BasicText(meta, style = type("meta", p.sub))
             }
-            Icon(LineIcons.chevron, color = p.sub)
+            if (opens) Icon(LineIcons.chevron, color = p.sub)
         }
     }
 }
@@ -114,6 +116,7 @@ fun CheckBox(
     contentDescription: String,
     testTag: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -123,7 +126,7 @@ fun CheckBox(
             .size(sizeToken("target"))
             .focusRing(source, shapeToken("box"))
             .toggleable(
-                value = checked, interactionSource = source, indication = null, role = Role.Checkbox,
+                value = checked, interactionSource = source, indication = null, role = Role.Checkbox, enabled = enabled,
                 onValueChange = { onToggle() },
             )
             .semantics { this.contentDescription = contentDescription },
@@ -132,7 +135,8 @@ fun CheckBox(
         Icon(
             if (checked) LineIcons.boxChecked else LineIcons.box,
             size = sizeToken("check"),
-            color = if (checked) p.ink else p.edge,
+            // A box that cannot change here (a tag carried through a sub-tag) is drawn in `colour-sub`.
+            color = if (!enabled) p.sub else if (checked) p.ink else p.edge,
         )
     }
 }

@@ -11,6 +11,8 @@ sealed interface Route {
     data object QuickAdd : Route
     data class Item(val id: String) : Route
     data object Tags : Route
+    /** A tag's "Add items…": pick items to tag with [tagId] (tags.md, "Adding items from a tag"). */
+    data class TagItems(val tagId: String) : Route
     data object Settings : Route
 }
 

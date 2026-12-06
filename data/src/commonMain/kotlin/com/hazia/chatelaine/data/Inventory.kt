@@ -301,6 +301,34 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }
     }
 
+    /**
+     * Puts [tagId] on the items in [add] and takes it off those in [remove], in one write: a tag page's picks, saved
+     * together, so nothing is half done. On [add] it acts as [tag] (a suggestion is accepted), on [remove] as [untag].
+     */
+    suspend fun retag(tagId: String, add: List<String>, remove: List<String>) {
+        val fresh = mutableListOf<String>()
+        val accepted = mutableListOf<String>()
+        val doomed = mutableListOf<String>()
+        writes.write({
+            requireNotNull(tags.tag(tagId)) { "no tag $tagId" }
+            val ids = add.distinct()
+            val found = readChunked(ids) { items.items(it) }.map { it.id }.toSet()
+            require(found.size == ids.size) { "no item ${ids.first { it !in found }}" }
+            val have = links.linksOfTag(tagId)
+            val byItem = have.associateBy { it.itemId }
+            ids.filter { it !in byItem }.forEach { fresh += it }
+            ids.mapNotNull { byItem[it] }.filter { it.suggested }.forEach { accepted += it.id }
+            val off = remove.toSet() - ids.toSet()
+            doomed += have.filter { it.itemId in off }.map { it.id }
+            mapOf(ITEM_TAG to fresh.map { linkId(it, tagId) } + accepted + doomed)
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            for (item in fresh) writes.createDerived(store, linkRow(s, item, tagId))
+            for (id in accepted) store.put(requireNotNull(store.row(id)).edit(SUGGESTED, s, mapOf("suggested" to false)))
+            doomed.forEach { writes.merger.purge(store, it) }
+        }
+    }
+
     /** Takes [tagId] off every item in [itemIds] at once; the links are purged. */
     suspend fun untag(itemIds: List<String>, tagId: String) {
         val doomed = mutableListOf<String>()

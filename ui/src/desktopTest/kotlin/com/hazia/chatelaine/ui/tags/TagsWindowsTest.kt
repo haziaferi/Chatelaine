@@ -399,4 +399,51 @@ class TagsWindowsTest {
         waitText("rename-error-text", "A top-level tag called “wool” exists already.")
         onNodeWithTag("rename-save").assertIsNotEnabled()
     }
+
+    /**
+     * "Add items…" on "red skirt" (owner, 2026-12-06): its carriers show ticked; a pick made under a search stays when
+     * Esc brings the whole list back; the next Esc asks before leaving (Esc keeps picking); the save tags in one write
+     * and goes back to the tag.
+     */
+    @Test
+    fun addItemsFromATag() = withSession(::sewingSet) { f ->
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitFor("subtag-row-0")
+        onNodeWithTag("subtag-row-0").performClick()
+        waitText("tag-title", "red skirt")
+        onNodeWithTag("tag-add-items").assertTextEquals("Add items…").isTarget()
+        onNodeWithTag("tag-add-items").performClick()
+
+        waitText("tag-items-title", "Add items to “red skirt”")
+        onNodeWithTag("picked-count").assertTextEquals("Tick the items to tag")
+        onNodeWithTag("tag-items-save").assertIsNotEnabled()
+        waitUntil(timeoutMillis = 5_000) { exists("row-2") }
+        onNodeWithTag("row-0-select").assert(androidx.compose.ui.test.isOn()) // Hem tape carries it
+
+        onNodeWithTag("search-field").performTextInput("thim")
+        waitUntil(timeoutMillis = 5_000) { exists("row-0") && !exists("row-1") }
+        onNodeWithTag("row-0").performClick()
+        waitText("picked-count", "1 picked")
+
+        keys("search-field") { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { exists("row-2") }
+        assertEquals("", f.session.nav.stack.value.last().let { f.session.tagItems((it as Route.TagItems).tagId).search.state.value.text })
+        onNodeWithTag("picked-count").assertTextEquals("1 picked")
+
+        keys("search-field") { pressKey(Key.Escape) }
+        waitFor("leave-dialog")
+        onNodeWithTag("leave-body").assertTextEquals("The item you picked won’t be tagged “red skirt”.")
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("leave-keep").assertIsFocused() }.isSuccess }
+        keys("leave-keep") { pressKey(Key.Escape) }
+        waitGone("leave-dialog")
+
+        // The keys work again after the question: the field has the focus back, and Ctrl+S saves.
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("search-field").assertIsFocused() }.isSuccess }
+        onNodeWithTag("tag-items-save").assertTextEquals("Add to 1 item")
+        keys("search-field") { keyDown(Key.CtrlLeft); pressKey(Key.S); keyUp(Key.CtrlLeft) }
+        waitText("tag-title", "red skirt")
+        val skirt = runBlocking { f.app.inventory.tags() }.single { it.name == "red skirt" }.id
+        assertEquals(setOf("Pins", "Hem tape", "Thimble"), runBlocking { f.app.inventory.itemsWith(skirt) }.map { it.name }.toSet())
+        waitText("tag-items", "Show its 3 items")
+    }
 }

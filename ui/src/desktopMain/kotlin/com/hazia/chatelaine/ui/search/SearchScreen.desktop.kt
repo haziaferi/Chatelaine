@@ -305,7 +305,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     true
                 }
                 selecting -> {
-                    selection.clear()
+                    selection.clearWithUndo()
                     true
                 }
                 quickShown && open != null -> {
@@ -661,7 +661,7 @@ private const val MAX_SUGGESTIONS = 8
 
 /** The grid's column heads (Name, Tags) over the rows, in `meta` `colour-sub`. */
 @Composable
-private fun GridHead() {
+internal fun GridHead() {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Row(
