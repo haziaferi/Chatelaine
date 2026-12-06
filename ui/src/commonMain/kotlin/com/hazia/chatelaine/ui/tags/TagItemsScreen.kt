@@ -32,6 +32,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchState
 import com.hazia.chatelaine.ui.search.clearSearch
+import com.hazia.chatelaine.ui.search.narrowed
 import com.hazia.chatelaine.ui.search.noItems
 import com.hazia.chatelaine.ui.search.pickTag
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -43,9 +44,6 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 expect fun TagItemsScreen(model: TagItemsModel, nav: Navigator)
-
-/** Whether the picking screen's search narrows the list: text, a tag filter or "Not placed". */
-internal fun SearchState.narrowed() = text.isNotBlank() || filters.isNotEmpty() || unplacedOnly
 
 /**
  * Back (Esc on Windows), one step at a time (owner, 2026-12-06): a narrowed list comes back whole, the picks kept;

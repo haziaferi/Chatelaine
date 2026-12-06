@@ -117,11 +117,14 @@ count 0).
   undo bar, "Selection cleared · Undo", for 10 s or until the next action; Undo brings the selection back. No question
   first: Search is daily, and a slip of back costs one tap to undo. ✕ on the toolbar clears without it (a deliberate
   clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete.
+- **Back clears a narrowed search before leaving** (phone walk, 2026-12-06): with text, a tag filter or "Not placed"
+  on and nothing selected, back drops them all, as "Clear search" does; the next back leaves the app. Tags' "Show its
+  items" lands here with a filter, and back used to close the app from it.
 
 ## Interactions
 
 **Phone:** tap a row to open its Item page; long-press a row to start selecting (it becomes selected); while selecting,
-tap a row or its box to toggle it; ✕ clears; back clears the selection first, then leaves. Type in the field: matching
+tap a row or its box to toggle it; ✕ clears; back clears the selection first, then a narrowed search, then leaves. Type in the field: matching
 tags show above it; tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the inbox filter.
 **Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
 arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel.

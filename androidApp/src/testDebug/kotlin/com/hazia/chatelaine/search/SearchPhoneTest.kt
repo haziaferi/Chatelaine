@@ -234,6 +234,24 @@ class SearchPhoneTest {
         assertFalse(compose.activity.isFinishing)
     }
 
+    /** With nothing selected, back drops the text, the tag filters and "Not placed" before it leaves. */
+    @Test
+    fun backClearsANarrowedSearchBeforeLeaving() {
+        sewingSet()
+        waitRows(6)
+        node("search-field").performTextInput("sew")
+        waitFor("suggest-tag-0")
+        node("suggest-tag-0").performClick()
+        waitFor("filter-tag")
+        node("filter-not-placed").performClick()
+        waitRows(4)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitRows(6)
+        val s = session.search.state.value
+        assertTrue(s.text.isEmpty() && s.filters.isEmpty() && !s.unplacedOnly)
+        assertFalse(compose.activity.isFinishing)
+    }
+
     @Test
     fun theAddTagSheetFocusesItsField() {
         sewingSet()

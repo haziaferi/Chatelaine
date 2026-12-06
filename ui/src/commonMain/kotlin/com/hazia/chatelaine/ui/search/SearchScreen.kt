@@ -103,6 +103,9 @@ internal fun SearchEmpty(state: SearchState, model: SearchModel, modifier: Modif
     }
 }
 
+/** Whether the search narrows the list: text, a tag filter or "Not placed". */
+internal fun SearchState.narrowed() = text.isNotBlank() || filters.isNotEmpty() || unplacedOnly
+
 /** Drops the text, the tag filters and the inbox filter: "Clear search". */
 internal fun SearchModel.clearSearch() {
     setText("")

@@ -57,8 +57,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
  * the field and New item, the matching tags just above the field while typing, and the selection toolbar under them
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
- * it opens the Item page. Back closes a sheet, then clears the selection, then leaves. "Add tag" and "Remove tag"
- * open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
+ * it opens the Item page. Back closes a sheet, then clears the selection, then clears a narrowed search (text, tag
+ * filters, Not placed), then leaves. "Add tag" and "Remove tag" open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
  * (the model keeps both, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
  * the failure bar in its place. New item starts a new [quickAdd] visit on Quick add's own screen.
  */
@@ -83,8 +83,13 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
     PickerOpen(selection, panel != TagPanel.None)
 
-    SystemBack(enabled = panel != TagPanel.None || selecting) {
-        if (panel != TagPanel.None) picker = TagPanel.None else selection.clearWithUndo()
+    // A narrowed search (Tags' "Show its items" leaves one) comes back whole before back leaves the app.
+    SystemBack(enabled = panel != TagPanel.None || selecting || state.narrowed()) {
+        when {
+            panel != TagPanel.None -> picker = TagPanel.None
+            selecting -> selection.clearWithUndo()
+            else -> model.clearSearch()
+        }
     }
 
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }
