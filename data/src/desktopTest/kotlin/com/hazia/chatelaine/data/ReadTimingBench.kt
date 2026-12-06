@@ -17,7 +17,8 @@ class ReadTimingBench {
     @Test
     fun timeReads() = runBlocking {
         if (System.getenv("CHATELAINE_BENCH") == null) return@runBlocking
-        val dir = Files.createTempDirectory("chatelaine-bench").toFile().also { it.deleteOnExit() }
+        // deleteOnExit would leave it: it removes only an empty folder. The finally below removes it whole.
+        val dir = Files.createTempDirectory("chatelaine-bench").toFile()
         val db = openChatelaineDatabase(File(dir, DATABASE_NAME)).database
         var now = 1_000L
         val inv = Inventory(db, LocalWrites(db, HybridClock("device-a", { now++ })))
@@ -31,6 +32,7 @@ class ReadTimingBench {
             }
         } finally {
             db.close()
+            dir.deleteRecursively()
         }
     }
 
