@@ -65,7 +65,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     var asking by rememberSaveable { mutableStateOf(false) }
-    LeaveWhenDone(state, nav)
+    LeaveWhenDone(state, model.tagId, nav)
 
     SystemBack(enabled = true) { if (asking) asking = false else model.back(nav) { asking = true } }
 

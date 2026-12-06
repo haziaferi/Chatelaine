@@ -88,19 +88,16 @@ class TagItemsModel(
         }
     }
 
-    /** Ticks or unticks [itemId]: a carrier goes to (or leaves) [TagItemsState.toRemove], another item [TagItemsState.toAdd]. */
+    /**
+     * Ticks or unticks [itemId]: a carrier goes to (or leaves) [TagItemsState.toRemove], another item [TagItemsState.toAdd].
+     * Nothing while a save runs: the screen leaves when it ends, and a tick made meanwhile would be lost unsaid.
+     */
     fun toggle(itemId: String) = _state.update {
         when {
-            itemId in it.through -> it
+            it.saving || itemId in it.through -> it
             itemId in it.carriers -> it.copy(toRemove = it.toRemove.flip(itemId), writeFailed = false)
             else -> it.copy(toAdd = it.toAdd.flip(itemId), writeFailed = false)
         }
-    }
-
-    /** Ticks every one of [itemIds] (the shown results) not ticked yet; carriers unticked here are ticked again. */
-    fun tickAll(itemIds: List<String>) = _state.update { s ->
-        val add = itemIds.filter { it !in s.carriers && it !in s.through }
-        s.copy(toAdd = s.toAdd + add, toRemove = s.toRemove - itemIds.toSet(), writeFailed = false)
     }
 
     /** Saves the picks in one write; [TagItemsState.saved] then, or [TagItemsState.writeFailed] with nothing changed. */

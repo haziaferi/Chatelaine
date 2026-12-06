@@ -66,6 +66,9 @@ class TagItemsModelTest {
         assertEquals(2, model.state.value.hidden(shown))
 
         model.save()
+        // A tick while the save runs is refused: the screen leaves when it ends, and the tick would be lost unsaid.
+        model.toggle(ids[4])
+        assertFalse(ids[4] in model.state.value.toAdd)
         model.state.await { it.saved }
         assertEquals(setOf(ids[0], ids[1], ids[3]), app.inventory.itemsWith(red).map { it.id }.toSet())
         assertEquals(setOf("sewing", "red skirt"), app.inventory.tagsOf(ids[0]).map { it.name }.toSet())

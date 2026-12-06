@@ -30,6 +30,7 @@ import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.SearchState
 import com.hazia.chatelaine.ui.search.clearSearch
 import com.hazia.chatelaine.ui.search.narrowed
@@ -62,10 +63,15 @@ internal fun TagItemsModel.close(nav: Navigator, ask: () -> Unit) {
     if (state.value.changes) ask() else nav.back()
 }
 
-/** Leaves once the picks were saved, or the tag was deleted meanwhile. */
+/**
+ * Leaves once the picks were saved, or the tag was deleted meanwhile; only while this screen is on top, so a save and
+ * a delete landing together go back once, not past the tag page.
+ */
 @Composable
-internal fun LeaveWhenDone(state: TagItemsState, nav: Navigator) {
-    LaunchedEffect(state.saved, state.gone) { if (state.saved || state.gone) nav.back() }
+internal fun LeaveWhenDone(state: TagItemsState, tagId: String, nav: Navigator) {
+    LaunchedEffect(state.saved, state.gone) {
+        if ((state.saved || state.gone) && nav.stack.value.lastOrNull() == Route.TagItems(tagId)) nav.back()
+    }
 }
 
 /**

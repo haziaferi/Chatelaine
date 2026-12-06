@@ -76,7 +76,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     var asking by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
-    LeaveWhenDone(state, nav)
+    LeaveWhenDone(state, model.tagId, nav)
     LaunchedEffect(Unit) { fieldFocus.requestFocus() }
 
     fun onKey(e: KeyEvent): Boolean {
