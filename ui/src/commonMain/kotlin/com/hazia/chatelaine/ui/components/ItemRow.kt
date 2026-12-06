@@ -21,15 +21,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
- * One result (`row-N`, item/open): the item's [name], its [tags] line with "not placed" after them when [notPlaced]
- * and then any [notes] (Quick add's same-name note), and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
+ * One result (`row-N`, item/open): the item's [name], its [tags] line with its [count] after them ("≈3" when
+ * [approx], "×3" exact; read out "about 3", "3"), "not placed" when [notPlaced] and then any [notes] (Quick add's
+ * same-name note), and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
  * `colour-selected` fill. [wide] is the Windows grid row (Name, Tags, ›), whose box also shows under the pointer and
  * whose [open] row carries a `size-rule-strong` ink bar. The screen decides what [onClick] does (open, or toggle while
  * selecting on the phone) and when [onLongPress] starts selecting.
@@ -51,12 +55,20 @@ fun ItemRow(
     notes: List<String> = emptyList(),
     locked: Boolean = false,
     opens: Boolean = true,
+    count: Long? = null,
+    approx: Boolean = false,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = rememberSource()
     val hovered by source.collectIsHoveredAsState()
-    val meta = ((if (notPlaced) tags + s.notPlaced else tags) + notes).joinToString(" · ")
+    fun metaWith(shownCount: String?) =
+        (tags + listOfNotNull(shownCount) + (if (notPlaced) listOf(s.notPlaced) else emptyList()) + notes).joinToString(" · ")
+    val meta = metaWith(count?.let { countShown(it, approx) })
+    // "≈3" would be read out as a symbol: the line's text for a reader says "about 3" (the row merges it after the
+    // name, as with any meta line).
+    val spoken = count?.let { metaWith(s.countSpoken(it, approx)) }
+    val metaSemantics = if (spoken != null) Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) } else Modifier
     val showBox = selecting || (wide && hovered)
     var row = modifier
         .testTag(testTag)
@@ -83,7 +95,7 @@ fun ItemRow(
         ) {
             if (showBox) box() else Spacer(Modifier.size(sizeToken("target")))
             BasicText(name, Modifier.weight(1f), style = type("name", p.ink))
-            BasicText(meta, Modifier.weight(1f), style = type("meta", p.sub))
+            BasicText(meta, Modifier.weight(1f).then(metaSemantics), style = type("meta", p.sub))
             if (opens) Icon(LineIcons.chevron, color = p.sub)
         }
     } else {
@@ -98,7 +110,7 @@ fun ItemRow(
             if (showBox) box()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
                 BasicText(name, style = type("name", p.ink))
-                if (meta.isNotEmpty()) BasicText(meta, style = type("meta", p.sub))
+                if (meta.isNotEmpty()) BasicText(meta, metaSemantics, style = type("meta", p.sub))
             }
             if (opens) Icon(LineIcons.chevron, color = p.sub)
         }
@@ -140,3 +152,6 @@ fun CheckBox(
         )
     }
 }
+
+/** A row's count as shown, in every language: "≈3" for an estimate, "×3" exact. */
+internal fun countShown(count: Long, approx: Boolean) = if (approx) "≈$count" else "×$count"

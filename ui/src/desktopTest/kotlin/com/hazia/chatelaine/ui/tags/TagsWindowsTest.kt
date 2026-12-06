@@ -401,6 +401,46 @@ class TagsWindowsTest {
     }
 
     /**
+     * Safeguards (owner, 2026-12-06): a rename shows the undo bar, and Ctrl+Z takes it back as the bar's Undo does;
+     * removing a kind no tag has still asks.
+     */
+    @Test
+    fun undoARenameAndAskBeforeRemovingAnUnusedKind() = withSession(::sewingSet) { f ->
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitFor("tag-rename")
+        onNodeWithTag("tag-rename").performClick()
+        waitFor("rename-field")
+        onNodeWithTag("rename-field").performTextReplacement("stitching")
+        onNodeWithTag("rename-save").performClick()
+        waitText("undo-text", "Renamed “sewing” to “stitching”")
+        waitText("tag-title", "stitching")
+        withKey(Key.CtrlLeft, Key.Z)
+        waitGone("undo-text")
+        waitText("tag-title", "sewing")
+        assertTrue(runBlocking { f.app.inventory.tags() }.any { it.name == "sewing" })
+
+        // Again, with the bar's Undo.
+        onNodeWithTag("tag-rename").performClick()
+        waitFor("rename-field")
+        onNodeWithTag("rename-field").performTextReplacement("stitching")
+        onNodeWithTag("rename-save").performClick()
+        waitFor("undo")
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitText("tag-title", "sewing")
+
+        // Season: no tag has it, and Remove still asks.
+        onNodeWithTag("kind-2").assertTextContains("Season", substring = true)
+        onNodeWithTag("kind-2-delete").performClick()
+        waitFor("kind-remove-dialog")
+        onNodeWithTag("kind-remove-body").assertTextEquals("No tag has it. This can’t be undone.")
+        assertEquals(5, runBlocking { f.app.inventory.kinds() }.size)
+        onNodeWithTag("kind-remove-confirm").performClick()
+        waitGone("kind-remove-dialog")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.kinds() }.size == 4 }
+    }
+
+    /**
      * "Add items…" on "red skirt" (owner, 2026-12-06): its carriers show ticked; a pick made under a search stays when
      * Esc brings the whole list back; the next Esc asks before leaving (Esc keeps picking); the save tags in one write
      * and goes back to the tag.

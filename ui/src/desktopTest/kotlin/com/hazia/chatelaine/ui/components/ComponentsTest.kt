@@ -21,6 +21,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -210,6 +211,26 @@ class ComponentsTest {
         onNodeWithTag("select-clear").isSquareTarget()
         onNodeWithTag("tag-remove").isTarget()
         onNodeWithTag("tag-add").isTarget()
+    }
+
+    /**
+     * The count on a row (owner, 2026-12-06): after the tags, before "not placed", "≈3" for an estimate and "×12" exact,
+     * on the phone's row and the Windows grid; read out "about 3" and "12". No count, nothing added.
+     */
+    @Test
+    fun aRowShowsItsCount() = show({
+        Column {
+            ItemRow("Pins", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-0", count = 3, approx = true)
+            ItemRow("Zip", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1", count = 12, wide = true)
+            ItemRow("Thimble", listOf("sewing"), notPlaced = false, onClick = {}, testTag = "row-2")
+        }
+    }) {
+        // A reader gets the row as its name and the meta line, the count in words.
+        onNodeWithTag("row-0").assertTextEquals("Pins", "sewing · about 3 · not placed")
+        onNodeWithTag("row-1").assertTextEquals("Zip", "12")
+        onNodeWithTag("row-2").assertTextEquals("Thimble", "sewing")
+        assertEquals("≈3", countShown(3, approx = true))
+        assertEquals("×12", countShown(12, approx = false))
     }
 
     /** A focused control shows a `size-rule-strong` ring in `colour-accent` along its edge. */

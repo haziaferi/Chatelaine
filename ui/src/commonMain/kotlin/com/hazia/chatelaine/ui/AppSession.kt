@@ -75,7 +75,7 @@ class AppSession(
     }
 
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
-    val tags = TagsModel(app, scope) { stringsFor(language.value) }.also { model ->
+    val tags = TagsModel(app, scope, undoMillis) { stringsFor(language.value) }.also { model ->
         scope.launch { language.collect { model.refresh() } }
     }
 

@@ -133,7 +133,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                 }
             }
 
-            TagsFootBar(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            TagsFootBar(state, model, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
         }
 
         if (sheet != null) {

@@ -44,8 +44,8 @@ import kotlin.test.assertTrue
 class TagsModelTest {
 
     /** A model as the Tags screen on screen has it ([TagsModel.shown]), after its first read. */
-    private suspend fun model(app: AppData, scope: CoroutineScope, strings: () -> Strings = { EnStrings }) =
-        TagsModel(app, scope, strings).also { m ->
+    private suspend fun model(app: AppData, scope: CoroutineScope, undoMillis: Long = 10_000, strings: () -> Strings = { EnStrings }) =
+        TagsModel(app, scope, undoMillis, strings).also { m ->
             m.shown()
             m.state.await { !it.loading }
         }
@@ -347,7 +347,7 @@ class TagsModelTest {
         assertEquals(tag, s.groups.single().tags.single().tag.id)
     }
 
-    /** R47: a kind added, renamed or removed shows at once; removing asks first only when tags carry the kind. */
+    /** R47: a kind added, renamed or removed shows at once; removing always asks first. */
     @Test
     fun kindEditsShowAtOnce() = withApp { app, scope ->
         val inv = app.inventory
@@ -367,9 +367,13 @@ class TagsModelTest {
         assertTrue(m.submit())
         m.state.await { it.kinds.last().shownName == "Colour" }
 
-        // No tag carries it: removed at once.
+        // No tag carries it: still asked, as no undo follows (decision 6).
         m.requestRemoveKind(added.id)
-        assertNull(m.state.value.question)
+        val none = m.state.value.question!!
+        assertEquals("Remove the kind “Colour”?", none.title)
+        assertEquals("No tag has it. This can’t be undone.", none.body)
+        assertEquals(6, inv.kinds().size)
+        assertTrue(m.confirmRemoveKind())
         m.state.await { it.kinds.size == 5 }
 
         // Two tags carry Season: the question first.
@@ -588,8 +592,8 @@ class TagsModelTest {
     }
 
     /**
-     * Decision 6 made conditional (L3): Remove with a count that changed since the question is refused and asks again
-     * with the count now; a kind removed without a question (no tag had it) that a tag got meanwhile asks first.
+     * Decision 6 (L3): Remove with a count that changed since the question is refused and asks again with the count
+     * now, also when no tag had the kind as it asked.
      */
     @Test
     fun aKindRemovalWhoseCountChangedAsksAgain() = withApp { app, scope ->
@@ -602,11 +606,11 @@ class TagsModelTest {
         m.hidden()
         hooked.following.await { it == 0 }
 
-        // No tag has it as Remove counts; "a" gets it before the removal writes.
-        val counted = hooked.uses.get() + 1
-        hooked.onUse = { n -> if (n == counted + 1) runBlocking { inv.setKind(a, colour) } }
+        // No tag has it as Remove asks; "a" gets it before the answer.
         m.requestRemoveKind(colour)
-        hooked.onUse = null
+        assertEquals("No tag has it. This can’t be undone.", m.state.value.question?.body)
+        inv.setKind(a, colour)
+        assertFalse(m.confirmRemoveKind())
         assertTrue(inv.kinds().any { it.id == colour })
         assertEquals(colour, inv.getTag(a)?.kind)
         assertFalse(m.state.value.failed)
@@ -859,5 +863,151 @@ class TagsModelTest {
             b.close()
             dirs.forEach { it.deleteRecursively() }
         }
+    }
+
+    /**
+     * The undo bar (decision 6): a kind changed, a move, a tag or kind renamed is taken back by Undo, with a line that
+     * says what changed; choosing what the tag already has changes nothing and offers no Undo.
+     */
+    @Test
+    fun undoTakesBackAKindAMoveAndARename() = withApp { app, scope ->
+        val inv = app.inventory
+        val kinds = inv.kinds()
+        val function = kinds.single { it.name == "function" }.id
+        val season = kinds.single { it.name == "season" }.id
+        val sewing = inv.addTag("sewing", kindId = function)
+        val winter = inv.addTag("winter")
+        var strings: Strings = EnStrings
+        val m = model(app, scope) { strings }
+        m.open(sewing)
+        m.state.await { it.open != null }
+
+        assertFalse(m.setKind(function), "the kind it has")
+        assertNull(m.state.value.undo)
+        assertTrue(m.setKind(season))
+        assertEquals("“sewing” now has the kind Season", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertEquals(function, inv.getTag(sewing)?.kind)
+        assertNull(m.state.value.undoText)
+        assertFalse(m.undo(), "taken once")
+
+        assertTrue(m.setKind(null))
+        assertEquals("“sewing” now has no kind", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertEquals(function, inv.getTag(sewing)?.kind)
+
+        assertFalse(m.moveTo(null), "where it is")
+        assertNull(m.state.value.undo)
+        assertTrue(m.moveTo(winter))
+        assertEquals("Moved “sewing” under “winter”", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertNull(inv.getTag(sewing)?.parentId)
+        m.state.await { st -> st.groups.any { g -> g.tags.any { it.tag.id == sewing } } }
+
+        // A sub-tag moved to the top level, the line in Italian.
+        inv.setParent(sewing, winter)
+        m.state.await { it.open?.tag?.parentId == winter }
+        strings = ItStrings
+        assertTrue(m.moveTo(null))
+        assertEquals("Etichetta «sewing» spostata al primo livello", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertEquals(winter, inv.getTag(sewing)?.parentId)
+        strings = EnStrings
+
+        m.openSheet(TagsSheet.Rename)
+        m.editDraft("stitching")
+        assertTrue(m.submit())
+        assertEquals("Renamed “sewing” to “stitching”", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertEquals("sewing", inv.getTag(sewing)?.name)
+        m.state.await { it.open?.tag?.name == "sewing" }
+
+        // A kind with its default name: the line shows the name as shown, Undo puts the default back.
+        m.openSheet(TagsSheet.RenameKind(function))
+        m.editDraft("Use")
+        assertTrue(m.submit())
+        assertEquals("Renamed the kind “Function” to “Use”", m.state.await { it.undoText != null }.undoText)
+        assertTrue(m.undo())
+        assertEquals("function", inv.kinds().single { it.id == function }.name)
+        assertEquals("Function", m.state.await { st -> st.kinds.any { it.shownName == "Function" } }.kinds.single { it.id == function }.shownName)
+    }
+
+    /** The undo bar ends at the next change, and after its time; a tag deleted meanwhile takes it away. */
+    @Test
+    fun undoEndsAtTheNextChangeOrAfterItsTime() = withApp { app, scope ->
+        val inv = app.inventory
+        val season = inv.kinds().single { it.name == "season" }.id
+        val sewing = inv.addTag("sewing")
+        val winter = inv.addTag("winter")
+        val m = model(app, scope, undoMillis = 300)
+        m.open(sewing)
+        m.state.await { it.open != null }
+
+        assertTrue(m.setKind(season))
+        assertTrue(m.moveTo(winter))
+        // The move's bar replaced the kind's: Undo moves it back, the kind stays.
+        assertTrue(m.state.value.undo is TagsUndo.Moved)
+        assertTrue(m.undo())
+        assertNull(inv.getTag(sewing)?.parentId)
+        assertEquals(season, inv.getTag(sewing)?.kind)
+
+        assertTrue(m.setKind(null))
+        assertNotNull(m.state.value.undo)
+        m.state.await { it.undo == null }
+        assertFalse(m.undo())
+        assertNull(inv.getTag(sewing)?.kind)
+
+        // Deleted elsewhere while its bar shows: the bar goes.
+        val m2 = model(app, scope)
+        m2.open(winter)
+        m2.state.await { it.open != null }
+        assertTrue(m2.setKind(season))
+        assertNotNull(m2.state.value.undo)
+        inv.deleteTag(winter)
+        m2.state.await { it.undo == null && it.undoText == null }
+    }
+
+    /**
+     * Undo never overwrites a change from another device: the bar goes when what it changed is changed again there,
+     * or when what it would put back is gone. A failure line takes the bar's place, and its Undo with it.
+     */
+    @Test
+    fun undoGoesWhenItCouldNoLongerTakeBackJustThisChange() = withApp { app, scope ->
+        val inv = app.inventory
+        val season = inv.kinds().single { it.name == "season" }.id
+        val project = inv.kinds().single { it.name == "project" }.id
+        val sewing = inv.addTag("sewing", kindId = season)
+        val failing = FailingApp(app)
+        val m = model(failing, scope)
+        m.open(sewing)
+        m.state.await { it.open != null }
+
+        // Renamed again elsewhere.
+        m.openSheet(TagsSheet.Rename)
+        m.editDraft("stitching")
+        assertTrue(m.submit())
+        m.state.await { it.undoText != null && it.open?.tag?.name == "stitching" }
+        inv.renameTag(sewing, "craft")
+        m.state.await { it.undo == null && it.open?.tag?.name == "craft" }
+        assertFalse(m.undo())
+        assertEquals("craft", inv.getTag(sewing)?.name)
+
+        // The kind it would put back removed.
+        assertTrue(m.setKind(project))
+        m.state.await { it.undoText != null && it.open?.tag?.kind == project }
+        inv.deleteKind(season)
+        m.state.await { it.undo == null }
+        assertEquals(project, inv.getTag(sewing)?.kind)
+
+        // A failure while a bar shows.
+        assertTrue(m.setKind(null))
+        m.state.await { it.undoText != null }
+        failing.failing = true
+        m.requestRemoveKind(project)
+        failing.failing = false
+        assertTrue(m.state.value.failed)
+        assertNull(m.state.value.undo)
+        assertFalse(m.undo())
+        assertNull(inv.getTag(sewing)?.kind)
     }
 }

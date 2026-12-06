@@ -143,6 +143,8 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                                     name = item.name,
                                     tags = search.rowTags[id].orEmpty(),
                                     notPlaced = notPlaced(item),
+                                    count = item.count,
+                                    approx = item.approx,
                                     onClick = { model.toggle(id) },
                                     testTag = "row-$i",
                                     selecting = true,

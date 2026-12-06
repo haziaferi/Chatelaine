@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -130,6 +131,27 @@ class SearchPhoneTest {
         waitRows(2)
         val shown = (0..1).map { i -> names.first { node("row-$i").has(it) } }.toSet()
         assertEquals(names, shown)
+    }
+
+    /**
+     * The count on a row (owner, 2026-12-06): an estimate set on the Item page shows "≈3" after the tags and before
+     * "not placed", read out "about 3"; an exact count shows "×12".
+     */
+    @Test
+    fun aRowShowsTheItemsCount() {
+        sewingSet()
+        waitRows(6)
+        val inv = session.app.inventory
+        runBlocking {
+            val items = inv.items()
+            inv.setQuantity(items.single { it.name == "Pins" }.id, 3, approx = true)
+            inv.setQuantity(items.single { it.name == "Hammer" }.id, 12, approx = false)
+        }
+        // Shown "≈3" and "×12"; a reader gets the count in words (the shown form: ComponentsTest).
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("sewing · about 3 · not placed")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("12 · not placed")).assertExists()
     }
 
     @Test

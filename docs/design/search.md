@@ -46,7 +46,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `filter-tag` | filter/remove (a picked tag) | height `size-target-min`, type `meta`, fill `colour-selected`, edge `size-rule-strong` `colour-ink`, radius `radius-chip` | same |
 | `filter-not-placed` | filter/not-placed (toggle, pin icon `size-icon-small`) | height `size-target-min`, type `meta`, edge `colour-edge`; on: fill `colour-selected`, edge `colour-ink` | same |
 | `result-count` | the number of results | type `meta`, `colour-sub` | same |
-| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub` (with "not placed" after the tags), padding `space-m`, rule `colour-rule` | a grid row: Name, Tags (with "not placed"), ›; the open row marked by a `size-rule-strong` bar in `colour-ink` |
+| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub` (then the count, "≈3" for an estimate or "×3" exact, read out "about 3" / "3", owner 2026-12-06; then "not placed"), padding `space-m`, rule `colour-rule` | a grid row: Name, Tags (with the count and "not placed"), ›; the open row marked by a `size-rule-strong` bar in `colour-ink` |
 | `row-N-select` | select/toggle (only while selecting) | box `size-target`, drawn `size-check`, radius `radius-box`; on: filled `colour-ink` | also under the pointer |
 | `sel-count` | the selection count | type `meta-strong` | same |
 | `select-all` | select/all | height `size-target`, type `meta`, edge `colour-rule` | same, tooltip Ctrl+A |
@@ -140,6 +140,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
+| `countSpoken` (a11y: a row's count read out; shown "≈3" / "×3" in every language) | about %d / %d | circa %d / %d |
 | `removeFilter` (a11y) | Remove filter %s | Togli il filtro %s |
 | `itemCount` | %d items / 1 item | %d oggetti / 1 oggetto |
 | `selectedCount` | %d selected | %d selezionati / 1 selezionato |
