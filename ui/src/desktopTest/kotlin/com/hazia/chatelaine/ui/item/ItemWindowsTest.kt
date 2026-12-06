@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,6 +58,7 @@ class ItemWindowsTest {
         seed: suspend (LocalAppData) -> Unit = ::sewingSet,
         language: String? = null,
         fontScale: Float = 1f,
+        height: androidx.compose.ui.unit.Dp? = null,
         check: suspend ComposeUiTest.(Fixture) -> Unit,
     ) {
         val dir = testDir()
@@ -72,7 +75,12 @@ class ItemWindowsTest {
                     val d = androidx.compose.ui.platform.LocalDensity.current
                     androidx.compose.runtime.CompositionLocalProvider(
                         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale),
-                    ) { ChatelaineApp(session) }
+                    ) {
+                        if (height == null) ChatelaineApp(session)
+                        else androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier.requiredHeight(height),
+                        ) { ChatelaineApp(session) }
+                    }
                 }
                 check(Fixture(app, session, failing))
             }
@@ -239,6 +247,19 @@ class ItemWindowsTest {
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
         onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
         onNodeWithTag("delete-confirm").isTarget()
+    }
+
+    /** In a short window the Add tag panel moves up so it stays inside the pane (found in the stage 2 Windows walk). */
+    @Test
+    fun theAddTagPanelStaysInsideAShortPane() = withSession(height = androidx.compose.ui.unit.Dp(560f)) {
+        openPins()
+        onNodeWithTag("item-tag-add").performClick()
+        waitFor("item-panel")
+        val panel = onNodeWithTag("item-panel").getUnclippedBoundsInRoot()
+        val pane = onNodeWithTag("item-pane").getUnclippedBoundsInRoot()
+        assertTrue(panel.bottom <= pane.bottom, "panel ends at ${panel.bottom}, the pane at ${pane.bottom}")
+        val field = onNodeWithTag("pop-field").getUnclippedBoundsInRoot()
+        assertTrue(field.top >= pane.top && field.bottom <= pane.bottom, "the field is at ${field.top}..${field.bottom}")
     }
 
     /** W1, W3: Enter on a result shows it in the pane with the cursor in Name; the arrows leave the focus in the list. */

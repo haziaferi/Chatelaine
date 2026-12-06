@@ -323,6 +323,8 @@ class ItemModel(
         val about = stored.approx && count != null && count > 0
         val seen = s.countEdit.seen
         val same = stored.count == count && stored.approx == about && seen == (stored.count to stored.approx)
+        // A new count ends a split's undo, which would write the count from before the split over it.
+        if (!same) endUndo()
         if (!same && !write(ItemFailure.Change) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
@@ -355,6 +357,7 @@ class ItemModel(
         if (stored.count == count && stored.approx == about) return true
         val draft = s.draftCount
         val typed = s.countEdit.dirty
+        endUndo()
         if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, count, about, s.countEdit.seen) }) return false
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
@@ -422,13 +425,17 @@ class ItemModel(
     suspend fun undo() {
         val u = _state.value.undo ?: return
         endUndo()
+        var gone = false
         val done = when (u) {
+            // A tag deleted meanwhile cannot go back on: the failure line says so, and Undo is not offered again.
             is ItemUndo.TagRemoved -> write(ItemFailure.Action) {
-                if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
+                gone = app.inventory.getTag(u.tagId) == null
+                check(!gone) { "tag ${u.tagId} was deleted" }
+                app.inventory.tag(listOf(itemId), u.tagId)
             }
             is ItemUndo.Split -> write(ItemFailure.Action) { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
-        if (!done) offerUndo(u)
+        if (!done && !gone) offerUndo(u)
     }
 
     private fun offerUndo(u: ItemUndo) {

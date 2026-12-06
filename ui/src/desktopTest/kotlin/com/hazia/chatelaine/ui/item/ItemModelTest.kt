@@ -132,6 +132,67 @@ class ItemModelTest {
         assertNull(back.undo)
     }
 
+    /** A count changed after a split ends its undo, which would otherwise write the count from before the split over it. */
+    @Test
+    fun aNewCountEndsTheSplitsUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        inv.setQuantity(id, 5, approx = true)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 5L }
+        m.split(5)
+        m.state.await { it.item?.count == 1L && it.undo != null }
+
+        assertTrue(m.stepCount(+1))
+        assertNull(m.state.value.undo)
+        m.undo()
+        assertEquals(2L, inv.getItem(id)?.count)
+        assertEquals(5, inv.items().size)
+
+        // About on, or a typed count, ends it too.
+        val other = inv.addItem("Buttons")
+        inv.setQuantity(other, 4, approx = false)
+        val n = page(app, other, scope)
+        n.state.await { it.item?.count == 4L }
+        n.split(4)
+        n.state.await { it.item?.count == 1L && it.undo != null }
+        assertTrue(n.setAbout(true))
+        assertNull(n.state.value.undo)
+        assertTrue(n.setQuantity(3, approx = false))
+        n.split(3)
+        n.state.await { it.item?.count == 1L && it.undo != null }
+        n.editCount("7")
+        assertTrue(n.commitCount())
+        assertNull(n.state.value.undo)
+    }
+
+    /** Undo of a removed tag deleted meanwhile: the failure line, and Undo not offered again. */
+    @Test
+    fun undoOfARemovedTagThatWasDeletedSaysSo() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        val red = inv.addTag("red")
+        inv.tag(listOf(id), red)
+        val m = page(app, id, scope)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(red)
+        m.state.await { it.undo is ItemUndo.TagRemoved }
+        inv.deleteTag(red)
+
+        m.undo()
+
+        val s = m.state.await { it.failure != null }
+        assertEquals(ItemFailure.Action, s.failure)
+        assertNull(s.undo)
+    }
+
+    @Test
+    fun italianFailureLineForOneMoreItem() {
+        val it = com.hazia.chatelaine.ui.i18n.ItStrings
+        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e a un altro.", it.itemSaveFailedMore("Pins", 1))
+        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e ad altri 2.", it.itemSaveFailedMore("Pins", 2))
+    }
+
     /** R54 (plan change 1): a real clash through a sync folder; the loser can be restored. */
     @Test
     fun overwrittenNameCanBeRestored() = twoDevices { a, b, folder, scope ->

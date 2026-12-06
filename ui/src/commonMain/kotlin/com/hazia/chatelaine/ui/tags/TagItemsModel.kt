@@ -13,6 +13,7 @@ import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The picking screen of a tag's "Add items…" (tags.md, "Adding items from a tag"). [tag] is the tag, null until read;
@@ -107,7 +109,8 @@ class TagItemsModel(
         _state.update { it.copy(saving = true, writeFailed = false) }
         own.launch {
             try {
-                app.inventory.retag(tagId, now.toAdd.toList(), now.toRemove.toList())
+                // Ends even when the page is left (close) or the window closes meanwhile.
+                withContext(NonCancellable) { app.inventory.retag(tagId, now.toAdd.toList(), now.toRemove.toList()) }
                 _state.update { it.copy(saving = false, saved = true, toAdd = it.toAdd - now.toAdd, toRemove = it.toRemove - now.toRemove) }
             } catch (e: CancellationException) {
                 throw e

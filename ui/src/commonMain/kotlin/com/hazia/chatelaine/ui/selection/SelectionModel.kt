@@ -13,6 +13,7 @@ import com.hazia.chatelaine.ui.search.tagPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A tag taken off some selected items, so Undo can put it back on exactly those (record decision 6). [tagName] is the
@@ -117,7 +119,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         _state.update { it.copy(writeFailed = false) }
         scope.launch {
             try {
-                block()
+                // Ends even when the window closes meanwhile.
+                withContext(NonCancellable) { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

@@ -131,6 +131,9 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).
+- **The restore picker's first folder.** "Restore a backup…" opens the picker in Documents on Windows (stage 2's
+  Windows walk); starting it in the backup folder, when one is set, saves a search after a recovery. Both platforms'
+  pickers take a starting folder (`JFileChooser`'s current directory, the document picker's initial location).
 
 ## Before release
 

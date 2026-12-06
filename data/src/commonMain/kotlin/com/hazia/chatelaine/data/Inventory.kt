@@ -144,6 +144,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /**
      * Takes back a [splitItem] of [itemId] (Task 13's undo): in one write, deletes the [copies] it made that are still
      * here (as [deleteItem] does) and gives the item back its quantity, [count] and [approx], as before the split.
+     * Copies are deleted even if edited since: the undo lasts 10 s, and a copy has to reach another device by sync and
+     * come back edited before one could be (a sync takes about a minute and a half each way).
      */
     suspend fun undoSplit(itemId: String, copies: List<String>, count: Long?, approx: Boolean) {
         require(count == null || count >= 0) { "a quantity is not negative" }
