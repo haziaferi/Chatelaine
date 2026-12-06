@@ -21,9 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -61,10 +64,11 @@ fun ItemRow(
     val hovered by source.collectIsHoveredAsState()
     fun metaWith(shownCount: String?) =
         (tags + listOfNotNull(shownCount) + (if (notPlaced) listOf(s.notPlaced) else emptyList()) + notes).joinToString(" · ")
-    val meta = metaWith(count?.let { if (approx) "≈$it" else "×$it" })
-    // "≈3" would be read out as a symbol: a reader says "about 3".
+    val meta = metaWith(count?.let { countShown(it, approx) })
+    // "≈3" would be read out as a symbol: the line's text for a reader says "about 3" (the row merges it after the
+    // name, as with any meta line).
     val spoken = count?.let { metaWith(s.countSpoken(it, approx)) }
-    val metaSemantics = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier
+    val metaSemantics = if (spoken != null) Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) } else Modifier
     val showBox = selecting || (wide && hovered)
     var row = modifier
         .testTag(testTag)
@@ -148,3 +152,6 @@ fun CheckBox(
         )
     }
 }
+
+/** A row's count as shown, in every language: "≈3" for an estimate, "×3" exact. */
+internal fun countShown(count: Long, approx: Boolean) = if (approx) "≈$count" else "×$count"

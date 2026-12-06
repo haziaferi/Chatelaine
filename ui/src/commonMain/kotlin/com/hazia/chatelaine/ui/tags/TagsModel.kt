@@ -144,8 +144,12 @@ sealed interface TagsUndo {
     /** [tagId]'s kind went from [before] to [after] (null: none). */
     data class Kind(val tagId: String, val tagName: String, val before: String?, val after: String?) : TagsUndo
 
-    /** [tagId] moved from under [before] (null: the top level) to [afterPath] ("sewing › red", null: the top level). */
-    data class Moved(val tagId: String, val tagName: String, val before: String?, val afterPath: String?) : TagsUndo
+    /**
+     * [tagId] moved from under [before] to under [after] (null: the top level), whose path was [afterPath]
+     * ("sewing › red").
+     */
+    data class Moved(val tagId: String, val tagName: String, val before: String?, val after: String?, val afterPath: String?) :
+        TagsUndo
 
     data class Renamed(val tagId: String, val before: String, val after: String) : TagsUndo
 
@@ -328,33 +332,36 @@ class TagsModel(
     suspend fun moveTo(parentId: String?): Boolean {
         val tag = _state.value.open?.tag ?: return false
         derive { it.copy(sheet = null, openParents = it.openParents + parentId) }
-        if (parentId == tag.parentId) return false
         val path = parentId?.let { id -> snap?.tree?.let { tree -> tree[id]?.let { tagPath(it, tree) } } }
-        // Where it was as stored just before the move, not as shown (the screen may lag a write such as an Undo).
+        // Where it is as stored, not as shown (the screen may lag a write such as an Undo): already there, nothing
+        // changes; else Undo puts it back there.
         var undo: TagsUndo? = null
         val ok = write {
             val now = app.inventory.getTag(tag.id)
-            app.inventory.setParent(tag.id, parentId)
-            if (now != null && now.parentId != parentId) undo = TagsUndo.Moved(tag.id, now.name, now.parentId, path)
+            if (now == null || now.parentId != parentId) {
+                app.inventory.setParent(tag.id, parentId)
+                if (now != null) undo = TagsUndo.Moved(tag.id, now.name, now.parentId, parentId, path)
+            }
         }
         if (ok) undo?.let(::offerUndo)
-        return ok
+        return ok && undo != null
     }
 
     /** Gives the open tag the kind [kindId], or none (R37). Undo gives it back the kind it had. */
     suspend fun setKind(kindId: String?): Boolean {
         val tag = _state.value.open?.tag ?: return false
         derive { it.copy(sheet = null) }
-        if (kindId == tag.kind) return false
-        // The kind as stored just before, as [moveTo].
+        // The kind as stored, as [moveTo].
         var undo: TagsUndo? = null
         val ok = write {
             val now = app.inventory.getTag(tag.id)
-            app.inventory.setKind(tag.id, kindId)
-            if (now != null && now.kind != kindId) undo = TagsUndo.Kind(tag.id, now.name, now.kind, kindId)
+            if (now == null || now.kind != kindId) {
+                app.inventory.setKind(tag.id, kindId)
+                if (now != null) undo = TagsUndo.Kind(tag.id, now.name, now.kind, kindId)
+            }
         }
         if (ok) undo?.let(::offerUndo)
-        return ok
+        return ok && undo != null
     }
 
     /**
@@ -524,7 +531,8 @@ class TagsModel(
         return ok
     }
 
-    private fun failed() = _state.update { it.copy(failed = true, failures = it.failures + 1) }
+    // The failure line takes the undo bar's place, so the bar's Undo (Ctrl+Z on Windows) goes with it.
+    private fun failed() = _state.update { it.copy(failed = true, failures = it.failures + 1, undo = null, undoText = null) }
 
     // ---- What the state shows ----
 
@@ -634,15 +642,19 @@ class TagsModel(
             else -> null
         }
 
-        // The undo bar, in this language; it goes when what it would take back is gone (deleted on another device).
+        // The undo bar, in this language. It goes when Undo could no longer put back just this change: what it changed
+        // was changed again or deleted (on another device), or what it would put back is gone. The value before the
+        // change still counts: this read may predate the change's own write.
         fun kindName(id: String?) = if (id == null) null else kindById[id]?.shownName
         fun storedKindName(id: String, name: String) = if (DEFAULT_KIND_NAMES[id] == name) str.kindName(id) else name
         val undo = x.undo?.takeIf { u ->
             when (u) {
-                is TagsUndo.Kind -> u.tagId in snap.tree
-                is TagsUndo.Moved -> u.tagId in snap.tree
-                is TagsUndo.Renamed -> u.tagId in snap.tree
-                is TagsUndo.KindRenamed -> u.kindId in kindById
+                is TagsUndo.Kind -> snap.tree[u.tagId]?.let { it.kind == u.after || it.kind == u.before } == true &&
+                    (u.before == null || u.before in kindById)
+                is TagsUndo.Moved -> snap.tree[u.tagId]?.let { it.parentId == u.after || it.parentId == u.before } == true &&
+                    (u.before == null || u.before in snap.tree)
+                is TagsUndo.Renamed -> snap.tree[u.tagId]?.let { it.name == u.after || it.name == u.before } == true
+                is TagsUndo.KindRenamed -> snap.kinds.firstOrNull { it.id == u.kindId }?.let { it.name == u.after || it.name == u.before } == true
             }
         }
         val undoText = when (undo) {

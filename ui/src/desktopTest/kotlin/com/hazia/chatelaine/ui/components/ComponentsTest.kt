@@ -21,6 +21,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -224,9 +225,12 @@ class ComponentsTest {
             ItemRow("Thimble", listOf("sewing"), notPlaced = false, onClick = {}, testTag = "row-2")
         }
     }) {
-        onNode(hasText("sewing · ≈3 · not placed")).assert(hasContentDescription("sewing · about 3 · not placed"))
-        onNode(hasText("×12")).assert(hasContentDescription("12"))
-        onNode(hasText("sewing")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        // A reader gets the row as its name and the meta line, the count in words.
+        onNodeWithTag("row-0").assertTextEquals("Pins", "sewing · about 3 · not placed")
+        onNodeWithTag("row-1").assertTextEquals("Zip", "12")
+        onNodeWithTag("row-2").assertTextEquals("Thimble", "sewing")
+        assertEquals("≈3", countShown(3, approx = true))
+        assertEquals("×12", countShown(12, approx = false))
     }
 
     /** A focused control shows a `size-rule-strong` ring in `colour-accent` along its edge. */

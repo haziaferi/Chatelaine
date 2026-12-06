@@ -147,11 +147,11 @@ class SearchPhoneTest {
             inv.setQuantity(items.single { it.name == "Pins" }.id, 3, approx = true)
             inv.setQuantity(items.single { it.name == "Hammer" }.id, 12, approx = false)
         }
+        // Shown "≈3" and "×12"; a reader gets the count in words (the shown form: ComponentsTest).
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodes(hasText("sewing · ≈3 · not placed")).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("sewing · about 3 · not placed")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasText("sewing · ≈3 · not placed")).assert(hasContentDescription("sewing · about 3 · not placed"))
-        compose.onNode(hasText("×12 · not placed")).assert(hasContentDescription("12 · not placed"))
+        compose.onNode(hasText("12 · not placed")).assertExists()
     }
 
     @Test

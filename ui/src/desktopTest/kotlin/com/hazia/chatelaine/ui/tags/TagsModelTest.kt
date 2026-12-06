@@ -909,7 +909,7 @@ class TagsModelTest {
         m.state.await { it.open?.tag?.parentId == winter }
         strings = ItStrings
         assertTrue(m.moveTo(null))
-        assertEquals("Spostata «sewing» al primo livello", m.state.await { it.undoText != null }.undoText)
+        assertEquals("Etichetta «sewing» spostata al primo livello", m.state.await { it.undoText != null }.undoText)
         assertTrue(m.undo())
         assertEquals(winter, inv.getTag(sewing)?.parentId)
         strings = EnStrings
@@ -965,5 +965,49 @@ class TagsModelTest {
         assertNotNull(m2.state.value.undo)
         inv.deleteTag(winter)
         m2.state.await { it.undo == null && it.undoText == null }
+    }
+
+    /**
+     * Undo never overwrites a change from another device: the bar goes when what it changed is changed again there,
+     * or when what it would put back is gone. A failure line takes the bar's place, and its Undo with it.
+     */
+    @Test
+    fun undoGoesWhenItCouldNoLongerTakeBackJustThisChange() = withApp { app, scope ->
+        val inv = app.inventory
+        val season = inv.kinds().single { it.name == "season" }.id
+        val project = inv.kinds().single { it.name == "project" }.id
+        val sewing = inv.addTag("sewing", kindId = season)
+        val failing = FailingApp(app)
+        val m = model(failing, scope)
+        m.open(sewing)
+        m.state.await { it.open != null }
+
+        // Renamed again elsewhere.
+        m.openSheet(TagsSheet.Rename)
+        m.editDraft("stitching")
+        assertTrue(m.submit())
+        m.state.await { it.undoText != null && it.open?.tag?.name == "stitching" }
+        inv.renameTag(sewing, "craft")
+        m.state.await { it.undo == null && it.open?.tag?.name == "craft" }
+        assertFalse(m.undo())
+        assertEquals("craft", inv.getTag(sewing)?.name)
+
+        // The kind it would put back removed.
+        assertTrue(m.setKind(project))
+        m.state.await { it.undoText != null && it.open?.tag?.kind == project }
+        inv.deleteKind(season)
+        m.state.await { it.undo == null }
+        assertEquals(project, inv.getTag(sewing)?.kind)
+
+        // A failure while a bar shows.
+        assertTrue(m.setKind(null))
+        m.state.await { it.undoText != null }
+        failing.failing = true
+        m.requestRemoveKind(project)
+        failing.failing = false
+        assertTrue(m.state.value.failed)
+        assertNull(m.state.value.undo)
+        assertFalse(m.undo())
+        assertNull(inv.getTag(sewing)?.kind)
     }
 }

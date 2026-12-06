@@ -653,12 +653,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }) { mapOf("name" to trimmed) }
     }
 
-    /** How many tags have the kind [kindId] (tags.md decision 6: a kind no tag has goes without a question). */
+    /** How many tags have the kind [kindId], for the question before removing it (tags.md decision 6). */
     suspend fun kindTagCount(kindId: String): Int = tags.tagsOfKind(kindId).size
 
     /**
-     * Removes the kind; its tags keep no kind (R47). Given the count the person saw ([expectedTags]; 0 when it went
-     * without a question, tags.md decision 6), it is removed only while that many tags have it: else nothing changes
+     * Removes the kind; its tags keep no kind (R47). Given the count the person saw in the question ([expectedTags],
+     * tags.md decision 6), it is removed only while that many tags have it: else nothing changes
      * and [KindTagCountChanged] says how many have it now.
      */
     suspend fun deleteKind(kindId: String, expectedTags: Int? = null) {

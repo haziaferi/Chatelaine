@@ -135,9 +135,9 @@ taken-name messages).
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
 | `removeKindBody` | Its %d tags move to No kind. The tags and their items stay. This can’t be undone. (1: "Its tag moves to No kind. The tag and its items stay. …"; 0: "No tag has it. This can’t be undone.") | Le sue %d etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare. (1: "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. …"; 0: "Nessuna etichetta ha questo tipo. Non si può annullare.") |
-| `tagKindSet`, `tagKindCleared` (undo bar) | “%s” now has the kind %s / “%s” now has no kind | «%s» ora ha il tipo %s / «%s» ora non ha un tipo |
-| `tagMovedUnder`, `tagMovedTop` (undo bar) | Moved “%s” under “%s” (the new parent's path) / Moved “%s” to the top level | Spostata «%s» sotto «%s» / Spostata «%s» al primo livello |
-| `tagRenamed`, `kindRenamed` (undo bar) | Renamed “%s” to “%s” / Renamed the kind “%s” to “%s” | Rinominata «%s» in «%s» / Tipo «%s» rinominato in «%s» |
+| `tagKindSet`, `tagKindCleared` (undo bar) | “%s” now has the kind %s / “%s” now has no kind | «%s» ora ha il tipo %s / «%s» ora non ha tipo |
+| `tagMovedUnder`, `tagMovedTop` (undo bar) | Moved “%s” under “%s” (the new parent's path) / Moved “%s” to the top level | Etichetta «%s» spostata sotto «%s» / Etichetta «%s» spostata al primo livello |
+| `tagRenamed`, `kindRenamed` (undo bar) | Renamed “%s” to “%s” / Renamed the kind “%s” to “%s” | Etichetta «%s» rinominata in «%s» / Tipo «%s» rinominato in «%s» |
 | `remove` | Remove | Rimuovi |
 | `keyNewTag`, `keyRename`, `keyMove`, `keyUp` (Windows tooltips) | Ctrl+N / F2 / Ctrl+M / Alt+Left | Ctrl+N / F2 / Ctrl+M / Alt+Freccia sinistra |
 
@@ -196,13 +196,15 @@ put back by hand. The rule now: a question before what cannot be undone, an undo
 | S4 | A tag taken off items (Search, the Item page) | keeps its undo bar (no change) |
 | S5 | Kinds apart from tags | a screen or sheet of their own, so the Tags list is shorter: in the design register for later |
 
-A bar whose tag or kind is deleted meanwhile (another device) goes. An Undo that can no longer be done (the old name
-taken meanwhile, the old parent deleted) shows the failure line.
+Undo never overwrites another device's change: the bar goes when what it changed is changed again or deleted there,
+or when what it would put back (the old kind, the old parent) is gone. An Undo that still cannot be done (the old name
+taken meanwhile) shows the failure line; a failure line takes the bar's place, and its Undo with it (build, gap check).
 
 Pages: `tags-phone-undo` (a kind changed), `tags-windows-undo` (a rename), `tags-phone-kind-remove-empty` and
 `tags-windows-kind-remove-empty`; Search's results pages show a count ("≈12", "×6", `docs/design/search.md`). Checks
 over the whole approved set, light and dark: look-alikes 16 (as recorded, none new), size outliers 1 (as recorded),
-contrast fails 0, phone targets under 40 dp 0.
+contrast fails 0, phone targets under 40 dp 0. The pages and the build (a kind changed and undone, a rename undone, the
+question for a kind no tag has, "≈3" on a Search row) were walked on the phone and approved for v1 (owner, 2026-12-06).
 
 ## Adding items from a tag (owner, 2026-12-06, from the stage 2 phone walk)
 
