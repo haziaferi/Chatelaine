@@ -74,10 +74,11 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     var asking by remember { mutableStateOf(false) }
-    val rootFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
     LeaveWhenDone(state, model.tagId, nav)
-    LaunchedEffect(Unit) { fieldFocus.requestFocus() }
+    // The field has the focus at the start and again as the question closes: its focused button leaves with it, and
+    // without a focus inside the screen Esc, Ctrl+F and Ctrl+S would reach nothing.
+    LaunchedEffect(asking) { if (!asking) fieldFocus.requestFocus() }
 
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
@@ -101,7 +102,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
 
     Box(
         Modifier.testTag("tag-items-screen").fillMaxSize().background(p.bg)
-            .onPreviewKeyEvent(::onKey).focusRequester(rootFocus).focusable(),
+            .onPreviewKeyEvent(::onKey).focusable(),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(

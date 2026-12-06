@@ -700,7 +700,8 @@ class SearchWindowsTest {
         onNodeWithTag("tag-add").performClick()
         waitFor("pop-field")
         onNodeWithTag("pop-field").performTextInput("buttons")
-        // Every tag shows before the typing narrows them (the picker lists them all at first).
+        // Wait for the typing to narrow the list: the open picker listed every tag first, so pick-0 exists before the
+        // match does (the full list before typing is SelectionModelTest.anOpenPickerListsEveryTagBeforeTyping's).
         waitUntil(timeoutMillis = 5_000) {
             runCatching { onNodeWithTag("pick-0").assertTextContains("sewing › buttons", substring = true) }.isSuccess
         }

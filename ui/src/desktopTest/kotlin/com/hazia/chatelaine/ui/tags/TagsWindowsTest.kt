@@ -437,7 +437,10 @@ class TagsWindowsTest {
         keys("leave-keep") { pressKey(Key.Escape) }
         waitGone("leave-dialog")
 
-        onNodeWithTag("tag-items-save").assertTextEquals("Add to 1 item").performClick()
+        // The keys work again after the question: the field has the focus back, and Ctrl+S saves.
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("search-field").assertIsFocused() }.isSuccess }
+        onNodeWithTag("tag-items-save").assertTextEquals("Add to 1 item")
+        keys("search-field") { keyDown(Key.CtrlLeft); pressKey(Key.S); keyUp(Key.CtrlLeft) }
         waitText("tag-title", "red skirt")
         val skirt = runBlocking { f.app.inventory.tags() }.single { it.name == "red skirt" }.id
         assertEquals(setOf("Pins", "Hem tape", "Thimble"), runBlocking { f.app.inventory.itemsWith(skirt) }.map { it.name }.toSet())

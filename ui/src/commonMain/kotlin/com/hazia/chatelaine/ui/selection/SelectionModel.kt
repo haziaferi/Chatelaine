@@ -146,7 +146,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
      * for [UNDO_MILLIS], or until the next action (owner, 2026-12-06: a long selection is work a slip of back loses).
      */
     fun clearWithUndo() {
-        val was = selected.value
+        // A copy: its identity tells this clear's timer from a later one's, even when Undo brought back the same set.
+        val was = selected.value.toSet()
         if (was.isEmpty()) return
         clear()
         _state.update { it.copy(lastCleared = was) }

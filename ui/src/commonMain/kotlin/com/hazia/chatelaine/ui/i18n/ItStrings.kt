@@ -161,7 +161,7 @@ object ItStrings : Strings {
             (if (add == 1) "1 scelto" else "$add scelti").takeIf { add > 0 },
             (if (remove == 1) "1 tolto" else "$remove tolti").takeIf { remove > 0 },
         ).joinToString(", ")
-        return if (hidden > 0) "$parts · $hidden non mostrati" else parts
+        return if (hidden > 0) "$parts · ${if (hidden == 1) "1 non mostrato" else "$hidden non mostrati"}" else parts
     }
     override fun saveTagging(add: Int, remove: Int) = when {
         remove == 0 && add == 0 -> "Aggiungi oggetti"

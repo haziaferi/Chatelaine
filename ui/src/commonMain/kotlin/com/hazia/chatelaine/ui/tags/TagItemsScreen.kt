@@ -52,15 +52,21 @@ expect fun TagItemsScreen(model: TagItemsModel, nav: Navigator)
  */
 internal fun TagItemsModel.back(nav: Navigator, ask: () -> Unit) {
     when {
+        // While a save runs, leaving would cancel it half way through what the question says; it ends in a moment.
+        state.value.saving -> Unit
         search.state.value.narrowed() -> search.clearSearch()
         state.value.changes -> ask()
         else -> nav.back()
     }
 }
 
-/** ✕: as back on the whole list: the question with picks not saved, else the screen leaves. */
+/** ✕: as back on the whole list: the question with picks not saved, else the screen leaves; nothing while saving. */
 internal fun TagItemsModel.close(nav: Navigator, ask: () -> Unit) {
-    if (state.value.changes) ask() else nav.back()
+    when {
+        state.value.saving -> Unit
+        state.value.changes -> ask()
+        else -> nav.back()
+    }
 }
 
 /**
