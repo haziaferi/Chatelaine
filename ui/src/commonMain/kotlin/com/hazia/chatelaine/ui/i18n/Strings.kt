@@ -21,6 +21,8 @@ interface Strings {
     fun filterNotPlaced(n: Int): String
     /** After a row's tags, for an item with no place. */
     val notPlaced: String
+    /** A row's count as a screen reader says it: "about 3" for an estimate (shown "≈3"), "3" exact (shown "×3"). */
+    fun countSpoken(n: Long, approx: Boolean): String
     /** The Item page's line for an item with no place, on its own: [notPlaced] as a label. */
     val notPlacedLabel: String
     /** Accessibility: a filter chip's remove action. */
@@ -240,6 +242,13 @@ interface Strings {
     val cantUndo: String
     fun removeKindTitle(kind: String): String
     fun removeKindBody(n: Int): String
+    /** The Tags screen's undo bar after a change (owner, 2026-12-06): a tag's kind set or cleared, a move, a rename. */
+    fun tagKindSet(tag: String, kind: String): String
+    fun tagKindCleared(tag: String): String
+    fun tagMovedUnder(tag: String, path: String): String
+    fun tagMovedTop(tag: String): String
+    fun tagRenamed(before: String, after: String): String
+    fun kindRenamed(before: String, after: String): String
     val remove: String
     /** Windows tooltips: the keys of New tag, Rename, Move under… and the parent tag. */
     val keyNewTag: String

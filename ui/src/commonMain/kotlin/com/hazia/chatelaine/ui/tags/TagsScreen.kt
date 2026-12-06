@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
+import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
@@ -438,11 +439,17 @@ internal fun QuestionBody(
 /** The test tags' stem of [question]: `delete` or `kind-remove`. */
 internal fun questionStem(question: TagsQuestion) = if (question is TagsQuestion.DeleteTag) "delete" else "kind-remove"
 
-/** A write that failed: the Item page's line where the undo bar sits (States), a new bar for each failure. */
+/**
+ * The screen's foot: the undo bar after a change Undo can take back (a rename, a move, a kind), for 10 s or until the
+ * next change; a write that failed shows the Item page's line in its place (States), a new bar for each failure.
+ */
 @Composable
-internal fun TagsFootBar(state: TagsState, modifier: Modifier) {
-    if (!state.failed) return
-    key(state.failures) {
-        FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "tags-failed-text", iconTag = "tags-failed-icon")
+internal fun TagsFootBar(state: TagsState, model: TagsModel, modifier: Modifier, undoTip: String? = null) {
+    val text = state.undoText
+    when {
+        state.failed -> key(state.failures) {
+            FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "tags-failed-text", iconTag = "tags-failed-icon")
+        }
+        text != null -> UndoBar(text, { model.launch { undo() } }, modifier, undoTip = undoTip)
     }
 }

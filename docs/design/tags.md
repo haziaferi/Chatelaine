@@ -28,7 +28,7 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | 3 | Where kinds are edited | an "Edit kinds" section at the end of the Tags list, under a strong rule: each kind with Rename (pencil) and Remove (✕), then "Add a kind" |
 | 4 | A sub-tag that a delete would put next to one of the same name | it is renamed "red (fabric)" (its name, then the deleted parent's in brackets) and the delete question says so before it acts. A name taken that way too gets a number ("red (fabric) 2", build). Tag names stay unique among siblings (`docs/design/search.md`, "A new tag's name"); the default ("both stay, told apart by where they sit") was dropped because both would sit at the same level (owner, 2026-12-02) |
 | 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152), and with none that sentence goes too. Several sub-tags where one is renamed (decision 4): "Its 2 sub-tags move up to the top level; “red” becomes “red (fabric)” because a top-level “red” is already there." |
-| 6 | Removing a kind | "Remove the kind “Function”?" / "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." / "Keep it" and "Remove". A kind no tag carries is removed without a question |
+| 6 | Removing a kind | "Remove the kind “Function”?" / "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." / "Keep it" and "Remove". A kind no tag carries asks too: "No tag has it. This can’t be undone." (owner, 2026-12-06: no undo follows a removal, so it always asks) |
 | 7 | A new tag | "New tag" makes a top-level tag with no kind; "New sub-tag" on a tag's page makes one under that tag, with the parent's kind. A name a sibling has is refused: "A top-level tag called “gifts” exists already." (or "“sewing” has a sub-tag called “…” already."), and Add is disabled |
 | 8 | Anything to change | none |
 | 9 | Renaming a tag or a kind, adding a kind (gap check, 2026-12-03) | New tag's sheet (phone) or panel (Windows, under the button that opened it), with the field filled with the current name and "Save" as its primary: "Rename “sewing”", "New kind" (Add), "Rename the kind “Function”". Save and Add stay disabled while the field is blank or unchanged. A tag's name follows the sibling rule (decision 7's messages); a kind's name is its own among the kinds, compared the same way (case and outer spaces ignored): "A kind called “Project” exists already." |
@@ -76,6 +76,7 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | `new-tag-label`, `new-tag-field`, `new-tag-error`, `new-tag-where`, `new-tag-add` | New tag: label, field, taken-name message, where it goes, Add | as the Item page's name field and its message; Add is the sheet's primary | same, in a panel |
 | `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question | the Item page's dialog | the Item page's Windows dialog |
 | `kind-remove-title`, `kind-remove-body`, `kind-remove-keep`, `kind-remove-confirm` | the remove-kind question | the same dialog | same |
+| `undo-text`, `undo` | the undo bar after a kind changed, a move or a rename (S2) | Search's undo bar, at the screen's foot | same, Undo's tooltip Ctrl+Z |
 
 Test tags the build adds for its tests, not elements of their own: `tag-pane` (Windows' pane), `tags-panel` (Windows'
 panel), `delete-dialog` and `kind-remove-dialog` (the questions' dialogs), `tags-failed-text` and `tags-failed-icon`
@@ -133,7 +134,10 @@ taken-name messages).
 | `deleteTagItems` | %d items lose this tag; nothing else changes. (1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”.") | %d oggetti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s».") |
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
-| `removeKindBody` | Its %d tags move to No kind. The tags and their items stay. This can’t be undone. (1: "Its tag moves to No kind. The tag and its items stay. …") | Le sue %d etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare. (1: "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. …") |
+| `removeKindBody` | Its %d tags move to No kind. The tags and their items stay. This can’t be undone. (1: "Its tag moves to No kind. The tag and its items stay. …"; 0: "No tag has it. This can’t be undone.") | Le sue %d etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare. (1: "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. …"; 0: "Nessuna etichetta ha questo tipo. Non si può annullare.") |
+| `tagKindSet`, `tagKindCleared` (undo bar) | “%s” now has the kind %s / “%s” now has no kind | «%s» ora ha il tipo %s / «%s» ora non ha un tipo |
+| `tagMovedUnder`, `tagMovedTop` (undo bar) | Moved “%s” under “%s” (the new parent's path) / Moved “%s” to the top level | Spostata «%s» sotto «%s» / Spostata «%s» al primo livello |
+| `tagRenamed`, `kindRenamed` (undo bar) | Renamed “%s” to “%s” / Renamed the kind “%s” to “%s” | Rinominata «%s» in «%s» / Tipo «%s» rinominato in «%s» |
 | `remove` | Remove | Rimuovi |
 | `keyNewTag`, `keyRename`, `keyMove`, `keyUp` (Windows tooltips) | Ctrl+N / F2 / Ctrl+M / Alt+Left | Ctrl+N / F2 / Ctrl+M / Alt+Freccia sinistra |
 
@@ -157,7 +161,7 @@ picker; the kind picker; New tag, and its taken-name message; the delete questio
   what its change would do now (decision 4). A confirm the sync overtook (Delete or Remove pressed before the question
   updated) is refused: nothing changes, and the question shows the new text, Keep it focused, with no extra line and no
   failure line (owner default, 2026-12-03). A kind no tag has any more keeps the count it showed; its Remove then goes
-  ahead, as one without a question (build).
+  ahead, as the person already agreed to more (build).
 
 ## Interactions
 
@@ -178,6 +182,27 @@ and 1920, normal and twice: nothing cut; panels and dialogs cover the page while
 meaning across the app (the tag icon on every tag; + for every add; ✕ for "remove from this list" as on the Item page's
 tags); rows outweigh the primary (as on Search). Against SPEC: R34, R35, R37, R38, R47 and R152 pass as drawn; R96 with
 W6. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
+
+## Safeguards (owner, 2026-12-06, from the stage 2 phone walk)
+
+The walk found that a kind with no tags went at one tap, and that a kind changed, a move or a rename could only be
+put back by hand. The rule now: a question before what cannot be undone, an undo bar after what can.
+
+| # | Decision | Chosen |
+|---|---|---|
+| S1 | Removing a kind no tag has | asks, as decision 6 |
+| S2 | A tag's kind changed, a tag moved, a tag or kind renamed | the undo bar at the screen's foot, as Search's and the Item page's: what changed ("Moved “sewing” under “winter”") and Undo, for 10 s or until the next change. Undo puts back what was stored just before. On Windows Ctrl+Z is Undo while no panel is open (a panel's field keeps its own Ctrl+Z); Undo's tooltip says so |
+| S3 | Choosing what the tag already has (its kind, where it is) | nothing changes and no bar shows |
+| S4 | A tag taken off items (Search, the Item page) | keeps its undo bar (no change) |
+| S5 | Kinds apart from tags | a screen or sheet of their own, so the Tags list is shorter: in the design register for later |
+
+A bar whose tag or kind is deleted meanwhile (another device) goes. An Undo that can no longer be done (the old name
+taken meanwhile, the old parent deleted) shows the failure line.
+
+Pages: `tags-phone-undo` (a kind changed), `tags-windows-undo` (a rename), `tags-phone-kind-remove-empty` and
+`tags-windows-kind-remove-empty`; Search's results pages show a count ("≈12", "×6", `docs/design/search.md`). Checks
+over the whole approved set, light and dark: look-alikes 16 (as recorded, none new), size outliers 1 (as recorded),
+contrast fails 0, phone targets under 40 dp 0.
 
 ## Adding items from a tag (owner, 2026-12-06, from the stage 2 phone walk)
 

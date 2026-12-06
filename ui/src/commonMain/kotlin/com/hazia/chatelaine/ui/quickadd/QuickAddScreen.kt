@@ -86,6 +86,8 @@ internal fun LazyListScope.addedRows(model: QuickAddModel, state: QuickAddState,
             name = item.name,
             tags = emptyList(),
             notPlaced = notPlaced(item),
+            count = item.count,
+            approx = item.approx,
             onClick = {
                 model.opening(item.id)
                 onOpen(item.id)

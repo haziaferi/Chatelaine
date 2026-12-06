@@ -17,6 +17,7 @@ object ItStrings : Strings {
     override val newItem = "Nuovo oggetto"
     override fun filterNotPlaced(n: Int) = "Senza posto · $n"
     override val notPlaced = "senza posto"
+    override fun countSpoken(n: Long, approx: Boolean) = if (approx) "circa $n" else "$n"
     override val notPlacedLabel = "Senza posto"
     override fun removeFilter(tag: String) = "Togli il filtro $tag"
     override fun itemCount(n: Int) = items(n)
@@ -226,9 +227,17 @@ object ItStrings : Strings {
     }
     override val cantUndo = "Non si può annullare."
     override fun removeKindTitle(kind: String) = "Rimuovere il tipo «$kind»?"
-    override fun removeKindBody(n: Int) =
-        if (n == 1) "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. Non si può annullare."
-        else "Le sue $n etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare."
+    override fun removeKindBody(n: Int) = when (n) {
+        0 -> "Nessuna etichetta ha questo tipo. Non si può annullare."
+        1 -> "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. Non si può annullare."
+        else -> "Le sue $n etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare."
+    }
+    override fun tagKindSet(tag: String, kind: String) = "«$tag» ora ha il tipo $kind"
+    override fun tagKindCleared(tag: String) = "«$tag» ora non ha un tipo"
+    override fun tagMovedUnder(tag: String, path: String) = "Spostata «$tag» sotto «$path»"
+    override fun tagMovedTop(tag: String) = "Spostata «$tag» al primo livello"
+    override fun tagRenamed(before: String, after: String) = "Rinominata «$before» in «$after»"
+    override fun kindRenamed(before: String, after: String) = "Tipo «$before» rinominato in «$after»"
     override val remove = "Rimuovi"
     override val keyNewTag = "Ctrl+N"
     override val keyRename = "F2"

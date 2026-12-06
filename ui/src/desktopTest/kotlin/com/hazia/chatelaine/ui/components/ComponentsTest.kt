@@ -212,6 +212,23 @@ class ComponentsTest {
         onNodeWithTag("tag-add").isTarget()
     }
 
+    /**
+     * The count on a row (owner, 2026-12-06): after the tags, before "not placed", "≈3" for an estimate and "×12" exact,
+     * on the phone's row and the Windows grid; read out "about 3" and "12". No count, nothing added.
+     */
+    @Test
+    fun aRowShowsItsCount() = show({
+        Column {
+            ItemRow("Pins", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-0", count = 3, approx = true)
+            ItemRow("Zip", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1", count = 12, wide = true)
+            ItemRow("Thimble", listOf("sewing"), notPlaced = false, onClick = {}, testTag = "row-2")
+        }
+    }) {
+        onNode(hasText("sewing · ≈3 · not placed")).assert(hasContentDescription("sewing · about 3 · not placed"))
+        onNode(hasText("×12")).assert(hasContentDescription("12"))
+        onNode(hasText("sewing")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
     /** A focused control shows a `size-rule-strong` ring in `colour-accent` along its edge. */
     @Test
     fun aFocusedControlShowsItsFocusRing() = show({

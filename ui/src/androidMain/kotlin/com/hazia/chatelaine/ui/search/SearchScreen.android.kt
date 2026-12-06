@@ -117,6 +117,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                                 name = item.name,
                                 tags = state.rowTags[id].orEmpty(),
                                 notPlaced = notPlaced(item),
+                                count = item.count,
+                                approx = item.approx,
                                 onClick = { if (selecting) selection.toggle(id) else nav.open(Route.Item(id)) },
                                 testTag = "row-$i",
                                 selecting = selecting,

@@ -155,6 +155,37 @@ class TagsPhoneTest {
         waitText("kind-group-0", "Project")
     }
 
+    /**
+     * Safeguards (owner, 2026-12-06): a kind changed shows the undo bar, whose Undo gives the kind back; removing a
+     * kind no tag has still asks.
+     */
+    @Test
+    fun undoAKindAndAskBeforeRemovingAnUnusedKind() {
+        sewingSet()
+        openTags()
+        waitFor("tag-row-0")
+        node("tag-row-0").performClick()
+        waitFor("tag-kind")
+        node("tag-kind").performScrollTo().performClick()
+        waitFor("kind-pick-5")
+        node("kind-pick-1").performClick()
+        waitText("undo-text", "“sewing” now has the kind Project")
+        node("undo").isTarget()
+        node("undo").performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runCatching { node("tag-kind").assertTextContains("Kind: Function", substring = true) }.isSuccess
+        }
+        back()
+
+        // Season: no tag has it, and Remove still asks.
+        node("kind-2").performScrollTo().assertTextContains("Season", substring = true)
+        node("kind-2-delete").performClick()
+        waitFor("kind-remove-body")
+        node("kind-remove-body").assertTextEquals("No tag has it. This can’t be undone.")
+        assertEquals(5, runBlocking { session.app.inventory.kinds() }.size)
+    }
+
     /** Every size from the tokens: targets on the list, the page, a sheet and the question. */
     @Test
     fun sizesMatchTheDesign() {

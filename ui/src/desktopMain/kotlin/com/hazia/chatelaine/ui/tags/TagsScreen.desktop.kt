@@ -133,6 +133,11 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                 model.openSheet(TagsSheet.NewTag(null))
                 true
             }
+            // No text field is drawn while no panel is open: Ctrl+Z is the undo bar's.
+            e.key == Key.Z && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed && st.undo != null -> {
+                model.launch { undo() }
+                true
+            }
             tag != null && e.key == Key.F2 && e.plain() -> {
                 model.openSheet(TagsSheet.Rename)
                 true
@@ -211,7 +216,9 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                     }
                     TagsFootBar(
                         state,
+                        model,
                         Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        undoTip = s.keyUndo,
                     )
                 }
                 if (open != null) {

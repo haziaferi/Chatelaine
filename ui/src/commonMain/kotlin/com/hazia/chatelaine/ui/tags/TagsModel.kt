@@ -21,10 +21,12 @@ import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.i18n.stringsFor
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -129,7 +131,26 @@ data class TagsState(
     val question: TagsQuestion? = null,
     val failed: Boolean = false,
     val failures: Int = 0,
+    val undo: TagsUndo? = null,
+    val undoText: String? = null,
 )
+
+/**
+ * A change on the Tags screen that Undo takes back (owner, 2026-12-06: every change that takes something away or
+ * changes it has a safeguard; a quick one an Undo fully reverses gets the undo bar). Names are as stored, so an undone
+ * rename of a built-in kind shows its translated name again.
+ */
+sealed interface TagsUndo {
+    /** [tagId]'s kind went from [before] to [after] (null: none). */
+    data class Kind(val tagId: String, val tagName: String, val before: String?, val after: String?) : TagsUndo
+
+    /** [tagId] moved from under [before] (null: the top level) to [afterPath] ("sewing › red", null: the top level). */
+    data class Moved(val tagId: String, val tagName: String, val before: String?, val afterPath: String?) : TagsUndo
+
+    data class Renamed(val tagId: String, val before: String, val after: String) : TagsUndo
+
+    data class KindRenamed(val kindId: String, val before: String, val after: String) : TagsUndo
+}
 
 /**
  * The Tags screen (R34, R35, R37, R38, R47, R152). While the screen is on screen ([shown] to [hidden]), tags, kinds and
@@ -141,6 +162,7 @@ data class TagsState(
 class TagsModel(
     private val app: AppData,
     private val scope: CoroutineScope,
+    private val undoMillis: Long = UNDO_MILLIS,
     private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(TagsState())
@@ -277,30 +299,90 @@ class TagsModel(
         val sheet = requireNotNull(s.sheet)
         val name = s.draft.trim()
         val tag = s.open?.tag
-        return write {
+        // A rename can be taken back: the name as stored just before it, not as shown (the screen may lag a write).
+        var undo: TagsUndo? = null
+        val ok = write {
             val inv = app.inventory
             when (sheet) {
                 is TagsSheet.NewTag -> inv.addTag(name, sheet.parentId, sheet.parentId?.let { inv.getTag(it)?.kind })
-                TagsSheet.Rename -> inv.renameTag(requireNotNull(tag).id, name)
+                TagsSheet.Rename -> {
+                    val id = requireNotNull(tag).id
+                    val before = inv.getTag(id)?.name
+                    inv.renameTag(id, name)
+                    if (before != null && before != name) undo = TagsUndo.Renamed(id, before, name)
+                }
                 TagsSheet.NewKind -> inv.addKind(name)
-                is TagsSheet.RenameKind -> inv.renameKind(sheet.kindId, name)
+                is TagsSheet.RenameKind -> {
+                    val before = inv.kinds().firstOrNull { it.id == sheet.kindId }?.name
+                    inv.renameKind(sheet.kindId, name)
+                    if (before != null && before != name) undo = TagsUndo.KindRenamed(sheet.kindId, before, name)
+                }
                 TagsSheet.Move, TagsSheet.Kind -> Unit
+            }
+        }
+        if (ok) undo?.let(::offerUndo)
+        return ok
+    }
+
+    /** Moves the open tag under [parentId] (null: the top level); its page stays open. Undo moves it back. */
+    suspend fun moveTo(parentId: String?): Boolean {
+        val tag = _state.value.open?.tag ?: return false
+        derive { it.copy(sheet = null, openParents = it.openParents + parentId) }
+        if (parentId == tag.parentId) return false
+        val path = parentId?.let { id -> snap?.tree?.let { tree -> tree[id]?.let { tagPath(it, tree) } } }
+        // Where it was as stored just before the move, not as shown (the screen may lag a write such as an Undo).
+        var undo: TagsUndo? = null
+        val ok = write {
+            val now = app.inventory.getTag(tag.id)
+            app.inventory.setParent(tag.id, parentId)
+            if (now != null && now.parentId != parentId) undo = TagsUndo.Moved(tag.id, now.name, now.parentId, path)
+        }
+        if (ok) undo?.let(::offerUndo)
+        return ok
+    }
+
+    /** Gives the open tag the kind [kindId], or none (R37). Undo gives it back the kind it had. */
+    suspend fun setKind(kindId: String?): Boolean {
+        val tag = _state.value.open?.tag ?: return false
+        derive { it.copy(sheet = null) }
+        if (kindId == tag.kind) return false
+        // The kind as stored just before, as [moveTo].
+        var undo: TagsUndo? = null
+        val ok = write {
+            val now = app.inventory.getTag(tag.id)
+            app.inventory.setKind(tag.id, kindId)
+            if (now != null && now.kind != kindId) undo = TagsUndo.Kind(tag.id, now.name, now.kind, kindId)
+        }
+        if (ok) undo?.let(::offerUndo)
+        return ok
+    }
+
+    /**
+     * Undo: the last change goes back (a rename, a move, a kind). Taken in one step, so a second quick Undo does
+     * nothing. A change that can no longer be taken back (the name taken meanwhile, the old parent deleted) shows the
+     * failure line.
+     */
+    suspend fun undo(): Boolean {
+        val u = take({ it.undo }) { it.copy(undo = null) } ?: return false
+        if (u is TagsUndo.Moved) derive { it.copy(openParents = it.openParents + u.before) }
+        return write {
+            val inv = app.inventory
+            when (u) {
+                is TagsUndo.Kind -> inv.setKind(u.tagId, u.before)
+                is TagsUndo.Moved -> inv.setParent(u.tagId, u.before)
+                is TagsUndo.Renamed -> inv.renameTag(u.tagId, u.before)
+                is TagsUndo.KindRenamed -> inv.renameKind(u.kindId, u.before)
             }
         }
     }
 
-    /** Moves the open tag under [parentId] (null: the top level); its page stays open. */
-    suspend fun moveTo(parentId: String?): Boolean {
-        val tag = _state.value.open?.tag ?: return false
-        derive { it.copy(sheet = null, openParents = it.openParents + parentId) }
-        return write { app.inventory.setParent(tag.id, parentId) }
-    }
-
-    /** Gives the open tag the kind [kindId], or none (R37). */
-    suspend fun setKind(kindId: String?): Boolean {
-        val tag = _state.value.open?.tag ?: return false
-        derive { it.copy(sheet = null) }
-        return write { app.inventory.setKind(tag.id, kindId) }
+    /** Shows the undo bar for [u], for [undoMillis] or until the next change (each change ends the one before). */
+    private fun offerUndo(u: TagsUndo) {
+        derive { it.copy(undo = u) }
+        scope.launch {
+            delay(undoMillis)
+            derive { if (it.undo === u) it.copy(undo = null) else it }
+        }
     }
 
     // ---- Questions (decisions 5 and 6) ----
@@ -343,7 +425,10 @@ class TagsModel(
     /** Keep it: the question goes, nothing changes. */
     fun cancelQuestion() = derive { it.copy(deleting = null, removingKind = null) }
 
-    /** Removes the kind [kindId] at once when no tag has it; else asks first. */
+    /**
+     * Asks before removing the kind [kindId], saying how many tags have it, none included (owner, 2026-12-06: a kind
+     * no tag has went without a question, and nothing could bring it back).
+     */
     suspend fun requestRemoveKind(kindId: String) {
         val count = try {
             withContext(NonCancellable) { app.inventory.kindTagCount(kindId) }
@@ -353,11 +438,7 @@ class TagsModel(
             failed()
             return
         }
-        if (count == 0) {
-            removeKind(kindId, 0)
-        } else {
-            derive { it.copy(removingKind = KindRemoval(kindId, count), deleting = null, sheet = null) }
-        }
+        derive { it.copy(removingKind = KindRemoval(kindId, count), deleting = null, sheet = null) }
     }
 
     /** Remove: the kind goes; its tags keep no kind. Read and closed in one step, as [confirmDelete]. */
@@ -428,6 +509,8 @@ class TagsModel(
      * (a change the person must be asked about again), which does not.
      */
     private suspend fun write(refused: (Exception) -> Boolean = { false }, block: suspend () -> Unit): Boolean {
+        // The next change ends the undo bar of the one before (the Item page's and Search's rule).
+        if (_state.value.undo != null) derive { it.copy(undo = null) }
         val ok = try {
             withContext(NonCancellable) { block() }
             true
@@ -551,7 +634,28 @@ class TagsModel(
             else -> null
         }
 
+        // The undo bar, in this language; it goes when what it would take back is gone (deleted on another device).
+        fun kindName(id: String?) = if (id == null) null else kindById[id]?.shownName
+        fun storedKindName(id: String, name: String) = if (DEFAULT_KIND_NAMES[id] == name) str.kindName(id) else name
+        val undo = x.undo?.takeIf { u ->
+            when (u) {
+                is TagsUndo.Kind -> u.tagId in snap.tree
+                is TagsUndo.Moved -> u.tagId in snap.tree
+                is TagsUndo.Renamed -> u.tagId in snap.tree
+                is TagsUndo.KindRenamed -> u.kindId in kindById
+            }
+        }
+        val undoText = when (undo) {
+            null -> null
+            is TagsUndo.Kind -> kindName(undo.after)?.let { str.tagKindSet(undo.tagName, it) } ?: str.tagKindCleared(undo.tagName)
+            is TagsUndo.Moved -> undo.afterPath?.let { str.tagMovedUnder(undo.tagName, it) } ?: str.tagMovedTop(undo.tagName)
+            is TagsUndo.Renamed -> str.tagRenamed(undo.before, undo.after)
+            is TagsUndo.KindRenamed -> str.kindRenamed(storedKindName(undo.kindId, undo.before), undo.after)
+        }
+
         return x.copy(
+            undo = undo,
+            undoText = undoText,
             loading = false,
             groups = groups,
             kinds = kinds,

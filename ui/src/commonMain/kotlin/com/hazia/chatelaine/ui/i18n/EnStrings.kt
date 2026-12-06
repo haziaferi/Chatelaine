@@ -17,6 +17,7 @@ object EnStrings : Strings {
     override val newItem = "New item"
     override fun filterNotPlaced(n: Int) = "Not placed · $n"
     override val notPlaced = "not placed"
+    override fun countSpoken(n: Long, approx: Boolean) = if (approx) "about $n" else "$n"
     override val notPlacedLabel = "Not placed"
     override fun removeFilter(tag: String) = "Remove filter $tag"
     override fun itemCount(n: Int) = items(n)
@@ -213,9 +214,17 @@ object EnStrings : Strings {
     }
     override val cantUndo = "This can’t be undone."
     override fun removeKindTitle(kind: String) = "Remove the kind “$kind”?"
-    override fun removeKindBody(n: Int) =
-        if (n == 1) "Its tag moves to No kind. The tag and its items stay. This can’t be undone."
-        else "Its $n tags move to No kind. The tags and their items stay. This can’t be undone."
+    override fun removeKindBody(n: Int) = when (n) {
+        0 -> "No tag has it. This can’t be undone."
+        1 -> "Its tag moves to No kind. The tag and its items stay. This can’t be undone."
+        else -> "Its $n tags move to No kind. The tags and their items stay. This can’t be undone."
+    }
+    override fun tagKindSet(tag: String, kind: String) = "“$tag” now has the kind $kind"
+    override fun tagKindCleared(tag: String) = "“$tag” now has no kind"
+    override fun tagMovedUnder(tag: String, path: String) = "Moved “$tag” under “$path”"
+    override fun tagMovedTop(tag: String) = "Moved “$tag” to the top level"
+    override fun tagRenamed(before: String, after: String) = "Renamed “$before” to “$after”"
+    override fun kindRenamed(before: String, after: String) = "Renamed the kind “$before” to “$after”"
     override val remove = "Remove"
     override val keyNewTag = "Ctrl+N"
     override val keyRename = "F2"
