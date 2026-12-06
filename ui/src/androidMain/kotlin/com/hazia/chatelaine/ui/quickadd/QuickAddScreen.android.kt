@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hazia.chatelaine.ui.components.EmptyState
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.IconButton
@@ -122,8 +123,8 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 icon = null,
                 // Decision 11: the title names the field; the placeholder stays.
                 label = s.quickAddTitle,
-                // Not Done, which would close the keyboard: an action that adds and leaves it up.
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                // Not Done, which would close the keyboard: an action that adds and leaves it up. Names start capitalised.
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { model.submit() }),
             )
             AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PHONE))
