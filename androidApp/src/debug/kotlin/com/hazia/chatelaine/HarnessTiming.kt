@@ -28,7 +28,7 @@ internal object HarnessTiming {
         return (total - have).coerceAtLeast(0)
     }
 
-    /** The Tags screen's read: tags, kinds, every item's tags, and the per-tag counts. */
+    /** The Tags screen's read: tags, kinds, and the per-tag counts (each tag's own, and with its sub-tags). */
     suspend fun tagsRead(inv: Inventory) {
         val tags = inv.tags()
         inv.kinds()
