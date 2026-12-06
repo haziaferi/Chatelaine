@@ -63,6 +63,10 @@ Both are ideas only: their projects are AGPL-3.0, and every source is rewritten 
 - **Price book details (My Price Log).** When each price was last confirmed, with a one-tap confirm and undo; fresh,
   stale and old bands; a good/bad verdict only when enough stores have recent prices; a loyalty discount per store
   (R132, R134, R135, R141, R144).
+- **The count with more weight** (owner, 2026-12-06). Stage 2 shows an item's count in its row's meta line ("≈3",
+  "×3"), as a v1 fix. For Pantry and Shopping the count is the point of the row: give it its own column at the row's end
+  (Windows) or its own slot (phone), with units ("2 kg", "3 cans"), a "running low" level shown against it, and
+  possibly − / + on the row for quick changes. Decide with the modules' data (units, levels), so the row is drawn once.
 - **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
   date, beside R109's label reading.
 
