@@ -6,6 +6,8 @@ import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.sync.ConflictCopies
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.data.sync.FolderLayout
+import com.hazia.chatelaine.data.sync.SyncFolder
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -381,6 +383,34 @@ class LocalAppDataTest {
             runBlocking { a.sync(folder) }
             assertEquals(listOf("pins"), names(a), "the old log is still read back")
             assertFalse(runBlocking { a.recovery() }.waitingForOwnLog)
+        }
+    }
+
+    /** An export that fails (the own log's last file would not open) still reads the peers' files, then says the failure. */
+    @Test
+    fun aFailedExportStillImports() {
+        val path = tmp.newFolder("sync").toPath()
+        val folder = DirectorySyncFolder(path)
+        device(tmp.newFolder("a")).use { a ->
+            device(tmp.newFolder("b")).use { b ->
+                runBlocking {
+                    a.inventory.addItem("pins")
+                    a.sync(folder)
+                    b.inventory.addItem("tape")
+                    b.sync(folder)
+                    a.inventory.addItem("thread")
+                    val own = FolderLayout.dir(a.deviceId) + "/"
+                    val hiccup = object : SyncFolder by folder {
+                        override fun read(path: String): ByteArray? = if (path.startsWith(own)) null else folder.read(path)
+                    }
+                    assertFailsWith<IllegalStateException> { a.sync(hiccup) }
+                    assertEquals(listOf("pins", "tape", "thread"), names(a), "the peer's item came in all the same")
+
+                    a.sync(folder)
+                    b.sync(folder)
+                    assertEquals(listOf("pins", "tape", "thread"), names(b), "the line held back went out on the next sync")
+                }
+            }
         }
     }
 }

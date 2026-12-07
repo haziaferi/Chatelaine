@@ -26,6 +26,7 @@ import com.hazia.chatelaine.data.sync.backupRestored
 import com.hazia.chatelaine.data.sync.loadClock
 import com.hazia.chatelaine.data.sync.markRecovered
 import com.hazia.chatelaine.data.syncedTables
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -82,12 +83,22 @@ class LocalAppData private constructor(
             db, folder, deviceId, clock, db.syncedTables(), PlainLines, wallMillis, importLock = lock,
         ).also { current = folder to it }
         var rounds = 0
+        // An export that fails (a file of the own log that would not open) still lets the round read the peers' files;
+        // the failure is said once the rounds end, and the outbox keeps the lines for the next sync.
+        var exportFailure: Exception? = null
         do {
             rounds++
-            s.export()
+            try {
+                s.export()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (exportFailure == null) exportFailure = e
+            }
             val changed = s.import().changed
             BlobSync(db, folder, photos, wallMillis).exchange()
         } while (changed > 0 && rounds < MAX_ROUNDS)
+        exportFailure?.let { throw it }
         // The read-back ended: should the database be corrupted before the next start, a renewal waits for this id's
         // log, not for an older one already read.
         if (db.syncDao().ownLog() == null) clearOwedId(identityDir)

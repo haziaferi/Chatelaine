@@ -3,7 +3,8 @@
 A home inventory for an Android phone and a Windows PC that keeps stored things in view, so what is in a closed box
 stays present in mind.
 
-Status: stage 2 (logging and tags) is built; its gate, the walks on the phone and the PC, is next. See
+Status: stage 2 (logging and tags) is built and walked on the phone and the PC; its gate waits on the owner's
+approval of the built screens. See
 [SPEC.md](SPEC.md) (R100) for the stages.
 
 ## Build and run

@@ -485,3 +485,6 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-06 · R05 · changed · Evidence: passed on the phone and Windows walks and in both Search tests · owner
 - 2026-12-06 · R14 · changed · Evidence: stage 2's source-set check · owner
 - 2026-12-06 · R96 · changed · Evidence: 16 accepted look-alikes, Tags A10 added · owner
+- 2026-12-07 · R16 · changed · no Google services: Android's backup to the Google account off; device transfer kept · owner
+- 2026-12-07 · R16 · changed · Evidence: noGoogleServices in CI, BackupRulesTest · owner
+- 2026-12-07 · R16 · changed · no Google-sealed dependency list in the APK · owner

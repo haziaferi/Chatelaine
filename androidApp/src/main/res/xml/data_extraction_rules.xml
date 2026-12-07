@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The directory holding the device id (DEVICE_ID_DIR) stays out of cloud backup and out of a device-to-device
-     transfer (R59): a restored or transferred phone must not be a second copy of this one. So does the directory of
-     this phone's own settings (LOCAL_DIR): the folders picked here and the last backup's time mean nothing on another. -->
+<!-- Nothing goes to Android's backup to the Google account (R16): allowBackup is off, and the cloud-backup rules leave
+     out every domain as well. The app's own backups and the sync folder keep the data.
+     A device-to-device transfer goes from phone to phone and is kept, without the directory holding the device id
+     (DEVICE_ID_DIR, R59: a transferred phone must not be a second copy of this one) and without this phone's own
+     settings (LOCAL_DIR: the folders picked here and the last backup's time mean nothing on another). -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="identity" />
-        <exclude domain="file" path="local" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="identity" />

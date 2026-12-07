@@ -137,8 +137,10 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
   pass decides how focus stays inside (a focus group, or the question in its own window) and records it. The question
   dialog is also drawn four times (Item, Tags, Tag items, Settings): one shared component would carry the fix once.
 - **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item page are now saved when the
-  app goes to the background; the open page, the query and a selection are not kept, and Quick add's typed name is
-  not saved. No record says which of these should come back.
+  app goes to the background (not on a rotation, where the page stays); the open page, the query and a selection are
+  not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being retyped, so a
+  count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. No record
+  says which of these should come back.
 - **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
   meanwhile ends quietly on Search and on the Item page; Quick add's Undo says nothing when its delete fails, where
   other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.

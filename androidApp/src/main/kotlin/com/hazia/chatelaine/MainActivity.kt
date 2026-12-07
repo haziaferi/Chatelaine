@@ -48,9 +48,12 @@ class MainActivity : ComponentActivity() {
         (application as ChatelaineApplication).retryOpen()
     }
 
-    /** Off screen, Android may end the process without a word: what was typed is saved now. */
+    /**
+     * Off screen, Android may end the process without a word: what was typed is saved now. Not for a rotation: the
+     * session outlives the activity, and a half-typed field would be saved at every turn of the phone.
+     */
     override fun onStop() {
-        (application as ChatelaineApplication).session.value?.saveDrafts()
+        if (!isChangingConfigurations) (application as ChatelaineApplication).session.value?.saveDrafts()
         super.onStop()
     }
 }

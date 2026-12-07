@@ -339,7 +339,11 @@ class FolderSyncTest {
         }
     }
 
-    /** R59: a database made anew, because the old one was corrupt, reads its own files in the folder back. */
+    /**
+     * A database made anew, because the old one was corrupt, reads its own files in the folder back, at FolderSync's
+     * level. The app itself gives such a database a new id (R59, `renewDeviceIdIfRecovered`); the same-id read-back is
+     * still what a restore that takes back a purge relies on.
+     */
     @Test
     fun recoveredDatabaseRereadsItsOwnFolderFiles() {
         val w = world()
@@ -1073,6 +1077,109 @@ class FolderSyncTest {
         assertTrue(w.syncthing.paths("A-new").any { "/snapshot-" in it }, "the new log compacted")
     }
 
+    // A segment of the own log that does not open (a storage hiccup) stops the export: writing only the new lines over
+    // it would lose the ones it held.
+    @Test
+    fun aSegmentThatDoesNotOpenIsNotWrittenOver() {
+        val w = world()
+        var flaky: FlakyFolder? = null
+        val a = w.Device("A", wrap = { FlakyFolder(it).also { f -> flaky = f } })
+        val first = a.create()
+        a.export()
+        flaky!!.readFails = true
+        val second = a.create()
+        assertFailsWith<IllegalStateException> { a.export() }
+        flaky!!.readFails = false
+        val kept = w.plainLines("A", FolderLayout.segment("A", 0))
+        assertEquals(1, kept.size)
+        assertTrue(first in kept.single(), "the line already there is kept")
+
+        a.export()
+        val b = w.Device("B")
+        w.syncthing.session("A", "B")
+        b.import()
+        assertEquals(setOf(first, second), b.rows().keys)
+    }
+
+    // A purge older than this device's own edit of the row is not kept, and takes nothing back: the import reads the
+    // peer's file once, not every file again from its start.
+    @Test
+    fun aPurgeOlderThanTheLocalEditReadsNothingAgain() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        w.syncthing.now = 1_000
+        val item = a.create()
+        a.export()
+        w.syncthing.session("A", "B")
+        b.import()
+        w.syncthing.now = 2_000
+        b.purge(item)
+        b.export()
+        w.syncthing.now = 3_000
+        a.edit(item, NAME) // after the purge, before A has seen it
+        a.export()
+        w.syncthing.session("A", "B")
+
+        val before = w.syncthing.bytesRead
+        a.import()
+        val bFiles = w.syncthing.paths("A").filter { it.startsWith(FolderLayout.dir("B") + "/") }
+        val bBytes = bFiles.sumOf { w.syncthing.folder("A").size(it)!! }
+        assertEquals(bBytes, w.syncthing.bytesRead - before, "B's file read once, nothing else")
+        assertNotNull(a.rows()[item], "the edit after the purge holds")
+        assertTrue(runBlocking { a.db.syncDao().purges() }.isEmpty())
+    }
+
+    // A crash mid-compaction leaves the new snapshot beside the segments it replaces. Every later compaction takes a name
+    // no snapshot has: a peer that read one holds a position in it, and new rows under that name would be read from there.
+    // Two crashes in a row leave two snapshots.
+    @Test
+    fun aCompactionAfterACrashTakesANewSnapshotName() {
+        val probe = world()
+        probe.Device("P").run {
+            create("x")
+            export()
+        }
+        val line = probe.syncthing.folder("P").size(FolderLayout.segment("P", 0))!!.toInt()
+        val w = world(segmentBytes = line * 7 / 2, snapshotEvery = 2) // three lines a segment
+        var flaky: FlakyFolder? = null
+        val a = w.Device("A", wrap = { FlakyFolder(it).also { f -> flaky = f } })
+        val b = w.Device("B")
+        val item = a.create("x")
+        a.export()
+        for (value in listOf("y", "z")) {
+            a.edit(item, NAME, value)
+            a.export()
+        }
+        flaky!!.deleteFails = true
+        a.edit(item, NAME, "u")
+        assertFailsWith<IllegalStateException> { a.export() } // the fourth line starts a segment: compaction, then the crash
+        flaky!!.deleteFails = false
+        val crashed = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(1, crashed.size)
+        w.syncthing.session("A", "B")
+        b.import()
+
+        flaky!!.deleteFails = true
+        a.edit(item, NAME, "w") // fits in the last segment: compaction again, at the same number, and a second crash
+        assertFailsWith<IllegalStateException> { a.export() }
+        flaky!!.deleteFails = false
+        val bothCrashed = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(2, bothCrashed.size)
+        w.syncthing.session("A", "B")
+        b.import()
+        w.assertJoined(listOf(a, b))
+
+        a.edit(item, NAME, "v") // compaction once more, at the same number again
+        a.export()
+        w.syncthing.session("A", "B")
+        b.import()
+        val left = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(1, left.size)
+        assertFalse(left.single() in bothCrashed, "a name no snapshot had: $left after $bothCrashed")
+        w.assertJoined(listOf(a, b))
+    }
+
     @Test
     fun aPurgeReachesAPeerAndOutlivesCompaction() {
         // Segments of one line, compacted every two, so three edits compact.
@@ -1371,7 +1478,7 @@ class FolderSyncTest {
         assertEquals(onA, onB)
     }
 
-    // ---- a recovered database across a restart (R59) ----
+    // ---- a recovered database across a restart, under the same id (FolderSync's level; the app renews the id, R59) ----
 
     /**
      * The process that set the corrupt file aside ends before its first sync: the next one opens the new database as

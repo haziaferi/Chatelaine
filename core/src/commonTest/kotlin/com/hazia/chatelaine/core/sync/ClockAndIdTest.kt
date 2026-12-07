@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class ClockAndIdTest {
 
-    // SPEC:R52 every record has a UUID made on the device.
+    // SPEC:R52 every record has a unique id: here a random UUID made on the device.
     @Test
     fun idsAreDistinct_SPEC_R52() {
         val ids = List(1_000) { Ids.new() }
