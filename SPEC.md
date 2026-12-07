@@ -28,7 +28,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 | D-R14 | Shared code | 3. Platforms and build |
 | D-R15 | Offline first | 3. Platforms and build |
 | Q-R108 | Household network | 3. Platforms and build |
-| D-R16 | No Google Play services | 3. Platforms and build |
+| D-R16 | No Google services | 3. Platforms and build |
 | D-R17 | F-Droid build | 3. Platforms and build |
 | D-R18 | Languages | 3. Platforms and build |
 | D-R19 | Phone download size | 3. Platforms and build |
@@ -444,13 +444,13 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Since:** 2026-11-22 · owner · agreed rewording
 
-### D-R16 · No Google Play services
+### D-R16 · No Google services
 
-**Rule:** The core uses no Google Play services.
+**Rule:** The core uses no Google Play services, and the app's data stays off Google's servers as far as the platform allows: Android's backup to the Google account is off. A device-to-device transfer, which goes from phone to phone, keeps working.
 
-**Acceptance:** On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact.
+**Acceptance:** On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact, and the Android manifest sets `allowBackup="false"` with cloud-backup rules that exclude every domain.
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-12-07 · owner · own words
 
 ### D-R17 · F-Droid build
 
@@ -2179,7 +2179,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R13 · Framework and targets: A Compose Multiplatform window runs on Android and on Windows, as stage 0 holds (R100, R102).
 - R14 · Shared code: Platform source sets (for example `androidMain`, `desktopMain`) hold code only for the camera, file access, widgets, speech, model runtimes, printing and screen layouts. Everything else, view state, theme and components included, is in common code.
 - R15 · Offline first: With the optional network uses off, a network capture over a full run of R05 to R11 shows no request at all.
-- R16 · No Google Play services: On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact.
+- R16 · No Google services: On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact, and the Android manifest sets `allowBackup="false"` with cloud-backup rules that exclude every domain.
 - R18 · Languages: A dictated list of ten things becomes ten items, in Italian and in English, as stage 8's gate requires (R100).
 - R21 · Desk companion: The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 - R22 · Publishing rules: The publish check reports no finding before each commit and push, and in CI, and a read of the new text finds none of the kinds above.

@@ -10,8 +10,13 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** R59: the device-id file never reaches Android's cloud backup or a device transfer, so a restored phone is not a second copy of this one. */
+/**
+ * R16: nothing goes to Android's backup to the Google account. R59: the device-id file never reaches a device transfer
+ * either, so a transferred phone is not a second copy of this one.
+ */
 class BackupRulesTest {
+
+    private val android = "http://schemas.android.com/apk/res/android"
 
     private fun parse(path: String): Element =
         DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(File(path)).documentElement
@@ -19,40 +24,33 @@ class BackupRulesTest {
     private fun elements(parent: Element): List<Element> =
         (0 until parent.childNodes.length).map { parent.childNodes.item(it) }.filterIsInstance<Element>()
 
-    private fun excluded(parent: Element): List<String> =
-        elements(parent).filter { it.tagName == "exclude" && it.getAttribute("domain") == "file" }.map { it.getAttribute("path") }
+    private fun section(name: String): Element =
+        parse("src/main/res/xml/data_extraction_rules.xml").let { r -> elements(r).first { it.tagName == name } }
+
+    private fun excluded(parent: Element, domain: String): List<String> =
+        elements(parent).filter { it.tagName == "exclude" && it.getAttribute("domain") == domain }.map { it.getAttribute("path").trimEnd('/') }
 
     @Test
-    fun deviceIdFileIsExcludedFromBackup() {
-        val extraction = parse("src/main/res/xml/data_extraction_rules.xml")
-        assertEquals("data-extraction-rules", extraction.tagName)
-        for (section in listOf("cloud-backup", "device-transfer")) {
-            val paths = excluded(elements(extraction).first { it.tagName == section })
-            assertTrue("$section excludes the device id directory: $paths", paths.any { it.trimEnd('/') == DEVICE_ID_DIR })
-        }
-
+    fun cloudBackupIsOff() {
         val application = elements(parse("src/main/AndroidManifest.xml")).first { it.tagName == "application" }
-        assertEquals("@xml/data_extraction_rules", application.getAttributeNS("http://schemas.android.com/apk/res/android", "dataExtractionRules"))
+        assertEquals("false", application.getAttributeNS(android, "allowBackup"))
+        assertEquals("@xml/data_extraction_rules", application.getAttributeNS(android, "dataExtractionRules"))
+        assertFalse(application.hasAttributeNS(android, "fullBackupContent"))
         assertFalse(File("src/main/res/xml/backup_rules.xml").exists())
-        assertFalse(application.hasAttributeNS("http://schemas.android.com/apk/res/android", "fullBackupContent"))
-    }
 
-    /** The local settings (folders picked on this phone, the last backup's time) stay on this phone too. */
-    @Test
-    fun localSettingsAreExcludedFromBackup() {
-        val extraction = parse("src/main/res/xml/data_extraction_rules.xml")
-        for (section in listOf("cloud-backup", "device-transfer")) {
-            val paths = excluded(elements(extraction).first { it.tagName == section })
-            assertTrue("$section excludes the local settings directory: $paths", paths.any { it.trimEnd('/') == LOCAL_DIR })
+        val cloud = section("cloud-backup")
+        assertTrue("cloud-backup includes nothing", elements(cloud).none { it.tagName == "include" })
+        for (domain in listOf("root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref")) {
+            assertTrue("cloud-backup leaves out all of $domain", "." in excluded(cloud, domain))
         }
     }
 
-    /** The photos stay out of cloud backup, whose 25 MB limit would skip it whole, the database too; a transfer keeps them. */
+    /** A transfer keeps the data, without the device id and this phone's own settings (folders picked, last backup's time). */
     @Test
-    fun photosStayOutOfCloudBackupOnly() {
-        val extraction = parse("src/main/res/xml/data_extraction_rules.xml")
-        fun paths(section: String) = excluded(elements(extraction).first { it.tagName == section }).map { it.trimEnd('/') }
-        assertTrue("photos" in paths("cloud-backup"))
-        assertFalse("photos" in paths("device-transfer"))
+    fun deviceTransferLeavesOutTheDeviceIdAndLocalSettings() {
+        val paths = excluded(section("device-transfer"), "file")
+        assertTrue("device-transfer excludes the device id directory: $paths", DEVICE_ID_DIR in paths)
+        assertTrue("device-transfer excludes the local settings directory: $paths", LOCAL_DIR in paths)
+        assertFalse("device-transfer keeps the photos: $paths", "photos" in paths)
     }
 }

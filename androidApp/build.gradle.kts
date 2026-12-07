@@ -23,6 +23,12 @@ android {
 
     // Robolectric UI tests need the merged manifest (the test activity from ui-test-manifest).
     testOptions.unitTests.isIncludeAndroidResources = true
+
+    // No dependency list sealed with Google's key in the APK (R16); F-Droid asks the same.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 dependencies {
