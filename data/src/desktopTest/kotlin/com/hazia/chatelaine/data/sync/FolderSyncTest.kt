@@ -339,7 +339,11 @@ class FolderSyncTest {
         }
     }
 
-    /** R59: a database made anew, because the old one was corrupt, reads its own files in the folder back. */
+    /**
+     * A database made anew, because the old one was corrupt, reads its own files in the folder back, at FolderSync's
+     * level. The app itself gives such a database a new id (R59, `renewDeviceIdIfRecovered`); the same-id read-back is
+     * still what a restore that takes back a purge relies on.
+     */
     @Test
     fun recoveredDatabaseRereadsItsOwnFolderFiles() {
         val w = world()
@@ -1073,6 +1077,63 @@ class FolderSyncTest {
         assertTrue(w.syncthing.paths("A-new").any { "/snapshot-" in it }, "the new log compacted")
     }
 
+    // A segment of the own log that does not open (a storage hiccup) stops the export: writing only the new lines over
+    // it would lose the ones it held.
+    @Test
+    fun aSegmentThatDoesNotOpenIsNotWrittenOver() {
+        val w = world()
+        var flaky: FlakyFolder? = null
+        val a = w.Device("A", wrap = { FlakyFolder(it).also { f -> flaky = f } })
+        val first = a.create()
+        a.export()
+        flaky!!.readFails = true
+        val second = a.create()
+        assertFailsWith<IllegalStateException> { a.export() }
+        flaky!!.readFails = false
+        assertEquals(1, w.plainLines("A", FolderLayout.segment("A", 0)).size, "the line already there is kept")
+
+        a.export()
+        val b = w.Device("B")
+        w.syncthing.session("A", "B")
+        b.import()
+        assertEquals(setOf(first, second), b.rows().keys)
+    }
+
+    // A crash mid-compaction leaves the new snapshot beside the segments it replaces. The next compaction takes another
+    // name: a peer that read the first holds a position in it, and new rows under that name would be read from there.
+    @Test
+    fun aCompactionAfterACrashTakesANewSnapshotName() {
+        val probe = world()
+        probe.Device("P").run {
+            create("x")
+            export()
+        }
+        val line = probe.syncthing.folder("P").size(FolderLayout.segment("P", 0))!!.toInt()
+        val w = world(segmentBytes = line * 5 / 2, snapshotEvery = 2) // two lines a segment
+        var flaky: FlakyFolder? = null
+        val a = w.Device("A", wrap = { FlakyFolder(it).also { f -> flaky = f } })
+        val b = w.Device("B")
+        val item = a.create("x")
+        a.export()
+        a.edit(item, NAME, "y")
+        a.export()
+        flaky!!.deleteFails = true
+        a.edit(item, NAME, "z")
+        assertFailsWith<IllegalStateException> { a.export() } // the third line starts a segment: compaction, then the crash
+        flaky!!.deleteFails = false
+        val crashed = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(1, crashed.size)
+        w.syncthing.session("A", "B")
+        b.import()
+
+        a.edit(item, NAME, "w") // fits in the last segment: compaction again, at the same number
+        a.export()
+        w.syncthing.session("A", "B")
+        b.import()
+        assertFalse(crashed.single() in w.syncthing.paths("A"), "the snapshot left by the crash is replaced")
+        w.assertJoined(listOf(a, b))
+    }
+
     @Test
     fun aPurgeReachesAPeerAndOutlivesCompaction() {
         // Segments of one line, compacted every two, so three edits compact.
@@ -1371,7 +1432,7 @@ class FolderSyncTest {
         assertEquals(onA, onB)
     }
 
-    // ---- a recovered database across a restart (R59) ----
+    // ---- a recovered database across a restart, under the same id (FolderSync's level; the app renews the id, R59) ----
 
     /**
      * The process that set the corrupt file aside ends before its first sync: the next one opens the new database as

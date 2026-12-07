@@ -46,4 +46,13 @@ class BackupRulesTest {
             assertTrue("$section excludes the local settings directory: $paths", paths.any { it.trimEnd('/') == LOCAL_DIR })
         }
     }
+
+    /** The photos stay out of cloud backup, whose 25 MB limit would skip it whole, the database too; a transfer keeps them. */
+    @Test
+    fun photosStayOutOfCloudBackupOnly() {
+        val extraction = parse("src/main/res/xml/data_extraction_rules.xml")
+        fun paths(section: String) = excluded(elements(extraction).first { it.tagName == section }).map { it.trimEnd('/') }
+        assertTrue("photos" in paths("cloud-backup"))
+        assertFalse("photos" in paths("device-transfer"))
+    }
 }

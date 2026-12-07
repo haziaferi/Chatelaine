@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -198,6 +199,43 @@ class ItemModelTest {
         val s = m.state.value
         assertEquals("", s.draftName)
         assertFalse(s.nameRefused)
+    }
+
+    /** A count emptied to be retyped is left as it is when the app goes to the background: About stays on. */
+    @Test
+    fun saveDraftsLeavesACountBeingRetyped() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        inv.setQuantity(id, 12, approx = true)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 12L }
+        m.editCount("")
+
+        m.saveDrafts()
+
+        assertEquals(12L, inv.getItem(id)?.count)
+        assertTrue(inv.getItem(id)?.approx == true)
+        assertEquals("", m.state.value.draftCount)
+        assertTrue(m.state.value.countEdit.dirty)
+    }
+
+    /** An Undo that fails is offered again for its own full time, not ended by the first offer's timer. */
+    @Test
+    fun aFailedUndoIsOfferedForItsFullTime() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val red = real.inventory.addTag("red")
+        real.inventory.tag(listOf(id), red)
+        val m = page(app, id, scope, undoMillis = 1_000)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(red)
+        delay(600)
+        app.failing = true
+        m.undo()
+        app.failing = false
+        assertNotNull(m.state.value.undo, "offered again")
+        delay(700) // past the first offer's end, before the second's
+        assertNotNull(m.state.value.undo, "the first offer's timer leaves the second alone")
     }
 
     /** Undo of a removed tag deleted meanwhile: nothing to put back, so the bar ends with no failure line (as Search's). */

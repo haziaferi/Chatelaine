@@ -164,7 +164,11 @@ internal class FolderSync(
 
         val first = segments.lastOrNull() ?: snapshots.maxOrNull()?.plus(1) ?: 0
         var seq = first
-        val segment = mutableListOf(folder.read(FolderLayout.segment(device, seq)) ?: ByteArray(0))
+        // A listed segment that does not open (a storage hiccup) stops the export: writing only the new lines over it
+        // would lose what it held. The outbox keeps them for the next round.
+        val start = folder.read(FolderLayout.segment(device, seq))
+            ?: if (segments.isEmpty()) ByteArray(0) else error("could not read ${FolderLayout.segment(device, seq)}")
+        val segment = mutableListOf(start)
         var size = segment.single().size
         for (line in encode(pending)) {
             if (size > 0 && size + line.size > segmentBytes) {
@@ -185,10 +189,12 @@ internal class FolderSync(
         // device a new id, the files to read back are the old id's ([OwnLogEntity.previousDevice]): the new id's log
         // holds no older history of its own, so it compacts even while the old log has not arrived.
         if (held.size >= snapshotEvery && (ownLog == null || ownLog.previousDevice != null)) {
-            folder.replace(FolderLayout.snapshot(device, seq), snapshotOfEverything())
+            // Never an existing snapshot's name (one left by a crash mid-compaction): a peer holds a read position in it,
+            // and new content under the old name would be read from that position, or skipped at the same size.
+            val name = if (seq in snapshots) seq + 1 else seq
+            folder.replace(FolderLayout.snapshot(device, name), snapshotOfEverything())
             held.forEach { folder.delete(FolderLayout.segment(device, it)) }
-            // Not [seq] itself: after a crash mid-compaction the new snapshot can take the old one's name.
-            snapshots.filter { it != seq }.forEach { folder.delete(FolderLayout.snapshot(device, it)) }
+            snapshots.filter { it != name }.forEach { folder.delete(FolderLayout.snapshot(device, it)) }
         }
     }
 

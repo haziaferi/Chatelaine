@@ -65,9 +65,14 @@ class Merger(private val clock: HybridClock, private val askGroups: Set<String>,
         for ((id, stamp) in purges) {
             val known = store.purge(id)
             if (known != null && stamp <= known) continue
+            val local = store.row(id)
+            // A row edited after the purge holds: the purge is not kept, and nothing was taken back.
+            if (local != null && local.newest > stamp) {
+                if (known != null) store.removePurge(id)
+                continue
+            }
             store.putPurge(id, stamp)
-            val local = store.row(id) ?: continue
-            if (local.newest > stamp) store.removePurge(id) else store.remove(id)
+            if (local != null) store.remove(id)
         }
         for (incoming in rows) {
             incoming.groups.values.forEach { clock.observe(it.stamp) }

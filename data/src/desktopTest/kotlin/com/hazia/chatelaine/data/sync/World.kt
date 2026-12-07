@@ -17,6 +17,17 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.test.assertEquals
 
+/** [inner], with its reads coming back empty while [readFails] holds and its deletes failing while [deleteFails] does. */
+internal class FlakyFolder(private val inner: SyncFolder) : SyncFolder by inner {
+    var readFails = false
+    var deleteFails = false
+    override fun read(path: String): ByteArray? = if (readFails) null else inner.read(path)
+    override fun delete(path: String) {
+        check(!deleteFails) { "invented crash" }
+        inner.delete(path)
+    }
+}
+
 /** The groups the ordinary-use workload edits: neither asks a person (none does in Chatelaine). */
 val GROUPS = listOf(NAME, NOTES)
 
@@ -56,12 +67,14 @@ internal class World(private val dir: File, seed: Int, private val segmentBytes:
      * [id] is the sync identity; two devices given the same one model a cloned device id.
      * [extra] adds tables, or replaces a real one, for rows written straight into the folder.
      * [recovered] marks the database as made anew after a corrupt one, as opening a corrupt file does.
+     * [wrap] stands between the device and its copy of the folder, for storage that fails.
      */
     inner class Device(
         val name: String,
         val id: String = name,
         extra: Map<String, RowTable> = emptyMap(),
         recovered: Boolean = false,
+        wrap: (SyncFolder) -> SyncFolder = { it },
     ) {
         /** How far this device's wall clock is from the shared one, in milliseconds. */
         var skew = 0L
@@ -76,7 +89,7 @@ internal class World(private val dir: File, seed: Int, private val segmentBytes:
         val fields = Fields(db, writes)
         val history = History(db, writes)
         val sync = FolderSync(
-            db, syncthing.folder(name), id, clock, tables, PlainLines, wall, segmentBytes, snapshotEvery,
+            db, wrap(syncthing.folder(name)), id, clock, tables, PlainLines, wall, segmentBytes, snapshotEvery,
         )
 
         /** A new item, every group stamped with one tick. */

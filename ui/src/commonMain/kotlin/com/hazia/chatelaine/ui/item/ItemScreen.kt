@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -629,7 +630,8 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
     val picker by model.tagPicker.collectAsState()
     val pickerState = picker?.state?.collectAsState()?.value
     val matches = pickerState?.pickMatches.orEmpty()
-    var text by remember { mutableStateOf("") }
+    // Kept through a rotation, as the picker's filter is: the field and the list it filters stay in step.
+    var text by rememberSaveable { mutableStateOf("") }
     TagPicker(
         mode = TagPickerMode.Add,
         selectedCount = 1,

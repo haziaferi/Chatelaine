@@ -17,7 +17,7 @@ const val DEVICE_ID_DIR = "identity"
 /**
  * This device's sync identity, kept in its own [file]: not a setting and not in the database, so a settings reset
  * leaves it as it is. A database made anew after a corrupt one takes a new one through [renewDeviceIdIfRecovered],
- * which the app calls on every start; this function alone never renews it. A UUID, as every Chatelaine id is (R52).
+ * which the app calls on every start; this function alone never renews it. A random UUID, unique as R52 asks of ids.
  *
  * Created once: the new id is written to a temporary file and moved into place only if no other
  * process got there first, in which case that process's id is used. An unreadable file is set

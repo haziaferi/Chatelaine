@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The directory holding the device id (DEVICE_ID_DIR) stays out of cloud backup and out of a device-to-device
      transfer (R59): a restored or transferred phone must not be a second copy of this one. So does the directory of
-     this phone's own settings (LOCAL_DIR): the folders picked here and the last backup's time mean nothing on another. -->
+     this phone's own settings (LOCAL_DIR): the folders picked here and the last backup's time mean nothing on another.
+     The photos stay out of cloud backup only: past its 25 MB an app's cloud backup is skipped whole, the database with
+     it; the app's own backups and the sync folder carry the photos. A transfer has no such limit. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="identity" />
         <exclude domain="file" path="local" />
+        <exclude domain="file" path="photos" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="identity" />

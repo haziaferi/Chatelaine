@@ -440,13 +440,18 @@ class ItemModel(
     }
 
     private fun offerUndo(u: ItemUndo) {
+        val offer = ++undoOffers
         _state.update { it.copy(undo = u) }
         own.launch {
             delay(undoMillis)
-            // Only this one's chance ends; a later one keeps its own time.
-            _state.update { if (it.undo === u) it.copy(undo = null) else it }
+            // Only this offer's chance ends; a later one keeps its own time, the same undo offered again after a
+            // failed Undo too.
+            if (undoOffers == offer) _state.update { it.copy(undo = null) }
         }
     }
+
+    /** Counts the undo offers, so a timer ends only the offer it was started for. */
+    private var undoOffers = 0
 
     private fun endUndo() = _state.update { it.copy(undo = null) }
 
@@ -568,14 +573,15 @@ class ItemModel(
 
     /**
      * Saves the drafts while the page stays open (the phone's app going to the background, where Android may end it):
-     * as [finish], except that a name being retyped (blank for now) is left as it is rather than refused.
+     * as [finish], except that a name or count being retyped (blank for now) is left as it is: saving it would refuse
+     * the name, and write the count as not counted, About lost with it.
      */
     suspend fun saveDrafts() {
         pending.first { it == 0 }
         if (_state.value.gone) return
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
-        commitCount()
+        if (_state.value.draftCount.isNotBlank()) commitCount()
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */
