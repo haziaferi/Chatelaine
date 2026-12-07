@@ -488,3 +488,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-07 · R16 · changed · no Google services: Android's backup to the Google account off; device transfer kept · owner
 - 2026-12-07 · R16 · changed · Evidence: noGoogleServices in CI, BackupRulesTest · owner
 - 2026-12-07 · R16 · changed · no Google-sealed dependency list in the APK · owner
+- 2026-12-07 · R93 · changed · Evidence: stage 2's screens approved for v1, Windows layouts on 2026-12-07 · owner
+- 2026-12-07 · R100 · changed · Evidence: stage 2 closed · owner
