@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
@@ -23,7 +24,6 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
-import java.util.Locale
 
 /**
  * The app's one screen host: edge to edge, the theme's surface until the session is ready, then the app. It holds the
@@ -47,6 +47,12 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         (application as ChatelaineApplication).retryOpen()
     }
+
+    /** Off screen, Android may end the process without a word: what was typed is saved now. */
+    override fun onStop() {
+        (application as ChatelaineApplication).session.value?.saveDrafts()
+        super.onStop()
+    }
 }
 
 /**
@@ -59,7 +65,8 @@ internal fun AppHost(session: AppSession?, failed: Boolean) {
         ChatelaineApp(session)
         return
     }
-    ChatelaineTheme(AppLanguage.resolve(null, Locale.getDefault().toLanguageTag()), isSystemInDarkTheme()) {
+    val deviceTag = LocalConfiguration.current.locales[0].toLanguageTag()
+    ChatelaineTheme(AppLanguage.resolve(null, deviceTag), isSystemInDarkTheme()) {
         val p = LocalPalette.current
         Box(Modifier.fillMaxSize().background(p.bg)) {
             if (failed) {

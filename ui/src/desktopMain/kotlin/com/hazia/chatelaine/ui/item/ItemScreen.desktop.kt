@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
@@ -72,6 +71,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
@@ -255,7 +255,10 @@ internal fun ItemPane(
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
             val x = (origin.width - gutter - with(density) { panelWidth.toPx() }).coerceAtLeast(0f)
-            val y = (under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }).coerceAtLeast(0f)
+            // Just under its anchor, moved up when its title and three rows would not fit above the pane's bottom gutter.
+            val least = with(density) { (sizeToken("target") * 4).toPx() }
+            val below = under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }
+            val y = min(below, origin.height - gutter - least).coerceAtLeast(0f)
             // Down to the pane's bottom gutter at most; the content scrolls inside.
             val room = with(density) { (origin.height - y - gutter).coerceAtLeast(0f).toDp() }
             Panel(
@@ -263,7 +266,7 @@ internal fun ItemPane(
                 onClose = ::closeSheet,
                 modifier = Modifier
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                    .heightIn(max = max(room, sizeToken("target") * 3))
+                    .heightIn(max = room)
                     .testTag("item-panel")
                     .semantics { paneTitle = sheetTitle(s, sheet, state.item?.name.orEmpty()) }
                     // Clicks on the panel stay on it.

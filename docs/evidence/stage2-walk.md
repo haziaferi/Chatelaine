@@ -6,7 +6,7 @@ Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03
 
 | Check | Result |
 |---|---|
-| Approved pages rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`), 134 pages | look-alikes 14 (Item W5 12, Tags W6 2), size outliers 1 (Quick add decision 9), contrast fails 0, phone targets under 40 dp 0: the recorded exceptions only (R96) |
+| Approved pages rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`), 156 pages after Task 18's additions, 2026-12-06 | look-alikes 16 (Item W5 12, Tags W6 2 and A10 2), size outliers 1 (Quick add decision 9), contrast fails 0, phone targets under 40 dp 0: the recorded exceptions only (R96) |
 | Full suite and both builds | `BUILD SUCCESSFUL`, no failing test |
 | Platform source sets (R14) | `ui` platform code: each screen's phone and Windows layout, plus three one-line pieces of glue (tooltip, system back, whether an item opens in a pane); `data` platform code: database drivers and file access; the app modules: entry points, the backup worker, data folders. View state, theme and components are common. |
 | Every English and Italian string read for streak, guilt or nagging wording (R03) | none: "yet" appears only in factual empty states ("No items yet", "No backup yet"); no counts of days, no exclamation marks, no reminders |
@@ -36,8 +36,24 @@ The branch's debug build on a fresh install (app data cleared), walked by the ow
 | Tags: "sewing", then "red skirt" under it; four items tagged "sewing" at once from the selection toolbar (R05) | the four rows showed "sewing" at once; nothing hard to find. Found: the Add tag picker listed no tags until a letter was typed (fixed: it now lists every tag at once); asked for adding items from a tag's page (built: "Add items…") |
 | Two of the sewing items tagged "sewing › red skirt" from Search; "red skirt" and "SEWING" searched; then Tags → red skirt → Add items…: one more ticked, one unticked, back, Keep picking, save (R05) | everything as expected: the picker listed every tag before typing, "red skirt" showed the two, "SEWING" the four, the bar counted "1 picked, 1 unticked", back asked first, and "Show its N items" matched after saving; the picking screen and the tag page with "Add items…" approved for v1. Found: back on Search after "Show its N items" closed the app; fixed (back now clears a narrowed search first) |
 | Settings → Language: Italiano, then English, with tags in use (R18); then "sewing" removed from one item from the selection toolbar (R05) | tag names stayed as typed in both languages, only the interface changed; the removal showed its bar with Undo; both as intended |
-| An item's count set to "about 3"; a tag deleted; a kind removed (R26, R47, R152) | the count saved, but Search's row does not show it. Removing a tag asked which tag, then acted with no question; a tag's kind changes with no question; a kind no tag has is removed with no question at all. The owner asked for safeguards: to be settled (below the Windows walk, once decided) |
+| An item's count set to "about 3"; a tag deleted; a kind removed (R26, R47, R152) | the count saved, but Search's row does not show it. Removing a tag asked which tag, then acted with no question; a tag's kind changes with no question; a kind no tag has is removed with no question at all. The owner asked for safeguards; built in Task 18 part 3: rows show the count ("≈3", "×3"), removing a kind always asks, and a kind, move or rename change gets an Undo bar (`docs/design/tags.md`, S1–S5); mockups and build walked on the phone and approved for v1 |
+| Settings: the sync folder and a backup folder picked (R60, R61) | Settings showed the last sync; a valid backup zip was in the backup folder the same day |
 
 ## Walk on the Windows PC
 
-To be recorded.
+The main branch's desktop app (`:desktopApp:run`) on scratch data folders (`CHATELAINE_DATA_DIR`), sharing the phone's sync folder through Syncthing, walked on 2026-12-06; the phone steps by adb.
+
+| Step | Result |
+|---|---|
+| Settings: the sync folder and a backup folder picked (R60, R61) | the phone's six items arrived with their tags and counts ("≈3", "×1"); a backup zip was written at once |
+| Esc order in the Item pane, Quick add and Tags (W2) | a panel closes first, then the pane or the field's edit, then the page, as designed |
+| "red skirt" removed from one item from the selection toolbar on the PC (R05) | the Undo bar named it; the phone showed the change after about 95 s (Syncthing's interval) |
+| History (R54): one item renamed on the phone and, seconds later, on the PC before they synced | both showed the later name ("Zip PC"); the phone's Earlier values listed the replaced name, "replaced by a later change on another device"; Restore brought it back, and the restored name reached the PC, with "Zip PC" now among the earlier names |
+| A note typed on the PC, the app closed and started again | the note was there |
+| Recovery with a sync folder (R50): the data file overwritten with random bytes, then started | the bad file kept as `chatelaine.db.unopenable`, a new one made, every item back from the sync folder; Settings' note: "Backups go on… the damaged file is still kept"; no pointer on Search, since backups were never held (Settings decision 9) |
+| Recovery with no sync folder: one item, a backup, the data file overwritten, then started | Search's pointer "Your data file was replaced after damage. Details are in Settings."; the note named the kept file and offered Restore a backup… and Start backups now…, with backups on hold; the backup restored through the picker brought the item back, and the note changed to "Backups go on" |
+| The Item pane's Add tag panel at a window about 790 px high | Found: the panel ran past the pane's bottom edge and was cut off (it fitted with the window maximised); fixed: the panel moves up when fewer than three rows fit below its button (`ItemWindowsTest.theAddTagPanelStaysInsideAShortPane`, which failed before the fix with the panel ending 140 dp below a 560 dp pane) |
+
+Noted for the refinement pass: the restore picker opens in Documents, not in the backup folder (`docs/design-register.md`).
+
+The no-sync-folder recovery ran on Windows rather than on the phone: on the phone it needs the app's data cleared, and the recovery and restore logic is common code. The phone's own zip picker for a restore has not been walked yet.

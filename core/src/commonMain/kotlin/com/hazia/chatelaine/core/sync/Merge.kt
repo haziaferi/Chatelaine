@@ -60,10 +60,11 @@ class Merger(private val clock: HybridClock, private val askGroups: Set<String>,
 
     fun import(store: SyncStore, rows: Iterable<Row>, purges: Map<String, Stamp>) {
         purges.values.forEach(clock::observe)
-        // Entries already held were applied when they arrived; only new or earlier ones need a sweep.
+        // The registry keeps each row's latest purge: one that saw a later edit holds against it, and an earlier purge
+        // arriving afterwards removes nothing the later one did not.
         for ((id, stamp) in purges) {
             val known = store.purge(id)
-            if (known != null && stamp >= known) continue
+            if (known != null && stamp <= known) continue
             store.putPurge(id, stamp)
             val local = store.row(id) ?: continue
             if (local.newest > stamp) store.removePurge(id) else store.remove(id)

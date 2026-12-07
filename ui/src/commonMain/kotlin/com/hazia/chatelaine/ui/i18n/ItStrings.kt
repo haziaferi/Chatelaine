@@ -104,7 +104,7 @@ object ItStrings : Strings {
     override val itemActionFailed = "Non è stato possibile salvare questa modifica. Riprova."
     override fun itemSaveFailedNamed(name: String) = "Non è stato possibile salvare le modifiche a «$name»."
     override fun itemSaveFailedMore(name: String, more: Int) =
-        "Non è stato possibile salvare le modifiche a «$name» e ad altri $more."
+        "Non è stato possibile salvare le modifiche a «$name» " + (if (more == 1) "e a un altro." else "e ad altri $more.")
     override val openItem = "Apri"
     private val months = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
@@ -117,6 +117,7 @@ object ItStrings : Strings {
         "Sparisce da questo dispositivo e dagli altri con cui si sincronizza, con le sue etichette e le sue note. " +
             "Non si può annullare."
     override val keepIt = "Tienilo"
+    override val keepTag = "Tienila"
     override val delete = "Elimina"
     override val deletedElsewhere = "Questo oggetto è stato eliminato su un altro dispositivo."
     override fun deletedItem(name: String) = "Eliminato «$name»"

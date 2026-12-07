@@ -126,7 +126,8 @@ internal class FolderSync(
                 }
             }
         }
-        dao.keepReads(present)
+        // An empty listing (a storage hiccup) keeps the positions held; otherwise every file would be read again from 0.
+        if (present.isNotEmpty()) dao.keepReads(present)
         // The own log counts as read back when every file of it opened, and, for a database made anew after a corrupt
         // one, only once some of it was there: an empty or partial listing (not arrived yet, a storage hiccup) keeps it
         // reading the log, and compaction waiting. Any other new database with no own log here is a new device.

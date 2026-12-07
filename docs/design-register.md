@@ -131,6 +131,22 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).
+- **Questions and sheets for the keyboard and screen readers** (code review, 2026-12-07). The scrim behind a question
+  or a sheet blocks the mouse and touch only: on Windows, Tab still reaches the buttons behind it (and Enter acts on
+  them); on the phone, TalkBack can still move to the rows behind a sheet. search.md says "dimmed and inert". The
+  pass decides how focus stays inside (a focus group, or the question in its own window) and records it. The question
+  dialog is also drawn four times (Item, Tags, Tag items, Settings): one shared component would carry the fix once.
+- **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item page are now saved when the
+  app goes to the background; the open page, the query and a selection are not kept, and Quick add's typed name is
+  not saved. No record says which of these should come back.
+- **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
+  meanwhile ends quietly on Search and on the Item page; Quick add's Undo says nothing when its delete fails, where
+  other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.
+- **The device's language changed while the app runs** (R18, code review). With Language on "as the device", the
+  session keeps the language it started with until Android ends the process.
+- **The restore picker's first folder.** "Restore a backup…" opens the picker in Documents on Windows (stage 2's
+  Windows walk); starting it in the backup folder, when one is set, saves a search after a recovery. Both platforms'
+  pickers take a starting folder (`JFileChooser`'s current directory, the document picker's initial location).
 
 ## Before release
 

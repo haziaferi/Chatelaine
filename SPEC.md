@@ -265,9 +265,11 @@ The name: a chatelaine was the mistress of a château, in charge of the househol
 | Any model guess that cannot be corrected, or that overrides a user correction |
 | Data loss from sync, backup or a corrupted database |
 
+**Evidence:** Stage 2 gate, 2026-12-05: every English and Italian string read; "yet" appears only in factual empty states, with no counts of days, no exclamation marks and no reminders (`docs/evidence/stage2-walk.md`).
+
 **Acceptance:** Reading every screen's text and every notification finds no streak, guilt or nagging wording. A fresh install sends no reminder the user did not turn on. A later model run never overwrites a correction. Stage 1's round-trip tests pass.
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-12-06 · owner · own words
 
 ### D-R04 · Jobs and how often
 
@@ -297,9 +299,11 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Search the tag "sewing" and get the items with that tag; select the ones needed for a new project and add the tag "red skirt" to them in one action. Later, find them quickly by "red skirt".
 
+**Evidence:** Stage 2 gate, 2026-12-06: passed on the owner's phone (four items tagged "sewing" at once, two given "red skirt" in one action, both searches as expected) and on the Windows PC, where a bulk removal reached the phone by sync (`docs/evidence/stage2-walk.md`); `SearchPhoneTest` and `SearchWindowsTest` run the same steps.
+
 **Acceptance:** The steps succeed end to end, as stage 2's gate requires (R100).
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-12-06 · owner · own words
 
 ### D-R06 · Photo with suggestions
 
@@ -404,11 +408,13 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Why:** The phone is held in one hand and the PC is a desk companion with a keyboard and a large window (R21); one shared layout would serve one of them badly.
 
+**Evidence:** Stage 2 gate, 2026-12-05: `ui`'s platform code is each screen's phone and Windows layout plus three one-line pieces of glue (tooltip, system back, whether an item opens in a pane); `data`'s is database drivers and file access; the app modules hold entry points, the backup worker and data folders (`docs/evidence/stage2-walk.md`).
+
 **Acceptance:** Platform source sets (for example `androidMain`, `desktopMain`) hold code only for the camera, file access, widgets, speech, model runtimes, printing and screen layouts. Everything else, view state, theme and components included, is in common code.
 
 **Not:** One layout shared by phone and PC: the first plan, dropped by the owner on 2026-11-26.
 
-**Since:** 2026-11-26 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · agreed rewording
 
 ### D-R15 · Offline first
 
@@ -1440,11 +1446,11 @@ edits. The owner kept the rule as written; stage 3 builds the rest (design regis
 
 **Rule:** The same element reads and acts the same on every screen, on the phone and on Windows; controls at the same level keep the same size and place among the screens of one platform (R14).
 
-**Evidence:** Stage 2's accepted exceptions: 14 look-alike pairs (Item W5, 12; Tags W6, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`).
+**Evidence:** Stage 2's accepted exceptions: 16 look-alike pairs (Item W5, 12; Tags W6, 2, and A10, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`).
 
 **Acceptance:** Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, except pairs a screen's design record accepts as inherent, and the size check finds same-purpose elements the same size across phases and across the screens of one platform, except outliers a design record accepts.
 
-**Since:** 2026-12-05 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · agreed rewording
 
 ## 10. Modules and the shopping list
 

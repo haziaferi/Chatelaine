@@ -481,3 +481,7 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-05 · R96 · changed · exceptions a design record accepts as inherent (look-alikes) or as outliers (sizes) are allowed; Evidence names stage 2's · owner
 - 2026-12-05 · R100 · changed · stage 3 holds the trash for deleted items (R152); stage 2's "recovery notice" now reads "recovery note", as built · owner
 - 2026-12-05 · R52 · changed · kept as written; Evidence: history holds only merge-replaced values so far, own edits come in stage 3 · owner
+- 2026-12-06 · R03 · changed · Evidence: stage 2's read of every string · owner
+- 2026-12-06 · R05 · changed · Evidence: passed on the phone and Windows walks and in both Search tests · owner
+- 2026-12-06 · R14 · changed · Evidence: stage 2's source-set check · owner
+- 2026-12-06 · R96 · changed · Evidence: 16 accepted look-alikes, Tags A10 added · owner
