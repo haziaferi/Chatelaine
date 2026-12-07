@@ -66,4 +66,4 @@ The phone's own zip picker for a restore, run once by adb on 2026-12-07 with the
 |---|---|
 | One item added; a new, empty folder picked as the backup folder | a backup zip was written at once; Settings: "Last backup today" |
 | The app stopped, its data file overwritten with random bytes, then started | Search's pointer "Your data file was replaced after damage. Details are in Settings."; the note named the kept file and offered Restore a backup… and Start backups now…, with "new ones wait" under the backup folder |
-| Restore a backup… | the system picker opened in the backup folder; the zip picked; the note changed to "Backups go on", and Search listed the item again ("Not placed · 1") |
+| Restore a backup… | the system picker opened in the backup folder (where it had last been: the app sets no starting folder); the zip picked; the note changed to "Backups go on", and Search listed the item again ("Not placed · 1") |

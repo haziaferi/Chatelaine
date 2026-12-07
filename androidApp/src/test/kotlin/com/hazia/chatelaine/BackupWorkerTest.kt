@@ -106,8 +106,8 @@ class BackupWorkerTest {
     }
 
     /**
-     * The manifest removes WorkManager's network-state and foreground-service permissions: no work may need them.
-     * A network constraint or a run in the foreground needs those permissions back first.
+     * The manifest removes WorkManager's network-state and foreground-service permissions and its foreground service:
+     * no work may need them. A network constraint or a run in the foreground needs them back first.
      */
     @Test
     fun theWorkNeedsNoNetworkAndNoForeground() {
@@ -119,6 +119,7 @@ class BackupWorkerTest {
         for (permission in listOf("ACCESS_NETWORK_STATE", "FOREGROUND_SERVICE")) {
             assertTrue(permission, Regex("""android\.permission\.$permission"\s+tools:node="remove"""").containsMatchIn(manifest))
         }
+        assertTrue(Regex("""foreground\.SystemForegroundService"\s+tools:node="remove"""").containsMatchIn(manifest))
     }
 
     /** Start backups (settings.md decision 4): one backup at once. */
