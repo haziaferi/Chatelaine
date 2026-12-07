@@ -147,7 +147,9 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **The device's language changed while the app runs** (R18, code review). With Language on "as the device", the
   session keeps the language it started with until Android ends the process.
 - **The restore picker's first folder.** "Restore a backup…" opens the picker in Documents on Windows (stage 2's
-  Windows walk); starting it in the backup folder, when one is set, saves a search after a recovery. Both platforms'
+  Windows walk). On the phone it opens wherever the system picker was last (the backup folder in stage 2's phone
+  restore, only because that folder had just been picked). Starting it in the backup folder, when one is set, saves a
+  search after a recovery. Both platforms'
   pickers take a starting folder (`JFileChooser`'s current directory, the document picker's initial location).
 
 ## Before release

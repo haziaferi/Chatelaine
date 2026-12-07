@@ -56,4 +56,14 @@ The main branch's desktop app (`:desktopApp:run`) on scratch data folders (`CHAT
 
 Noted for the refinement pass: the restore picker opens in Documents, not in the backup folder (`docs/design-register.md`).
 
-The no-sync-folder recovery ran on Windows rather than on the phone: on the phone it needs the app's data cleared, and the recovery and restore logic is common code. The phone's own zip picker for a restore has not been walked yet.
+The owner approved the Windows layouts for v1 on 2026-12-07, after the walk above.
+
+## Restore on the phone
+
+The phone's own zip picker for a restore, run once by adb on 2026-12-07 with the owner's go-ahead: the debug build of the `stage2/windows-approval-and-cleanup` branch, the app's data cleared, no sync folder.
+
+| Step | Result |
+|---|---|
+| One item added; a new, empty folder picked as the backup folder | a backup zip was written at once; Settings: "Last backup today" |
+| The app stopped, its data file overwritten with random bytes, then started | Search's pointer "Your data file was replaced after damage. Details are in Settings."; the note named the kept file and offered Restore a backup… and Start backups now…, with "new ones wait" under the backup folder |
+| Restore a backup… | the system picker opened in the backup folder (where it had last been: the app sets no starting folder); the zip picked; the note changed to "Backups go on", and Search listed the item again ("Not placed · 1") |

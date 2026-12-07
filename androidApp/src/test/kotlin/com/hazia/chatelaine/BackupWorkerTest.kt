@@ -105,6 +105,23 @@ class BackupWorkerTest {
         }
     }
 
+    /**
+     * The manifest removes WorkManager's network-state and foreground-service permissions and its foreground service:
+     * no work may need them. A network constraint or a run in the foreground needs them back first.
+     */
+    @Test
+    fun theWorkNeedsNoNetworkAndNoForeground() {
+        for (request in listOf(BackupWorker.dailyRequest(), BackupWorker.nowRequest())) {
+            assertEquals(androidx.work.NetworkType.NOT_REQUIRED, request.workSpec.constraints.requiredNetworkType)
+            assertEquals(false, request.workSpec.expedited)
+        }
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (permission in listOf("ACCESS_NETWORK_STATE", "FOREGROUND_SERVICE")) {
+            assertTrue(permission, Regex("""android\.permission\.$permission"\s+tools:node="remove"""").containsMatchIn(manifest))
+        }
+        assertTrue(Regex("""foreground\.SystemForegroundService"\s+tools:node="remove"""").containsMatchIn(manifest))
+    }
+
     /** Start backups (settings.md decision 4): one backup at once. */
     @Test
     fun startingBackupsRunsOneAtOnce() {
