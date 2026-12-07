@@ -292,7 +292,9 @@ class ItemModel(
      * reads as a number (a longer one would not fit a Long, and would save as "not counted").
      */
     fun editCount(text: String) = _state.update {
-        it.copy(draftCount = text.filter(Char::isDigit).take(MAX_COUNT_DIGITS), countEdit = it.countEdit.copy(dirty = true))
+        // Typing a count ends a split's undo, as saving one does: the undo would put back the count from before the split.
+        val undo = it.undo.takeUnless { u -> u is ItemUndo.Split }
+        it.copy(draftCount = text.filter(Char::isDigit).take(MAX_COUNT_DIGITS), countEdit = it.countEdit.copy(dirty = true), undo = undo)
     }
 
     /** Puts back the stored count (Esc while typing it); false when nothing was being typed. */
@@ -323,7 +325,7 @@ class ItemModel(
         val about = stored.approx && count != null && count > 0
         val seen = s.countEdit.seen
         val same = stored.count == count && stored.approx == about && seen == (stored.count to stored.approx)
-        // A new count ends a split's undo, which would write the count from before the split over it.
+        // A new count ends the undo bar (a split's would write the count from before the split over it).
         if (!same) endUndo()
         if (!same && !write(ItemFailure.Change) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
@@ -421,21 +423,20 @@ class ItemModel(
         if (write(ItemFailure.Action) { app.inventory.untag(listOf(itemId), tagId) }) offerUndo(ItemUndo.TagRemoved(tagId, label))
     }
 
-    /** The undo bar's Undo: the tag back on, or the split taken back (one write). A failed one offers Undo again. */
+    /**
+     * The undo bar's Undo: the tag back on, or the split taken back (one write). A failed one offers Undo again. A tag
+     * deleted meanwhile has nothing to go back on: the bar ends, as Search's does (`SelectionModel.undoRemoval`).
+     */
     suspend fun undo() {
         val u = _state.value.undo ?: return
         endUndo()
-        var gone = false
         val done = when (u) {
-            // A tag deleted meanwhile cannot go back on: the failure line says so, and Undo is not offered again.
             is ItemUndo.TagRemoved -> write(ItemFailure.Action) {
-                gone = app.inventory.getTag(u.tagId) == null
-                check(!gone) { "tag ${u.tagId} was deleted" }
-                app.inventory.tag(listOf(itemId), u.tagId)
+                if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
             }
             is ItemUndo.Split -> write(ItemFailure.Action) { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
-        if (!done && !gone) offerUndo(u)
+        if (!done) offerUndo(u)
     }
 
     private fun offerUndo(u: ItemUndo) {
@@ -563,6 +564,18 @@ class ItemModel(
         commitNotes()
         commitCount()
         return _state.value.failures == before
+    }
+
+    /**
+     * Saves the drafts while the page stays open (the phone's app going to the background, where Android may end it):
+     * as [finish], except that a name being retyped (blank for now) is left as it is rather than refused.
+     */
+    suspend fun saveDrafts() {
+        pending.first { it == 0 }
+        if (_state.value.gone) return
+        if (_state.value.draftName.isNotBlank()) commitName()
+        commitNotes()
+        commitCount()
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */

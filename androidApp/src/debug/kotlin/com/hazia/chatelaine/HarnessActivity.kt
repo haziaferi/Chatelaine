@@ -133,7 +133,11 @@ class HarnessActivity : ComponentActivity() {
                 for (total in listOf(1_000, 5_000)) {
                     Button("Seed $total") {
                         act("seed") {
-                            check(folder == null && backupFolder == null) { "clear the app data first: a folder is picked" }
+                            // The harness's own picks and the app's Settings: both write to the same database.
+                            val app = (application as ChatelaineApplication).settings.settings.value
+                            check(folder == null && backupFolder == null && app.syncFolder == null && app.backupFolder == null) {
+                                "clear the app data first: a folder is picked"
+                            }
                             "seeded ${HarnessTiming.seed(data.inventory, total)}"
                         }
                     }

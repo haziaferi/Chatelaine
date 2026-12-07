@@ -135,7 +135,7 @@ internal class RecordImport(
     private suspend fun apply(records: List<Record>, position: ReadEntity?, waiting: List<String> = emptyList()): Int {
         val rows = records.filterIsInstance<RowRecord>().map { it.row }
         val purges = mutableMapOf<String, Stamp>()
-        for (p in records.filterIsInstance<PurgeRecord>()) purges[p.id] = minOf(p.stamp, purges[p.id] ?: p.stamp)
+        for (p in records.filterIsInstance<PurgeRecord>()) purges[p.id] = maxOf(p.stamp, purges[p.id] ?: p.stamp)
         return db.useWriterConnection { connection ->
             connection.immediateTransaction {
                 val store = StagedStore.load(dao, tables, rows.groupBy({ it.table }, { it.id }), purges.keys)

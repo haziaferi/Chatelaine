@@ -166,9 +166,43 @@ class ItemModelTest {
         assertNull(n.state.value.undo)
     }
 
-    /** Undo of a removed tag deleted meanwhile: the failure line, and Undo not offered again. */
+    /** Typing a count, before it is saved, ends a split's undo too. */
     @Test
-    fun undoOfARemovedTagThatWasDeletedSaysSo() = withApp { app, scope ->
+    fun typingACountEndsTheSplitsUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        inv.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 3L }
+        m.split(3)
+        m.state.await { it.item?.count == 1L && it.undo != null }
+
+        m.editCount("5")
+
+        assertNull(m.state.value.undo)
+    }
+
+    /** Going to the background saves the drafts, the page staying open; a name being retyped (blank) is left alone. */
+    @Test
+    fun saveDraftsKeepsThePageAndLeavesABlankName() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editNotes("In the tin")
+        m.editName("")
+
+        m.saveDrafts()
+
+        assertEquals("In the tin", inv.getItem(id)?.notes)
+        assertEquals("Pins", inv.getItem(id)?.name)
+        val s = m.state.value
+        assertEquals("", s.draftName)
+        assertFalse(s.nameRefused)
+    }
+
+    /** Undo of a removed tag deleted meanwhile: nothing to put back, so the bar ends with no failure line (as Search's). */
+    @Test
+    fun undoOfARemovedTagThatWasDeletedEndsQuietly() = withApp { app, scope ->
         val inv = app.inventory
         val id = inv.addItem("Pins")
         val red = inv.addTag("red")
@@ -181,9 +215,10 @@ class ItemModelTest {
 
         m.undo()
 
-        val s = m.state.await { it.failure != null }
-        assertEquals(ItemFailure.Action, s.failure)
+        val s = m.state.value
+        assertNull(s.failure)
         assertNull(s.undo)
+        assertTrue(inv.tags().none { it.id == red })
     }
 
     @Test
@@ -191,6 +226,9 @@ class ItemModelTest {
         val it = com.hazia.chatelaine.ui.i18n.ItStrings
         assertEquals("Non è stato possibile salvare le modifiche a «Pins» e a un altro.", it.itemSaveFailedMore("Pins", 1))
         assertEquals("Non è stato possibile salvare le modifiche a «Pins» e ad altri 2.", it.itemSaveFailedMore("Pins", 2))
+        // An item is masculine, a tag (etichetta) feminine.
+        assertEquals("Tienilo", it.keepIt)
+        assertEquals("Tienila", it.keepTag)
     }
 
     /** R54 (plan change 1): a real clash through a sync folder; the loser can be restored. */

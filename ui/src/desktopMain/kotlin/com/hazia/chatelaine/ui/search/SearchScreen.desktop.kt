@@ -249,17 +249,17 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
      */
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
-        if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
-            openQuick()
-            return true
-        }
         val item = if (quickShown) null else itemModel
         val itemNow = item?.state?.value
-        // The delete question takes the keys: Esc keeps the item (W4); the rest are the dialog's own.
+        // The delete question takes the keys, Ctrl+N's too: Esc keeps the item (W4); the rest are the dialog's own.
         if (item != null && itemNow?.confirmingDelete == true) {
             if (e.key != Key.Escape) return false
             item.cancelDelete()
             rootFocus.requestFocus()
+            return true
+        }
+        if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
+            openQuick()
             return true
         }
         if (item != null && itemFocused) {

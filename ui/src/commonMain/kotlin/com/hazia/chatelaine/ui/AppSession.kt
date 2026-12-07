@@ -342,6 +342,25 @@ class AppSession(
         quickAddVisit.value?.awaitSaves()
     }
 
+    /**
+     * Saves every page's drafts, the pages staying as they are: the phone calls it when the app goes to the background,
+     * where Android may end the process without a word ([ItemModel.saveDrafts]).
+     */
+    fun saveDrafts() {
+        val p = pages.value
+        for (model in listOfNotNull(p.open) + p.held.values.map { it.model }) {
+            scope.launch {
+                try {
+                    model.saveDrafts()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A failed save shows on its page's bar; the others still save.
+                }
+            }
+        }
+    }
+
     /** For tests only: whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
     fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
 

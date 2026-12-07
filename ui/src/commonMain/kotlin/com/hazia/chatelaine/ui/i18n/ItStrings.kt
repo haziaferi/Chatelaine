@@ -117,6 +117,7 @@ object ItStrings : Strings {
         "Sparisce da questo dispositivo e dagli altri con cui si sincronizza, con le sue etichette e le sue note. " +
             "Non si può annullare."
     override val keepIt = "Tienilo"
+    override val keepTag = "Tienila"
     override val delete = "Elimina"
     override val deletedElsewhere = "Questo oggetto è stato eliminato su un altro dispositivo."
     override fun deletedItem(name: String) = "Eliminato «$name»"

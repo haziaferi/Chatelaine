@@ -109,6 +109,7 @@ object EnStrings : Strings {
     override fun deleteTitle(name: String) = "Delete “$name”?"
     override val deleteBody = "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone."
     override val keepIt = "Keep it"
+    override val keepTag = "Keep it"
     override val delete = "Delete"
     override val deletedElsewhere = "This item was deleted on another device."
     override fun deletedItem(name: String) = "Deleted “$name”"

@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -40,11 +41,13 @@ object ZipBackup : BackupArchive {
     private const val PURGES = "purges.jsonl"
 
     /**
-     * The entries of [zip]; empty when it is damaged or cut short: any [IOException] while reading, or no end-of-
-     * directory record at its end (a zip cut between two entries still reads, entry by entry, but is not whole).
-     * Also empty when any entry is not one a backup holds. No name from the archive is ever used as a key: the two
-     * record files get their own constant names, and a blob's key is the SHA-256 of its bytes, which must equal the
-     * name it was stored under. So a name with `..`, a folder or any other file means "not a backup".
+     * The entries of [zip]; empty when it is damaged or cut short: any [IOException] while reading the record files
+     * or the archive's structure, or no end-of-directory record at its end (a zip cut between two entries still reads,
+     * entry by entry, but is not whole). Also empty when any entry is not one a backup holds. No name from the archive
+     * is ever used as a key: the two record files get their own constant names, and a blob's key is the SHA-256 of
+     * its bytes. So a name with `..`, a folder or any other file means "not a backup". A photo whose bytes are damaged
+     * (a checksum error, or bytes that no longer match its name) is left out, and the rest of the backup still
+     * restores.
      */
     override fun unpack(zip: ByteArray): Map<String, ByteArray> {
         if (!hasEndRecord(zip)) return emptyMap()
@@ -55,14 +58,17 @@ object ZipBackup : BackupArchive {
                     val entry = input.nextEntry ?: break
                     val name = entry.name
                     if (name.contains("..")) return emptyMap()
-                    val bytes = input.readBytes()
-                    val key = when (name) {
-                        RECORDS -> RECORDS
-                        PURGES -> PURGES
-                        else -> BLOBS + sha256Hex(bytes)
+                    if (name == RECORDS || name == PURGES) {
+                        entries[name] = input.readBytes()
+                        continue
                     }
-                    if (key != name) return emptyMap()
-                    entries[key] = bytes
+                    if (!name.startsWith(BLOBS)) return emptyMap()
+                    val bytes = try {
+                        input.readBytes()
+                    } catch (_: ZipException) {
+                        continue
+                    }
+                    if (BLOBS + sha256Hex(bytes) == name) entries[name] = bytes
                 }
             }
         } catch (_: IOException) {

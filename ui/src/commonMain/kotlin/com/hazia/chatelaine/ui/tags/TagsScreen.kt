@@ -422,7 +422,7 @@ internal fun QuestionBody(
     buttons(
         {
             ActionButton(
-                s.keepIt, model::cancelQuestion, testTag = "$stem-keep", kind = ButtonKind.Secondary,
+                if (delete) s.keepTag else s.keepIt, model::cancelQuestion, testTag = "$stem-keep", kind = ButtonKind.Secondary,
                 modifier = buttonModifier.focusRequester(keepFocus),
             )
         },

@@ -145,6 +145,9 @@ interface Strings {
     fun deleteTitle(name: String): String
     val deleteBody: String
     val keepIt: String
+
+    /** Keep it, for a tag (an etichetta: feminine in Italian). */
+    val keepTag: String
     val delete: String
     val deletedElsewhere: String
     /** On Search, after a delete. */

@@ -210,6 +210,18 @@ class ItemWindowsTest {
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
     }
 
+    /** The delete question takes Ctrl+N too: Quick add does not open over it, and the question stays. */
+    @Test
+    fun ctrlNWaitsWhileTheDeleteQuestionIsOpen() = withSession {
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitFocused("delete-keep")
+        ctrl(Key.N, "delete-keep")
+        waitForIdle()
+        assertTrue(exists("delete-dialog"))
+        assertTrue(!exists("quick-field"))
+    }
+
     @Test
     fun sizesMatchTheDesign() = withSession {
         openPins()
