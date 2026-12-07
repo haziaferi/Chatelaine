@@ -189,9 +189,9 @@ internal class FolderSync(
         // device a new id, the files to read back are the old id's ([OwnLogEntity.previousDevice]): the new id's log
         // holds no older history of its own, so it compacts even while the old log has not arrived.
         if (held.size >= snapshotEvery && (ownLog == null || ownLog.previousDevice != null)) {
-            // Never an existing snapshot's name (one left by a crash mid-compaction): a peer holds a read position in it,
+            // Never an existing snapshot's name (crashes mid-compaction can leave several): a peer holds a read position in it,
             // and new content under the old name would be read from that position, or skipped at the same size.
-            val name = if (seq in snapshots) seq + 1 else seq
+            val name = maxOf(seq, (snapshots.maxOrNull() ?: -1) + 1)
             folder.replace(FolderLayout.snapshot(device, name), snapshotOfEverything())
             held.forEach { folder.delete(FolderLayout.segment(device, it)) }
             snapshots.filter { it != name }.forEach { folder.delete(FolderLayout.snapshot(device, it)) }

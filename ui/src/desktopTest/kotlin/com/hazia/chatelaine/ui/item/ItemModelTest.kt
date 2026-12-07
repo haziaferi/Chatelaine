@@ -226,15 +226,15 @@ class ItemModelTest {
         val id = real.inventory.addItem("Pins")
         val red = real.inventory.addTag("red")
         real.inventory.tag(listOf(id), red)
-        val m = page(app, id, scope, undoMillis = 1_000)
+        val m = page(app, id, scope, undoMillis = 3_000)
         m.state.await { it.tags.size == 1 }
         m.removeTag(red)
-        delay(600)
+        delay(1_000)
         app.failing = true
         m.undo()
         app.failing = false
         assertNotNull(m.state.value.undo, "offered again")
-        delay(700) // past the first offer's end, before the second's
+        delay(2_500) // past the first offer's end (3 s), well before the second's (4 s)
         assertNotNull(m.state.value.undo, "the first offer's timer leaves the second alone")
     }
 

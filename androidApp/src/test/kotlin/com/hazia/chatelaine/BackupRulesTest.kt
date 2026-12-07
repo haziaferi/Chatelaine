@@ -45,6 +45,14 @@ class BackupRulesTest {
         }
     }
 
+    /** No dependency list sealed with Google's key goes into the APK or a bundle. */
+    @Test
+    fun noGoogleSealedDependencyList() {
+        val build = File("build.gradle.kts").readText().substringAfter("dependenciesInfo {").substringBefore("}")
+        assertTrue("includeInApk = false" in build)
+        assertTrue("includeInBundle = false" in build)
+    }
+
     /** A transfer keeps the data, without the device id and this phone's own settings (folders picked, last backup's time). */
     @Test
     fun deviceTransferLeavesOutTheDeviceIdAndLocalSettings() {

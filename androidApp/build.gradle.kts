@@ -31,6 +31,18 @@ android {
     }
 }
 
+// R16: no Google Play services or Firebase reach the app, through any library.
+val noGoogleServices by tasks.registering {
+    val classpaths = listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").map { configurations.named(it) }
+    doLast {
+        val found = classpaths.flatMap { c -> c.get().incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion } }
+            .filter { it.group.startsWith("com.google.android.gms") || it.group.startsWith("com.google.firebase") }
+            .distinct()
+        check(found.isEmpty()) { "Google services in the app (R16): ${found.joinToString()}" }
+    }
+}
+tasks.named("check") { dependsOn(noGoogleServices) }
+
 dependencies {
     implementation(project(":data"))
     implementation(project(":ui"))

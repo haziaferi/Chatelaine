@@ -1090,7 +1090,9 @@ class FolderSyncTest {
         val second = a.create()
         assertFailsWith<IllegalStateException> { a.export() }
         flaky!!.readFails = false
-        assertEquals(1, w.plainLines("A", FolderLayout.segment("A", 0)).size, "the line already there is kept")
+        val kept = w.plainLines("A", FolderLayout.segment("A", 0))
+        assertEquals(1, kept.size)
+        assertTrue(first in kept.single(), "the line already there is kept")
 
         a.export()
         val b = w.Device("B")
@@ -1099,8 +1101,38 @@ class FolderSyncTest {
         assertEquals(setOf(first, second), b.rows().keys)
     }
 
-    // A crash mid-compaction leaves the new snapshot beside the segments it replaces. The next compaction takes another
-    // name: a peer that read the first holds a position in it, and new rows under that name would be read from there.
+    // A purge older than this device's own edit of the row is not kept, and takes nothing back: the import reads the
+    // peer's file once, not every file again from its start.
+    @Test
+    fun aPurgeOlderThanTheLocalEditReadsNothingAgain() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        w.syncthing.now = 1_000
+        val item = a.create()
+        a.export()
+        w.syncthing.session("A", "B")
+        b.import()
+        w.syncthing.now = 2_000
+        b.purge(item)
+        b.export()
+        w.syncthing.now = 3_000
+        a.edit(item, NAME) // after the purge, before A has seen it
+        a.export()
+        w.syncthing.session("A", "B")
+
+        val before = w.syncthing.bytesRead
+        a.import()
+        val bFiles = w.syncthing.paths("A").filter { it.startsWith(FolderLayout.dir("B") + "/") }
+        val bBytes = bFiles.sumOf { w.syncthing.folder("A").size(it)!! }
+        assertEquals(bBytes, w.syncthing.bytesRead - before, "B's file read once, nothing else")
+        assertNotNull(a.rows()[item], "the edit after the purge holds")
+        assertTrue(runBlocking { a.db.syncDao().purges() }.isEmpty())
+    }
+
+    // A crash mid-compaction leaves the new snapshot beside the segments it replaces. Every later compaction takes a name
+    // no snapshot has: a peer that read one holds a position in it, and new rows under that name would be read from there.
+    // Two crashes in a row leave two snapshots.
     @Test
     fun aCompactionAfterACrashTakesANewSnapshotName() {
         val probe = world()
@@ -1109,28 +1141,42 @@ class FolderSyncTest {
             export()
         }
         val line = probe.syncthing.folder("P").size(FolderLayout.segment("P", 0))!!.toInt()
-        val w = world(segmentBytes = line * 5 / 2, snapshotEvery = 2) // two lines a segment
+        val w = world(segmentBytes = line * 7 / 2, snapshotEvery = 2) // three lines a segment
         var flaky: FlakyFolder? = null
         val a = w.Device("A", wrap = { FlakyFolder(it).also { f -> flaky = f } })
         val b = w.Device("B")
         val item = a.create("x")
         a.export()
-        a.edit(item, NAME, "y")
-        a.export()
+        for (value in listOf("y", "z")) {
+            a.edit(item, NAME, value)
+            a.export()
+        }
         flaky!!.deleteFails = true
-        a.edit(item, NAME, "z")
-        assertFailsWith<IllegalStateException> { a.export() } // the third line starts a segment: compaction, then the crash
+        a.edit(item, NAME, "u")
+        assertFailsWith<IllegalStateException> { a.export() } // the fourth line starts a segment: compaction, then the crash
         flaky!!.deleteFails = false
         val crashed = w.syncthing.paths("A").filter { "/snapshot-" in it }
         assertEquals(1, crashed.size)
         w.syncthing.session("A", "B")
         b.import()
 
-        a.edit(item, NAME, "w") // fits in the last segment: compaction again, at the same number
+        flaky!!.deleteFails = true
+        a.edit(item, NAME, "w") // fits in the last segment: compaction again, at the same number, and a second crash
+        assertFailsWith<IllegalStateException> { a.export() }
+        flaky!!.deleteFails = false
+        val bothCrashed = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(2, bothCrashed.size)
+        w.syncthing.session("A", "B")
+        b.import()
+        w.assertJoined(listOf(a, b))
+
+        a.edit(item, NAME, "v") // compaction once more, at the same number again
         a.export()
         w.syncthing.session("A", "B")
         b.import()
-        assertFalse(crashed.single() in w.syncthing.paths("A"), "the snapshot left by the crash is replaced")
+        val left = w.syncthing.paths("A").filter { "/snapshot-" in it }
+        assertEquals(1, left.size)
+        assertFalse(left.single() in bothCrashed, "a name no snapshot had: $left after $bothCrashed")
         w.assertJoined(listOf(a, b))
     }
 
