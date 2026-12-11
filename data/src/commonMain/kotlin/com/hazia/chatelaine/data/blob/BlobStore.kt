@@ -23,13 +23,15 @@ interface BlobStore {
     fun open(name: String): ByteInput? = read(name)?.let(::bytesInput)
 
     /**
-     * Stores what [input] holds as [name] when its SHA-256 is [name], whole or not at all, and says whether it did.
-     * [input] is read to its end but not closed. A store on disk overrides this to write in pieces.
+     * Stores what [input] holds when its SHA-256 is [name], whole or not at all, and says whether it did. The file is
+     * named by the hash computed here; [name] is only compared with it. [input] is read to its end but not closed. A
+     * store on disk overrides this to write in pieces.
      */
     fun writeFrom(name: String, input: ByteInput): Boolean {
         val bytes = ByteCollector().also { copy(input, it) }.bytes()
-        if (sha256Hex(bytes) != name) return false
-        write(name, bytes)
+        val actual = sha256Hex(bytes)
+        if (actual != name) return false
+        write(actual, bytes)
         return true
     }
 }

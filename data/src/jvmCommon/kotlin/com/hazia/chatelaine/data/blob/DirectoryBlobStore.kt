@@ -36,18 +36,22 @@ class DirectoryBlobStore(private val root: Path) : BlobStore {
     override fun open(name: String): ByteInput? =
         file(name).takeIf { it.isRegularFile() }?.let { Files.newInputStream(it).asByteInput() }
 
+    /**
+     * The file is named by the hash of the bytes as they arrive, never by [name], which only has to match it: a name
+     * read from a zip or a folder is not trusted to make a path.
+     */
     override fun writeFrom(name: String, input: ByteInput): Boolean {
-        val target = file(name)
         Files.createDirectories(root)
-        val tmp = root.resolve(TEMP_PREFIX + name)
-        val hash = Sha256()
+        val tmp = Files.createTempFile(root, TEMP_PREFIX, ".part")
         try {
+            val hash = Sha256()
             Files.newOutputStream(tmp).asByteOutput().use { out -> copy(input, out) { b, n -> hash.update(b, n) } }
-            if (hash.hex() != name) {
+            val actual = hash.hex()
+            if (actual != name) {
                 Files.deleteIfExists(tmp)
                 return false
             }
-            Files.move(tmp, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            Files.move(tmp, file(actual), ATOMIC_MOVE, REPLACE_EXISTING)
             return true
         } catch (e: Exception) {
             Files.deleteIfExists(tmp)
