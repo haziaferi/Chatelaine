@@ -309,7 +309,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     /**
      * What [ownerId] holds in [defId], or null when nothing is set. A choice that was removed, and a link to an item
-     * or place that is gone, read as not there.
+     * or place that is gone or an item in the trash, read as not there.
      */
     suspend fun get(ownerId: String, defId: String): FieldInput? {
         val row = values.value(valueId(ownerId, defId)) ?: return null
@@ -319,7 +319,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
                 FieldInput.Choice(input.optionIds.filter { it in known })
             }
             is FieldInput.Link -> {
-                val here = readChunked(input.ids) { items.items(it) }.map { it.id } +
+                val here = readChunked(input.ids) { items.items(it) }.filter { it.trashedAt == null }.map { it.id } +
                     readChunked(input.ids) { places.places(it) }.map { it.id }
                 FieldInput.Link(input.ids.filter { it in here })
             }

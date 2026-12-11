@@ -73,17 +73,20 @@ internal interface ItemTagDao {
     suspend fun acceptedPairsOfItems(itemIds: List<String>): List<TagIdOnItem>
 
     /**
-     * For each tag with any, how many items carry it itself (accepted links; a suggestion does not count). A link's
-     * item and tag exist (the foreign keys hold at every commit), so neither table is joined: measured 15 -> 9 ms at
-     * 5,000 items on desktop (Task 18).
+     * For each tag with any, how many items carry it itself (accepted links; a suggestion does not count; an item in
+     * the trash does not count). A link's item and tag exist (the foreign keys hold at every commit), so neither table
+     * is joined: measured 15 -> 9 ms at 5,000 items on desktop (Task 18). The trashed items are a short list read
+     * through their index.
      */
     @Query(
-        "SELECT tag_id, COUNT(DISTINCT item_id) AS items FROM item_tag WHERE suggested = 0 GROUP BY tag_id",
+        "SELECT tag_id, COUNT(DISTINCT item_id) AS items FROM item_tag WHERE suggested = 0 " +
+            "AND item_id NOT IN (SELECT id FROM item WHERE trashed_at IS NOT NULL) GROUP BY tag_id",
     )
     suspend fun ownItemCounts(): List<TagItemCount>
 
     /**
-     * For each of [tagIds] with any, how many items carry it or a tag below it (accepted links), each item once. The
+     * For each of [tagIds] with any, how many items carry it or a tag below it (accepted links, items not in the
+     * trash), each item once. The
      * walk down the tree keeps each (root, tag) pair once, so a parent loop ends it. The items are not joined, as in
      * [ownItemCounts].
      */
@@ -92,7 +95,8 @@ internal interface ItemTagDao {
             "SELECT id, id FROM tag WHERE id IN (:tagIds) " +
             "UNION SELECT sub.root, tag.id FROM tag JOIN sub ON tag.parent_id = sub.id) " +
             "SELECT sub.root AS tag_id, COUNT(DISTINCT item_tag.item_id) AS items FROM sub " +
-            "JOIN item_tag ON item_tag.tag_id = sub.id AND item_tag.suggested = 0 GROUP BY sub.root",
+            "JOIN item_tag ON item_tag.tag_id = sub.id AND item_tag.suggested = 0 " +
+            "AND item_tag.item_id NOT IN (SELECT id FROM item WHERE trashed_at IS NOT NULL) GROUP BY sub.root",
     )
     suspend fun subTreeItemCounts(tagIds: List<String>): List<TagItemCount>
 

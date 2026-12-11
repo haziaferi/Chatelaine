@@ -29,6 +29,11 @@ import com.hazia.chatelaine.data.syncedTables
 import com.hazia.chatelaine.core.sync.HybridClock
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.LocalWrites
+import com.hazia.chatelaine.data.TrashExpired
+import com.hazia.chatelaine.data.backup.Backup
+import com.hazia.chatelaine.data.backup.ZipBackup
+import com.hazia.chatelaine.data.blob.MemoryBlobStore
+import com.hazia.chatelaine.data.io.bytesSource
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -1562,6 +1567,81 @@ class FolderSyncTest {
         override suspend fun delete(ids: Collection<String>) = ids.forEach { rows.remove(it) }
         override fun fits(row: Row) = true
         override fun parents(row: Row) = emptyList<Pair<String, String>>()
+    }
+
+    /** R152: an item trashed on the phone and edited on the PC before they met stays in the trash; the edit comes back with it. */
+    @Test
+    fun editOfATrashedItemStaysTrashed() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        val pins = phone.create("pins")
+        w.settle(listOf(phone, pc))
+        w.syncthing.now = 1_000
+        runBlocking { phone.inventory.trashItem(pins) }
+        w.syncthing.now = 2_000
+        runBlocking { pc.inventory.setNotes(pins, "glass heads") }
+
+        w.settle(listOf(phone, pc))
+
+        for (d in listOf(phone, pc)) {
+            assertEquals(listOf(pins), runBlocking { d.inventory.trash() }.map { it.item.id }, d.name)
+            assertNull(runBlocking { d.inventory.getItem(pins) }, d.name)
+        }
+        runBlocking { pc.inventory.restoreFromTrash(pins) }
+        w.settle(listOf(phone, pc))
+        assertEquals("glass heads", runBlocking { phone.inventory.getItem(pins) }?.notes)
+    }
+
+    /**
+     * R152, R59: the first device to reach day 30 purges the item, and the purge holds everywhere: a restore made
+     * offline before day 30 is older than it, and one at day 30 or later is refused.
+     */
+    @Test
+    fun purgeAtDayThirtyHoldsEverywhere() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        val pins = phone.create("pins")
+        w.syncthing.now = 1_000
+        runBlocking { phone.inventory.trashItem(pins) }
+        w.settle(listOf(phone, pc))
+        val trashedAt = runBlocking { pc.inventory.trash() }.single().trashedAt
+
+        w.syncthing.now = trashedAt + 30 * day - hour
+        runBlocking { phone.inventory.restoreFromTrash(pins) } // offline: the pc does not see it yet
+        w.syncthing.now = trashedAt + 30 * day
+        assertFailsWith<TrashExpired> { runBlocking { pc.inventory.restoreFromTrash(pins) } }
+        assertEquals(1, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now) })
+        w.settle(listOf(phone, pc))
+
+        for (d in listOf(phone, pc)) {
+            assertNull(runBlocking { d.inventory.getItem(pins) }, d.name)
+            assertEquals(emptyList(), runBlocking { d.inventory.trash() }, d.name)
+            assertNull(runBlocking { d.db.itemDao().item(pins) }, d.name)
+        }
+    }
+
+    /** R61, R59: a backup taken before the item went to the trash does not bring it back once it was purged. */
+    @Test
+    fun oldBackupDoesNotBringBackAPurge() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pins = phone.create("pins")
+        val keep = phone.create("thread")
+        val folder = DirectorySyncFolder(tmp.newFolder("backups").toPath())
+        val backup = Backup(phone.db, MemoryBlobStore(), phone.clock, ZipBackup, wallMillis = { w.syncthing.now })
+        val name = runBlocking { backup.write(folder, w.syncthing.now) }!!
+        w.syncthing.now = 1_000
+        runBlocking { phone.inventory.trashItem(pins) }
+        w.syncthing.now += 30 * day
+        assertEquals(1, runBlocking { phone.inventory.purgeExpiredTrash(w.syncthing.now) })
+
+        runBlocking { backup.restore(bytesSource(folder.read(name)!!)) }
+
+        assertNull(runBlocking { phone.db.itemDao().item(pins) })
+        assertEquals(listOf(keep), runBlocking { phone.inventory.items() }.map { it.id })
+        assertEquals(emptyList(), runBlocking { phone.inventory.trash() })
     }
 
     /** A record of a row in a table only [MemoryTable] would take: one group, no item fields. */

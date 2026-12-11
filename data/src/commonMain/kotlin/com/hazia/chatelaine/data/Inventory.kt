@@ -201,9 +201,81 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }
     }
 
-    suspend fun getItem(itemId: String): Item? = items.item(itemId)?.let { listOf(it).toItems().single() }
+    /** The item, or null when there is none or it is in the trash. */
+    suspend fun getItem(itemId: String): Item? =
+        items.item(itemId)?.takeIf { it.trashedAt == null }?.let { listOf(it).toItems().single() }
 
-    suspend fun items(): List<Item> = items.allItems().toItems()
+    /** Every item not in the trash. */
+    suspend fun items(): List<Item> = items.allItems().live().toItems()
+
+    // ---- the trash (R152) ----
+
+    /**
+     * Moves the item to the trash: hidden from every read for the screens, kept whole (tags, photos, place, fields)
+     * for [TRASH_DAYS] days. Its own group, stamped now, so it syncs and merges as any edit does.
+     */
+    suspend fun trashItem(itemId: String) = setTrashed(itemId, trashed = true)
+
+    /**
+     * Brings the item back from the trash as it was; a place that went meanwhile reads as none (unplaced). Refused with
+     * [TrashExpired] once its [TRASH_DAYS] days are over, though not yet purged here: a restore stamped after another
+     * device's purge would take the purge back and bring the item back without the tags and photos purged with it.
+     */
+    suspend fun restoreFromTrash(itemId: String) = setTrashed(itemId, trashed = false)
+
+    private suspend fun setTrashed(itemId: String, trashed: Boolean) {
+        var trashedAt: Long? = null
+        writes.write({
+            val item = requireNotNull(items.item(itemId)) { "no item $itemId" }
+            require((item.trashedAt == null) == trashed) { if (trashed) "already in the trash" else "not in the trash" }
+            trashedAt = item.trashedAt
+            mapOf(ITEM to listOf(itemId))
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            trashedAt?.let { if (s.hlc - it >= TRASH_DAYS * DAY_MILLIS) throw TrashExpired() }
+            val row = requireNotNull(store.row(itemId)) { "no $ITEM row $itemId" }
+            store.put(row.edit(TRASH, s, mapOf("trashedAt" to if (trashed) s.hlc else null)))
+        }
+    }
+
+    /** What the trash holds, the most recently trashed first. */
+    suspend fun trash(): List<TrashedItem> {
+        val trashed = items.trashed()
+        val listed = trashed.toItems()
+        return trashed.zip(listed) { e, item ->
+            TrashedItem(item, requireNotNull(e.trashedAt), item.placeId?.let { path(it) })
+        }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
+    }
+
+    /**
+     * Deletes for good every item in the trash, with its photos (R152), as [deleteItem] does. [expectedIds] is what the
+     * person saw when they confirmed: an item trashed or restored meanwhile (on another device, by a sync) refuses the
+     * whole of it with [TrashChanged], so nothing goes that was not shown.
+     */
+    suspend fun emptyTrash(expectedIds: Set<String>) {
+        val doomed = ItemPurge()
+        writes.write({
+            val now = items.trashed().map { it.id }.toSet()
+            if (now != expectedIds) throw TrashChanged(now)
+            doomed.collect(now.sorted())
+        }) { store, _ -> doomed.purge(store) }
+    }
+
+    /**
+     * Deletes for good the items that went to the trash [TRASH_DAYS] days or more before [now] (wall-clock
+     * milliseconds); the number deleted. Each device runs it, at start and after each sync: whichever purges first,
+     * the purge registry keeps the item from coming back (R59).
+     */
+    suspend fun purgeExpiredTrash(now: Long): Int {
+        val doomed = ItemPurge()
+        writes.write({
+            val due = items.trashed().filter { now - requireNotNull(it.trashedAt) >= TRASH_DAYS * DAY_MILLIS }
+            doomed.collect(due.map { it.id })
+        }) { store, _ -> doomed.purge(store) }
+        return doomed.itemIds.size
+    }
+
+    private fun List<ItemEntity>.live() = filter { it.trashedAt == null }
 
     // ---- tags ----
 
@@ -521,7 +593,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** The items carrying a tag. */
     suspend fun itemsWith(tagId: String): List<Item> {
         val ids = links.linksOfTag(tagId).map { it.itemId }
-        return readChunked(ids) { items.items(it) }.toItems().sortedBy { it.id }
+        return readChunked(ids) { items.items(it) }.live().toItems().sortedBy { it.id }
     }
 
     // ---- search and tag edits ----
@@ -541,7 +613,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val wanted = (byText + byFilter.values.flatten()).toList()
         val tagsOfItem = readChunked(wanted) { links.linksOfTags(it) }.filter { !it.suggested }
             .groupBy({ it.itemId }, { it.tagId }).mapValues { it.value.toSet() }
-        return items.allItems().toItems().filter { item ->
+        return items.allItems().live().toItems().filter { item ->
             val carried = tagsOfItem[item.id].orEmpty()
             (text.isEmpty() || item.name.contains(text, ignoreCase = true) || carried.any { it in byText }) &&
                 byFilter.values.all { tree -> carried.any { it in tree } } &&
@@ -582,7 +654,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /** The accepted tags on [itemIds], each with how many of those items carry it: most first, then by name. */
     suspend fun tagCounts(itemIds: List<String>): List<TagCount> {
-        val counts = readChunked(itemIds.distinct()) { links.linksOfItems(it) }.filter { !it.suggested }
+        val trashed = readChunked(itemIds.distinct()) { items.trashedAmong(it) }.toSet()
+        val counts = readChunked(itemIds.distinct().filter { it !in trashed }) { links.linksOfItems(it) }.filter { !it.suggested }
             .groupingBy { it.tagId }.eachCount()
         return readChunked(counts.keys.toList()) { tags.tags(it) }.toTags()
             .map { TagCount(it, counts.getValue(it.id)) }
@@ -758,10 +831,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }
     }
 
-    /** What [placeId] holds directly: its items and its places (R32, R111). */
+    /** What [placeId] holds directly: its items (not those in the trash) and its places (R32, R111). */
     suspend fun contents(placeId: String): PlaceContents {
         requireNotNull(places.place(placeId)) { "no place $placeId" }
-        return PlaceContents(places.itemsIn(placeId).toItems(), places.childrenOf(placeId).toPlaces())
+        return PlaceContents(places.itemsIn(placeId).live().toItems(), places.childrenOf(placeId).toPlaces())
     }
 
     /** The names from the top of the tree down to [placeId] (R32). The walk stops at a place it has met, so a cycle cannot loop it. */
@@ -911,7 +984,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             if (tagIds.add(at)) tags.childrenOf(at).forEach { tagsToVisit.addLast(it.id) }
         }
         val itemIds = tagIds.flatMap { t -> links.linksOfTag(t).map { it.itemId } }.distinct()
-        return readChunked(itemIds) { items.items(it) }
+        return readChunked(itemIds) { items.items(it) }.live()
             .filter { item -> val at = item.placeId; item.away || at == null || at !in inHome }
             .map { it.id }
             .sorted()
@@ -977,7 +1050,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             .filter { x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h }
             .minWithOrNull(compareBy({ it.w * it.h }, { it.id }))
             ?.itemId
-            ?.takeIf { items.item(it) != null }
+            ?.takeIf { id -> items.item(id)?.let { it.trashedAt == null } == true }
 
     // ---- helpers ----
 
@@ -1032,6 +1105,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         PLACE to Group(s, mapOf("placeId" to null)),
         AWAY to Group(s, mapOf("away" to false)),
         PHOTO_OUTDATED to Group(s, mapOf("outdated" to false)),
+        TRASH to Group(s, mapOf("trashedAt" to null)),
     ))
 
     private fun tagRow(
