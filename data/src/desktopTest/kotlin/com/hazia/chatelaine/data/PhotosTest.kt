@@ -73,6 +73,16 @@ class PhotosTest {
         assertTrue(photos.of(lamp).isEmpty())
     }
 
+    /** A photo with no owner, or with two, is refused before its file is written. */
+    @Test
+    fun aPhotoWithoutOneOwnerWritesNoFile() = run {
+        val lamp = inventory.addItem("lamp")
+        val shelf = inventory.addPlace("shelf")
+        assertFailsWith<IllegalArgumentException> { photos.add(null, null, source(jpeg)) }
+        assertFailsWith<IllegalArgumentException> { photos.add(lamp, shelf, source(jpeg)) }
+        assertTrue(store.list().isEmpty())
+    }
+
     /** The file stays when its photo goes: another record may name it, and the sweep collects it later (R56). */
     @Test
     fun removeLeavesTheBlobForTheSweep() = run {
