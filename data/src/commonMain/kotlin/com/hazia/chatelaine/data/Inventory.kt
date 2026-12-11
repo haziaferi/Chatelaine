@@ -766,24 +766,75 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     }
 
     /** Moves [placeId] under [parentId], or to the top for null; never into itself or one of its places (R32). */
-    suspend fun movePlace(placeId: String, parentId: String?) {
-        var changes = false
+    suspend fun movePlace(placeId: String, parentId: String?) = movePlaces(listOf(placeId), parentId)
+
+    /**
+     * Moves every place in [placeIds] under [parentId], or to the top for null, in one write. A site stays at the top;
+     * a move that would put one of them inside its own tree is refused with [PlaceCycle], and then none moves.
+     */
+    suspend fun movePlaces(placeIds: List<String>, parentId: String?) {
+        val ids = placeIds.distinct()
+        val moving = mutableListOf<String>()
         writes.write({
-            val place = requireNotNull(places.place(placeId)) { "no place $placeId" }
-            require(!place.isSite || parentId == null) { "a site is at the top of a place tree" }
+            val found = readChunked(ids) { places.places(it) }
+            require(found.size == ids.size) { "no place ${ids.first { id -> found.none { it.id == id } }}" }
+            require(parentId == null || found.none { it.isSite }) { "a site is at the top of a place tree" }
             if (parentId != null) {
                 requireNotNull(places.place(parentId)) { "no place $parentId" }
+                // The new parent and every place above it: none may be one that moves. A cycle two devices made
+                // stops the walk at a place it has seen.
                 val seen = mutableSetOf<String>()
                 var up: String? = parentId
                 while (up != null && seen.add(up)) {
-                    require(up != placeId) { "place $placeId cannot sit inside its own place" }
+                    if (up in ids) throw PlaceCycle(up)
                     up = places.place(up)?.parentId
                 }
             }
-            changes = place.parentId != parentId
-            mapOf(PLACE_TABLE to if (changes) listOf(placeId) else emptyList())
+            moving += found.filter { it.parentId != parentId }.map { it.id }
+            mapOf(PLACE_TABLE to moving.toList())
         }) { store, _ ->
-            if (changes) store.put(requireNotNull(store.row(placeId)).edit(PARENT, writes.clock.tick(), mapOf("parentId" to parentId)))
+            if (moving.isEmpty()) return@write
+            val s = writes.clock.tick()
+            for (id in moving) store.put(requireNotNull(store.row(id)).edit(PARENT, s, mapOf("parentId" to parentId)))
+        }
+    }
+
+    /** The sites (decision 5), by name. */
+    suspend fun sites(): List<Place> =
+        places.allPlaces().filter { it.isSite }.toPlaces().sortedWith(byName { it.name to it.id })
+
+    /** The places at the top of the tree that are not sites (decision 5), by name. A parent that is gone reads as none. */
+    suspend fun topLevelPlaces(): List<Place> {
+        val all = places.allPlaces()
+        val ids = all.map { it.id }.toSet()
+        return all.filter { !it.isSite && (it.parentId == null || it.parentId !in ids) }
+            .toPlaces().sortedWith(byName { it.name to it.id })
+    }
+
+    /** The places directly inside [placeId], by name. */
+    suspend fun childrenOfPlace(placeId: String): List<Place> {
+        requireNotNull(places.place(placeId)) { "no place $placeId" }
+        return places.childrenOf(placeId).toPlaces().sortedWith(byName { it.name to it.id })
+    }
+
+    /**
+     * For each of [placeIds], what it holds at any depth (R32): the items in it or in a place under it, not those in
+     * the trash, and the places under it. One read of the tree; a cycle two devices made is walked once.
+     */
+    suspend fun placeCounts(placeIds: List<String>): Map<String, PlaceCount> {
+        val children = places.allPlaces().filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
+        val own = places.ownItemCounts().associate { it.placeId to it.items }
+        return placeIds.distinct().associateWith { root ->
+            val seen = mutableSetOf(root)
+            val toVisit = ArrayDeque(children[root].orEmpty())
+            var items = own[root] ?: 0
+            while (toVisit.isNotEmpty()) {
+                val at = toVisit.removeFirst()
+                if (!seen.add(at)) continue
+                items += own[at] ?: 0
+                toVisit.addAll(children[at].orEmpty())
+            }
+            PlaceCount(items, seen.size - 1)
         }
     }
 
