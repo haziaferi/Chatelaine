@@ -184,10 +184,19 @@ class TagsModel(
         val own: Map<String, Int>,
         /** Per tag, the items carrying it or a sub-tag, each once. */
         val shown: Map<String, Int>,
+        /** How many of this page's writes had ended when the read began: an older read cannot judge a newer undo. */
+        val writesBefore: Long,
     )
 
     @Volatile
     private var snap: Snapshot? = null
+
+    /** This page's writes ended so far, and the count when the undo bar's change was written. */
+    @Volatile
+    private var writesDone = 0L
+
+    @Volatile
+    private var undoWrittenAt = 0L
 
     init {
         scope.launch {
@@ -213,12 +222,13 @@ class TagsModel(
     fun hidden() = showing.update { (it - 1).coerceAtLeast(0) }
 
     private suspend fun read() {
+        val writesBefore = writesDone
         val inv = app.inventory
         val tags = inv.tags()
         val kinds = inv.kinds()
         val own = inv.tagItemCounts()
         val shown = inv.subTreeItemCounts(tags.map { it.id })
-        snap = Snapshot(tags, tags.associateBy { it.id }, tags.groupBy { it.parentId }, kinds, own, shown)
+        snap = Snapshot(tags, tags.associateBy { it.id }, tags.groupBy { it.parentId }, kinds, own, shown, writesBefore)
         // An open question is read again, so it says what its change would do now (decision 4): a delete's renames
         // and moves, a kind's tags. A tag gone closes its question with its page; a kind no tag has now keeps the
         // count it showed (its Remove then goes ahead without one).
@@ -385,6 +395,7 @@ class TagsModel(
 
     /** Shows the undo bar for [u], for [undoMillis] or until the next change (each change ends the one before). */
     private fun offerUndo(u: TagsUndo) {
+        undoWrittenAt = writesDone
         derive { it.copy(undo = u) }
         scope.launch {
             delay(undoMillis)
@@ -526,6 +537,8 @@ class TagsModel(
         } catch (e: Exception) {
             if (refused(e)) return false
             false
+        } finally {
+            writesDone++
         }
         if (ok) _state.update { it.copy(failed = false) } else failed()
         return ok
@@ -644,11 +657,12 @@ class TagsModel(
 
         // The undo bar, in this language. It goes when Undo could no longer put back just this change: what it changed
         // was changed again or deleted (on another device), or what it would put back is gone. The value before the
-        // change still counts: this read may predate the change's own write.
+        // change still counts: this read may predate the change's own write. A read begun before that write ended
+        // may even show an older change of this page's, so it does not judge the bar at all.
         fun kindName(id: String?) = if (id == null) null else kindById[id]?.shownName
         fun storedKindName(id: String, name: String) = if (DEFAULT_KIND_NAMES[id] == name) str.kindName(id) else name
         val undo = x.undo?.takeIf { u ->
-            when (u) {
+            snap.writesBefore < undoWrittenAt || when (u) {
                 is TagsUndo.Kind -> snap.tree[u.tagId]?.let { it.kind == u.after || it.kind == u.before } == true &&
                     (u.before == null || u.before in kindById)
                 is TagsUndo.Moved -> snap.tree[u.tagId]?.let { it.parentId == u.after || it.parentId == u.before } == true &&
