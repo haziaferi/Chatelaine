@@ -322,13 +322,15 @@ class ItemPhoneTest {
         waitFor("name-earlier")
         assertFalse(exists("notes-earlier") || exists("quantity-earlier"))
         node("name-earlier").performClick()
-        waitFor("earlier-0")
+        waitFor("earlier-1")
         node("sheet-title").assertTextEquals("Earlier names")
         node("earlier-now").assertTextEquals("Now: “Glass head pins”")
         node("earlier-why").assertExists()
-        node("earlier-0").assertTextContains("Dressmaker pins", substring = true)
-        node("earlier-0").assertTextContains("from ", substring = true)
-        node("earlier-0-restore").performClick()
+        // This device's own earlier name first (R52), then the replaced synced one.
+        node("earlier-0").assertTextContains("Pins", substring = true)
+        node("earlier-1").assertTextContains("Dressmaker pins", substring = true)
+        node("earlier-1").assertTextContains("from ", substring = true)
+        node("earlier-1-restore").performClick()
         compose.waitUntil(timeoutMillis = 5_000) { item(id)?.name == "Dressmaker pins" }
         compose.waitUntil(timeoutMillis = 5_000) {
             runCatching { node("earlier-now").assertTextEquals("Now: “Dressmaker pins”") }.isSuccess

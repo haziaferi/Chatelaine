@@ -1119,12 +1119,6 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             HOME to Group(s, mapOf("homePlaceId" to null)),
             MODULE to Group(s, mapOf("moduleKey" to moduleKey)),
         ))
-
-    private fun linkRow(s: Stamp, itemId: String, tagId: String, suggested: Boolean = false) =
-        Row(ITEM_TAG, linkId(itemId, tagId), mapOf(
-            LINK to Group(s, mapOf("itemId" to itemId, "tagId" to tagId)),
-            SUGGESTED to Group(s, mapOf("suggested" to suggested)),
-        ))
 }
 
 /**

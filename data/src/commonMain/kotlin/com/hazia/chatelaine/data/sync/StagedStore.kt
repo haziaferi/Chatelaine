@@ -19,6 +19,15 @@ internal class StagedStore private constructor(
     private val asks: MutableMap<Pair<String, String>, Group>,
 ) : SyncStore {
 
+    /** Each row as it was loaded, null for one not there: what a local write's own history (R52) is read from. */
+    private val loadedAs: Map<String, Row?> = rows.toMap()
+
+    /** The rows this write changed, each as loaded and as it is now (null: not there). */
+    fun edits(): List<Pair<Row?, Row?>> = changedRows.map { loadedAs[it] to rows[it] }
+
+    /** The row ids and groups whose replaced value this write keeps as lost (R54): not kept twice. */
+    fun keptAsLost(): Set<Pair<String, String>> = lostOnes.map { it.rowId to it.grp }.toSet()
+
     private val tableOf = rows.values.filterNotNull().associate { it.id to it.table }.toMutableMap()
     private val changedRows = mutableSetOf<String>()
     private val changedPurges = mutableSetOf<String>()
@@ -119,6 +128,7 @@ internal class StagedStore private constructor(
         val (kept, removed) = changedRows.partition { rows[it] != null }
         kept.mapNotNull { rows[it] }.groupBy { it.table }.forEach { (t, rs) -> tables.getValue(t).save(rs) }
         removed.groupBy { tableOf.getValue(it) }.forEach { (t, ids) -> tables.getValue(t).delete(ids) }
+        removed.chunked(CHUNK).forEach { dao.clearOwnOf(it) }
         for (id in changedPurges) {
             val stamp = purges[id]
             if (stamp == null) dao.removePurge(id) else dao.putPurge(PurgeEntity(id, stamp.hlc, stamp.device))
