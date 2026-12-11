@@ -70,6 +70,13 @@ internal interface PlaceDao {
     @Query("SELECT * FROM item WHERE place_id = :placeId ORDER BY id")
     suspend fun itemsIn(placeId: String): List<ItemEntity>
 
+    /** For each place holding any, how many items (not in the trash) it holds itself. */
+    @Query(
+        "SELECT place_id AS placeId, COUNT(*) AS items FROM item " +
+            "WHERE place_id IS NOT NULL AND trashed_at IS NULL GROUP BY place_id",
+    )
+    suspend fun ownItemCounts(): List<PlaceItemCount>
+
     @Upsert
     suspend fun putPlaces(rows: List<PlaceEntity>)
 
@@ -147,3 +154,11 @@ internal fun PlaceEntity.toPlace() = Place(id, name, parentId, isSite, notes, si
 
 /** What a place holds directly: items and places (R32, R111). */
 data class PlaceContents(val items: List<Item>, val places: List<Place>)
+
+internal data class PlaceItemCount(val placeId: String, val items: Int)
+
+/** What a place holds at any depth (R32): its items (not those in the trash) and the places under it. */
+data class PlaceCount(val items: Int, val places: Int)
+
+/** A place move refused: it would put [placeId] inside its own tree (R32). */
+class PlaceCycle(val placeId: String) : IllegalArgumentException("place $placeId cannot sit inside its own place")

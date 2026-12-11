@@ -325,4 +325,86 @@ class PlaceTest {
 
         assertEquals(listOf(unplaced, out).sorted(), inventory.awayFromHome(tag))
     }
+
+    /** R32: a place cannot move into its own tree, alone or in a bulk move; a refused bulk move moves none. */
+    @Test
+    fun placeCannotMoveIntoItsOwnTree() = run {
+        val house = inventory.addPlace("house")
+        val floor = inventory.addPlace("floor", house)
+        val drawer = inventory.addPlace("drawer", floor)
+        val shed = inventory.addPlace("shed")
+        assertFailsWith<PlaceCycle> { inventory.movePlace(house, drawer) }
+        assertFailsWith<PlaceCycle> { inventory.movePlaces(listOf(shed, floor), drawer) }
+        assertNull(inventory.getPlace(shed)?.parentId, "nothing of a refused bulk move moves")
+        inventory.movePlaces(listOf(shed, drawer), house)
+        assertEquals(listOf(drawer, floor, shed).sorted(), inventory.childrenOfPlace(house).map { it.id }.sorted())
+        val site = inventory.addPlace("cottage", isSite = true)
+        assertFailsWith<IllegalArgumentException> { inventory.movePlaces(listOf(site), house) }
+        Unit
+    }
+
+    /** A bulk move of forty items is one write: one stamp on every item's place. */
+    @Test
+    fun bulkMoveOfFortyItemsIsOneWrite() = run {
+        val box = inventory.addPlace("box")
+        val ids = (1..40).map { inventory.addItem("thing $it") }
+        inventory.moveItems(ids, box)
+        val stamps = db.itemDao().items(ids).map { it.placeHlc to it.placeDevice }.toSet()
+        assertEquals(1, stamps.size)
+        assertEquals(40, inventory.contents(box).items.size)
+    }
+
+    /** R32: a place's counts are of everything under it, at any depth; trashed items are left out (R152). */
+    @Test
+    fun countsGoThroughTheSubtree() = run {
+        val house = inventory.addPlace("house")
+        val kitchen = inventory.addPlace("kitchen", house)
+        val drawer = inventory.addPlace("drawer", kitchen)
+        val empty = inventory.addPlace("attic", house)
+        inventory.placeItem(inventory.addItem("pan"), kitchen)
+        inventory.placeItem(inventory.addItem("fork"), drawer)
+        val spoon = inventory.addItem("spoon")
+        inventory.placeItem(spoon, drawer)
+        inventory.trashItem(spoon)
+
+        val counts = inventory.placeCounts(listOf(house, kitchen, drawer, empty))
+        assertEquals(PlaceCount(items = 2, places = 3), counts[house])
+        assertEquals(PlaceCount(items = 2, places = 1), counts[kitchen])
+        assertEquals(PlaceCount(items = 1, places = 0), counts[drawer])
+        assertEquals(PlaceCount(items = 0, places = 0), counts[empty])
+    }
+
+    /** Decision 5: sites are listed apart; a place with no parent that is not a site is top-level. */
+    @Test
+    fun sitesAndTopLevelAreApart() = run {
+        val cottage = inventory.addPlace("cottage", isSite = true)
+        val home = inventory.addPlace("home", isSite = true)
+        val garage = inventory.addPlace("garage")
+        inventory.addPlace("shelf", garage)
+        inventory.addPlace("loft", cottage)
+        assertEquals(listOf("cottage", "home"), inventory.sites().map { it.name })
+        assertEquals(listOf(garage), inventory.topLevelPlaces().map { it.id })
+        assertEquals(listOf("shelf"), inventory.childrenOfPlace(garage).map { it.name })
+        assertTrue(home in inventory.sites().map { it.id })
+    }
+
+    /** R09: before buying a cleaner, the cleaning things are found, each with the cabinet it is in and its path. */
+    @Test
+    fun beforeBuyingListsTheCabinet() = run {
+        val home = inventory.addPlace("Home", isSite = true)
+        val bathroom = inventory.addPlace("Bathroom", home)
+        val cabinet = inventory.addPlace("Cabinet under the sink", bathroom)
+        val cleaning = inventory.addTag("cleaning")
+        val bleach = inventory.addItem("bleach")
+        val sponge = inventory.addItem("sponge")
+        inventory.addItem("towel")
+        inventory.tag(listOf(bleach, sponge), cleaning)
+        inventory.moveItems(listOf(bleach, sponge), cabinet)
+
+        val found = inventory.search(SearchQuery(tagIds = setOf(cleaning)))
+        assertEquals(setOf(bleach, sponge), found.map { it.id }.toSet())
+        assertEquals(setOf(cabinet), found.mapNotNull { it.placeId }.toSet())
+        assertEquals(listOf("Home", "Bathroom", "Cabinet under the sink"), inventory.path(cabinet))
+        assertEquals(setOf(bleach, sponge), inventory.contents(cabinet).items.map { it.id }.toSet())
+    }
 }
