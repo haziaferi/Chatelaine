@@ -1,5 +1,7 @@
 package com.hazia.chatelaine
 
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.asByteInput
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.FolderClash
@@ -33,7 +35,12 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
             }
             if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
         } ?: return null
-        return withContext(Dispatchers.IO) { PickedFile(file.name, file.readBytes()) }
+        return withContext(Dispatchers.IO) {
+            val source = ByteSource { file.inputStream().asByteInput() }
+            // Opened once now, so a file that cannot be read is said to be so before the restore begins.
+            source.open().close()
+            PickedFile(file.name, source)
+        }
     }
 
     /** The folder on [ref]'s path; one that is not there (a drive gone, a folder moved) throws. */

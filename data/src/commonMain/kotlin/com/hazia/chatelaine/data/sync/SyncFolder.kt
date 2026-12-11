@@ -1,5 +1,10 @@
 package com.hazia.chatelaine.data.sync
 
+import com.hazia.chatelaine.data.io.ByteCollector
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.ByteOutput
+import com.hazia.chatelaine.data.io.bytesInput
+
 /**
  * The folder a file-sync tool keeps in step between devices, seen through `/`-separated relative paths.
  * Blocking: call it off the main thread.
@@ -22,6 +27,19 @@ interface SyncFolder {
     fun replace(path: String, bytes: ByteArray)
 
     fun delete(path: String)
+
+    /** The file as a stream, or null when it does not exist. A folder on disk overrides this to read in pieces. */
+    fun open(path: String): ByteInput? = read(path)?.let(::bytesInput)
+
+    /**
+     * As [replace], with the new file's bytes written by [write] into a stream, so a large file (a backup) never sits
+     * in memory whole. When [write] throws, the old file stays and no part file is left. A folder on disk overrides
+     * this to write in pieces.
+     */
+    fun replaceWith(path: String, write: (ByteOutput) -> Unit) {
+        val bytes = ByteCollector().also(write).bytes()
+        replace(path, bytes)
+    }
 }
 
 internal const val TEMP_PREFIX = ".tmp-"

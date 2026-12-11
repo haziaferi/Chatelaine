@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.settings
 
+import com.hazia.chatelaine.data.io.bytesSource
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
@@ -157,7 +158,7 @@ class SettingsWindowsTest {
         assertTrue(!exists("notice-dismiss"), "no Hide while backups wait")
 
         // A file that is not a backup: said under the note's text, the note as it was.
-        f.files.nextZip = PickedFile("notes.zip", "hello".encodeToByteArray())
+        f.files.nextZip = PickedFile("notes.zip", bytesSource("hello".encodeToByteArray()))
         onNodeWithTag("notice-restore").performClick()
         waitFor("restore-failed")
         onNodeWithTag("restore-failed-text").assertTextEquals(
@@ -172,7 +173,7 @@ class SettingsWindowsTest {
             File(folder, name!!).readBytes()
         }
         other.deleteRecursively()
-        f.files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", zip)
+        f.files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", bytesSource(zip))
         onNodeWithTag("notice-restore").performClick()
         waitText("notice-title", "Backups go on")
         onNodeWithTag("notice-body").assertTextEquals(
@@ -228,14 +229,14 @@ class SettingsWindowsTest {
     @Test
     fun startBackupsWaitsWhileARestoreRuns() = withSettings(before = ::damaged, wrap = { real ->
         object : com.hazia.chatelaine.data.app.AppData by real {
-            override suspend fun restore(zip: ByteArray): com.hazia.chatelaine.data.sync.ImportReport {
+            override suspend fun restore(zip: com.hazia.chatelaine.data.io.ByteSource): com.hazia.chatelaine.data.sync.ImportReport {
                 kotlinx.coroutines.withContext(Dispatchers.IO) { restoreGate.await(10, java.util.concurrent.TimeUnit.SECONDS) }
                 return real.restore(zip)
             }
         }
     }) { f ->
         waitFor("notice-start-backups")
-        f.files.nextZip = PickedFile("notes.zip", "hello".encodeToByteArray())
+        f.files.nextZip = PickedFile("notes.zip", bytesSource("hello".encodeToByteArray()))
         onNodeWithTag("notice-restore").performClick()
         try {
             waitText("notice-restore", "Restoring…")

@@ -16,6 +16,7 @@ import com.hazia.chatelaine.data.blob.BlobStore
 import com.hazia.chatelaine.data.blob.BlobSync
 import com.hazia.chatelaine.data.blob.DirectoryBlobStore
 import com.hazia.chatelaine.data.clearOwedId
+import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.renewDeviceIdIfRecovered
 import com.hazia.chatelaine.data.sync.FolderSync
 import com.hazia.chatelaine.data.sync.ImportLock
@@ -109,7 +110,7 @@ class LocalAppData private constructor(
 
     override suspend fun backup(folder: SyncFolder, now: Long, tag: String?): String? = backups.daily(folder, now, tag = tag)
 
-    override suspend fun restore(zip: ByteArray): ImportReport = backups.restore(zip)
+    override suspend fun restore(zip: ByteSource): ImportReport = backups.restore(zip)
 
     // Under the import lock, as a backup's check of the hold and a restore's end of it are.
     override suspend fun startBackups(): Boolean = lock.mutex.withLock {

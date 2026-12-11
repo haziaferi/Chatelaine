@@ -1,5 +1,9 @@
 package com.hazia.chatelaine.data.blob
 
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.asByteInput
+import com.hazia.chatelaine.data.io.asByteOutput
+import com.hazia.chatelaine.data.io.copy
 import com.hazia.chatelaine.data.sync.TEMP_PREFIX
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,6 +31,28 @@ class DirectoryBlobStore(private val root: Path) : BlobStore {
 
     override fun delete(name: String) {
         Files.deleteIfExists(file(name))
+    }
+
+    override fun open(name: String): ByteInput? =
+        file(name).takeIf { it.isRegularFile() }?.let { Files.newInputStream(it).asByteInput() }
+
+    override fun writeFrom(name: String, input: ByteInput): Boolean {
+        val target = file(name)
+        Files.createDirectories(root)
+        val tmp = root.resolve(TEMP_PREFIX + name)
+        val hash = Sha256()
+        try {
+            Files.newOutputStream(tmp).asByteOutput().use { out -> copy(input, out) { b, n -> hash.update(b, n) } }
+            if (hash.hex() != name) {
+                Files.deleteIfExists(tmp)
+                return false
+            }
+            Files.move(tmp, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            return true
+        } catch (e: Exception) {
+            Files.deleteIfExists(tmp)
+            throw e
+        }
     }
 
     override fun list(): List<String> =

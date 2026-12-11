@@ -11,7 +11,11 @@ import com.hazia.chatelaine.data.KEEP_LOSER_GROUPS
 import com.hazia.chatelaine.data.LocalWrites
 import com.hazia.chatelaine.data.blob.BlobName
 import com.hazia.chatelaine.data.blob.BlobStore
-import com.hazia.chatelaine.data.blob.sha256Hex
+import com.hazia.chatelaine.data.blob.isIntact
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.ByteOutput
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.sync.ImportLock
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.data.sync.LineGuard
@@ -35,13 +39,31 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.random.Random
 import kotlin.time.Instant
 
-/** The zip of a backup as a set of named entries: `records.jsonl`, `purges.jsonl` and `blobs/<hash>`. Platform code. */
-interface BackupArchive {
-    /** The zip holding [entries]. */
-    fun pack(entries: Map<String, ByteArray>): ByteArray
+/** One entry of a backup zip: its [name], and its bytes as a stream opened when the entry is written (null: left out). */
+class ArchiveEntry(val name: String, val open: () -> ByteInput?)
 
-    /** The entries of [zip], by name; empty when [zip] is not a complete zip file. */
-    fun unpack(zip: ByteArray): Map<String, ByteArray>
+/** What [BackupArchive.index] reads of a backup zip: the two record files, and the photo hashes it holds. */
+class ArchiveIndex(val records: ByteArray?, val purges: ByteArray?, val blobs: List<String>)
+
+/**
+ * The zip of a backup: `records.jsonl`, `purges.jsonl` and `blobs/<hash>`, read and written as streams, so photo files
+ * never sit in memory together. Platform code.
+ */
+interface BackupArchive {
+    /** Writes the zip of [entries], in their order, to [out]; one entry's bytes are read at a time. */
+    fun pack(out: ByteOutput, entries: List<ArchiveEntry>)
+
+    /**
+     * Reads [source] once, keeping the record files and the names of its photo entries; null when it is not a complete
+     * zip, or holds an entry a backup does not.
+     */
+    fun index(source: ByteSource): ArchiveIndex?
+
+    /**
+     * Reads [source] again and hands each photo entry to [each] as a stream, one at a time. An entry that turns out
+     * damaged while it is read is skipped; [each] decides what an undamaged one holds.
+     */
+    fun eachBlob(source: ByteSource, each: (hash: String, ByteInput) -> Unit)
 }
 
 /** What [Backup.rollBack] did: groups written back, and values skipped for a parent that is gone or an owner that was purged. */
@@ -89,7 +111,7 @@ fun isBackupFileName(name: String): Boolean = BACKUP_NAME.matches(name)
  * after the backup survives it; [rollBack] is the deliberate way back to the backup's values.
  *
  * [write], [restore] and [rollBack] share [importLock] with `FolderSync`, so none runs during an import or export.
- * The whole zip, photo files included, is held in memory (a streaming write is a later change).
+ * The zip is written and read as a stream: the record files are held in memory, the photo files one at a time.
  *
  * @param archive packs the entries into a zip (`ZipBackup`).
  * @param wallMillis this device's wall clock in epoch milliseconds, against which [restore] checks stamps.
@@ -141,15 +163,16 @@ class Backup(
                 db.photoDao().photoHashes()
             }
         }
-        val entries = LinkedHashMap<String, ByteArray>()
-        entries[RECORDS] = rows.toString().encodeToByteArray()
-        entries[PURGES] = purges.toString().encodeToByteArray()
+        val records = rows.toString().encodeToByteArray()
+        val purged = purges.toString().encodeToByteArray()
+        val entries = mutableListOf(ArchiveEntry(RECORDS) { bytesInput(records) }, ArchiveEntry(PURGES) { bytesInput(purged) })
+        // A photo is read twice, once to check it and once into the zip, so a damaged one is left out and only one
+        // photo's bytes are ever in flight.
         for (hash in hashes.filter { BlobName.isValid(it) }.sorted()) {
-            val bytes = blobs.read(hash) ?: continue
-            if (sha256Hex(bytes) == hash) entries["$BLOBS$hash"] = bytes
+            if (blobs.isIntact(hash)) entries += ArchiveEntry("$BLOBS$hash") { blobs.open(hash) }
         }
         val name = fileName(now, tag)
-        target.replace(name, archive.pack(entries))
+        target.replaceWith(name) { out -> archive.pack(out, entries) }
         name
     }
 
@@ -184,16 +207,17 @@ class Backup(
      * Merges the backup in [zip] into this database as a peer's changes: per group the newer stamp wins, and a version
      * that loses is kept in History, so an edit made after the backup survives, here and, through sync, on every
      * device. Rows the backup lacks are kept. A row purged here stays purged unless the backup holds a newer edit of
-     * it. Photo files the backup holds and this device lacks are stored first (each checked against its hash). A
-     * database made anew after a corrupt one backs up again once a restore is done (`SyncDao.backupRestored`).
+     * it. Photo files the backup holds and this device lacks are stored first, one at a time as [zip] is read again,
+     * each checked against its hash. A database made anew after a corrupt one backs up again once a restore is done
+     * (`SyncDao.backupRestored`).
      *
      * @throws IllegalArgumentException when [zip] is not a complete backup.
      * @throws BackupAheadOfClockException before anything is written, when a record is stamped more than a day past
      *   this device's clock ([LineGuard]): applied, it would win every later edit; fix the clock and restore again.
      */
-    suspend fun restore(zip: ByteArray): ImportReport = importLock.mutex.withLock {
-        val entries = unpack(zip)
-        val lines = completeLines(entries.getValue(PURGES), 0) + completeLines(entries.getValue(RECORDS), 0)
+    suspend fun restore(zip: ByteSource): ImportReport = importLock.mutex.withLock {
+        val index = indexOf(zip)
+        val lines = completeLines(index.purges!!, 0) + completeLines(index.records!!, 0)
         val wall = wallMillis()
         val ahead = lines.count { line -> importer.readable(line.text)?.let { LineGuard.isAhead(it, wall) } == true }
         if (ahead > 0) {
@@ -201,10 +225,9 @@ class Backup(
                 "the backup holds $ahead records stamped more than a day ahead of this device's clock; set the clock right and restore again",
             )
         }
-        for ((name, bytes) in entries) {
-            val hash = name.takeIf { it.startsWith(BLOBS) }?.removePrefix(BLOBS)?.takeIf { BlobName.isValid(it) } ?: continue
-            if (sha256Hex(bytes) != hash) continue
-            if (blobs.read(hash)?.let { sha256Hex(it) } != hash) blobs.write(hash, bytes)
+        val missing = index.blobs.filter { !blobs.isIntact(it) }.toSet()
+        if (missing.isNotEmpty()) {
+            archive.eachBlob(zip) { hash, input -> if (hash in missing) blobs.writeFrom(hash, input) }
         }
         importer.undidPurge = false
         var report = importer.merge(lines, path = null, from = 0)
@@ -235,8 +258,8 @@ class Backup(
      *
      * @throws IllegalArgumentException when [zip] is not a complete backup.
      */
-    suspend fun rollBack(zip: ByteArray): RollBackReport = importLock.mutex.withLock {
-        val backed = rowsOf(unpack(zip))
+    suspend fun rollBack(zip: ByteSource): RollBackReport = importLock.mutex.withLock {
+        val backed = rowsOf(indexOf(zip))
         var plan = Plan(emptyList(), 0, 0)
         writes.write({
             plan = planFor(backed)
@@ -304,13 +327,17 @@ class Backup(
     }
 
     /** The rows of a backup, in this version's groups, those this version can read (the importer's own reading). */
-    private fun rowsOf(entries: Map<String, ByteArray>): List<Row> =
-        completeLines(entries.getValue(RECORDS), 0).mapNotNull { importer.readable(it.text) }.filterIsInstance<RowRecord>().map { it.row }
+    private fun rowsOf(index: ArchiveIndex): List<Row> =
+        completeLines(index.records!!, 0).mapNotNull { importer.readable(it.text) }.filterIsInstance<RowRecord>().map { it.row }
 
-    private fun unpack(zip: ByteArray): Map<String, ByteArray> {
-        val entries = archive.unpack(zip)
-        require(RECORDS in entries && PURGES in entries) { "not a complete Chatelaine backup: it needs $RECORDS and $PURGES" }
-        return entries
+    /**
+     * The record files and photo names of [zip]; refused when it is not a complete backup. A file that cannot be
+     * opened at all throws its own error, not this one: it may be a whole backup out of reach.
+     */
+    private fun indexOf(zip: ByteSource): ArchiveIndex {
+        val index = archive.index(zip)
+        require(index?.records != null && index.purges != null) { "not a complete Chatelaine backup: it needs $RECORDS and $PURGES" }
+        return index
     }
 
     private fun fileName(now: Long, tag: String?): String {

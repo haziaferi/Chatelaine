@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.settings
 
+import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -181,7 +182,7 @@ class SettingsModelTest {
     @Test
     fun restoreFromTheNoticeMergesTheBackup() = withSettings(before = ::damaged) {
         model.state.await { it.backupsHeld }
-        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", backupOfPins())
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", bytesSource(backupOfPins()))
         assertNotNull(model.restoreBackup())
         assertEquals(listOf("Pins"), app.inventory.items().map { it.name })
         val state = model.state.await { it.notice?.backupsHeld == false && !it.restoring }
@@ -195,7 +196,7 @@ class SettingsModelTest {
     @Test
     fun aRestoreOfAFileThatIsNotABackupLeavesTheNote() = withSettings(before = ::damaged) {
         model.state.await { it.backupsHeld }
-        files.nextZip = PickedFile("notes.zip", "not a zip".encodeToByteArray())
+        files.nextZip = PickedFile("notes.zip", bytesSource("not a zip".encodeToByteArray()))
         assertNull(model.restoreBackup())
         val state = model.state.await { it.restoreFailure != null }
         assertEquals(RestoreFailure.NotBackup("notes.zip"), state.restoreFailure)
@@ -291,7 +292,7 @@ class SettingsModelTest {
         // A restore lands between Start backups' check and its end of the hold.
         val racing = object : com.hazia.chatelaine.data.app.AppData by real {
             override suspend fun startBackups(): Boolean {
-                real.restore(zip)
+                real.restore(bytesSource(zip))
                 return real.startBackups()
             }
         }
@@ -319,7 +320,7 @@ class SettingsModelTest {
     fun aBackupCutShortIsUnreadableNotNotABackup() = withSettings(before = ::damaged) {
         model.state.await { it.backupsHeld }
         val whole = backupOfPins()
-        files.nextZip = PickedFile("chatelaine-backup-2027-01-15-k3x9q2.zip", whole.copyOf(whole.size / 2))
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15-k3x9q2.zip", bytesSource(whole.copyOf(whole.size / 2)))
         assertNull(model.restoreBackup())
         assertEquals(RestoreFailure.Unreadable, model.state.await { it.restoreFailure != null && !it.restoring }.restoreFailure)
     }
@@ -487,7 +488,7 @@ class SettingsModelTest {
     @Test
     fun aRestoreFailureGoesOnceTheHoldEnds() = withSettings(before = ::damaged) {
         model.state.await { it.backupsHeld }
-        files.nextZip = PickedFile("notes.zip", "not a zip".encodeToByteArray())
+        files.nextZip = PickedFile("notes.zip", bytesSource("not a zip".encodeToByteArray()))
         model.restoreBackup()
         model.state.await { it.restoreFailure != null }
         model.startBackups()
@@ -498,7 +499,7 @@ class SettingsModelTest {
     @Test
     fun startBackupsAfterTheHoldEndedChangesNothing() = withSettings(before = ::damaged) {
         model.state.await { it.backupsHeld }
-        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", backupOfPins())
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", bytesSource(backupOfPins()))
         assertNotNull(model.restoreBackup())
         model.startBackups()
         assertEquals(ResumedBy.Restore, model.state.await { it.notice?.backupsHeld == false }.resumedBy)
@@ -596,7 +597,7 @@ class SettingsModelTest {
             ahead.close()
             otherDir.deleteRecursively()
         }
-        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", zip)
+        files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", bytesSource(zip))
         assertNull(model.restoreBackup())
         val state = model.state.await { it.restoreFailure != null }
         assertEquals(RestoreFailure.ClockBehind, state.restoreFailure)
