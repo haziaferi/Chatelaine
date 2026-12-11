@@ -1,9 +1,13 @@
 package com.hazia.chatelaine.ui
 
+import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.sync.SyncFolder
 
-/** A file the person picked: its [name] as the system shows it, and its [bytes]. */
-class PickedFile(val name: String, val bytes: ByteArray)
+/**
+ * A file the person picked: its [name] as the system shows it, and its [source], opened afresh for each read, so a
+ * large backup is never held whole. Opening it throws when the file can no longer be read.
+ */
+class PickedFile(val name: String, val source: ByteSource)
 
 /** How a picked folder meets another: the [Same] folder, [Inside] it, or [Contains] it. */
 enum class FolderClash { Same, Inside, Contains }

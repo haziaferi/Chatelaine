@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.settings
 
+import com.hazia.chatelaine.data.io.bytesSource
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -84,7 +85,7 @@ class SettingsPhoneTest {
     private class HeldAppData(private val real: AppData, private val kept: String) : AppData by real {
         @Volatile var held = true
         override suspend fun recovery() = RecoveryState(listOf(kept), waitingForOwnLog = true, backupsHeld = held)
-        override suspend fun restore(zip: ByteArray): ImportReport = real.restore(zip).also { held = false }
+        override suspend fun restore(zip: com.hazia.chatelaine.data.io.ByteSource): ImportReport = real.restore(zip).also { held = false }
         override suspend fun startBackups(): Boolean = held.also { held = false }
     }
 
@@ -181,12 +182,12 @@ class SettingsPhoneTest {
             waitGone("start-backups-dialog")
             assertEquals(Route.Settings, mine.nav.stack.value.last())
 
-            files.nextZip = PickedFile("notes.zip", "hello".encodeToByteArray())
+            files.nextZip = PickedFile("notes.zip", bytesSource("hello".encodeToByteArray()))
             node("notice-restore").performClick()
             waitFor("restore-failed")
             node("restore-failed-text").assertTextContains("“notes.zip” isn’t a Chatelaine backup.", substring = true)
 
-            files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", zip)
+            files.nextZip = PickedFile("chatelaine-backup-2027-01-15.zip", bytesSource(zip))
             node("notice-restore").performClick()
             waitText("notice-title", "Backups go on")
             node("notice-dismiss").performClick()

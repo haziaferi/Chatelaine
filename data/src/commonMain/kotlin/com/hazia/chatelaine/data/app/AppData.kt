@@ -3,6 +3,7 @@ package com.hazia.chatelaine.data.app
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.data.sync.SyncFolder
 import kotlinx.coroutines.flow.Flow
@@ -37,8 +38,8 @@ interface AppData {
      */
     suspend fun backup(folder: SyncFolder, now: Long, tag: String? = null): String?
 
-    /** Merges the backup in [zip] as a peer's changes (R61). */
-    suspend fun restore(zip: ByteArray): ImportReport
+    /** Merges the backup in [zip] as a peer's changes (R61); [zip] is read as a stream, twice. */
+    suspend fun restore(zip: ByteSource): ImportReport
 
     /**
      * Ends the backup hold after a recovery without a restore (settings.md decision 4, "Start backups"): backups go on

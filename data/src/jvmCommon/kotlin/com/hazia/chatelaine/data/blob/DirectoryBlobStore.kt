@@ -1,5 +1,9 @@
 package com.hazia.chatelaine.data.blob
 
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.asByteInput
+import com.hazia.chatelaine.data.io.asByteOutput
+import com.hazia.chatelaine.data.io.copy
 import com.hazia.chatelaine.data.sync.TEMP_PREFIX
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,6 +31,32 @@ class DirectoryBlobStore(private val root: Path) : BlobStore {
 
     override fun delete(name: String) {
         Files.deleteIfExists(file(name))
+    }
+
+    override fun open(name: String): ByteInput? =
+        file(name).takeIf { it.isRegularFile() }?.let { Files.newInputStream(it).asByteInput() }
+
+    /**
+     * The file is named by the hash of the bytes as they arrive, never by [name], which only has to match it: a name
+     * read from a zip or a folder is not trusted to make a path.
+     */
+    override fun writeFrom(name: String, input: ByteInput): Boolean {
+        Files.createDirectories(root)
+        val tmp = Files.createTempFile(root, TEMP_PREFIX, ".part")
+        try {
+            val hash = Sha256()
+            Files.newOutputStream(tmp).asByteOutput().use { out -> copy(input, out) { b, n -> hash.update(b, n) } }
+            val actual = hash.hex()
+            if (actual != name) {
+                Files.deleteIfExists(tmp)
+                return false
+            }
+            Files.move(tmp, file(actual), ATOMIC_MOVE, REPLACE_EXISTING)
+            return true
+        } catch (e: Exception) {
+            Files.deleteIfExists(tmp)
+            throw e
+        }
     }
 
     override fun list(): List<String> =

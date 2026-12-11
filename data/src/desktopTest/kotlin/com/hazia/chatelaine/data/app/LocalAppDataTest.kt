@@ -3,6 +3,7 @@ package com.hazia.chatelaine.data.app
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
+import com.hazia.chatelaine.data.backup.restore
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.sync.ConflictCopies
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder

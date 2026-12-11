@@ -2,11 +2,18 @@ package com.hazia.chatelaine.data.sync
 
 import android.content.Context
 import android.net.Uri
+import com.hazia.chatelaine.data.io.BUFFER
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.ByteOutput
+import com.hazia.chatelaine.data.io.asByteInput
+import com.hazia.chatelaine.data.io.asByteOutput
 import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 
 /**
  * The sync folder on a tree the person picked through the Storage Access Framework, which has no atomic
- * overwrite. So [replace] writes `.tmp-<name>` first and reads it back byte for byte; only then does it swap:
+ * overwrite. So [replace] writes `.tmp-<name>` first and reads it back, comparing its hash; only then does it swap:
  * the current file is renamed to `.tmp-old-<name>`, the temporary file is renamed onto the name, and the
  * previous copy is deleted. The target is never deleted first, so a crash leaves the last complete content
  * somewhere: when a name is missing and its `.tmp-old-` copy exists, [list], [read], [size] and [replace]
@@ -33,7 +40,7 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
 
     override fun size(path: String): Long? {
         val doc = find(path) ?: return null
-        return doc.size ?: docs.openIn(doc.id).use { it.readBytes().size.toLong() }
+        return doc.size ?: docs.openIn(doc.id).use { input -> digestOf(input).second }
     }
 
     override fun read(path: String): ByteArray? {
@@ -41,7 +48,18 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
         return docs.openIn(doc.id).use { it.readBytes() }
     }
 
-    override fun replace(path: String, bytes: ByteArray) {
+    override fun open(path: String): ByteInput? {
+        val doc = find(path) ?: return null
+        return docs.openIn(doc.id).asByteInput()
+    }
+
+    override fun replace(path: String, bytes: ByteArray) = replaceWith(path) { it.write(bytes, bytes.size) }
+
+    /**
+     * Writes the temporary file through [write] while hashing it, reads it back in pieces and compares the hash and
+     * the length, then swaps as [replace] describes. Nothing is held in memory whole.
+     */
+    override fun replaceWith(path: String, write: (ByteOutput) -> Unit) {
         val parts = segments(path)
         require(parts.isNotEmpty()) { "no file in $path" }
         val name = parts.last()
@@ -50,8 +68,25 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
         val tmpName = TEMP_PREFIX + name
         children.firstOrNull { it.name == tmpName }?.let { docs.delete(it.id) } // the new bytes supersede whatever it held
         val tmp = docs.create(dirId, tmpName)
-        docs.openOut(tmp.id, "w").use { it.write(bytes) }
-        if (!docs.openIn(tmp.id).use { it.readBytes() }.contentEquals(bytes)) {
+        val written = MessageDigest.getInstance("SHA-256")
+        var length = 0L
+        try {
+            docs.openOut(tmp.id, "w").asByteOutput().use { out ->
+                write(object : ByteOutput {
+                    override fun write(buffer: ByteArray, count: Int) {
+                        out.write(buffer, count)
+                        written.update(buffer, 0, count)
+                        length += count
+                    }
+                    override fun close() {}
+                })
+            }
+        } catch (e: Exception) {
+            docs.delete(tmp.id)
+            throw e
+        }
+        val (readBack, readLength) = docs.openIn(tmp.id).use { digestOf(it) }
+        if (readLength != length || !readBack.contentEquals(written.digest())) {
             docs.delete(tmp.id)
             throw IOException(NOT_KEPT)
         }
@@ -97,6 +132,20 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
     }
 
     private fun segments(path: String) = path.split('/').filter { it.isNotEmpty() }
+
+    /** The SHA-256 and the length of what [input] holds, read in pieces. */
+    private fun digestOf(input: InputStream): Pair<ByteArray, Long> {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(BUFFER)
+        var length = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            digest.update(buffer, 0, n)
+            length += n
+        }
+        return digest.digest() to length
+    }
 
     private companion object {
         const val OLD_PREFIX = TEMP_PREFIX + "old-"

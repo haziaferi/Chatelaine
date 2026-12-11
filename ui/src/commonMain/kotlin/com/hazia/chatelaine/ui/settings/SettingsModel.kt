@@ -341,7 +341,7 @@ class SettingsModel(
             } ?: return null
             local.update { it.copy(restoring = true, restoreFailure = null) }
             return try {
-                app.restore(picked.bytes)
+                app.restore(picked.source)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IllegalArgumentException) {

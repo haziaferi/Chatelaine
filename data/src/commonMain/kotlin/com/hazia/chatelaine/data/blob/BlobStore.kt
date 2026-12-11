@@ -1,5 +1,10 @@
 package com.hazia.chatelaine.data.blob
 
+import com.hazia.chatelaine.data.io.BUFFER
+import com.hazia.chatelaine.data.io.ByteCollector
+import com.hazia.chatelaine.data.io.ByteInput
+import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.data.io.copy
 import kotlin.jvm.JvmInline
 
 /**
@@ -13,6 +18,30 @@ interface BlobStore {
     fun size(name: String): Long?
     fun delete(name: String)
     fun list(): List<String>
+
+    /** The file as a stream, or null when it is not held. A store on disk overrides this to read in pieces. */
+    fun open(name: String): ByteInput? = read(name)?.let(::bytesInput)
+
+    /**
+     * Stores what [input] holds when its SHA-256 is [name], whole or not at all, and says whether it did. The file is
+     * named by the hash computed here; [name] is only compared with it. [input] is read to its end but not closed. A
+     * store on disk overrides this to write in pieces.
+     */
+    fun writeFrom(name: String, input: ByteInput): Boolean {
+        val bytes = ByteCollector().also { copy(input, it) }.bytes()
+        val actual = sha256Hex(bytes)
+        if (actual != name) return false
+        write(actual, bytes)
+        return true
+    }
+}
+
+/** Whether [name] is held and its bytes still hash to it, read in pieces. */
+fun BlobStore.isIntact(name: String): Boolean {
+    val input = open(name) ?: return false
+    val hash = Sha256()
+    input.use { val buffer = ByteArray(BUFFER); while (true) { val n = it.read(buffer); if (n < 0) break; hash.update(buffer, n) } }
+    return hash.hex() == name
 }
 
 /**

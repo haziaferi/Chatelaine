@@ -134,7 +134,8 @@ class BackupTest {
         }
         val calls = mutableListOf<String>()
         val watching = object : SyncFolder by target {
-            override fun replace(path: String, bytes: ByteArray) { calls += path; target.replace(path, bytes) }
+            override fun replace(path: String, bytes: ByteArray) { calls += "whole $path"; target.replace(path, bytes) }
+            override fun replaceWith(path: String, write: (com.hazia.chatelaine.data.io.ByteOutput) -> Unit) { calls += path; target.replaceWith(path, write) }
             override fun delete(path: String) { calls += "delete $path"; target.delete(path) }
         }
         val name = run { a.backup.write(watching, 0) }!!

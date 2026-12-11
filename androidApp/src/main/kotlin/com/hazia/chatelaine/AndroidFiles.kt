@@ -10,6 +10,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.asByteInput
 import com.hazia.chatelaine.data.sync.SafSyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.FolderClash
@@ -76,9 +78,12 @@ class AndroidFiles(context: Context) : PlatformFiles {
         replacement?.let { return it.pickBackupZip() }
         val uri = launch(zipResult) { zipLauncher?.launch(ZIP_TYPES) != null } ?: return null
         return withContext(Dispatchers.IO) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IOException("can't read $uri")
-            PickedFile(nameOf(uri) ?: uri.lastPathSegment.orEmpty(), bytes)
+            val source = ByteSource {
+                (context.contentResolver.openInputStream(uri) ?: throw IOException("can't read $uri")).asByteInput()
+            }
+            // Opened once now, so a file that cannot be read is said to be so before the restore begins.
+            source.open().close()
+            PickedFile(nameOf(uri) ?: uri.lastPathSegment.orEmpty(), source)
         }
     }
 

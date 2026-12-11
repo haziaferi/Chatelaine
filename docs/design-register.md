@@ -22,8 +22,6 @@ rule, in the code for anything else.
   exist.
 - **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
   code (with R88's labels).
-- **Blocker: photos in memory.** Backup and restore hold every photo in memory (entries map, zip, SAF read-back).
-  Stream them to a temp file before the camera arrives.
 - **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
   `fieldsFor(place)`.
 
