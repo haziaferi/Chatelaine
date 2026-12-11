@@ -252,20 +252,17 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     /**
      * Sets what [ownerId], an item or a place, holds in [defId]. The input must match the field's type; a choice
-     * names options of the field, one unless the field takes several. A new value of an item with a photo is an edit
-     * of the item, and raises its "photo outdated" flag in the same write (R31).
+     * names options of the field, one unless the field takes several. The owner's "photo outdated" flag is left as
+     * it is: the person is asked (R31).
      */
     suspend fun set(ownerId: String, defId: String, value: FieldInput) {
         val id = valueId(ownerId, defId)
         val json = encodeInput(value)
-        var photographed = false
         writes.write({
             val def = requireNotNull(defs.def(defId)) { "no field $defId" }.toFieldDef()
-            val item = items.item(ownerId)
-            require(item != null || places.place(ownerId) != null) { "no item or place $ownerId" }
+            require(items.item(ownerId) != null || places.place(ownerId) != null) { "no item or place $ownerId" }
             requireFits(def, fieldOptions.optionsOf(defId).map { it.toOption() }, value)
-            photographed = item != null && db.photoDao().itemIdsWithPhotos(listOf(ownerId)).isNotEmpty()
-            mapOf(FIELD_VALUE to listOf(id), ITEM to if (photographed) listOf(ownerId) else emptyList())
+            mapOf(FIELD_VALUE to listOf(id))
         }) { store, _ ->
             val row = store.row(id)
             val s = if (row == null || row.groups.getValue(VALUE).values["json"] != json) writes.clock.tick() else return@write
@@ -275,10 +272,6 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
                 )))
             } else {
                 store.put(row.edit(VALUE, s, mapOf("json" to json)))
-            }
-            if (photographed) {
-                val owner = requireNotNull(store.row(ownerId)) { "no item $ownerId" }
-                owner.raisedOutdated(s).takeIf { it !== owner }?.let(store::put)
             }
         }
     }
