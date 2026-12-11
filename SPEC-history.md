@@ -490,3 +490,7 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-07 · R16 · changed · no Google-sealed dependency list in the APK · owner
 - 2026-12-07 · R93 · changed · Evidence: stage 2's screens approved for v1, Windows layouts on 2026-12-07 · owner
 - 2026-12-07 · R100 · changed · Evidence: stage 2 closed · owner
+- 2026-12-11 · R21 · changed · no photos added on the PC in stage 3 · owner
+- 2026-12-11 · R31 · changed · the app asks after a saved change; the flag is never raised by itself · owner
+- 2026-12-11 · R41 · changed · the app's own camera; photo files: JPEG, 2048 px, upright, no EXIF; regions on place photos only · owner
+- 2026-12-11 · R52 · changed · own-edit history: what is recorded, one entry per save, 50 per field, not synced · owner
