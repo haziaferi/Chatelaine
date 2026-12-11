@@ -31,9 +31,9 @@ internal suspend fun repairParentCycles(tables: Map<String, RowTable>, writes: L
 }
 
 /**
- * Deletes, on this device, the field values of an item or place that was purged and the attachments to an item or tag
- * that was purged (R152). They name their owner by a plain id, so the purge does not cascade to them; every device
- * does this itself when it applies the purge, so no purge record is needed for them.
+ * Deletes, on this device, the field values and the attachments of an item, place or tag that was purged (R152). They
+ * name their owner by a plain id, so the purge does not cascade to them; every device does this itself when it
+ * applies the purge, so no purge record is needed for them.
  */
 internal suspend fun sweepPurgedOwners(db: ChatelaineDatabase) {
     db.fieldValueDao().deleteOfPurgedOwners()

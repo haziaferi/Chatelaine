@@ -104,11 +104,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }) { store, _ ->
             val s = writes.clock.tick()
             val original = requireNotNull(store.row(itemId))
-            // The copies have no photo and copy the flag as it was; the person is asked about the item's (R31).
+            // The person is asked about the item's photo (R31). The copies have none, so nothing of theirs is outdated:
+            // a raised flag copied over could never be lowered.
             store.put(original.edit(QUANTITY, s, mapOf("count" to 1L, "approx" to false)))
             val one = Group(s, mapOf("count" to 1L, "approx" to false))
+            val noPhoto = Group(s, mapOf("outdated" to false))
             for (copy in copies) {
-                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one)
+                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one) + (PHOTO_OUTDATED to noPhoto)
                 writes.merger.created(store, Row(ITEM, copy, groups))
             }
             for (c in linkCopies) writes.createDerived(store, linkRow(s, c.item, c.tag, c.suggested))
@@ -913,9 +915,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     }
 
     /**
-     * Deletes the place, its tag links, and its photos with their regions (R152). Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home; for a site, or a place
-     * with no parent, the items become unplaced and the places lose their parent. This is one write, however many
-     * items it holds. No "photo outdated" flag changes: the person is asked (R31).
+     * Deletes the place, its tag links, its photos with their regions, and its fields' values and attachments (R152).
+     * Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home;
+     * for a site, or a place with no parent, the items become unplaced and the places lose their parent. This is one
+     * write, however many items it holds. No "photo outdated" flag changes: the person is asked (R31).
      */
     suspend fun deletePlace(placeId: String) {
         val childIds = mutableListOf<String>()
@@ -926,6 +929,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val photoIds = mutableListOf<String>()
         val regionIds = mutableListOf<String>()
         val valueIds = mutableListOf<String>()
+        val attachIds = mutableListOf<String>()
         var up: String? = null
         writes.write({
             val place = requireNotNull(places.place(placeId)) { "no place $placeId" }
@@ -936,6 +940,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             linkIds += placeLinks.linksOfPlace(placeId).map { it.id }
             photoIds += photos.photosOfPlace(placeId).map { it.id }
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
+            attachIds += fieldAttaches.attachesToPlace(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
             mapOf(
                 PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
@@ -945,10 +950,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
                 PHOTO to photoIds.toList(),
                 PHOTO_REGION to regionIds.toList(),
                 FIELD_VALUE to valueIds.toList(),
+                FIELD_ATTACH to attachIds.toList(),
             )
         }) { store, _ ->
             val s = writes.clock.tick()
             valueIds.forEach { writes.merger.purge(store, it) }
+            attachIds.forEach { writes.merger.purge(store, it) }
             val parent = up
             regionIds.forEach { writes.merger.purge(store, it) }
             photoIds.forEach { writes.merger.purge(store, it) }

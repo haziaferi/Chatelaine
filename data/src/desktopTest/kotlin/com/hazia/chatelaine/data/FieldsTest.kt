@@ -422,6 +422,8 @@ class FieldsTest {
 
         assertTrue(db.fieldValueDao().allValues().isEmpty())
         assertTrue(valueId(place, def) in db.syncDao().purges().map { it.id })
+        assertTrue(db.fieldAttachDao().attachesToPlace(place).isEmpty(), "the place's attachments go too")
+        assertTrue(attachId(def, "place:$place") in db.syncDao().purges().map { it.id })
     }
 
     /** R45: the choices of the counting unit and of laundry can be renamed, not added to or removed. */

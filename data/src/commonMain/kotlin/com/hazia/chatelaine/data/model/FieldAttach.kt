@@ -18,10 +18,10 @@ const val FIELD_ATTACH = "field_attach"
 
 /**
  * Where a field is attached (R46): to a tag, to one item, to one place, to one wish, or to every item. Exactly one
- * of [tagId], [itemId], [placeId], [wishId] is set, or [everyItem] is true. The row's id comes from the pair of field and target
- * ([attachId]), so two devices that attach the same field to the same target make one row. The tag, item, place and wish
- * are ids that are not foreign keys: a peer's row may arrive before the one it names, and an attachment to a tag
- * that is gone reaches nothing. The wish is named by an id only; wishes come with the Shopping module.
+ * of [tagId], [itemId], [placeId], [wishId] is set, or [everyItem] is true. The row's id comes from the pair of field
+ * and target ([attachId]), so two devices that attach the same field to the same target make one row. The tag, item,
+ * place and wish are ids that are not foreign keys: a peer's row may arrive before the one it names, and an attachment
+ * to a tag that is gone reaches nothing. The wish is named by an id only; wishes come with the Shopping module.
  */
 @Entity(
     tableName = FIELD_ATTACH,
@@ -62,7 +62,7 @@ internal interface FieldAttachDao {
     @Query("SELECT * FROM field_attach WHERE every_item ORDER BY id")
     suspend fun attachesToEveryItem(): List<FieldAttachEntity>
 
-    /** Removes the attachments to an item, place or tag that was purged: those ids have no foreign key, so nothing cascades. */
+    /** Removes the attachments to an item, place or tag that was purged: those ids have no foreign key, nothing cascades. */
     @Query(
         "DELETE FROM field_attach WHERE item_id IN (SELECT id FROM purge_registry) " +
             "OR tag_id IN (SELECT id FROM purge_registry) OR place_id IN (SELECT id FROM purge_registry)",
