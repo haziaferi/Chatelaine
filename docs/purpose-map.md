@@ -84,9 +84,9 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 | Entries | How the map settles it |
 |---|---|
 | search bar, tag grid, tag results | tag results are Search and results filtered by the tag; the Tags screen holds only the tag tree |
-| place map, Places entry, place filter | the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 3 |
-| place contents, photo browsing | two screens, Place page and Photos; open: one place screen showing its photo first, at stage 3 |
-| photo add, settled area | Capture and the Place page; open: one camera flow with two starting points, at stages 3 and 4 |
+| place map, Places entry, place filter | until the map (stage 6), a top entry, Places, lists the sites and top-level places and opens the Place page; then the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 6 |
+| place contents, photo browsing | two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 7) |
+| photo add, settled area | one camera, the app's own, opened from the Item page or the Place page (stage 3); Capture's proposals join it at stage 4 |
 | proposal review, bulk tag edit, tag suggestions | proposals on Capture, bulk edits on Search and results; one selection toolbar, designed at stage 2, serves both |
 | object of the day, rediscover prompt | two: one passive on the homepage, one opt-in outside the app (R86) |
 | backup, sync | the sync folder in Settings, backups on their own screen; open: one settings entry for both |
