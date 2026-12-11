@@ -100,6 +100,9 @@ class LocalAppData private constructor(
             BlobSync(db, folder, photos, wallMillis).exchange()
         } while (changed > 0 && rounds < MAX_ROUNDS)
         exportFailure?.let { throw it }
+        // Items that reached their 30th day in the trash, here or on a peer whose trash this sync brought in; the next
+        // sync carries the purge out (R152).
+        inventory.purgeExpiredTrash(wallMillis())
         // The read-back ended: should the database be corrupted before the next start, a renewal waits for this id's
         // log, not for an older one already read.
         if (db.syncDao().ownLog() == null) clearOwedId(identityDir)
@@ -146,7 +149,8 @@ class LocalAppData private constructor(
         /**
          * Opens the database through [open] (blocking: call it off the main thread), then takes the device id,
          * renewed when a kept unopenable file beside [dbFile] has no renewal yet and the database has not read its own
-         * log back (`renewDeviceIdIfRecovered`), and only then resumes the clock under that id.
+         * log back (`renewDeviceIdIfRecovered`), and only then resumes the clock under that id. Then deletes for good
+         * the items 30 days in the trash.
          */
         fun open(
             dbFile: File,
@@ -170,7 +174,10 @@ class LocalAppData private constructor(
                 }
                 return LocalAppData(
                     db, dbFile, identityDir, deviceId, clock, DirectoryBlobStore(File(filesDir, "photos").toPath()), wallMillis,
-                )
+                ).also { app ->
+                    // The trash's 30 days count while the app is closed too (R152).
+                    runBlocking { app.inventory.purgeExpiredTrash(wallMillis()) }
+                }
             } catch (e: Throwable) {
                 db.close()
                 throw e

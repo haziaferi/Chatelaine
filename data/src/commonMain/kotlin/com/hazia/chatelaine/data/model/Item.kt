@@ -25,9 +25,16 @@ internal const val QUANTITY = "quantity"
 internal const val PLACE = "place"
 internal const val AWAY = "away"
 internal const val PHOTO_OUTDATED = "photoOutdated"
+/** When the item went to the trash (its stamp's time), or null: not in it (R152). */
+internal const val TRASH = "trash"
+
+/** How long a trashed item waits before it goes for good (R152). */
+const val TRASH_DAYS = 30
+
+internal const val DAY_MILLIS = 86_400_000L
 
 /** A thing the household owns (R25). Only [name] is required (R29). */
-@Entity(tableName = ITEM, indices = [Index("place_id")])
+@Entity(tableName = ITEM, indices = [Index("place_id"), Index("trashed_at")])
 internal data class ItemEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -51,6 +58,9 @@ internal data class ItemEntity(
     @ColumnInfo(name = "photo_outdated") val photoOutdated: Boolean,
     @ColumnInfo(name = "photo_outdated_hlc") val photoOutdatedHlc: Long,
     @ColumnInfo(name = "photo_outdated_device") val photoOutdatedDevice: String,
+    @ColumnInfo(name = "trashed_at") val trashedAt: Long? = null,
+    @ColumnInfo(name = "trash_hlc", defaultValue = "0") val trashHlc: Long = 0,
+    @ColumnInfo(name = "trash_device", defaultValue = "") val trashDevice: String = "",
 )
 
 @Dao
@@ -64,6 +74,13 @@ internal interface ItemDao {
     @Query("SELECT * FROM item WHERE id = :id")
     suspend fun item(id: String): ItemEntity?
 
+    @Query("SELECT * FROM item WHERE trashed_at IS NOT NULL ORDER BY id")
+    suspend fun trashed(): List<ItemEntity>
+
+    /** Of [ids], those in the trash. */
+    @Query("SELECT id FROM item WHERE id IN (:ids) AND trashed_at IS NOT NULL")
+    suspend fun trashedAmong(ids: List<String>): List<String>
+
     @Upsert
     suspend fun putItems(rows: List<ItemEntity>)
 
@@ -74,6 +91,7 @@ internal interface ItemDao {
 internal fun itemTable(dao: ItemDao) =
     EntityTable(
         dao::items, dao::allItems, dao::putItems, dao::deleteItems, ItemEntity::toRow, Row::toItemEntity,
+        upgradeRow = ::withTrashGroup,
         refsOf = { listOfNotNull(it.placeId) },
         hasChildren = true, // its tag links, photos and regions
     ) { emptyList() }
@@ -85,7 +103,15 @@ internal fun ItemEntity.toRow() = Row(ITEM, id, mapOf(
     PLACE to Group(Stamp(placeHlc, placeDevice), mapOf("placeId" to placeId)),
     AWAY to Group(Stamp(awayHlc, awayDevice), mapOf("away" to away)),
     PHOTO_OUTDATED to Group(Stamp(photoOutdatedHlc, photoOutdatedDevice), mapOf("outdated" to photoOutdated)),
+    TRASH to Group(Stamp(trashHlc, trashDevice), mapOf("trashedAt" to trashedAt)),
 ))
+
+/**
+ * An item row written before the trash, in this version's groups: not in the trash, stamped before any edit, so the
+ * first trash or restore anywhere wins over it.
+ */
+internal fun withTrashGroup(row: Row): Row =
+    if (TRASH in row.groups) row else row.copy(groups = row.groups + (TRASH to Group(Stamp(0, ""), mapOf("trashedAt" to null))))
 
 /** Throws when [this] is not an item this version can read. */
 internal fun Row.toItemEntity(): ItemEntity {
@@ -95,6 +121,7 @@ internal fun Row.toItemEntity(): ItemEntity {
     val place = groups.getValue(PLACE)
     val away = groups.getValue(AWAY)
     val photo = groups.getValue(PHOTO_OUTDATED)
+    val trash = groups.getValue(TRASH)
     return ItemEntity(
         id = id,
         name = name.values["name"] as String,
@@ -116,6 +143,9 @@ internal fun Row.toItemEntity(): ItemEntity {
         photoOutdated = photo.values["outdated"] as Boolean,
         photoOutdatedHlc = photo.stamp.hlc,
         photoOutdatedDevice = photo.stamp.device,
+        trashedAt = trash.values["trashedAt"] as Long?,
+        trashHlc = trash.stamp.hlc,
+        trashDevice = trash.stamp.device,
     )
 }
 
@@ -132,6 +162,15 @@ data class Item(
 )
 
 internal fun ItemEntity.toItem() = Item(id, name, notes, quantityCount, quantityApprox, placeId, away, photoOutdated)
+
+/** An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none. */
+data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?)
+
+/** Emptying the trash was refused: what it holds changed since it was shown ([now] is what it holds now). */
+class TrashChanged(val now: Set<String>) : IllegalStateException("the trash changed since it was shown")
+
+/** A restore was refused: the item's days in the trash are over, and it goes for good at the next purge. */
+class TrashExpired : IllegalStateException("its days in the trash are over")
 
 /** Where an item stands (R30). "Lent" comes with lending. */
 enum class ItemState { UNPLACED, PLACED, AWAY }

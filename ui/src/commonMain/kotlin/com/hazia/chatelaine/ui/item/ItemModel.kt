@@ -527,14 +527,14 @@ class ItemModel(
 
     fun cancelDelete() = _state.update { it.copy(confirmingDelete = false) }
 
-    /** Deletes the item for good; the page then closes ([ItemPageState.gone]). A failed delete keeps everything. */
+    /** Moves the item to the trash (R152); the page then closes ([ItemPageState.gone]). A failed delete keeps everything. */
     suspend fun confirmDelete() {
         if (_state.value.gone) return
         _state.update { it.copy(confirmingDelete = false) }
         // Set before the write: the read that follows the delete may see the item gone before the write returns, and
         // must not call this page's own delete one on another device.
         deleting = true
-        if (write(ItemFailure.Action) { app.inventory.deleteItem(itemId) }) markGone(deletedHere = true) else deleting = false
+        if (write(ItemFailure.Action) { app.inventory.trashItem(itemId) }) markGone(deletedHere = true) else deleting = false
     }
 
     /** This page's delete is under way: an item seen gone meanwhile was deleted here. */

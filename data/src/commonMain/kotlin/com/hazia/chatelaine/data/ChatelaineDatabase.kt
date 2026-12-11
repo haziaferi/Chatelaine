@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.data
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -23,7 +24,8 @@ import com.hazia.chatelaine.data.sync.WaitingEntity
  * Chatelaine's one database. It holds the local sync tables (purge registry, clock, bases, outbox, read positions,
  * waiting lines, lost versions, the own-log mark, seen photo files) and the synced records of [SYNCED_TABLES] (items,
  * tags, tag kinds, places, photos, photo regions, custom fields and their links), each with a stamp per field group. It
- * starts at version 1, so there are no migrations yet.
+ * started at version 1; version 2 adds the item's trash group (R152), an automatic migration with defaults: not in the
+ * trash, stamped zero.
  */
 @Database(
     entities = [
@@ -34,7 +36,8 @@ import com.hazia.chatelaine.data.sync.WaitingEntity
         PlaceEntity::class, PlaceTagEntity::class, PhotoEntity::class, PhotoRegionEntity::class,
         FieldDefEntity::class, FieldOptionEntity::class, FieldAttachEntity::class, FieldValueEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 @ConstructedBy(ChatelaineDatabaseConstructor::class)
@@ -80,7 +83,7 @@ internal val ASK_GROUPS = emptySet<String>()
 
 /** Every user-visible group keeps the version it loses (R54, R55). */
 internal val KEEP_LOSER_GROUPS: Set<String> = setOf(
-    NAME, NOTES, QUANTITY, PLACE, AWAY, PHOTO_OUTDATED, // item
+    NAME, NOTES, QUANTITY, PLACE, AWAY, PHOTO_OUTDATED, TRASH, // item
     PARENT, KIND, KEPT_TOGETHER, HOME, MODULE, // tag
     LINK, SUGGESTED, ORDER, // item_tag, tag_kind
     SITE, SIZE, MAP_POSITION, // place (name, parent, notes and photoOutdated are shared with items and tags)
