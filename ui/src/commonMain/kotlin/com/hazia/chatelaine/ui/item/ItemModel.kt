@@ -3,7 +3,7 @@ package com.hazia.chatelaine.ui.item
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.Item
-import com.hazia.chatelaine.data.LostValue
+import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
@@ -182,7 +182,7 @@ class ItemModel(
         val tags = inventory.tagsOf(itemId)
         val tree = if (tags.isEmpty()) emptyMap() else inventory.tags().associateBy { it.id }
         val labelled = tags.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }
-        val groups = app.history.groupsWithOverwritten(ITEM, itemId)
+        val groups = app.history.groupsWithEarlier(ITEM, itemId)
         val earlier = ItemGroup.entries.filter { it.key in groups }.toSet()
         _state.update { s ->
             if (s.gone) return@update s
@@ -457,14 +457,14 @@ class ItemModel(
 
     // ---- Earlier values (decision 4, R54) ----
 
-    /** The values of [group] another device's later edit replaced, oldest first. */
-    suspend fun earlier(group: ItemGroup): List<LostValue> = app.history.overwritten(ITEM, itemId, group.key)
+    /** The values of [group] this device's own edits or another device's later edit replaced (R52, R54), oldest first. */
+    suspend fun earlier(group: ItemGroup): List<EarlierValue> = app.history.earlier(ITEM, itemId, group.key)
 
     /**
      * Makes [lost] current again, everywhere; the field takes the restored value. False when the data layer refuses it
      * (restored already, or the item gone): nothing changes then, and the sheet closes (no failure bar: nothing to retry).
      */
-    suspend fun restore(lost: LostValue): Boolean {
+    suspend fun restore(lost: EarlierValue): Boolean {
         _state.update {
             when (lost.group) {
                 ItemGroup.NAME.key -> it.copy(nameEdit = it.nameEdit.copy(dirty = false))

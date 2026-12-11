@@ -119,8 +119,48 @@ internal data class LostEntity(
     @ColumnInfo(name = "group_json") val groupJson: String,
 )
 
+/**
+ * What a group held before one of this device's own writes changed it (R52): local only, never exported or backed
+ * up, at most [com.hazia.chatelaine.data.OWN_HISTORY_CAP] per group of a row.
+ */
+@Entity(tableName = "own_history", indices = [Index(value = ["tbl", "row_id", "grp"])])
+internal data class OwnHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    @ColumnInfo(name = "row_id") val rowId: String,
+    val tbl: String,
+    val grp: String,
+    /** The group as it was, as a record line encodes one (its stamp included). */
+    @ColumnInfo(name = "group_json") val groupJson: String,
+)
+
 @Dao
 internal interface SyncDao {
+    @Insert
+    suspend fun addOwn(rows: List<OwnHistoryEntity>)
+
+    @Query("SELECT * FROM own_history WHERE tbl = :table AND row_id = :rowId AND grp = :group ORDER BY id")
+    suspend fun ownFor(table: String, rowId: String, group: String): List<OwnHistoryEntity>
+
+    @Query("SELECT DISTINCT grp FROM own_history WHERE tbl = :table AND row_id = :rowId")
+    suspend fun ownGroups(table: String, rowId: String): List<String>
+
+    @Query("SELECT * FROM own_history WHERE id = :id")
+    suspend fun ownById(id: Long): OwnHistoryEntity?
+
+    @Query("DELETE FROM own_history WHERE id = :id")
+    suspend fun clearOwn(id: Long)
+
+    /** Keeps the newest [keep] entries of the group. */
+    @Query(
+        "DELETE FROM own_history WHERE tbl = :table AND row_id = :rowId AND grp = :group AND id NOT IN " +
+            "(SELECT id FROM own_history WHERE tbl = :table AND row_id = :rowId AND grp = :group ORDER BY id DESC LIMIT :keep)",
+    )
+    suspend fun trimOwn(table: String, rowId: String, group: String, keep: Int)
+
+    /** Rows that went for good take their own history with them. */
+    @Query("DELETE FROM own_history WHERE row_id IN (:rowIds)")
+    suspend fun clearOwnOf(rowIds: List<String>)
+
     @Insert
     suspend fun addLost(rows: List<LostEntity>)
 

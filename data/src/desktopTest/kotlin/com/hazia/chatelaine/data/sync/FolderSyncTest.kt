@@ -1644,6 +1644,47 @@ class FolderSyncTest {
         assertEquals(emptyList(), runBlocking { phone.inventory.trash() })
     }
 
+    /** R52: restoring one of the phone's own earlier names is an edit like any other, and reaches the PC. */
+    @Test
+    fun restoringOwnHistoryReachesTheOtherDevice() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        val pins = phone.create("pins")
+        runBlocking { phone.inventory.rename(pins, "hat pins") }
+        w.settle(listOf(phone, pc))
+
+        runBlocking { phone.history.restore(phone.history.earlier(ITEM, pins, NAME).single()) }
+        w.settle(listOf(phone, pc))
+
+        assertEquals("pins", runBlocking { pc.inventory.getItem(pins) }?.name)
+    }
+
+    /** R52: own history stays on the device that made it: neither the sync nor a backup carries it. */
+    @Test
+    fun ownHistoryIsNotExported() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pins = phone.create("pins")
+        runBlocking { phone.inventory.rename(pins, "hat pins") }
+        val folder = DirectorySyncFolder(tmp.newFolder("own-backups").toPath())
+        val backup = Backup(phone.db, MemoryBlobStore(), phone.clock, ZipBackup, wallMillis = { w.syncthing.now })
+        val name = runBlocking { backup.write(folder, w.syncthing.now) }!!
+        val pc = w.Device("pc")
+        w.settle(listOf(phone, pc))
+        val laptop = w.Device("laptop")
+        runBlocking {
+            Backup(laptop.db, MemoryBlobStore(), laptop.clock, ZipBackup, wallMillis = { w.syncthing.now })
+                .restore(bytesSource(folder.read(name)!!))
+        }
+
+        assertEquals(1, runBlocking { phone.history.earlier(ITEM, pins, NAME) }.size)
+        for (d in listOf(pc, laptop)) {
+            assertEquals("hat pins", runBlocking { d.inventory.getItem(pins) }?.name, d.name)
+            assertEquals(emptyList(), runBlocking { d.history.earlier(ITEM, pins, NAME) }, d.name)
+        }
+    }
+
     /** A record of a row in a table only [MemoryTable] would take: one group, no item fields. */
     private fun line(id: String) =
         RecordCodec.encode(RowRecord(Row(ITEM, id, mapOf("a" to Group(Stamp(1, "A"), mapOf("v" to id))))))

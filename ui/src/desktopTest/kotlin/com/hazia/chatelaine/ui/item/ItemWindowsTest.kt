@@ -476,17 +476,19 @@ class ItemWindowsTest {
         waitFor("name-earlier")
         assertTrue(!exists("notes-earlier") && !exists("quantity-earlier"))
         onNodeWithTag("name-earlier").performClick()
-        waitFor("earlier-0")
+        waitFor("earlier-1")
         onNodeWithTag("pop-title").assertTextEquals("Earlier names")
         onNodeWithTag("earlier-now").assertTextEquals("Now: “Dressmaker pins”")
-        onNodeWithTag("earlier-0").assertTextContains("Glass head pins", substring = true)
-        onNodeWithTag("earlier-0").assertTextContains("from ", substring = true)
-        onNodeWithTag("earlier-0-restore").performClick()
+        // This device's own earlier name comes first (R52), then the one the other device's rename replaced.
+        onNodeWithTag("earlier-0").assertTextContains("Pins", substring = true)
+        onNodeWithTag("earlier-1").assertTextContains("Glass head pins", substring = true)
+        onNodeWithTag("earlier-1").assertTextContains("from ", substring = true)
+        onNodeWithTag("earlier-1-restore").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
         // The list is read again: the name the restore replaced is the earlier one now.
         waitText("earlier-now", "Now: “Glass head pins”")
         waitUntil(timeoutMillis = 5_000) {
-            runCatching { onNodeWithTag("earlier-0").assertTextContains("Dressmaker pins", substring = true) }.isSuccess
+            runCatching { onNodeWithTag("earlier-1").assertTextContains("Dressmaker pins", substring = true) }.isSuccess
         }
         shared.deleteRecursively()
     }

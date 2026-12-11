@@ -19,6 +19,7 @@ internal class LocalWrites(private val db: ChatelaineDatabase, val clock: Hybrid
     private val sync = db.syncDao()
     /** The synced tables, as the merge sees them; a restore checks a backup's rows against them. */
     val tables = db.syncedTables()
+    private val ownHistory = OwnHistoryRecorder(db)
 
     /**
      * Makes a row whose id comes from what it joins ([linkId]), the same on every device. It has no base: two devices
@@ -57,6 +58,7 @@ internal class LocalWrites(private val db: ChatelaineDatabase, val clock: Hybrid
                 // stored value (a database made anew holds no clock row).
                 store.newestLoaded?.let(clock::observe)
                 block(store, targets)
+                ownHistory.record(store)
                 store.flush(sync, tables)
                 sync.saveClock(clock)
             }

@@ -13,6 +13,7 @@ import com.hazia.chatelaine.data.sync.ClockEntity
 import com.hazia.chatelaine.data.sync.KnownTablesEntity
 import com.hazia.chatelaine.data.sync.LostEntity
 import com.hazia.chatelaine.data.sync.OutboxEntity
+import com.hazia.chatelaine.data.sync.OwnHistoryEntity
 import com.hazia.chatelaine.data.sync.OwnLogEntity
 import com.hazia.chatelaine.data.sync.PurgeEntity
 import com.hazia.chatelaine.data.sync.ReadEntity
@@ -25,19 +26,19 @@ import com.hazia.chatelaine.data.sync.WaitingEntity
  * waiting lines, lost versions, the own-log mark, seen photo files) and the synced records of [SYNCED_TABLES] (items,
  * tags, tag kinds, places, photos, photo regions, custom fields and their links), each with a stamp per field group. It
  * started at version 1; version 2 adds the item's trash group (R152), an automatic migration with defaults: not in the
- * trash, stamped zero.
+ * trash, stamped zero; version 3 adds this device's own history (R52), a new table.
  */
 @Database(
     entities = [
         PurgeEntity::class, ClockEntity::class,
         BaseEntity::class, AskEntity::class, ReadEntity::class, OutboxEntity::class, KnownTablesEntity::class,
-        WaitingEntity::class, LostEntity::class, BlobSeenEntity::class, OwnLogEntity::class,
+        WaitingEntity::class, LostEntity::class, BlobSeenEntity::class, OwnLogEntity::class, OwnHistoryEntity::class,
         TagKindEntity::class, TagEntity::class, ItemEntity::class, ItemTagEntity::class,
         PlaceEntity::class, PlaceTagEntity::class, PhotoEntity::class, PhotoRegionEntity::class,
         FieldDefEntity::class, FieldOptionEntity::class, FieldAttachEntity::class, FieldValueEntity::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
 @ConstructedBy(ChatelaineDatabaseConstructor::class)

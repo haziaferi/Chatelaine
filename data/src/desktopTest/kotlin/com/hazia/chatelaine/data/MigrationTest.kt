@@ -21,7 +21,7 @@ class MigrationTest {
 
     private val dir: File = Files.createTempDirectory("chatelaine-migration").toFile().also { it.deleteOnExit() }
 
-    /** Version 1, from its committed schema, holding one item, opens as version 2 with the item, not in the trash. */
+    /** Version 1, from its committed schema, holding one item, opens as the latest version with the item, not in the trash. */
     @Test
     fun versionOneOpensWithItsItemsOutOfTheTrash() {
         val file = File(dir, DATABASE_NAME)
@@ -30,12 +30,17 @@ class MigrationTest {
         val open = openChatelaineDatabase(file)
         try {
             assertFalse(open.recovered, "the old file was set aside instead of migrated")
-            val inventory = Inventory(open.database, LocalWrites(open.database, com.hazia.chatelaine.core.sync.HybridClock("d", { 5_000L })))
+            val writes = LocalWrites(open.database, com.hazia.chatelaine.core.sync.HybridClock("d", { 5_000L }))
+            val inventory = Inventory(open.database, writes)
             val items = runBlocking { inventory.items() }
             assertEquals(listOf("pins"), items.map { it.name })
             assertEquals(emptyList(), runBlocking { inventory.trash() })
-            runBlocking { inventory.trashItem(items.single().id) }
-            assertEquals(listOf("pins"), runBlocking { inventory.trash() }.map { it.item.name }, "the new group works")
+            val id = items.single().id
+            runBlocking { inventory.rename(id, "hat pins") }
+            val earlier = runBlocking { History(open.database, writes).earlier(ITEM, id, NAME) }
+            assertEquals(listOf("pins"), earlier.map { it.values["name"] }, "version 3's own history works")
+            runBlocking { inventory.trashItem(id) }
+            assertEquals(listOf("hat pins"), runBlocking { inventory.trash() }.map { it.item.name }, "version 2's trash works")
         } finally {
             open.database.close()
         }

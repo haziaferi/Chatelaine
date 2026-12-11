@@ -56,7 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.hazia.chatelaine.data.LostValue
+import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -556,7 +556,7 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, group: ItemGrou
     val item = state.item ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    var values by remember(group) { mutableStateOf<List<LostValue>?>(null) }
+    var values by remember(group) { mutableStateOf<List<EarlierValue>?>(null) }
     var reads by remember(group) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(group, reads, state.item) {
@@ -609,7 +609,7 @@ internal fun countText(s: Strings, count: Long?, approx: Boolean): String = when
     else -> count.toString()
 }
 
-private fun lostText(s: Strings, group: ItemGroup, lost: LostValue): String = when (group) {
+private fun lostText(s: Strings, group: ItemGroup, lost: EarlierValue): String = when (group) {
     ItemGroup.NAME -> lost.values["name"] as? String ?: ""
     ItemGroup.NOTES -> lost.values["notes"] as? String ?: ""
     ItemGroup.QUANTITY -> countText(s, lost.values["count"] as? Long, lost.values["approx"] == true)

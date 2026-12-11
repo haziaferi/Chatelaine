@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.item
 
+import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
@@ -44,9 +45,9 @@ class ItemModelTest {
         assertTrue(m.commitName())
         assertEquals("Glass head pins", app.inventory.getItem(id)?.name)
         m.state.await { it.item?.name == "Glass head pins" && it.draftName == "Glass head pins" }
-        // A local rename keeps nothing as an earlier value (R54 keeps only another device's).
-        assertTrue(m.earlier(ItemGroup.NAME).isEmpty())
-        assertTrue(ItemGroup.NAME !in m.state.value.hasEarlier)
+        // A local rename keeps the name it replaced, as this device's own earlier value (R52).
+        assertEquals(listOf("Pins"), m.earlier(ItemGroup.NAME).map { it.values["name"] })
+        m.state.await { ItemGroup.NAME in it.hasEarlier }
     }
 
     @Test
@@ -287,13 +288,16 @@ class ItemModelTest {
         val clashed = m.state.await { it.item?.name == "Dressmaker pins" && ItemGroup.NAME in it.hasEarlier }
         assertEquals(setOf(ItemGroup.NAME), clashed.hasEarlier)
 
-        val lost = m.earlier(ItemGroup.NAME).single()
+        val lost = m.earlier(ItemGroup.NAME).single { it.kind == EarlierValue.Kind.OVERWRITTEN }
         assertEquals("Glass head pins", lost.values["name"])
         assertTrue(m.restore(lost))
 
         m.state.await { it.item?.name == "Glass head pins" && it.draftName == "Glass head pins" }
-        // The value the restore replaced is kept in turn; the restored one is no longer listed.
-        assertEquals(listOf("Dressmaker pins"), m.earlier(ItemGroup.NAME).map { it.values["name"] })
+        // The value the restore replaced is kept in turn; the restored one is no longer listed. A's own "Pins" stays.
+        assertEquals(
+            listOf(EarlierValue.Kind.OWN to "Pins", EarlierValue.Kind.OVERWRITTEN to "Dressmaker pins"),
+            m.earlier(ItemGroup.NAME).map { it.kind to it.values["name"] },
+        )
         // Restored already: refused, with no crash.
         assertFalse(m.restore(lost))
     }

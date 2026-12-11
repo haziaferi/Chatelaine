@@ -1,5 +1,8 @@
 package com.hazia.chatelaine.data
 
+import com.hazia.chatelaine.core.sync.Group
+import com.hazia.chatelaine.core.sync.Row
+import com.hazia.chatelaine.core.sync.Stamp
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -11,6 +14,13 @@ private const val LINK_NAMESPACE = "5d0c0f2e-8d3b-4b8e-9a52-2f6d7a1c4e90"
  * devices tag it and however often it is untagged and tagged again.
  */
 internal fun linkId(itemId: String, tagId: String): String = uuidV5(LINK_NAMESPACE, "$itemId|$tagId")
+
+/** A new link of [itemId] to [tagId], both its groups stamped [s]. */
+internal fun linkRow(s: Stamp, itemId: String, tagId: String, suggested: Boolean = false) =
+    Row(ITEM_TAG, linkId(itemId, tagId), mapOf(
+        LINK to Group(s, mapOf("itemId" to itemId, "tagId" to tagId)),
+        SUGGESTED to Group(s, mapOf("suggested" to suggested)),
+    ))
 
 /** A name-based (version 5, SHA-1) UUID, RFC 4122. */
 @OptIn(ExperimentalUuidApi::class)
