@@ -928,7 +928,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Own-edit history | Is |
 |---|---|
 | recorded | an item's name, notes, quantity, place, away and tags; field values on items and places |
-| one entry | per saved change: retyping a field before it is saved makes one entry |
+| one entry | per saved change: retyping a field before it is saved makes one entry; a field's first fill keeps none, since a blank value (no notes, no count, no place, no tags) has nothing to restore |
 | kept | the last 50 entries per field, with no time limit, for as long as the record exists (an item emptied from the trash takes its history with it, R152) |
 | synced | no: each device keeps its own; the sync carries the values themselves |
 
