@@ -173,6 +173,21 @@ class PhotoTest {
         assertEquals(emptySet(), inventory.photographed(emptyList()))
     }
 
+    /** R31: splitting an item whose photo is outdated keeps its flag; the copies, with no photo, have none raised. */
+    @Test
+    fun splitCopiesHaveNoOutdatedPhoto() = run {
+        val clip = inventory.addItem("paper clip")
+        inventory.setQuantity(clip, 3, approx = false)
+        inventory.addPhoto(clip, null, hash)
+        inventory.setPhotoOutdated(clip, true)
+
+        val copies = inventory.splitItem(clip, 3) - clip
+
+        assertTrue(inventory.getItem(clip)!!.photoOutdated)
+        assertEquals(2, copies.size)
+        copies.forEach { assertFalse(inventory.getItem(it)!!.photoOutdated, "copy $it") }
+    }
+
     /** R31: the flag is set on an item or place with a photo; one with none, or none at all, is refused. */
     @Test
     fun onlyAPhotoCanBeOutdated() = run {

@@ -104,11 +104,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }) { store, _ ->
             val s = writes.clock.tick()
             val original = requireNotNull(store.row(itemId))
-            // The copies have no photo and copy the flag as it was; the person is asked about the item's (R31).
+            // The person is asked about the item's photo (R31). The copies have none, so nothing of theirs is outdated:
+            // a raised flag copied over could never be lowered.
             store.put(original.edit(QUANTITY, s, mapOf("count" to 1L, "approx" to false)))
             val one = Group(s, mapOf("count" to 1L, "approx" to false))
+            val noPhoto = Group(s, mapOf("outdated" to false))
             for (copy in copies) {
-                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one)
+                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one) + (PHOTO_OUTDATED to noPhoto)
                 writes.merger.created(store, Row(ITEM, copy, groups))
             }
             for (c in linkCopies) writes.createDerived(store, linkRow(s, c.item, c.tag, c.suggested))
