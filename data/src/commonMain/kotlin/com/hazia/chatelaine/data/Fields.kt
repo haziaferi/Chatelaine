@@ -201,6 +201,12 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             it.copy(itemId = itemId)
         }
 
+    /** Puts [defId] on this one place (R46). */
+    suspend fun attachToPlace(defId: String, placeId: String) =
+        attach(defId, "place:$placeId", { requireNotNull(places.place(placeId)) { "no place $placeId" } }) {
+            it.copy(placeId = placeId)
+        }
+
     private suspend fun attach(defId: String, target: String, exists: suspend () -> Unit, aim: (Target) -> Target) {
         val id = attachId(defId, target)
         writes.write({
@@ -211,18 +217,18 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             // Attached already, here or by another device: one row per pair.
             if (store.row(id) != null) return@write
             val t = aim(Target())
-            writes.createDerived(store, Row(FIELD_ATTACH, id, mapOf(
-                TARGET to Group(writes.clock.tick(), mapOf(
-                    "defId" to defId, "tagId" to t.tagId, "itemId" to t.itemId, "wishId" to t.wishId,
-                    "everyItem" to t.everyItem,
-                )),
-            )))
+            val row = FieldAttachEntity(
+                id, defId, t.tagId, t.itemId, t.wishId, t.everyItem, 0L, "", placeId = t.placeId,
+            ).toRow()
+            val s = writes.clock.tick()
+            writes.createDerived(store, Row(FIELD_ATTACH, id, row.groups.mapValues { (_, g) -> Group(s, g.values) }))
         }
     }
 
     private data class Target(
         val tagId: String? = null,
         val itemId: String? = null,
+        val placeId: String? = null,
         val wishId: String? = null,
         val everyItem: Boolean = false,
     )
@@ -233,26 +239,51 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * hidden field is left out, and so is a field whose tag the item no longer carries: its values stay stored.
      */
     suspend fun fieldsFor(itemId: String): List<FieldDef> {
-        val seen = links.linksOfItem(itemId).filter { !it.suggested }.map { it.tagId }.toMutableSet()
+        val tagIds = links.linksOfItem(itemId).filter { !it.suggested }.map { it.tagId }
+        return shown(underTags(tagIds) + attaches.attachesToItem(itemId) + attaches.attachesToEveryItem())
+    }
+
+    /**
+     * The fields on a place, each once, by name (R46): those attached to a tag the place carries or to any of that
+     * tag's ancestors, or to the place itself. A field on every item is not on places. Hidden fields are left out.
+     */
+    suspend fun fieldsForPlace(placeId: String): List<FieldDef> {
+        val tagIds = db.placeTagDao().linksOfPlace(placeId).map { it.tagId }
+        return shown(underTags(tagIds) + attaches.attachesToPlace(placeId))
+    }
+
+    /** The attachments to [tagIds] and their ancestors. */
+    private suspend fun underTags(tagIds: List<String>): List<FieldAttachEntity> {
+        val seen = tagIds.toMutableSet()
         // Tag cycles from two devices are repaired later: the walk stops at a tag it has seen.
         var level = seen.toList()
         while (level.isNotEmpty()) {
             level = readChunked(level) { tags.tags(it) }.mapNotNull { it.parentId }.filter { seen.add(it) }
         }
-        val attached = readChunked(seen.toList()) { attaches.attachesToTags(it) } +
-            attaches.attachesToItem(itemId) + attaches.attachesToEveryItem()
-        val ids = attached.map { it.defId }.distinct()
-        return readChunked(ids) { defs.defs(it) }
+        return readChunked(seen.toList()) { attaches.attachesToTags(it) }
+    }
+
+    private suspend fun shown(attached: List<FieldAttachEntity>): List<FieldDef> =
+        readChunked(attached.map { it.defId }.distinct()) { defs.defs(it) }
             .filter { !it.hidden }
             .map { it.toFieldDef() }
             .sortedWith(byName { it.name to it.id })
+
+    /**
+     * The fields of the Inventory module (R45: expiry date, opened on, months after opening), made once at app start
+     * on each device. Their ids come from the preset, so two devices make the same rows; none is attached anywhere
+     * until the person adds it to an item.
+     */
+    suspend fun ensureInventoryPresets() {
+        for (preset in Presets.ALL.filter { it.module == Presets.INVENTORY }) definePreset(preset)
     }
 
     // ---- values ----
 
     /**
      * Sets what [ownerId], an item or a place, holds in [defId]. The input must match the field's type; a choice
-     * names options of the field, one unless the field takes several. The owner's "photo outdated" flag is left as
+     * names options of the field, one unless the field takes several. The field must be on the owner (R46), and a link
+     * must name items (not in the trash) or places that exist. The owner's "photo outdated" flag is left as
      * it is: the person is asked (R31).
      */
     suspend fun set(ownerId: String, defId: String, value: FieldInput) {
@@ -260,8 +291,18 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         val json = encodeInput(value)
         writes.write({
             val def = requireNotNull(defs.def(defId)) { "no field $defId" }.toFieldDef()
-            require(items.item(ownerId) != null || places.place(ownerId) != null) { "no item or place $ownerId" }
+            val applies = when {
+                items.item(ownerId) != null -> fieldsFor(ownerId)
+                places.place(ownerId) != null -> fieldsForPlace(ownerId)
+                else -> throw IllegalArgumentException("no item or place $ownerId")
+            }
+            require(applies.any { it.id == defId }) { "${def.name} is not on $ownerId" }
             requireFits(def, fieldOptions.optionsOf(defId).map { it.toOption() }, value)
+            if (value is FieldInput.Link) {
+                val here = readChunked(value.ids) { items.items(it) }.filter { it.trashedAt == null }.map { it.id } +
+                    readChunked(value.ids) { places.places(it) }.map { it.id }
+                require(value.ids.all { it in here }) { "a link names an item or place that is not there" }
+            }
             mapOf(FIELD_VALUE to listOf(id))
         }) { store, _ ->
             val row = store.row(id)

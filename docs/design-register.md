@@ -28,8 +28,6 @@ rule, in the code for anything else.
   code (with R88's labels).
 - **Blocker: photos in memory.** Backup and restore hold every photo in memory (entries map, zip, SAF read-back).
   Stream them to a temp file before the camera arrives.
-- **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
-  `fieldsFor(place)`.
 - **Which edits mark a photo outdated (R31).** Rename, notes, quantity, away, split and field values raise the flag
   today; tags do not. Under one reading, any change to the item record counts, so tags should too. Under the other,
   only changes a photo would show count (quantity, split, a place's contents), so rename, notes and fields should not.

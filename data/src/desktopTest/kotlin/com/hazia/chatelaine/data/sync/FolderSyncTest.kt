@@ -461,6 +461,7 @@ class FolderSyncTest {
         setup: (World.Device) -> Unit,
         purge: (World.Device) -> Unit,
         child: (World.Device) -> String,
+        skipped: Int = 1,
     ) {
         val w = world()
         val a = w.Device("A")
@@ -478,7 +479,7 @@ class FolderSyncTest {
 
         assertNull(a.rows(table)[childId], "the $table row of a purged parent is not applied")
         assertEquals(emptyList(), a.waiting())
-        assertEquals(1, report.skipped, "it is dropped and counted")
+        assertEquals(skipped, report.skipped, "it is dropped and counted")
 
         // Both devices end without it: the one that applies the purge removes what it still holds under it.
         w.settle(listOf(a, b))
@@ -588,9 +589,11 @@ class FolderSyncTest {
         lateinit var item: String
         lateinit var def: String
         purgedParent(FIELD_VALUE,
-            setup = { item = it.create("lamp"); def = runBlocking { it.fields.define("colour", FieldType.TEXT) } },
+            setup = { item = it.create("lamp"); def = runBlocking { it.fields.define("colour", FieldType.TEXT).also { d -> it.fields.attachToItem(d, item) } } },
             purge = { it.purgeRow(FIELD_DEF, def) },
             child = { runBlocking { it.fields.set(item, def, FieldInput.Text("brass")) }; it.rows(FIELD_VALUE).keys.single() },
+            // The field's attachment, which B passes on with the value, names the purged parent too.
+            skipped = 2,
         )
     }
 
@@ -611,9 +614,11 @@ class FolderSyncTest {
         lateinit var item: String
         lateinit var def: String
         purgedParent(FIELD_VALUE,
-            setup = { item = it.create("lamp"); def = runBlocking { it.fields.define("colour", FieldType.TEXT) } },
+            setup = { item = it.create("lamp"); def = runBlocking { it.fields.define("colour", FieldType.TEXT).also { d -> it.fields.attachToItem(d, item) } } },
             purge = { it.purge(item) },
             child = { runBlocking { it.fields.set(item, def, FieldInput.Text("brass")) }; it.rows(FIELD_VALUE).keys.single() },
+            // The field's attachment, which B passes on with the value, names the purged parent too.
+            skipped = 2,
         )
     }
 
@@ -622,9 +627,11 @@ class FolderSyncTest {
         lateinit var place: String
         lateinit var def: String
         purgedParent(FIELD_VALUE,
-            setup = { place = runBlocking { it.inventory.addPlace("shelf") }; def = runBlocking { it.fields.define("colour", FieldType.TEXT) } },
+            setup = { place = runBlocking { it.inventory.addPlace("shelf") }; def = runBlocking { it.fields.define("colour", FieldType.TEXT).also { d -> it.fields.attachToPlace(d, place) } } },
             purge = { runBlocking { it.inventory.deletePlace(place) } },
             child = { runBlocking { it.fields.set(place, def, FieldInput.Text("brass")) }; it.rows(FIELD_VALUE).keys.single() },
+            // The field's attachment, which B passes on with the value, names the purged place too.
+            skipped = 2,
         )
     }
 
@@ -646,7 +653,7 @@ class FolderSyncTest {
         val a = w.Device("A")
         val b = w.Device("B")
         val item = a.create("lamp")
-        val def = runBlocking { a.fields.define("colour", FieldType.TEXT) }
+        val def = runBlocking { a.fields.define("colour", FieldType.TEXT).also { a.fields.attachToItem(it, item) } }
         w.settle(listOf(a, b))
 
         w.syncthing.now = 5
@@ -668,7 +675,7 @@ class FolderSyncTest {
         val a = w.Device("A")
         val b = w.Device("B")
         val item = a.create("lamp")
-        val def = runBlocking { a.fields.define("colour", FieldType.TEXT) }
+        val def = runBlocking { a.fields.define("colour", FieldType.TEXT).also { a.fields.attachToItem(it, item) } }
         runBlocking { a.fields.set(item, def, FieldInput.Text("brass")) }
         w.settle(listOf(a, b))
         assertEquals(1, b.rows(FIELD_VALUE).size)
@@ -1642,6 +1649,49 @@ class FolderSyncTest {
         assertNull(runBlocking { phone.db.itemDao().item(pins) })
         assertEquals(listOf(keep), runBlocking { phone.inventory.items() }.map { it.id })
         assertEquals(emptyList(), runBlocking { phone.inventory.trash() })
+    }
+
+    /** R45: both devices make the Inventory module's fields at start; after a sync each exists once, with one id. */
+    @Test
+    fun inventoryPresetsExistOnceOnBothDevices() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        for (d in listOf(phone, pc)) runBlocking { d.fields.ensureInventoryPresets() }
+        w.settle(listOf(phone, pc))
+        for (d in listOf(phone, pc)) {
+            val names = runBlocking { d.fields.allDefs() }.map { it.name }
+            assertEquals(listOf("expiry date", "months after opening", "opened on"), names, d.name)
+        }
+        assertEquals(phone.rows(FIELD_DEF).keys, pc.rows(FIELD_DEF).keys)
+    }
+
+    /** R44 for places: a field of each type on a place, filled in on the phone, reads the same on the PC. */
+    @Test
+    fun eachTypeOnAPlaceSurvivesExportAndImport() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        val shelf = runBlocking { phone.inventory.addPlace("shelf") }
+        val jar = phone.create("jar")
+        val inputs = runBlocking {
+            val f = phone.fields
+            val choice = f.define("colour", FieldType.CHOICE, multi = true, options = listOf("red", "blue"))
+            mapOf(
+                f.define("note", FieldType.TEXT) to FieldInput.Text("top one"),
+                f.define("height", FieldType.NUMBER, unit = "cm") to FieldInput.Number(180.0, "cm"),
+                f.define("built", FieldType.DATE) to FieldInput.Date(2019, 6, null),
+                choice to FieldInput.Choice(f.options(choice).map { it.id }),
+                f.define("anchored", FieldType.CHECKBOX) to FieldInput.Check(true),
+                f.define("holds", FieldType.LINK, multi = true) to FieldInput.Link(listOf(jar)),
+                f.define("manual", FieldType.WEB_LINK) to FieldInput.Web("https://example.org/shelf"),
+            ).onEach { (def, input) -> f.attachToPlace(def, shelf); f.set(shelf, def, input) }
+        }
+        assertEquals(FieldType.entries.toSet(), runBlocking { inputs.keys.map { phone.fields.getDef(it)!!.type } }.toSet())
+        w.settle(listOf(phone, pc))
+
+        assertEquals(inputs.keys.sorted(), runBlocking { pc.fields.fieldsForPlace(shelf) }.map { it.id }.sorted())
+        for ((def, input) in inputs) assertEquals(input, runBlocking { pc.fields.get(shelf, def) })
     }
 
     /** R31: the phone's answer that a photo is outdated reaches the PC; an edit there leaves it raised. */

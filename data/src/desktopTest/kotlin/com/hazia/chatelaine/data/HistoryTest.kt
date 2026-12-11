@@ -133,6 +133,7 @@ class HistoryTest {
         val item = inventory.addItem("jar")
         val other = inventory.addItem("lid")
         val def = fields.define("note", FieldType.TEXT)
+        for (owner in listOf(item, other)) fields.attachToItem(def, owner)
         fun theirs(owner: String, text: String, hlc: Long) = Row(FIELD_VALUE, valueId(owner, def), mapOf(VALUE to Group(
             Stamp(hlc, "device-b"),
             mapOf("ownerId" to owner, "defId" to def, "json" to encodeInput(FieldInput.Text(text))),
@@ -174,6 +175,7 @@ class HistoryTest {
     fun ownEchoAfterALocalEditIsNotAHistoryEntry() = run {
         val item = inventory.addItem("jar")
         val def = fields.define("note", FieldType.TEXT)
+        fields.attachToItem(def, item)
         fields.set(item, def, FieldInput.Text("one"))
         val id = valueId(item, def)
         val echo = db.syncedTables().getValue(FIELD_VALUE).load(listOf(id)).single()
@@ -203,6 +205,8 @@ class HistoryTest {
             val def = fields.define("note", FieldType.TEXT)
             ship(ITEM, item, db, writesB)
             ship(FIELD_DEF, def, db, writesB)
+            fields.attachToItem(def, item)
+            ship(FIELD_ATTACH, attachId(def, "item:$item"), db, writesB)
             val id = valueId(item, def)
 
             fields.set(item, def, FieldInput.Text("a, earlier"))
