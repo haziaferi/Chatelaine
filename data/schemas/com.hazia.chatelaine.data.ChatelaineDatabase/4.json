@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "e1aea8702f8b8e6fc0625e954ef13de3",
+    "identityHash": "4530a2e217965a607ed41e7e98bdd494",
     "entities": [
       {
         "tableName": "purge_registry",
@@ -399,15 +399,15 @@
         },
         "indices": [
           {
-            "name": "index_own_history_tbl_row_id_grp",
+            "name": "index_own_history_row_id_tbl_grp",
             "unique": false,
             "columnNames": [
-              "tbl",
               "row_id",
+              "tbl",
               "grp"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_own_history_tbl_row_id_grp` ON `${TABLE_NAME}` (`tbl`, `row_id`, `grp`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_own_history_row_id_tbl_grp` ON `${TABLE_NAME}` (`row_id`, `tbl`, `grp`)"
           }
         ]
       },
@@ -1775,7 +1775,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e1aea8702f8b8e6fc0625e954ef13de3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4530a2e217965a607ed41e7e98bdd494')"
     ]
   }
 }

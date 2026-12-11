@@ -121,9 +121,10 @@ internal data class LostEntity(
 
 /**
  * What a group held before one of this device's own writes changed it (R52): local only, never exported or backed
- * up, at most [com.hazia.chatelaine.data.OWN_HISTORY_CAP] per group of a row.
+ * up, at most [com.hazia.chatelaine.data.OWN_HISTORY_CAP] per group of a row. Its index leads with the row, so the
+ * clearing of a purged row's entries ([SyncDao.clearOwnOf], by row alone) reads it too.
  */
-@Entity(tableName = "own_history", indices = [Index(value = ["tbl", "row_id", "grp"])])
+@Entity(tableName = "own_history", indices = [Index(value = ["row_id", "tbl", "grp"])])
 internal data class OwnHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
     @ColumnInfo(name = "row_id") val rowId: String,
