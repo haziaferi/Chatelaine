@@ -52,7 +52,10 @@ class FieldsTest {
                 link to FieldInput.Link(listOf(other, place)),
                 web to FieldInput.Web("https://example.org/manual"),
             )
-            for ((def, input) in inputs) fields.set(owner, def, input)
+            for ((def, input) in inputs) {
+                if (owner == item) fields.attachToItem(def, owner) else fields.attachToPlace(def, owner)
+                fields.set(owner, def, input)
+            }
             for ((def, input) in inputs) assertEquals(input, fields.get(owner, def))
             assertEquals(FieldType.entries.toSet(), inputs.keys.map { fields.getDef(it)!!.type }.toSet())
         }
@@ -63,6 +66,7 @@ class FieldsTest {
     fun monthOnlyDateStaysMonthOnly() = run {
         val item = inventory.addItem("cheese")
         val def = fields.define("best before", FieldType.DATE)
+        fields.attachToItem(def, item)
         fields.set(item, def, FieldInput.Date(2027, 4, null))
         val back = fields.get(item, def) as FieldInput.Date
         assertEquals(2027, back.year)
@@ -83,6 +87,7 @@ class FieldsTest {
         val item = inventory.addItem("shirt")
         val def = fields.define("season", FieldType.CHOICE, multi = true, options = listOf("spring", "summer"))
         val summer = fields.options(def).first { it.name == "summer" }
+        fields.attachToItem(def, item)
         fields.set(item, def, FieldInput.Choice(listOf(summer.id)))
 
         fields.renameOption(def, summer.id, "hot months")
@@ -93,6 +98,111 @@ class FieldsTest {
         assertFailsWith<IllegalArgumentException> { fields.renameOption(def, "no-such-option", "x") }
         assertFailsWith<IllegalArgumentException> { fields.set(item, def, FieldInput.Choice(listOf("no-such-option"))) }
         assertEquals(FieldInput.Choice(listOf(summer.id)), fields.get(item, def))
+    }
+
+    /** R45: the Inventory module's fields exist from the start, and none shows on an item until added to it. */
+    @Test
+    fun inventoryPresetsAreAddedToSingleItems() = run {
+        fields.ensureInventoryPresets()
+        fields.ensureInventoryPresets()
+        val presets = fields.allDefs()
+        assertEquals(listOf("expiry date", "months after opening", "opened on"), presets.map { it.name })
+        val jar = inventory.addItem("jar")
+        val lid = inventory.addItem("lid")
+        assertTrue(fields.fieldsFor(jar).isEmpty())
+        val expiry = presets.single { it.name == "expiry date" }.id
+        fields.attachToItem(expiry, jar)
+        assertEquals(listOf(expiry), fields.fieldsFor(jar).map { it.id })
+        assertTrue(fields.fieldsFor(lid).isEmpty())
+    }
+
+    /** R46: a field on a tag is on every place carrying it or a sub-tag. */
+    @Test
+    fun tagFieldReachesTaggedPlaces() = run {
+        val storage = inventory.addTag("storage")
+        val cold = inventory.addTag("cold", parentId = storage)
+        val fridge = inventory.addPlace("fridge")
+        val shelf = inventory.addPlace("shelf")
+        inventory.tagPlace(fridge, cold)
+        val temperature = fields.define("temperature", FieldType.NUMBER, unit = "°C")
+        fields.attachToTag(temperature, storage)
+        assertEquals(listOf(temperature), fields.fieldsForPlace(fridge).map { it.id })
+        assertTrue(fields.fieldsForPlace(shelf).isEmpty())
+        fields.set(fridge, temperature, FieldInput.Number(4.0, "°C"))
+        assertEquals(FieldInput.Number(4.0, "°C"), fields.get(fridge, temperature))
+    }
+
+    /** R46: a field added to one place is on that place only, and never on an item. */
+    @Test
+    fun fieldAddedToOnePlaceIsOnlyThere() = run {
+        val attic = inventory.addPlace("attic")
+        val cellar = inventory.addPlace("cellar")
+        val jar = inventory.addItem("jar")
+        val def = fields.define("key holder", FieldType.TEXT)
+        fields.attachToPlace(def, attic)
+        fields.attachToPlace(def, attic)
+        assertEquals(1, db.fieldAttachDao().allAttaches().size)
+        assertEquals(listOf(def), fields.fieldsForPlace(attic).map { it.id })
+        assertTrue(fields.fieldsForPlace(cellar).isEmpty())
+        assertTrue(fields.fieldsFor(jar).isEmpty())
+        assertFailsWith<IllegalArgumentException> { fields.attachToPlace(def, "no-place") }
+        Unit
+    }
+
+    /** A value goes only where its field is: on an item or a place the field is not on, it is refused. */
+    @Test
+    fun valueOnAFieldThatDoesNotApplyIsRefused() = run {
+        val jar = inventory.addItem("jar")
+        val shelf = inventory.addPlace("shelf")
+        val def = fields.define("note", FieldType.TEXT)
+        assertFailsWith<IllegalArgumentException> { fields.set(jar, def, FieldInput.Text("x")) }
+        assertFailsWith<IllegalArgumentException> { fields.set(shelf, def, FieldInput.Text("x")) }
+        fields.attachToItem(def, jar)
+        assertFailsWith<IllegalArgumentException> { fields.set(shelf, def, FieldInput.Text("x")) }
+        fields.set(jar, def, FieldInput.Text("x"))
+        assertTrue(db.fieldValueDao().allValues().size == 1)
+    }
+
+    /** A link names items and places that exist: one that names nothing is refused, and nothing is stored. */
+    @Test
+    fun linkToAMissingRecordIsRefused() = run {
+        val jar = inventory.addItem("jar")
+        val lid = inventory.addItem("lid")
+        val def = fields.define("pairs with", FieldType.LINK, multi = true)
+        fields.attachToItem(def, jar)
+        assertFailsWith<IllegalArgumentException> { fields.set(jar, def, FieldInput.Link(listOf(lid, "no-such-record"))) }
+        assertNull(fields.get(jar, def))
+        fields.set(jar, def, FieldInput.Link(listOf(lid)))
+        assertEquals(FieldInput.Link(listOf(lid)), fields.get(jar, def))
+    }
+
+    /** An item in the trash is not a link target (R152). */
+    @Test
+    fun linkToATrashedItemIsRefused() = run {
+        val jar = inventory.addItem("jar")
+        val lid = inventory.addItem("lid")
+        val def = fields.define("pairs with", FieldType.LINK)
+        fields.attachToItem(def, jar)
+        inventory.trashItem(lid)
+        assertFailsWith<IllegalArgumentException> { fields.set(jar, def, FieldInput.Link(listOf(lid))) }
+        inventory.restoreFromTrash(lid)
+        fields.set(jar, def, FieldInput.Link(listOf(lid)))
+        assertEquals(FieldInput.Link(listOf(lid)), fields.get(jar, def))
+    }
+
+    /** R46: a field on every item is not on places. */
+    @Test
+    fun everyItemPresetIsNotOnPlaces() = run {
+        val def = fields.define("category", FieldType.CHOICE)
+        db.fieldAttachDao().putAttaches(listOf(FieldAttachEntity(
+            attachId(def, "every"), def, null, null, null, true, 1L, "device-a",
+        )))
+        val jar = inventory.addItem("jar")
+        val shelf = inventory.addPlace("shelf")
+        assertEquals(listOf(def), fields.fieldsFor(jar).map { it.id })
+        assertTrue(fields.fieldsForPlace(shelf).isEmpty())
+        assertFailsWith<IllegalArgumentException> { fields.set(shelf, def, FieldInput.Choice(emptyList())) }
+        Unit
     }
 
     /** R46: a field on "wearable" reaches an item tagged only with a sub-tag, however deep. */
@@ -213,6 +323,7 @@ class FieldsTest {
     fun numberWithoutUnitAndPresetWithOneId() = run {
         val item = inventory.addItem("flour")
         val stock = fields.define("minimum", FieldType.NUMBER)
+        fields.attachToItem(stock, item)
         fields.set(item, stock, FieldInput.Number(3.0, null))
         assertEquals(FieldInput.Number(3.0, null), fields.get(item, stock))
 
@@ -231,6 +342,7 @@ class FieldsTest {
         val text = fields.define("note", FieldType.TEXT)
         val one = fields.define("size", FieldType.CHOICE, options = listOf("s", "m", "l"))
         val oneLink = fields.define("twin", FieldType.LINK)
+        for (def in listOf(text, one, oneLink)) fields.attachToItem(def, item)
         val ids = fields.options(one).map { it.id }
         assertFailsWith<IllegalArgumentException> { fields.set(item, text, FieldInput.Check(true)) }
         assertFailsWith<IllegalArgumentException> { fields.set(item, one, FieldInput.Choice(ids.take(2))) }
@@ -303,12 +415,15 @@ class FieldsTest {
     fun deletingAPlacePurgesItsValues() = run {
         val place = inventory.addPlace("shelf")
         val def = fields.define("note", FieldType.TEXT)
+        fields.attachToPlace(def, place)
         fields.set(place, def, FieldInput.Text("x"))
 
         inventory.deletePlace(place)
 
         assertTrue(db.fieldValueDao().allValues().isEmpty())
         assertTrue(valueId(place, def) in db.syncDao().purges().map { it.id })
+        assertTrue(db.fieldAttachDao().attachesToPlace(place).isEmpty(), "the place's attachments go too")
+        assertTrue(attachId(def, "place:$place") in db.syncDao().purges().map { it.id })
     }
 
     /** R45: the choices of the counting unit and of laundry can be renamed, not added to or removed. */

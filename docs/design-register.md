@@ -22,8 +22,6 @@ rule, in the code for anything else.
   exist.
 - **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
   code (with R88's labels).
-- **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
-  `fieldsFor(place)`.
 
 Decided by the owner on 2026-12-11 (SPEC R31, R41, R52): own-edit history (what is recorded, one entry per save, 50
 per field, not synced); the photo-outdated flag is asked after a saved change, never raised by itself; regions only on

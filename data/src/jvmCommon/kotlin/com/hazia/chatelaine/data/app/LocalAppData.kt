@@ -175,8 +175,12 @@ class LocalAppData private constructor(
                 return LocalAppData(
                     db, dbFile, identityDir, deviceId, clock, DirectoryBlobStore(File(filesDir, "photos").toPath()), wallMillis,
                 ).also { app ->
-                    // The trash's 30 days count while the app is closed too (R152).
-                    runBlocking { app.inventory.purgeExpiredTrash(wallMillis()) }
+                    // The trash's 30 days count while the app is closed too (R152); the Inventory module's fields are
+                    // there from the first start (R45).
+                    runBlocking {
+                        app.inventory.purgeExpiredTrash(wallMillis())
+                        app.fields.ensureInventoryPresets()
+                    }
                 }
             } catch (e: Throwable) {
                 db.close()
