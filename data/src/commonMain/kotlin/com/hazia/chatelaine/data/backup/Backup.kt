@@ -225,9 +225,11 @@ class Backup(
                 "the backup holds $ahead records stamped more than a day ahead of this device's clock; set the clock right and restore again",
             )
         }
-        val missing = index.blobs.filter { !blobs.isIntact(it) }.toSet()
-        if (missing.isNotEmpty()) {
-            archive.eachBlob(zip) { hash, input -> if (hash in missing) blobs.writeFrom(hash, input) }
+        // What this device holds whole is found from its own file names; the zip's names are only compared with them.
+        val inZip = index.blobs.toSet()
+        val held = blobs.list().filter { it in inZip && blobs.isIntact(it) }.toSet()
+        if (inZip.any { it !in held }) {
+            archive.eachBlob(zip) { hash, input -> if (hash !in held) blobs.writeFrom(hash, input) }
         }
         importer.undidPurge = false
         var report = importer.merge(lines, path = null, from = 0)
