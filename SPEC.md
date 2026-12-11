@@ -503,7 +503,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Why:** The PC has no camera at hand and no reason to dictate; bulk editing, the map and printing are easier with a keyboard and a big screen.
 
-**Acceptance:** The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+**Acceptance:** The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 
 **Since:** 2026-12-11 · owner · own words
 
@@ -921,7 +921,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R52 · Record ids and history
 
-**Rule:** Every record has a globally unique id and a modification history. The history holds the values a merge replaced (R54) and this device's own edits, as below.
+**Rule:** Every record has a globally unique id and a modification history. The history holds the values a merge replaced (R54) and this device's own edits of the fields below.
 
 **Values:**
 
@@ -929,12 +929,12 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 |---|---|
 | recorded | an item's name, notes, quantity, place, away and tags; field values on items and places |
 | one entry | per saved change: retyping a field before it is saved makes one entry |
-| kept | for good, the last 50 entries per field |
+| kept | the last 50 entries per field, with no time limit, for as long as the record exists (an item emptied from the trash takes its history with it, R152) |
 | synced | no: each device keeps its own; the sync carries the values themselves |
 
 **Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own edits. Stage 3 builds the rest.
 
-**Acceptance:** Every record has a unique id, and every change to it adds an entry to its history.
+**Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
 
 **Since:** 2026-12-11 · owner · agreed rewording
 
@@ -2208,7 +2208,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R15 · Offline first: With the optional network uses off, a network capture over a full run of R05 to R11 shows no request at all.
 - R16 · No Google services: On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact, and the Android manifest sets `allowBackup="false"` with cloud-backup rules that exclude every domain, and the Android build turns `dependenciesInfo` off.
 - R18 · Languages: A dictated list of ten things becomes ten items, in Italian and in English, as stage 8's gate requires (R100).
-- R21 · Desk companion: The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+- R21 · Desk companion: The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 - R22 · Publishing rules: The publish check reports no finding before each commit and push, and in CI, and a read of the new text finds none of the kinds above.
 - R23 · Borrowing code: A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
 - R25 · Item: An item saved with only a name is stored and found by search. Each field in its Values can be set and survives export and import.
@@ -2238,7 +2238,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R49 · Database library: The shared data module builds with Room KMP for Android and for the desktop JVM, and stage 1's round-trip tests pass on both (R100).
 - R50 · A database that fails to open: In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).
 - R51 · Folder sync: Two-device sync with conflicts passes stage 1's round-trip tests (R100).
-- R52 · Record ids and history: Every record has a unique id, and every change to it adds an entry to its history.
+- R52 · Record ids and history: Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
 - R53 · No shared database file: After any stage 1 sync test, the sync folder holds no database file.
 - R54 · Conflicting edits: In stage 1's two-device sync test with conflicts (R100), the later edit wins and the overwritten value can be restored from history.
 - R55 · Sync groups: When the two devices edit different fields of one item at the same time, both edits survive. The losing value of a same-field conflict is in history.
