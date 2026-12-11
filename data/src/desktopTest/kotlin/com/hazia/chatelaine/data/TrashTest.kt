@@ -43,9 +43,20 @@ class TrashTest {
         val link = fields.define("goes with", FieldType.LINK)
         fields.attachToItem(link, needles)
         fields.set(needles, link, FieldInput.Link(listOf(pins)))
+        // Both are kept together in a drawer they are not in, so both are away from it (R36).
+        inventory.setKeptTogether(tag, true, inventory.addPlace("drawer"))
+        // The box's photo has a region on the pins (R41).
+        val photo = inventory.addPhoto(null, box, "a".repeat(64))
+        inventory.addRegion(photo, 0.0, 0.0, 1.0, 1.0, pins)
+        assertEquals(listOf(needles, pins).sorted(), inventory.awayFromHome(tag))
+        assertEquals(pins, inventory.itemAt(photo, 0.5, 0.5))
 
         inventory.trashItem(pins)
 
+        assertEquals(listOf(pins), inventory.trash().map { it.item.id }, "the trash")
+        assertEquals(listOf("box"), inventory.trash().single().placePath, "its place, for the trash screen")
+        assertEquals(listOf(needles), inventory.awayFromHome(tag), "away from the tag's home")
+        assertNull(inventory.itemAt(photo, 0.5, 0.5), "a region on it")
         assertEquals(listOf(needles), inventory.search(SearchQuery("")).map { it.id }, "search")
         assertEquals(emptyList(), inventory.search(SearchQuery("pins")), "search by name")
         assertEquals(listOf(needles), inventory.itemsWith(tag).map { it.id }, "items with the tag")
