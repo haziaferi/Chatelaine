@@ -24,6 +24,8 @@ class Photos internal constructor(
      * and record nothing. The owner's "photo outdated" flag goes down (R31).
      */
     suspend fun add(ownerItemId: String?, ownerPlaceId: String?, jpeg: ByteSource): String {
+        // Checked before any file is written, so a wrong call leaves nothing behind.
+        require((ownerItemId == null) != (ownerPlaceId == null)) { "a photo is on an item or on a place, not both and not neither" }
         val hash = Sha256().also { h -> jpeg.open().use { input -> pieces(input::read) { b, n -> h.update(b, n) } } }.hex()
         // A copy already here is kept when it is whole; a damaged one is written again.
         val stored = store.isIntact(hash) || jpeg.open().use { store.writeFrom(hash, it) }
