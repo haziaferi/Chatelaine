@@ -499,13 +499,13 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### O-R21 · Desk companion
 
-**Rule:** The Windows PC is a desk companion: it does everything except taking photos and dictation. It runs recognition on photos taken with the phone, and handles bulk editing, the place map, label printing and backup.
+**Rule:** The Windows PC is a desk companion: it does everything except taking photos and dictation. It runs recognition on photos taken with the phone, and handles bulk editing, the place map, label printing and backup. In stage 3 it adds no photos from files either; it shows the photos synced from the phone.
 
 **Why:** The PC has no camera at hand and no reason to dictate; bulk editing, the map and printing are easier with a keyboard and a big screen.
 
-**Acceptance:** The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+**Acceptance:** The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 
-**Since:** 2026-11-22 · owner · own words
+**Since:** 2026-12-11 · owner · own words
 
 ### O-R22 · Publishing rules
 
@@ -655,11 +655,13 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R31 · Photo outdated flag
 
-**Rule:** A "photo outdated" flag, separate from an item's state, is raised when an item, or a place's contents, changed after the last photo.
+**Rule:** A "photo outdated" flag, separate from an item's state, marks a photo that does not show its item or its place's contents as they are. Only the user raises it: after a saved change to an item, or to a place's contents, that has a photo, the app asks whether the photo still shows it, and an answer that it is outdated raises the flag. A new photo clears it.
 
-**Acceptance:** Editing an item, or moving an item into or out of a place, after the last photo raises the flag. A new photo clears it.
+**Why:** A later edit may only be catching the record up with what the photo already shows ("ask the user after saved changes, they might just be adjusting what's in the photo in a later edit").
 
-**Since:** 2026-11-22 · owner · own words
+**Acceptance:** After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo clears it.
+
+**Since:** 2026-12-11 · owner · own words
 
 ### D-R32 · Place tree
 
@@ -754,11 +756,23 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R41 · Photos
 
-**Rule:** A photo belongs to an item or to a place. A place photo of a settled area can have regions that point to the items they show, like the marked spots of Spot It.
+**Rule:** A photo belongs to an item or to a place. A place photo of a settled area can have regions that point to the items they show, like the marked spots of Spot It. Photos are taken with the app's own camera on the phone (R21), one camera for items and places, and stored as below; a place's photo is optional.
 
-**Acceptance:** A photo saves on an item or on a place. A region marked on a place photo opens the item it points to.
+**Why:** Photos travel through the sync folder (R56), so smaller files sync sooner, and a location in a photo of a home is its address.
 
-**Since:** 2026-11-22 · owner · own words
+**Values:**
+
+| Photo file | Is |
+|---|---|
+| format | JPEG, quality 85 |
+| size | at most 2048 px on the longest side; a smaller photo is not enlarged |
+| rotation | applied to the pixels, so the file is stored upright |
+| metadata | none: no EXIF block, so no location |
+| regions | on a place's photo only, for v1 |
+
+**Acceptance:** A photo saves on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
+
+**Since:** 2026-12-11 · owner · own words
 
 ### D-R42 · Proposals from a photo
 
@@ -907,14 +921,22 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R52 · Record ids and history
 
-**Rule:** Every record has a globally unique id and a modification history.
+**Rule:** Every record has a globally unique id and a modification history. The history holds the values a merge replaced (R54) and this device's own edits of the fields below.
 
-**Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own
-edits. The owner kept the rule as written; stage 3 builds the rest (design register, Stage 3).
+**Values:**
 
-**Acceptance:** Every record has a unique id, and every change to it adds an entry to its history.
+| Own-edit history | Is |
+|---|---|
+| recorded | an item's name, notes, quantity, place, away and tags; field values on items and places |
+| one entry | per saved change: retyping a field before it is saved makes one entry; a field's first fill keeps none, since a blank value (no notes, no count, no place, no tags) has nothing to restore |
+| kept | the last 50 entries per field, with no time limit, for as long as the record exists (an item emptied from the trash takes its history with it, R152) |
+| synced | no: each device keeps its own; the sync carries the values themselves |
 
-**Since:** 2026-12-05 · owner · own words ("Go with 1")
+**Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own edits. Stage 3 builds the rest.
+
+**Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
+
+**Since:** 2026-12-11 · owner · agreed rewording
 
 ### D-R53 · No shared database file
 
@@ -2186,7 +2208,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R15 · Offline first: With the optional network uses off, a network capture over a full run of R05 to R11 shows no request at all.
 - R16 · No Google services: On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact, and the Android manifest sets `allowBackup="false"` with cloud-backup rules that exclude every domain, and the Android build turns `dependenciesInfo` off.
 - R18 · Languages: A dictated list of ten things becomes ten items, in Italian and in English, as stage 8's gate requires (R100).
-- R21 · Desk companion: The Windows build has no camera capture and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+- R21 · Desk companion: The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
 - R22 · Publishing rules: The publish check reports no finding before each commit and push, and in CI, and a read of the new text finds none of the kinds above.
 - R23 · Borrowing code: A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
 - R25 · Item: An item saved with only a name is stored and found by search. Each field in its Values can be set and survives export and import.
@@ -2194,7 +2216,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R28 · Identical things: R06 passes with the three headphones saved as one item with a count of three.
 - R29 · Order of an item's facts: Each of the three paths (name only; photo first, then name; placed in a settled area) ends in a saved item.
 - R30 · Item states: An item can go unplaced, then placed, then in use / away, then placed again, and its state shows on its screen.
-- R31 · Photo outdated flag: Editing an item, or moving an item into or out of a place, after the last photo raises the flag. A new photo clears it.
+- R31 · Photo outdated flag: After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo clears it.
 - R32 · Place tree: R10 passes, with its map running from drawer partitions up to several houses.
 - R111 · Items and places: A drawer cannot be saved as an item, an item cannot hold other items, and an item saved inside a box is listed under that box as a place.
 - R33 · Place details: A place takes tags, notes, a photo and a map position, and its size sets how it is drawn on the map.
@@ -2205,7 +2227,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R38 · Default tag kinds: A fresh install offers exactly these five tag kinds.
 - R39 · Suggested tags: R06 passes: the suggested tags the user keeps are saved with the item, and the deleted one is not.
 - R40 · Editing suggestions: R07 and R08 pass: suggested tags are cleared in one action, and wrong items are corrected one at a time.
-- R41 · Photos: A photo saves on an item or on a place. A region marked on a place photo opens the item it points to.
+- R41 · Photos: A photo saves on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
 - R42 · Proposals from a photo: R06, R07 and R08 pass, as stage 4's gate requires (R100).
 - R44 · Field types: A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 - R45 · Field presets: With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
@@ -2216,7 +2238,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R49 · Database library: The shared data module builds with Room KMP for Android and for the desktop JVM, and stage 1's round-trip tests pass on both (R100).
 - R50 · A database that fails to open: In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).
 - R51 · Folder sync: Two-device sync with conflicts passes stage 1's round-trip tests (R100).
-- R52 · Record ids and history: Every record has a unique id, and every change to it adds an entry to its history.
+- R52 · Record ids and history: Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
 - R53 · No shared database file: After any stage 1 sync test, the sync folder holds no database file.
 - R54 · Conflicting edits: In stage 1's two-device sync test with conflicts (R100), the later edit wins and the overwritten value can be restored from history.
 - R55 · Sync groups: When the two devices edit different fields of one item at the same time, both edits survive. The losing value of a same-field conflict is in history.

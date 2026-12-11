@@ -339,15 +339,15 @@
   },
   {
    "entries": "place map, Places entry, place filter",
-   "settled": "the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 3"
+   "settled": "until the map (stage 6), a top entry, Places, lists the sites and top-level places and opens the Place page; then the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 6"
   },
   {
    "entries": "place contents, photo browsing",
-   "settled": "two screens, Place page and Photos; open: one place screen showing its photo first, at stage 3"
+   "settled": "two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 7)"
   },
   {
    "entries": "photo add, settled area",
-   "settled": "Capture and the Place page; open: one camera flow with two starting points, at stages 3 and 4"
+   "settled": "one camera, the app's own, opened from the Item page or the Place page (stage 3); Capture's proposals join it at stage 4"
   },
   {
    "entries": "proposal review, bulk tag edit, tag suggestions",
