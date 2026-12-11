@@ -63,15 +63,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     }
 
     /**
-     * Changes [group] of the item, in one write with its "photo outdated" flag: an edit that changes something on an
-     * item with a photo raises it (R31). With [seen] (what the edit was made from), a stored version that differs from
-     * it and from the edit is kept in history: another device's edit the person had not seen.
+     * Changes [group] of the item. With [seen] (what the edit was made from), a stored version that differs from it and
+     * from the edit is kept in history: another device's edit the person had not seen. The "photo outdated" flag is
+     * left as it is: the person is asked (R31, [setPhotoOutdated]).
      */
     private suspend fun editItem(itemId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>? = null) {
-        var photographed = false
         writes.write({
             requireNotNull(items.item(itemId)) { "no item $itemId" }
-            photographed = photos.itemIdsWithPhotos(listOf(itemId)).isNotEmpty()
             mapOf(ITEM to listOf(itemId))
         }) { store, _ ->
             val s = writes.clock.tick()
@@ -81,7 +79,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val after = edited.groups.getValue(group)
             val changed = after.values != before.values
             if (seen != null && changed && before.values != before.values + seen) store.lost(row, group, before)
-            store.put(if (photographed && changed) edited.raisedOutdated(s) else edited)
+            store.put(edited)
         }
     }
 
@@ -94,13 +92,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         require(parts >= 2) { "splitting makes at least two items" }
         val copies = mutableListOf<String>()
         val linkCopies = mutableListOf<LinkCopy>()
-        var photographed = false
         writes.write({
             val item = requireNotNull(items.item(itemId)) { "no item $itemId" }
             require(item.quantityCount == null || item.quantityApprox || item.quantityCount == parts.toLong()) {
                 "the quantity ${item.quantityCount} does not split into $parts"
             }
-            photographed = photos.itemIdsWithPhotos(listOf(itemId)).isNotEmpty()
             repeat(parts - 1) { copies += Ids.new() }
             val own = links.linksOfItem(itemId)
             copies.forEach { copy -> own.forEach { linkCopies += LinkCopy(copy, it.tagId, it.suggested) } }
@@ -108,12 +104,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }) { store, _ ->
             val s = writes.clock.tick()
             val original = requireNotNull(store.row(itemId))
-            // The item's quantity changed after its photo (R31); the copies have no photo and copy the flag as it was.
-            val split = original.edit(QUANTITY, s, mapOf("count" to 1L, "approx" to false))
-            store.put(if (photographed) split.raisedOutdated(s) else split)
+            // The person is asked about the item's photo (R31). The copies have none, so nothing of theirs is outdated:
+            // a raised flag copied over could never be lowered.
+            store.put(original.edit(QUANTITY, s, mapOf("count" to 1L, "approx" to false)))
             val one = Group(s, mapOf("count" to 1L, "approx" to false))
+            val noPhoto = Group(s, mapOf("outdated" to false))
             for (copy in copies) {
-                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one)
+                val groups = original.groups.mapValues { (_, g) -> Group(s, g.values) } + (QUANTITY to one) + (PHOTO_OUTDATED to noPhoto)
                 writes.merger.created(store, Row(ITEM, copy, groups))
             }
             for (c in linkCopies) writes.createDerived(store, linkRow(s, c.item, c.tag, c.suggested))
@@ -794,40 +791,57 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun placeItem(itemId: String, placeId: String?) = moveItems(listOf(itemId), placeId)
 
     /**
-     * Puts every item in [itemIds] in [placeId] at once, or takes them out of their places for null. An item
-     * moved into or out of a place raises its "photo outdated" flag, and so does each place it left or entered (R31);
-     * an item or place with no photo has nothing to be out of date and keeps its flag down.
+     * Puts every item in [itemIds] in [placeId] at once, or takes them out of their places for null. No "photo
+     * outdated" flag changes: the person is asked about the items and places with a photo (R31, [setPhotoOutdated]).
      *
-     * Placing an item that is in use / away puts it back (R30), in its own place or another: it is placed again. One
-     * put back where it already is moves nothing, so only the item's own flag can rise, as for any edit of it.
+     * Placing an item that is in use / away puts it back (R30), in its own place or another: it is placed again.
      */
     suspend fun moveItems(itemIds: List<String>, placeId: String?) {
         val ids = itemIds.distinct()
         val moving = mutableListOf<String>()
         val back = mutableSetOf<String>() // the items that were away and are placed again
-        val photographed = mutableSetOf<String>() // the moving or returning items that have a photo
         writes.write({
             if (placeId != null) requireNotNull(places.place(placeId)) { "no place $placeId" }
             val found = readChunked(ids) { items.items(it) }
             require(found.size == ids.size) { "no item ${ids.first { id -> found.none { it.id == id } }}" }
-            val shifting = found.filter { it.placeId != placeId }
-            moving += shifting.map { it.id }
+            moving += found.filter { it.placeId != placeId }.map { it.id }
             if (placeId != null) back += found.filter { it.away }.map { it.id }
-            val written = (moving + back).distinct()
-            photographed += readChunked(written) { photos.itemIdsWithPhotos(it) }
-            val touched = shifting.mapNotNull { it.placeId }.toMutableSet()
-            if (placeId != null && shifting.isNotEmpty()) touched += placeId
-            val touchedPlaces = readChunked(touched.toList()) { places.places(it) }.map { it.id }
-            mapOf(ITEM to written, PLACE_TABLE to readChunked(touchedPlaces) { photos.placeIdsWithPhotos(it) })
+            mapOf(ITEM to (moving + back).distinct())
         }) { store, targets ->
             val s = writes.clock.tick()
             for (id in targets.getValue(ITEM)) {
                 var row = requireNotNull(store.row(id))
                 if (id in moving) row = row.edit(PLACE, s, mapOf("placeId" to placeId))
                 if (id in back) row = row.edit(AWAY, s, mapOf("away" to false))
-                store.put(if (id in photographed) row.raisedOutdated(s) else row)
+                store.put(row)
             }
-            for (id in targets.getValue(PLACE_TABLE)) store.put(requireNotNull(store.row(id)).raisedOutdated(s))
+        }
+    }
+
+    /** The ones among [ids], items or places, that have a photo: what the photo-outdated question asks about (R31). */
+    suspend fun photographed(ids: Collection<String>): Set<String> {
+        val list = ids.distinct()
+        return (readChunked(list) { photos.itemIdsWithPhotos(it) } + readChunked(list) { photos.placeIdsWithPhotos(it) }).toSet()
+    }
+
+    /**
+     * The person's answer to the photo-outdated question (R31): [outdated] raises the flag of the item or place
+     * [ownerId], false lowers it; a new photo lowers it too. One with no photo has nothing to be out of date: refused.
+     */
+    suspend fun setPhotoOutdated(ownerId: String, outdated: Boolean) {
+        writes.write({
+            val table = when {
+                items.item(ownerId) != null -> ITEM
+                places.place(ownerId) != null -> PLACE_TABLE
+                else -> throw IllegalArgumentException("no item or place $ownerId")
+            }
+            require(photographed(listOf(ownerId)).isNotEmpty()) { "$ownerId has no photo" }
+            mapOf(table to listOf(ownerId))
+        }) { store, _ ->
+            val row = requireNotNull(store.row(ownerId)) { "no row $ownerId" }
+            if (row.groups.getValue(PHOTO_OUTDATED).values["outdated"] != outdated) {
+                store.put(row.edit(PHOTO_OUTDATED, writes.clock.tick(), mapOf("outdated" to outdated)))
+            }
         }
     }
 
@@ -852,7 +866,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /**
      * Deletes the place, its tag links, and its photos with their regions (R152). Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home; for a site, or a place
      * with no parent, the items become unplaced and the places lose their parent. This is one write, however many
-     * items it holds. The places and items moved count as changed, as moving them would (R31).
+     * items it holds. No "photo outdated" flag changes: the person is asked (R31).
      */
     suspend fun deletePlace(placeId: String) {
         val childIds = mutableListOf<String>()
@@ -863,7 +877,6 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val photoIds = mutableListOf<String>()
         val regionIds = mutableListOf<String>()
         val valueIds = mutableListOf<String>()
-        val photographed = mutableSetOf<String>() // the items and the parent place that have a photo
         var up: String? = null
         writes.write({
             val place = requireNotNull(places.place(placeId)) { "no place $placeId" }
@@ -875,10 +888,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             photoIds += photos.photosOfPlace(placeId).map { it.id }
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
-            photographed += readChunked(itemIds.toList()) { photos.itemIdsWithPhotos(it) }
-            photographed += readChunked(listOfNotNull(up)) { photos.placeIdsWithPhotos(it) }
             mapOf(
-                PLACE_TABLE to (listOf(placeId) + listOfNotNull(up) + childIds).distinct(),
+                PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
                 ITEM to itemIds.toList(),
                 TAG to homeTagIds.toList(),
                 PLACE_TAG to linkIds.toList(),
@@ -892,15 +903,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val parent = up
             regionIds.forEach { writes.merger.purge(store, it) }
             photoIds.forEach { writes.merger.purge(store, it) }
-            for (id in itemIds) {
-                val moved = requireNotNull(store.row(id)).edit(PLACE, s, mapOf("placeId" to parent))
-                store.put(if (id in photographed) moved.raisedOutdated(s) else moved)
-            }
+            for (id in itemIds) store.put(requireNotNull(store.row(id)).edit(PLACE, s, mapOf("placeId" to parent)))
             for (id in childIds) {
                 store.put(requireNotNull(store.row(id)).edit(PARENT, s, mapOf("parentId" to parent.takeIf { it != id && id !in siteIds })))
-            }
-            if (parent != null && parent in photographed && (itemIds.isNotEmpty() || childIds.isNotEmpty())) {
-                store.put(requireNotNull(store.row(parent)).raisedOutdated(s))
             }
             for (id in homeTagIds) store.put(requireNotNull(store.row(id)).edit(HOME, s, mapOf("homePlaceId" to null)))
             linkIds.forEach { writes.merger.purge(store, it) }
@@ -1155,7 +1160,3 @@ class DeletePreviewChanged(val now: TagDeletePreview) : IllegalStateException("w
 
 /** [Inventory.deleteKind] refused: [now] tags have the kind, not the count the person saw. */
 class KindTagCountChanged(val now: Int) : IllegalStateException("$now tags have the kind now")
-
-/** This item or place with its "photo outdated" flag raised (R31); as it was when already raised. */
-internal fun Row.raisedOutdated(s: Stamp): Row =
-    if (groups.getValue(PHOTO_OUTDATED).values["outdated"] == true) this else edit(PHOTO_OUTDATED, s, mapOf("outdated" to true))

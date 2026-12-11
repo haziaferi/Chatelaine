@@ -107,7 +107,7 @@ class PhotoTest {
         assertTrue(inventory.addRegion(photo, 0.0, 0.0, 1.0, 1.0, item).isNotEmpty())
     }
 
-    /** R31: an edit raises the flag, a new photo clears it. */
+    /** R31: the person's answer raises the flag; a new photo of the same item or place clears it. */
     @Test
     fun newPhotoClearsOutdatedFlag() = run {
         val box = inventory.addPlace("box")
@@ -115,7 +115,8 @@ class PhotoTest {
         inventory.addPhoto(clip, null, hash)
         inventory.addPhoto(null, box, hash)
 
-        inventory.placeItem(clip, box)
+        inventory.setPhotoOutdated(clip, true)
+        inventory.setPhotoOutdated(box, true)
         assertTrue(inventory.getItem(clip)!!.photoOutdated)
         assertTrue(inventory.getPlace(box)!!.photoOutdated)
 
@@ -126,61 +127,78 @@ class PhotoTest {
         assertFalse(inventory.getPlace(box)!!.photoOutdated)
     }
 
-    /** R31: editing an item after its last photo raises the flag, here by renaming it; an item with no photo keeps it down. */
+    /** R31: no edit raises the flag by itself, and none lowers it: the person may only be catching up with the photo. */
     @Test
-    fun renamingAPhotographedItemRaisesOutdated() = run {
-        val clip = inventory.addItem("paper clip")
-        val pin = inventory.addItem("pin")
-        inventory.addPhoto(clip, null, hash)
-
-        inventory.rename(clip, "big paper clip")
-        inventory.rename(pin, "long pin")
-
-        assertTrue(inventory.getItem(clip)!!.photoOutdated)
-        assertFalse(inventory.getItem(pin)!!.photoOutdated, "the item has no photo")
-    }
-
-    /** R31: a field value set on a photographed item is an edit of it. */
-    @Test
-    fun aFieldValueOnAPhotographedItemRaisesOutdated() = run {
+    fun editsLeaveTheFlagAsItWas() = run {
+        val box = inventory.addPlace("box")
         val clip = inventory.addItem("paper clip")
         inventory.addPhoto(clip, null, hash)
+        inventory.addPhoto(null, box, hash)
         val size = fields.define("size", FieldType.TEXT)
-
-        fields.set(clip, size, FieldInput.Text("big"))
-
-        assertTrue(inventory.getItem(clip)!!.photoOutdated)
-    }
-
-    /** R31: the item's other edits raise it too: notes, quantity, taking it out, splitting it. */
-    @Test
-    fun everyEditOfAPhotographedItemRaisesOutdated() = run {
-        val clip = inventory.addItem("paper clip")
+        fields.attachToItem(size, clip)
         val edits = listOf<suspend () -> Unit>(
+            { inventory.rename(clip, "big paper clip") },
             { inventory.setNotes(clip, "the blue one") },
             { inventory.setQuantity(clip, 2, approx = false) },
             { inventory.setAway(clip, true) },
+            { inventory.placeItem(clip, box) },
             { inventory.splitItem(clip, 2) },
+            { fields.set(clip, size, FieldInput.Text("big")) },
         )
-        for ((i, edit) in edits.withIndex()) {
-            inventory.addPhoto(clip, null, "${i + 1}".repeat(64))
-            assertFalse(inventory.getItem(clip)!!.photoOutdated)
-            edit()
-            assertTrue(inventory.getItem(clip)!!.photoOutdated, "edit $i")
+        for (outdated in listOf(false, true)) {
+            inventory.setPhotoOutdated(clip, outdated)
+            inventory.setPhotoOutdated(box, outdated)
+            for ((i, edit) in edits.withIndex()) {
+                if (i == 5) inventory.setQuantity(clip, null, approx = false)
+                edit()
+                assertEquals(outdated, inventory.getItem(clip)!!.photoOutdated, "edit $i")
+                assertEquals(outdated, inventory.getPlace(box)!!.photoOutdated, "edit $i")
+            }
+            inventory.placeItem(clip, null)
+            inventory.setAway(clip, false)
         }
     }
 
-    /** Only a photographed item or place can be out of date. */
+    /** R31: what the question is asked about, among what a save changed: the items and places with a photo. */
     @Test
-    fun noPhotoNoFlag() = run {
+    fun photographedNamesTheOnesWithAPhoto() = run {
         val box = inventory.addPlace("box")
+        val shelf = inventory.addPlace("shelf")
         val clip = inventory.addItem("paper clip")
+        val pin = inventory.addItem("pin")
+        inventory.addPhoto(clip, null, hash)
         inventory.addPhoto(null, box, hash)
-        inventory.placeItem(clip, box)
-        assertFalse(inventory.getItem(clip)!!.photoOutdated, "the item has no photo")
-        assertTrue(inventory.getPlace(box)!!.photoOutdated)
 
-        inventory.placeItem(clip, null)
+        assertEquals(setOf(clip, box), inventory.photographed(listOf(clip, pin, box, shelf)))
+        assertEquals(emptySet(), inventory.photographed(emptyList()))
+    }
+
+    /** R31: splitting an item whose photo is outdated keeps its flag; the copies, with no photo, have none raised. */
+    @Test
+    fun splitCopiesHaveNoOutdatedPhoto() = run {
+        val clip = inventory.addItem("paper clip")
+        inventory.setQuantity(clip, 3, approx = false)
+        inventory.addPhoto(clip, null, hash)
+        inventory.setPhotoOutdated(clip, true)
+
+        val copies = inventory.splitItem(clip, 3) - clip
+
+        assertTrue(inventory.getItem(clip)!!.photoOutdated)
+        assertEquals(2, copies.size)
+        copies.forEach { assertFalse(inventory.getItem(it)!!.photoOutdated, "copy $it") }
+    }
+
+    /** R31: the flag is set on an item or place with a photo; one with none, or none at all, is refused. */
+    @Test
+    fun onlyAPhotoCanBeOutdated() = run {
+        val clip = inventory.addItem("paper clip")
+        val box = inventory.addPlace("box")
+        assertFailsWith<IllegalArgumentException> { inventory.setPhotoOutdated(clip, true) }
+        assertFailsWith<IllegalArgumentException> { inventory.setPhotoOutdated(box, true) }
+        assertFailsWith<IllegalArgumentException> { inventory.setPhotoOutdated("nothing", true) }
+        inventory.addPhoto(clip, null, hash)
+        inventory.setPhotoOutdated(clip, true)
+        inventory.setPhotoOutdated(clip, false)
         assertFalse(inventory.getItem(clip)!!.photoOutdated)
     }
 

@@ -98,33 +98,26 @@ class PlaceTest {
         assertEquals(shelf, inventory.getItem(pin)?.placeId)
     }
 
-    /** R31: moving an item into or out of a place raises the flag on the item and on the place, when each has a photo. */
+    /** R31: moving an item, or deleting the place it is in, leaves every flag as it was; the question is the UI's. */
     @Test
-    fun movingIntoOrOutOfPlaceRaisesOutdated() = run {
-        val a = inventory.addPlace("box a")
+    fun movingLeavesTheFlagAsItWas() = run {
+        val chest = inventory.addPlace("chest")
+        val a = inventory.addPlace("box a", chest)
         val b = inventory.addPlace("box b")
         val clip = inventory.addItem("paper clip")
         val photo = "a".repeat(64)
+        for (owner in listOf(chest, a, b)) inventory.addPhoto(null, owner, photo)
         inventory.addPhoto(clip, null, photo)
-        inventory.addPhoto(null, a, photo)
-        inventory.addPhoto(null, b, photo)
-        assertFalse(inventory.getItem(clip)!!.photoOutdated)
-        assertFalse(inventory.getPlace(a)!!.photoOutdated)
 
         inventory.placeItem(clip, a)
-        assertTrue(inventory.getItem(clip)!!.photoOutdated)
-        assertTrue(inventory.getPlace(a)!!.photoOutdated)
-        assertFalse(inventory.getPlace(b)!!.photoOutdated)
-
-        // A new photo clears the flags; then the item moves out of a and into b.
-        inventory.addPhoto(clip, null, photo)
-        inventory.addPhoto(null, a, photo)
-        assertFalse(inventory.getItem(clip)!!.photoOutdated)
-        assertFalse(inventory.getPlace(a)!!.photoOutdated)
         inventory.placeItem(clip, b)
-        assertTrue(inventory.getPlace(a)!!.photoOutdated, "moving out raises the old place")
-        assertTrue(inventory.getPlace(b)!!.photoOutdated, "moving in raises the new place")
-        assertTrue(inventory.getItem(clip)!!.photoOutdated)
+        inventory.placeItem(clip, a)
+        inventory.deletePlace(a)
+
+        assertFalse(inventory.getItem(clip)!!.photoOutdated)
+        assertFalse(inventory.getPlace(chest)!!.photoOutdated)
+        assertFalse(inventory.getPlace(b)!!.photoOutdated)
+        assertEquals(chest, inventory.getItem(clip)?.placeId)
     }
 
     /** R152: the drawer's items and partitions go up to the chest. */

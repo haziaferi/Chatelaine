@@ -1644,6 +1644,23 @@ class FolderSyncTest {
         assertEquals(emptyList(), runBlocking { phone.inventory.trash() })
     }
 
+    /** R31: the phone's answer that a photo is outdated reaches the PC; an edit there leaves it raised. */
+    @Test
+    fun photoOutdatedAnswerSyncs() {
+        val w = world()
+        val phone = w.Device("phone")
+        val pc = w.Device("pc")
+        val pins = phone.create("pins")
+        runBlocking { phone.inventory.addPhoto(pins, null, "a".repeat(64)) }
+        w.settle(listOf(phone, pc))
+
+        runBlocking { phone.inventory.setPhotoOutdated(pins, true) }
+        runBlocking { pc.inventory.setNotes(pins, "glass heads") }
+        w.settle(listOf(phone, pc))
+
+        for (d in listOf(phone, pc)) assertTrue(runBlocking { d.inventory.getItem(pins) }!!.photoOutdated, d.name)
+    }
+
     /** R52: restoring one of the phone's own earlier names is an edit like any other, and reaches the PC. */
     @Test
     fun restoringOwnHistoryReachesTheOtherDevice() {
