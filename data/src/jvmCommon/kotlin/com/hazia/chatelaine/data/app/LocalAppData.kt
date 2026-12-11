@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.DatabaseOpen
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.Photos
 import com.hazia.chatelaine.data.KeptFile
 import com.hazia.chatelaine.data.LocalWrites
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
@@ -65,15 +66,16 @@ class LocalAppData private constructor(
     private val identityDir: File,
     override val deviceId: String,
     private val clock: HybridClock,
-    private val photos: BlobStore,
+    private val photoFiles: BlobStore,
     private val wallMillis: () -> Long,
 ) : AppData, AutoCloseable {
     private val writes = LocalWrites(db, clock)
     override val inventory = Inventory(db, writes)
     override val fields = Fields(db, writes)
     override val history = History(db, writes)
+    override val photos = Photos(db, inventory, photoFiles)
     private val lock = ImportLock()
-    private val backups = Backup(db, photos, clock, ZipBackup, wallMillis, importLock = lock)
+    private val backups = Backup(db, photoFiles, clock, ZipBackup, wallMillis, importLock = lock)
     private var current: Pair<SyncFolder, FolderSync>? = null
 
     override fun changes(vararg tables: String): Flow<Unit> = db.invalidationTracker.createFlow(*tables).map { }
@@ -97,7 +99,7 @@ class LocalAppData private constructor(
                 if (exportFailure == null) exportFailure = e
             }
             val changed = s.import().changed
-            BlobSync(db, folder, photos, wallMillis).exchange()
+            BlobSync(db, folder, photoFiles, wallMillis).exchange()
         } while (changed > 0 && rounds < MAX_ROUNDS)
         exportFailure?.let { throw it }
         // Items that reached their 30th day in the trash, here or on a peer whose trash this sync brought in; the next

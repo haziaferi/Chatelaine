@@ -1083,6 +1083,35 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     }
 
     /**
+     * Removes [photoId] and its regions (R41). Its file is left for the sweep, which collects a file nothing names
+     * (R56). When it was its owner's last photo, the owner's "photo outdated" flag goes down: nothing is left to be out
+     * of date, and [setPhotoOutdated] refuses an owner with no photo (R31).
+     */
+    suspend fun removePhoto(photoId: String) {
+        val regionIds = mutableListOf<String>()
+        var lastOf: String? = null // the owner, when this is its last photo and the owner is here
+        writes.write({
+            val photo = requireNotNull(photos.photo(photoId)) { "no photo $photoId" }
+            regionIds += regions.regionsOfPhoto(photoId).map { it.id }
+            val (table, others) = when {
+                photo.itemId != null && items.item(photo.itemId) != null -> ITEM to photos.photosOfItem(photo.itemId)
+                photo.placeId != null && places.place(photo.placeId) != null -> PLACE_TABLE to photos.photosOfPlace(photo.placeId)
+                else -> null to emptyList()
+            }
+            if (table != null && others.all { it.id == photoId }) lastOf = photo.itemId ?: photo.placeId
+            mapOf(PHOTO to listOf(photoId), PHOTO_REGION to regionIds.toList()) +
+                (table?.let { mapOf(it to listOfNotNull(lastOf)) } ?: emptyMap())
+        }) { store, _ ->
+            regionIds.forEach { writes.merger.purge(store, it) }
+            writes.merger.purge(store, photoId)
+            val owner = lastOf?.let { store.row(it) } ?: return@write
+            if (owner.groups.getValue(PHOTO_OUTDATED).values["outdated"] == true) {
+                store.put(owner.edit(PHOTO_OUTDATED, writes.clock.tick(), mapOf("outdated" to false)))
+            }
+        }
+    }
+
+    /**
      * Marks an area of [photoId] that points to [itemId] (R41). [x] and [y] are the area's left and top edge, [w] and
      * [h] its size, all as fractions of the photo, so the area lies inside it and has a size.
      */

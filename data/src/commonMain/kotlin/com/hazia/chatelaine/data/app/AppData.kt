@@ -3,6 +3,7 @@ package com.hazia.chatelaine.data.app
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.Photos
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.sync.ImportReport
 import com.hazia.chatelaine.data.sync.SyncFolder
@@ -18,6 +19,9 @@ interface AppData {
     val inventory: Inventory
     val fields: Fields
     val history: History
+
+    /** The photos with their files: a picture taken in is stored and recorded in one call. */
+    val photos: Photos
 
     /** Emits once at start, then after each commit that touches one of [tables] (by their table names). */
     fun changes(vararg tables: String): Flow<Unit>
