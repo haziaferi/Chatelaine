@@ -16,10 +16,6 @@ rule, in the code for anything else.
 - **Search over the place path (Onde Guardei).** An item's searchable text could include its place path ("kitchen ›
   drawer 2"), with every query word required. Today search matches names and tags as written (R100 stage 2); the
   design pass decides whether words may match across name, tags and path, and whether accents are folded.
-- **History keeps this device's own earlier values (R52, owner 2026-12-05).** Built history holds only values
-  replaced by a merge (R54); R52 asks for an entry on every change. Stage 3 adds this device's own edits to history,
-  so the earlier values sheet can restore a name changed by mistake. Open for its design: which fields are recorded,
-  whether rapid typing makes one entry or many, how long entries are kept, and whether they sync.
 - **"I moved it" (Onde Guardei).** An explicit move action, with the item's earlier places shown from its history
   (R52). Fits stage 3's move and bulk move.
 - **Results under place headings; "#12" for box 12 (boxorg).** For the place contents view and Search once places
@@ -28,10 +24,10 @@ rule, in the code for anything else.
   code (with R88's labels).
 - **Fields.** `Fields.set` does not check that the field applies to its owner, or that link ids exist. Places have no
   `fieldsFor(place)`.
-- **Which edits mark a photo outdated (R31).** Rename, notes, quantity, away, split and field values raise the flag
-  today; tags do not. Under one reading, any change to the item record counts, so tags should too. Under the other,
-  only changes a photo would show count (quantity, split, a place's contents), so rename, notes and fields should not.
-- **Regions on item photos.** Whether an item's photo may carry regions, as a place's can.
+
+Decided by the owner on 2026-12-11 (SPEC R31, R41, R52): own-edit history (what is recorded, one entry per save, 50
+per field, not synced); the photo-outdated flag is asked after a saved change, never raised by itself; regions only on
+a place's photo, for v1.
 
 ## Stage 4 (recognition and the logging form)
 
