@@ -108,7 +108,8 @@ internal class PaneFrame(val anchors: SnapshotStateMap<String, Rect>) {
 internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
 
 /**
- * The place's keys (decision 14): Esc closes the delete question, then a panel, then the pane ([onClose]); Delete asks
+ * The place's keys (decision 14): Esc closes the delete question, then a panel, then puts back the name or notes being
+ * edited, then closes the pane ([onClose]); Delete asks
  * to delete the place when no field of the page has the focus ([fieldFocused]).
  */
 internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onClose: () -> Unit): Boolean {
@@ -117,6 +118,10 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
     return when {
         st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
         st.sheet != null -> if (e.key == Key.Escape) { model.closeSheet(); true } else false
+        // As the Item pane (its W2): Esc first puts back the field being edited. A field saves when it loses the focus,
+        // so a dirty name or notes draft is the focused field's.
+        e.key == Key.Escape && fieldFocused && st.nameEdit.dirty -> { model.revertName(); true }
+        e.key == Key.Escape && fieldFocused && st.notesEdit.dirty -> { model.revertNotes(); true }
         e.key == Key.Escape -> { onClose(); true }
         e.key == Key.Delete && e.plain() && !fieldFocused && st.place != null -> {
             model.launch { requestDelete() }

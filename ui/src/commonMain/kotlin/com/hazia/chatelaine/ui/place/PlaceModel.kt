@@ -17,6 +17,8 @@ import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.Place
 import com.hazia.chatelaine.data.PlaceCount
 import com.hazia.chatelaine.data.PlaceCycle
+import com.hazia.chatelaine.data.PlaceDeleteChanged
+import com.hazia.chatelaine.data.PlaceDeleteShape
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
@@ -84,10 +86,17 @@ data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind)
 
 /**
  * What deleting the place would do (decision 8, R152): its own [items] and [places] (what they hold goes with them).
- * [parent] is the place they move up to; null for a site or a top-level place, whose items become unplaced and whose
- * places stay, with nothing above them.
+ * [parent] is the place they move up to ([parentId] its id); null for a site ([site]) or a top-level place, whose items
+ * become unplaced and whose places stay, with nothing above them (a site's) or at the top level (a top-level place's).
  */
-data class PlaceDeletePreview(val name: String, val items: Int, val places: Int, val parent: String?)
+data class PlaceDeletePreview(
+    val name: String,
+    val items: Int,
+    val places: Int,
+    val parent: String?,
+    val parentId: String? = null,
+    val site: Boolean = false,
+)
 
 /** The sheet (phone) or panel (Windows) open over the page. */
 sealed interface PlaceSheet {
@@ -474,10 +483,18 @@ class PlaceModel(
 
     /**
      * Move here: the place goes into [parentId] (null: the top level). A move into itself or a place it holds is
-     * refused (R32): false, nothing changes. Moving where it is closes the picker and writes nothing.
+     * refused (R32): false, nothing changes, and the picker shows its rows as they are now with nothing picked (a sync
+     * can make a row it showed a place this one holds). Moving where it is closes the picker and writes nothing. The
+     * place is read again first, so a move synced in meanwhile is what "where it is" means.
      */
     suspend fun moveTo(parentId: String?): Boolean {
-        val place = _state.value.place ?: return false
+        val place = try {
+            withContext(NonCancellable) { app.inventory.getPlace(placeId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _state.value.place
+        } ?: return false
         if (place.isSite) return false
         if (parentId == place.parentId) {
             closeSheet()
@@ -495,7 +512,11 @@ class PlaceModel(
         } catch (_: Exception) {
             false
         }
-        if (cycle) return false
+        if (cycle) {
+            _state.update { it.copy(place = place, movePicked = false, movePick = null) }
+            refreshMove()
+            return false
+        }
         _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
         if (ok) {
             closeSheet()
@@ -571,7 +592,21 @@ class PlaceModel(
             return false
         }
         deleting = true
-        val ok = write { app.inventory.deletePlace(placeId) }
+        var refused = false
+        val ok = write {
+            try {
+                app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId))
+            } catch (_: PlaceDeleteChanged) {
+                // A sync landed between the check above and the write: nothing was deleted.
+                refused = true
+            }
+        }
+        if (refused) {
+            deleting = false
+            val again = preview() ?: return false
+            _state.update { if (it.gone) it else it.copy(deleting = again, typed = "") }
+            return false
+        }
         if (ok) markGone(deletedHere = true) else deleting = false
         return ok
     }
@@ -582,7 +617,7 @@ class PlaceModel(
             val place = inventory.getPlace(placeId) ?: return@withContext null
             val contents = inventory.contents(placeId)
             val parent = place.parentId?.takeIf { !place.isSite }?.let { inventory.getPlace(it) }
-            PlaceDeletePreview(place.name, contents.items.size, contents.places.size, parent?.name)
+            PlaceDeletePreview(place.name, contents.items.size, contents.places.size, parent?.name, parent?.id, place.isSite)
         }
     } catch (e: CancellationException) {
         throw e

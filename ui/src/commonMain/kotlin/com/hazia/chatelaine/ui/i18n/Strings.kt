@@ -380,8 +380,12 @@ interface Strings {
     fun deletePlaceTitle(name: String): String
     /** A place's delete (place.md decision 8): what moves up to [parent]; a zero part left out. */
     fun deletePlaceBody(items: Int, places: Int, parent: String): String
-    /** A site's, or a top-level place's: its items become unplaced, its places stay at the top. */
+    /** A site's: its items become unplaced, its places stay, with no site above them. */
     fun deleteSiteBody(items: Int, places: Int): String
+    /** A top-level place's (not a site): its items become unplaced, its places move to the top level. */
+    fun deleteTopPlaceBody(items: Int, places: Int): String
+    /** A place's name left blank: the stored one is kept. */
+    fun placeNameNeeded(name: String): String
     /** The typed-word question (place.md decision 9, R152): "Type DELETE to go ahead." */
     fun typeWord(word: String): String
     /** The word to type, in the app's language. */

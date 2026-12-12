@@ -24,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,5 +135,52 @@ class PlacePhoneTest {
         waitFor("place-children-none")
         assertEquals(emptyList<String>(), runBlocking { inv.childrenOfPlace(home.id) }.map { it.name })
         assertEquals(listOf("Towel"), runBlocking { inv.items() }.filter { it.placeId == home.id }.map { it.name })
+    }
+
+    /** Places decision 5: with no places yet, the empty state and New place. */
+    @Test
+    fun noPlacesYet() {
+        openPlaces()
+        waitFor("empty-title")
+        node("empty-body").assertExists()
+        node("place-new").assertHeightIsEqualTo(target)
+    }
+
+    /** Decision 7 on the phone: Move place… opens the picker; Move here waits for a pick; the path follows. */
+    @Test
+    fun moveAPlace() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-move").assertHeightIsEqualTo(target).performClick()
+        waitFor("move-field")
+        node("move-confirm").assertIsNotEnabled()
+        node("move-top").performClick()
+        node("move-confirm").assertIsEnabled().performClick()
+        waitGone("move-field")
+        waitText("place-path", "Top level")
+    }
+
+    /** Decision 11: the place deleted on another device closes its page; Places says so. */
+    @Test
+    fun deletedElsewhereClosesThePage() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        val inv = session.app.inventory
+        val bathroom = runBlocking { inv.places() }.single { it.name == "Bathroom" }.id
+        // Not through the page: to the page this is a delete it did not make, as a synced one is.
+        runBlocking { inv.deletePlace(bathroom) }
+        waitText("place-path", "A site")
+        assertFalse(session.nav.stack.value.contains(Route.Place(bathroom)))
+        assertTrue(session.places.state.value.deletedElsewhere)
     }
 }

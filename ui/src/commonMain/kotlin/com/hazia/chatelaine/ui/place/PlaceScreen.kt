@@ -150,7 +150,7 @@ internal fun PlaceSections(
         )
         if (state.nameRefused) {
             FailureBar(
-                s.nameNeeded(place.name), Modifier.testTag("name-error").padding(top = spaceToken("s")),
+                s.placeNameNeeded(place.name), Modifier.testTag("name-error").padding(top = spaceToken("s")),
                 textTag = "name-error-text", iconTag = "name-error-icon", inline = true,
             )
         }
@@ -190,35 +190,39 @@ internal fun PlaceSections(
         }
     }
 
-    // Places inside, Items inside (decision 6).
-    Column(Modifier.testTag("place-children").then(sectionPad)) {
-        FieldLabel(s.placesInside, "children-label")
-        if (state.children.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-children-none"), style = type("meta", p.sub))
+    // Places inside, Items inside (decision 6): each list's container holds its label, rows and Here button.
+    Column(Modifier.testTag("place-children")) {
+        Column(sectionPad) {
+            FieldLabel(s.placesInside, "children-label")
+            if (state.children.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-children-none"), style = type("meta", p.sub))
+        }
+        state.children.forEach { row ->
+            PlaceListRow(row, { onOpenPlace(row.place.id) }, placeRowTag(row.place.name, "place-child-"))
+        }
+        Box(sectionPad) {
+            ActionButton(
+                s.placeHere, { model.openSheet(PlaceSheet.NewPlace) }, testTag = "place-child-add", kind = ButtonKind.Secondary,
+                modifier = anchor("place-child-add"), icon = LineIcons.plus,
+            )
+        }
     }
-    state.children.forEach { row ->
-        PlaceListRow(row, { onOpenPlace(row.place.id) }, placeRowTag(row.place.name, "place-child-"))
-    }
-    Box(sectionPad) {
-        ActionButton(
-            s.placeHere, { model.openSheet(PlaceSheet.NewPlace) }, testTag = "place-child-add", kind = ButtonKind.Secondary,
-            modifier = anchor("place-child-add"), icon = LineIcons.plus,
-        )
-    }
-    Column(Modifier.testTag("place-items").then(sectionPad)) {
-        FieldLabel(s.itemsInside, "items-label")
-        if (state.items.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-items-none"), style = type("meta", p.sub))
-    }
-    state.items.forEachIndexed { i, row ->
-        ItemRow(
-            row.item.name, listOfNotNull(row.tags.takeIf { it.isNotEmpty() }), notPlaced = false,
-            onClick = { onOpenItem(row.item.id) }, testTag = "place-item-$i", count = row.item.count, approx = row.item.approx,
-        )
-    }
-    Box(sectionPad) {
-        ActionButton(
-            s.itemHere, { model.openSheet(PlaceSheet.NewItem) }, testTag = "place-item-add", kind = ButtonKind.Secondary,
-            modifier = anchor("place-item-add"), icon = LineIcons.plus,
-        )
+    Column(Modifier.testTag("place-items")) {
+        Column(sectionPad) {
+            FieldLabel(s.itemsInside, "items-label")
+            if (state.items.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-items-none"), style = type("meta", p.sub))
+        }
+        state.items.forEachIndexed { i, row ->
+            ItemRow(
+                row.item.name, listOfNotNull(row.tags.takeIf { it.isNotEmpty() }), notPlaced = false,
+                onClick = { onOpenItem(row.item.id) }, testTag = "place-item-$i", count = row.item.count, approx = row.item.approx,
+            )
+        }
+        Box(sectionPad) {
+            ActionButton(
+                s.itemHere, { model.openSheet(PlaceSheet.NewItem) }, testTag = "place-item-add", kind = ButtonKind.Secondary,
+                modifier = anchor("place-item-add"), icon = LineIcons.plus,
+            )
+        }
     }
 
     // Tags (R43), as the Item page's.
@@ -565,7 +569,11 @@ internal fun PlaceDeleteQuestion(
     val preview = state.deleting ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val body = preview.parent?.let { s.deletePlaceBody(preview.items, preview.places, it) } ?: s.deleteSiteBody(preview.items, preview.places)
+    val body = when {
+        preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
+        preview.site -> s.deleteSiteBody(preview.items, preview.places)
+        else -> s.deleteTopPlaceBody(preview.items, preview.places)
+    }
     BasicText(s.deletePlaceTitle(preview.name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
     BasicText(body, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
     androidx.compose.runtime.key(preview) {
