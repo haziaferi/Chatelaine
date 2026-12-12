@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.data.backup
 
 import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.SYNCED_TABLES
 import com.hazia.chatelaine.data.blob.Blobs
@@ -46,6 +47,7 @@ internal fun assertExportImportRoundTrip(world: World, target: SyncFolder) {
         val def = a.device.fields.define("size", FieldType.TEXT)
         a.device.fields.attachToItem(def, items[0])
         a.device.fields.set(items[0], def, FieldInput.Text("big"))
+        a.device.devices.register("A", DeviceKind.PHONE)
     }
     val purged = run { inv.addItem("purged").also { inv.deleteItem(it) } }
     world.syncthing.now += 5_000

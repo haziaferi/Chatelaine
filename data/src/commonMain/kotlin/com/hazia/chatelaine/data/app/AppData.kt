@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.data.app
 
+import com.hazia.chatelaine.data.Devices
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
@@ -19,6 +20,9 @@ interface AppData {
     val inventory: Inventory
     val fields: Fields
     val history: History
+
+    /** The devices that write to this inventory, by kind (R52's "where from"). */
+    val devices: Devices
 
     /** The photos with their files: a picture taken in is stored and recorded in one call. */
     val photos: Photos

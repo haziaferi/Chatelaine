@@ -51,9 +51,9 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * The phone layout (docs/design/item.md): the back arrow and "Item" at the top, then the fields, each under its label
- * (Name, How many, Tags, Notes), "Split into separate items" while there is something to split, and "Delete item" at
- * the page's end under a rule. The undo bar sits at the screen's foot. Split, Earlier values and Add tag open Search's
- * bottom sheet; Delete asks first, in a dialog with Keep it focused. Back closes a sheet or the question first, then
+ * (the photos, Name, Place, How many, Tags, Notes, Fields), "Split into separate items" while there is something to split, and "Delete item" at
+ * the page's end under a rule. The undo bar sits at the screen's foot. Split, Earlier values, Add tag, Move… and Add
+ * field open Search's bottom sheet; Delete asks first, in a dialog with Keep it focused. Back closes a sheet or the question first, then
  * leaves (the fields are saved as the page ends). When the item is gone, the page closes back to Search.
  */
 @Composable
@@ -90,7 +90,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
 
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
                 if (state.item != null) {
-                    ItemSections(model, state, focus)
+                    ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) })
                     if (state.canSplit) {
                         ActionButton(
                             s.splitItem, { model.openSheet(ItemSheet.Split) }, testTag = "item-split", kind = ButtonKind.Secondary,
@@ -125,7 +125,9 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                         LaunchedEffect(Unit) { field.requestFocus() }
                         TagAddBody(model, model::closeSheet, "sheet-field", Modifier.focusRequester(field))
                     }
-                    is ItemSheet.Earlier -> EarlierBody(model, state, sheet.group, model::closeSheet)
+                    is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, model::closeSheet)
+                    ItemSheet.Move -> MoveBody(model, state, Modifier)
+                    ItemSheet.AddField -> AddFieldBody(model, state, Modifier)
                 }
             }
         }

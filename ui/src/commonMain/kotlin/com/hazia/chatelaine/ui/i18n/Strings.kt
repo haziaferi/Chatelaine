@@ -125,9 +125,6 @@ interface Strings {
     val earlierNotes: String
     val earlierCounts: String
     fun earlierNow(value: String): String
-    val earlierWhy: String
-    /** The date of a replaced value: when it was written ("from 1 Dec, 18:40"); [date] from [shortDate]. */
-    fun valueFrom(date: String): String
     /** A write of the Item page failed; the change stays on the page, to try again. */
     val itemSaveFailed: String
     /** A one-off action of the Item page failed (a tag, a split, an undo, About, a delete): nothing is kept. */
@@ -143,7 +140,6 @@ interface Strings {
     val deleteItem: String
     val deleteItemWindows: String
     fun deleteTitle(name: String): String
-    val deleteBody: String
     val keepIt: String
 
     /** Keep it, for a tag (an etichetta: feminine in Italian). */
@@ -411,6 +407,34 @@ interface Strings {
     fun photoOf(name: String): String
     /** Accessibility: a place's path part, a link that opens it. */
     fun openPlace(name: String): String
+    /** The Item page's Place section (item.md P9). */
+    val placeLabel: String
+    val move: String
+    val takeOut: String
+    val putBack: String
+    /** Taken out (R30): [path] is its place's path. */
+    fun takenOutLine(path: String): String
+    val placeIt: String
+    /** An earlier value of "away": taken out, or in its place. */
+    val takenOut: String
+    val inItsPlace: String
+    /** The move picker's groups (P15). */
+    val earlierPlaces: String
+    val allPlaces: String
+    /** The earlier values' note (P13). */
+    val earlierWhyOwn: String
+    val earlierTags: String
+    /** Where an earlier value came from (P13). */
+    val deviceThisPhone: String
+    val deviceThisPc: String
+    val devicePhone: String
+    val devicePc: String
+    val deviceOther: String
+    fun valueFromDevice(who: String, date: String): String
+    /** A day of another year, and its time ("3 Dec 2025, 14:20"). */
+    fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int): String
+    /** The delete question's body: to the trash (P12, R152). */
+    val deleteToTrashBody: String
 }
 
 /**

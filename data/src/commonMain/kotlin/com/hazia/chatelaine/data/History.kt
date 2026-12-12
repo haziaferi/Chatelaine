@@ -35,6 +35,10 @@ data class EarlierValue(
 
     /** The tag ids of an entry of the item's tags. */
     val tagIds: Set<String> get() = tagIdsOf(values)
+
+    /** What an entry of a field's value held; null for an entry of another group, or one this version cannot read. */
+    val fieldInput: FieldInput?
+        get() = (values["json"] as? String)?.takeIf { group == VALUE }?.let { runCatching { decodeInput(it) }.getOrNull() }
 }
 
 /** The versions the merge replaced and this device's own earlier values, and the way back to one (R52, R54, R55). */
@@ -67,6 +71,14 @@ class History internal constructor(private val db: ChatelaineDatabase, private v
     /** The groups of the row [id] in [table] with an earlier value of either kind. */
     suspend fun groupsWithEarlier(table: String, id: String): Set<String> =
         sync.ownGroups(table, id).toSet() + sync.lostGroups(table, id)
+
+    /** Both kinds of earlier value of what [ownerId], an item or a place, held in the field [defId], oldest first. */
+    suspend fun earlierFieldValues(ownerId: String, defId: String): List<EarlierValue> =
+        earlier(FIELD_VALUE, valueId(ownerId, defId), VALUE)
+
+    /** Which of [defIds] hold an earlier value of either kind for [ownerId] (the Item page's buttons). */
+    suspend fun fieldsWithEarlier(ownerId: String, defIds: Collection<String>): Set<String> =
+        defIds.filterTo(HashSet()) { groupsWithEarlier(FIELD_VALUE, valueId(ownerId, it)).isNotEmpty() }
 
     /** Makes [earlier] current again as a new local edit, as [restore] of a [LostValue] does for its kind. */
     suspend fun restore(earlier: EarlierValue) = when (earlier.kind) {

@@ -44,6 +44,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.ui.components.CheckBox
+import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -182,7 +186,7 @@ internal fun PlaceSections(
     state.photo?.let { photo ->
         Column(sectionPad) {
             PlacePhoto(photo.hash, photo.present, s.photoOf(place.name), photoBytes)
-            if (state.askPhoto) PhotoQuestion(model, place.name)
+            if (state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
         }
     }
 
@@ -252,7 +256,11 @@ internal fun PlaceSections(
     // Fields (R43–R46).
     Column(Modifier.testTag("fields").then(sectionPad)) {
         FieldLabel(s.fieldsLabel, "fields-label")
-        state.fields.forEachIndexed { i, row -> FieldEntry(model, state, row, i) }
+        state.fields.forEachIndexed { i, row ->
+            FieldEntry(
+                row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
+            )
+        }
         if (state.addable.isNotEmpty()) {
             ActionButton(
                 s.addField, { model.openSheet(PlaceSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
@@ -262,9 +270,12 @@ internal fun PlaceSections(
     }
 }
 
-/** A part of the path (`place-path-N`, place/up): `meta`, underlined, `size-target-min` tall. */
+/**
+ * A part of a place's path (`place-path-N`, `item-place-path-N`, place/up): `meta`, underlined, `size-target-min` tall;
+ * [strong] in `meta-strong` (the Item page's last part, its own place).
+ */
 @Composable
-private fun PathLink(text: String, description: String, onClick: () -> Unit, testTag: String) {
+internal fun PathLink(text: String, description: String, onClick: () -> Unit, testTag: String, strong: Boolean = false) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     Box(
@@ -273,7 +284,7 @@ private fun PathLink(text: String, description: String, onClick: () -> Unit, tes
             .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(text, style = type("meta", p.ink).copy(textDecoration = TextDecoration.Underline))
+        BasicText(text, style = type(if (strong) "meta-strong" else "meta", p.ink).copy(textDecoration = TextDecoration.Underline))
     }
 }
 
@@ -301,12 +312,13 @@ private fun PlacePhoto(hash: String, present: Boolean, description: String, phot
 }
 
 /**
- * The photo question (decision 10, R31): a card under the photo with no fill and an `colour-info` edge and "i" icon,
- * the question, Still right and It's outdated (outlined), and what It's outdated does.
+ * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
+ * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
+ * outdated does. [onAnswer] hears true for It's outdated.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoQuestion(model: PlaceModel, name: String) {
+internal fun PhotoQuestion(name: String, many: Boolean, onAnswer: (outdated: Boolean) -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
@@ -316,17 +328,17 @@ private fun PhotoQuestion(model: PlaceModel, name: String) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(s.photoAsk(name, many = false), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+            BasicText(s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
             horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
-            ActionButton(s.stillRight, { model.save { answerPhoto(false) } }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
-            ActionButton(s.itsOutdated, { model.save { answerPhoto(true) } }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
+            ActionButton(s.stillRight, { onAnswer(false) }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
+            ActionButton(s.itsOutdated, { onAnswer(true) }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
         }
-        BasicText(s.outdatedHint(many = false), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
+        BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
     }
 }
 
@@ -360,32 +372,67 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
 }
 
 /**
- * A field (`field-N-row`): its name (`field-N-label`) over its value (`field-N`). A text, number or date field is typed
- * into and saved on leaving it or on Enter; the others read as their value for now.
+ * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values) over its
+ * value (`field-N`). A text, number, date or web link field is typed into ([draft] while typed, [onEdit], [onCommit] on
+ * leaving it or on Enter); a checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles
+ * one). Without the callback, or for a link field, the value reads as text.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FieldEntry(model: PlaceModel, state: PlacePageState, row: FieldRow, i: Int) {
+internal fun FieldEntry(
+    row: FieldRow,
+    i: Int,
+    draft: String?,
+    onEdit: (String) -> Unit,
+    onCommit: () -> Unit,
+    onCheck: ((Boolean) -> Unit)? = null,
+    onChoice: ((String) -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
+) {
     val p = LocalPalette.current
     Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
-        BasicText(row.def.name, Modifier.testTag("field-$i-label").semantics { heading() }, style = type("meta-strong", p.sub))
-        if (row.typed) {
-            var had by remember { mutableStateOf(false) }
-            SearchField(
-                state.fieldDrafts[row.def.id] ?: row.shown,
-                { model.editField(row.def.id, it) },
-                Modifier.onFocusChanged {
-                    if (had && !it.isFocused) model.save { commitField(row.def.id) }
-                    had = it.isFocused
-                },
-                testTag = "field-$i",
-                placeholder = "",
-                icon = null,
-                label = row.def.name,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { model.save { commitField(row.def.id) } }),
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                row.def.name, Modifier.testTag("field-$i-label").weight(1f).semantics { heading() }, style = type("meta-strong", p.sub),
             )
-        } else {
-            BasicText(row.shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
+            trailing()
+        }
+        val checked = (row.value as? FieldInput.Check)?.on == true
+        val picked = (row.value as? FieldInput.Choice)?.optionIds.orEmpty()
+        when {
+            row.typed -> {
+                var had by remember { mutableStateOf(false) }
+                SearchField(
+                    draft ?: row.shown,
+                    onEdit,
+                    Modifier.onFocusChanged {
+                        if (had && !it.isFocused) onCommit()
+                        had = it.isFocused
+                    },
+                    testTag = "field-$i",
+                    placeholder = "",
+                    icon = null,
+                    label = row.def.name,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onCommit() }),
+                )
+            }
+            row.def.type == FieldType.CHECKBOX && onCheck != null ->
+                CheckBox(checked, { onCheck(!checked) }, row.def.name, testTag = "field-$i")
+            row.def.type == FieldType.CHOICE && onChoice != null -> FlowRow(
+                Modifier.testTag("field-$i").padding(top = spaceToken("xs")),
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            ) {
+                row.options.forEachIndexed { n, option ->
+                    ToggleChip(option.name, option.id in picked, { onChoice(option.id) }, testTag = "field-$i-option-$n", icon = null)
+                }
+            }
+            else -> BasicText(row.shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
         }
     }
 }
