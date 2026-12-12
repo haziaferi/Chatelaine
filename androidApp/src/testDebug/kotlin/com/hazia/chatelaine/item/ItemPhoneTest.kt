@@ -161,7 +161,8 @@ class ItemPhoneTest {
         waitFor("delete-dialog")
         node("delete-title").assertTextEquals("Delete “Pins”?")
         node("delete-body").assertTextEquals(
-            "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone.",
+            "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you " +
+                "restore it. After that it is deleted for good.",
         )
         // Back closes the question and keeps the item. (A touch screen gives buttons no focus: Keep it's focus is for a keyboard.)
         back()
@@ -329,7 +330,8 @@ class ItemPhoneTest {
         // This device's own earlier name first (R52), then the replaced synced one.
         node("earlier-0").assertTextContains("Pins", substring = true)
         node("earlier-1").assertTextContains("Dressmaker pins", substring = true)
-        node("earlier-1").assertTextContains("from ", substring = true)
+        // Where and when it was written (P13): this phone wrote it, the other device's rename replaced it.
+        node("earlier-1").assertTextContains("This phone, ", substring = true)
         node("earlier-1-restore").performClick()
         compose.waitUntil(timeoutMillis = 5_000) { item(id)?.name == "Dressmaker pins" }
         compose.waitUntil(timeoutMillis = 5_000) {

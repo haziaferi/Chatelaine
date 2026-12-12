@@ -87,8 +87,8 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) = Unit
 
 /**
  * The Item page in Search's item pane (`size-pane`, W1): the header ("Item", "Delete…", "Split into items…" while
- * split is possible, ✕), the fields, and the undo bar at the pane's foot. Split, Earlier values and Add tag open
- * Search's panel under what opened them. Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
+ * split is possible, ✕), the fields, and the undo bar at the pane's foot. Split, Earlier values, Add tag, Move… and
+ * Add field open Search's panel under what opened them; a part of the place's path opens that place ([onOpenPlace]). Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
  * Esc closes an open panel, then puts back the field being edited, then [onClose]s. Ctrl+Z outside a text field takes
  * the undo bar's Undo; Delete there asks to delete; Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
  * in Name (W3); [focus] tells Search which field has the focus.
@@ -100,6 +100,7 @@ internal fun ItemPane(
     onClose: () -> Unit,
     focusName: Int = -1,
     focus: FieldFocus = remember { FieldFocus() },
+    onOpenPlace: (String) -> Unit = {},
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -230,11 +231,12 @@ internal fun ItemPane(
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
                 if (loaded) {
                     ItemSections(
-                        model, state, focus,
+                        model, state, focus, onOpenPlace,
                         nameModifier = Modifier.focusRequester(nameFocus).onPreviewKeyEvent(::onNameKey),
                         notesModifier = Modifier.onPreviewKeyEvent(::onNotesKey),
                         tagAddModifier = anchored("item-tag-add"),
                         earlierModifier = { group -> anchored("earlier-${group.key}") },
+                        anchor = ::anchored,
                     )
                 }
             }
@@ -251,6 +253,9 @@ internal fun ItemPane(
                 ItemSheet.Split -> anchors["header"]
                 ItemSheet.AddTag -> anchors["item-tag-add"]
                 is ItemSheet.Earlier -> anchors["earlier-${sheet.group.key}"]
+                is ItemSheet.FieldEarlier -> anchors["field-earlier-${sheet.defId}"]
+                ItemSheet.Move -> anchors["item-move"]
+                ItemSheet.AddField -> anchors["field-add"]
             } ?: Rect.Zero
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
@@ -278,11 +283,13 @@ internal fun ItemPane(
                     when (sheet) {
                         ItemSheet.Split -> SplitBody(model, state, onDone = ::closeSheet, confirmModifier = Modifier.focusRequester(panelFocus))
                         ItemSheet.AddTag -> TagAddBody(model, ::closeSheet, "pop-field", Modifier.focusRequester(panelFocus))
-                        is ItemSheet.Earlier -> {
+                        is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> {
                             // The panel itself takes the focus: its Restore buttons follow on Tab.
                             Box(Modifier.focusRequester(panelFocus).focusable())
-                            EarlierBody(model, state, sheet.group, ::closeSheet)
+                            EarlierBody(model, state, sheet, ::closeSheet)
                         }
+                        ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
+                        ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
                     }
                 }
             }

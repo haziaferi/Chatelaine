@@ -539,7 +539,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         key(itemModel) {
                             ItemPane(
                                 itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
-                                focus = itemFields,
+                                focus = itemFields, onOpenPlace = { nav.open(Route.Place(it)) },
                             )
                         }
                     }

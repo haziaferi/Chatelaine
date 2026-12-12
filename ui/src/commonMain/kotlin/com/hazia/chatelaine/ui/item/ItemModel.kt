@@ -1,17 +1,36 @@
 package com.hazia.chatelaine.ui.item
 
+import com.hazia.chatelaine.data.DEVICE
+import com.hazia.chatelaine.data.DeviceKind
+import com.hazia.chatelaine.data.EarlierValue
+import com.hazia.chatelaine.data.FIELD_ATTACH
+import com.hazia.chatelaine.data.FIELD_DEF
+import com.hazia.chatelaine.data.FIELD_OPTION
+import com.hazia.chatelaine.data.FIELD_VALUE
+import com.hazia.chatelaine.data.FieldDef
+import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.Item
-import com.hazia.chatelaine.data.EarlierValue
+import com.hazia.chatelaine.data.PHOTO
+import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.PhotoRef
+import com.hazia.chatelaine.data.Place
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
-import com.hazia.chatelaine.ui.selection.tagNamed
+import com.hazia.chatelaine.ui.place.FieldRow
+import com.hazia.chatelaine.ui.place.MoveKind
+import com.hazia.chatelaine.ui.place.MoveRow
+import com.hazia.chatelaine.ui.place.fieldRow
+import com.hazia.chatelaine.ui.place.parse
+import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.selection.tagNamed
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,8 +50,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** The item's field groups that keep the values another device's later edit replaced (R54); [key] is the data's. */
-enum class ItemGroup(val key: String) { NAME("name"), NOTES("notes"), QUANTITY("quantity") }
+/**
+ * The item's field groups whose earlier values the page offers (R52, R54); [key] is the data's. The Place section's
+ * Earlier values lists [PLACE] and [AWAY] together. A field's values have their own sheet ([ItemSheet.FieldEarlier]).
+ */
+enum class ItemGroup(val key: String) {
+    NAME("name"), NOTES("notes"), QUANTITY("quantity"), PLACE("place"), AWAY("away"), TAGS("tags"),
+}
 
 /** What the page's undo bar offers to take back (record decisions 5 and 6), for [UNDO_MILLIS]. */
 sealed interface ItemUndo {
@@ -48,7 +72,19 @@ sealed interface ItemSheet {
     data object Split : ItemSheet
     data object AddTag : ItemSheet
     data class Earlier(val group: ItemGroup) : ItemSheet
+
+    /** The place picker (P15). */
+    data object Move : ItemSheet
+
+    /** Add field (P10). */
+    data object AddField : ItemSheet
+
+    /** The earlier values of the field [defId] (P13). */
+    data class FieldEarlier(val defId: String) : ItemSheet
 }
+
+/** Where the item is (R30): no place yet, in its place, or taken out of it. Lent comes with lending (R105). */
+enum class PlaceState { Unplaced, Placed, Away }
 
 /**
  * A field being edited: while [dirty], its draft is kept over synced values; [seen] is the stored value it is edited
@@ -60,13 +96,20 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
  * What the Item page shows (docs/design/item.md). [item] is the item as stored (the last one read, kept once it is
  * [gone], for its name); [draftName], [draftNotes] and [draftCount] what the fields hold, and [nameEdit], [notesEdit]
  * and [countEdit] whether each is being edited and from what. [tags] are its tags by name and [tagLabels] their paths
- * from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups that have values another
- * device's later edit replaced. [confirmingDelete] while the delete question shows; [gone] once the item is deleted
- * anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what the undo
- * bar takes back. [failure] while the last write failed: a change kept in a field ([ItemFailure.Change]) or a one-off
- * action ([ItemFailure.Action]); its bar shows where the undo bar sits, and [failures] counts the failed writes, so each
- * one is announced anew. [loading] until the first read. [sheet] is the sheet or panel open
- * over the page (kept here, so a rotation, or Windows' keys from Search, find it).
+ * from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups with earlier values (the
+ * Place section's under [ItemGroup.PLACE]). [confirmingDelete] while the delete question shows; [gone] once the item is
+ * deleted anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what
+ * the undo bar takes back. [failure] while the last write failed: a change kept in a field ([ItemFailure.Change]) or a
+ * one-off action ([ItemFailure.Action]); its bar shows where the undo bar sits, and [failures] counts the failed writes,
+ * so each one is announced anew. [loading] until the first read. [sheet] is the sheet or panel open over the page (kept
+ * here, so a rotation, or Windows' keys from Search, find it).
+ *
+ * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
+ * those being typed, [fieldsEarlier] those with earlier values, and [addDates] and [addReady] the fields it does not
+ * have yet, the Inventory presets and the rest. [photos] oldest first, [askPhoto] while the photo question shows. The
+ * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
+ * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
+ * have arrived, [deviceId] this one.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -88,6 +131,22 @@ data class ItemPageState(
     val countEdit: FieldEdit<Pair<Long?, Boolean>> = FieldEdit(),
     val failure: ItemFailure? = null,
     val failures: Int = 0,
+    val path: List<Place> = emptyList(),
+    val fields: List<FieldRow> = emptyList(),
+    val fieldDrafts: Map<String, String> = emptyMap(),
+    val fieldsEarlier: Set<String> = emptySet(),
+    val addDates: List<FieldDef> = emptyList(),
+    val addReady: List<FieldDef> = emptyList(),
+    val photos: List<PhotoRef> = emptyList(),
+    val askPhoto: Boolean = false,
+    val moveText: String = "",
+    val moveEarlier: List<Place> = emptyList(),
+    val moveRows: List<MoveRow> = emptyList(),
+    val movePick: String? = null,
+    val places: Map<String, Place> = emptyMap(),
+    val tagTree: Map<String, Tag> = emptyMap(),
+    val devices: Map<String, DeviceKind> = emptyMap(),
+    val deviceId: String = "",
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -104,7 +163,21 @@ data class ItemPageState(
     val splitsIntoCount: Boolean get() = item.let { it != null && it.count != null && !it.approx }
 
     /** Whether any field holds a draft not saved yet. */
-    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty
+    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.isNotEmpty()
+
+    /** R30's state, as the Place section shows it. */
+    val placeState: PlaceState
+        get() {
+            val it = item ?: return PlaceState.Unplaced
+            return when {
+                it.placeId == null || path.isEmpty() -> PlaceState.Unplaced
+                it.away -> PlaceState.Away
+                else -> PlaceState.Placed
+            }
+        }
+
+    /** Whether Add field has anything to offer. */
+    val canAddField: Boolean get() = addDates.isNotEmpty() || addReady.isNotEmpty()
 }
 
 /**
@@ -119,11 +192,14 @@ private fun Item.countText() = count?.toString() ?: ""
 /** The most digits How many's field takes: 999,999,999 is far past any count at home, and always fits a Long. */
 const val MAX_COUNT_DIGITS = 9
 
+/** How many earlier places the move picker offers (P15). */
+const val EARLIER_PLACES = 3
+
 /**
- * One item's page (R25, R26, R28, R54, R152). The item is read again after every change to items, tags or their
- * links, here or elsewhere; a read that fails leaves the last state. A field being edited keeps its draft when a sync
- * changes it (the other fields take the synced values); saving makes the draft the newest edit, and the value the sync
- * brought goes to history.
+ * One item's page (R25, R26, R28, R30, R31, R43–R46, R52, R54, R152). The item is read again after every change to
+ * items, tags, places, fields, photos or devices, here or elsewhere; a read that fails leaves the last state. A field
+ * being edited keeps its draft when a sync changes it (the other fields take the synced values); saving makes the draft
+ * the newest edit, and the value the sync brought goes to history.
  *
  * Saves and deletes run in [scope], the session's, so they outlive the page ([save]). A write that fails keeps the draft
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
@@ -159,15 +235,16 @@ class ItemModel(
 
     init {
         own.launch {
-            app.changes(ITEM, TAG, ITEM_TAG).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
+            app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, DEVICE)
+                .collectLatest {
+                    try {
+                        read()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The last good state stays; the next change reads again.
+                    }
                 }
-            }
         }
     }
 
@@ -180,10 +257,23 @@ class ItemModel(
             return
         }
         val tags = inventory.tagsOf(itemId)
-        val tree = if (tags.isEmpty()) emptyMap() else inventory.tags().associateBy { it.id }
+        val tree = inventory.tags().associateBy { it.id }
         val labelled = tags.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }
-        val groups = app.history.groupsWithEarlier(ITEM, itemId)
-        val earlier = ItemGroup.entries.filter { it.key in groups }.toSet()
+        val history = app.history
+        val groups = history.groupsWithEarlier(ITEM, itemId)
+        val earlier = buildSet {
+            for (g in listOf(ItemGroup.NAME, ItemGroup.NOTES, ItemGroup.QUANTITY, ItemGroup.TAGS)) if (g.key in groups) add(g)
+            if (ItemGroup.PLACE.key in groups || ItemGroup.AWAY.key in groups) add(ItemGroup.PLACE)
+        }
+        val places = inventory.places().associateBy { it.id }
+        val path = item.placeId?.let { places[it] }?.let { pathTo(it, places) }.orEmpty()
+        val defs = app.fields.fieldsFor(itemId)
+        val rows = defs.map { fieldRow(app, itemId, it) }
+        val on = defs.mapTo(HashSet()) { it.id }
+        val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
+        val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
+        val photos = app.photos.of(itemId)
+        val devices = app.devices.kinds()
         _state.update { s ->
             if (s.gone) return@update s
             // A field not being edited takes the stored value, and is edited from it next.
@@ -199,8 +289,32 @@ class ItemModel(
                 tagLabels = labelled.map { it.second },
                 hasEarlier = earlier,
                 loading = false,
+                path = path,
+                fields = rows,
+                fieldsEarlier = fieldsEarlier,
+                addDates = addable.filter { it.presetModule == Presets.INVENTORY },
+                addReady = addable.filter { it.presetModule != Presets.INVENTORY },
+                photos = photos,
+                askPhoto = s.askPhoto && photos.isNotEmpty(),
+                places = places,
+                tagTree = tree,
+                devices = devices,
+                deviceId = app.deviceId,
             )
         }
+        if (_state.value.sheet == ItemSheet.Move) refreshMove()
+    }
+
+    /** [place] and the places above it, top first; the walk stops at a place it has met, so a cycle cannot loop it. */
+    private fun pathTo(place: Place, all: Map<String, Place>): List<Place> {
+        val out = ArrayDeque<Place>()
+        val seen = HashSet<String>()
+        var at: Place? = place
+        while (at != null && seen.add(at.id)) {
+            out.addFirst(at)
+            at = at.parentId?.let { all[it] }
+        }
+        return out.toList()
     }
 
     /** The item is gone: the page's state says so once, and [onGone] hears of it once. */
@@ -210,7 +324,8 @@ class ItemModel(
             if (s.gone) return
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
-                nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null,
+                nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
+                fieldDrafts = emptyMap(),
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -219,15 +334,18 @@ class ItemModel(
         }
     }
 
+    /** A saved change: an item with photos asks whether they still show it (P14, R31). */
+    private fun changed() = _state.update { if (it.photos.isNotEmpty()) it.copy(askPhoto = true) else it }
+
     // ---- Name and notes (decisions 1 and 2) ----
 
     fun editName(text: String) =
         _state.update { it.copy(draftName = text, nameRefused = false, nameEdit = it.nameEdit.copy(dirty = true)) }
 
     /**
-     * Saves the name being edited (Enter, leaving the field or the page). A blank name is refused: false, the stored
-     * name back in the field and [ItemPageState.nameRefused] set. Nothing to save, or saved: true. A save that fails
-     * keeps the draft for the next try: false.
+     * Saves the name being edited (Enter, leaving the field or the page). A blank name is refused: false, the name last
+     * saved here (or else the stored one) back in the field and [ItemPageState.nameRefused] set. Nothing to save, or
+     * saved: true. A save that fails keeps the draft for the next try: false.
      */
     suspend fun commitName(): Boolean = saves.withLock {
         val s = _state.value
@@ -236,21 +354,23 @@ class ItemModel(
         val draft = s.draftName
         val trimmed = draft.trim()
         if (trimmed.isEmpty()) {
+            // A read may not have caught up with a rename saved here yet: what was saved is what comes back.
+            val back = s.nameEdit.seen ?: stored.name
             _state.update {
                 if (it.draftName != draft) it
-                else it.copy(draftName = stored.name, nameRefused = true, nameEdit = FieldEdit(seen = stored.name))
+                else it.copy(draftName = back, nameRefused = true, nameEdit = FieldEdit(seen = back))
             }
             return false
         }
         val seen = s.nameEdit.seen
-        if (!(trimmed == stored.name && seen == stored.name) && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) {
-            return false
-        }
+        val same = trimmed == stored.name && seen == stored.name
+        if (!same && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) return false
         // Clean unless typed into since; what was saved is what any further edit starts from.
         _state.update {
             if (it.draftName == draft) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
         }
+        if (!same) changed()
         true
     }
 
@@ -263,13 +383,13 @@ class ItemModel(
         val stored = s.item ?: return false
         val draft = s.draftNotes
         val seen = s.notesEdit.seen
-        if (!(draft == stored.notes && seen == stored.notes) && !write(ItemFailure.Change) { app.inventory.setNotes(itemId, draft, seen) }) {
-            return false
-        }
+        val same = draft == stored.notes && seen == stored.notes
+        if (!same && !write(ItemFailure.Change) { app.inventory.setNotes(itemId, draft, seen) }) return false
         _state.update {
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
         }
+        if (!same) changed()
         true
     }
 
@@ -332,6 +452,7 @@ class ItemModel(
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
         }
+        if (!same) changed()
         return true
     }
 
@@ -364,6 +485,7 @@ class ItemModel(
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
+        changed()
         true
     }
 
@@ -379,6 +501,7 @@ class ItemModel(
         endUndo()
         if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, c, about) }) return false
         _state.update { it.copy(draftCount = c?.toString() ?: "", countEdit = FieldEdit(seen = c to about)) }
+        changed()
         true
     }
 
@@ -400,7 +523,7 @@ class ItemModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }
+        if (write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }) changed()
     }
 
     /**
@@ -409,18 +532,22 @@ class ItemModel(
      */
     suspend fun addNewTag(name: String) {
         endUndo()
-        write(ItemFailure.Action) {
+        val done = write(ItemFailure.Action) {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
+        if (done) changed()
     }
 
     /** Takes [tagId] off the item; the undo bar offers to put it back. */
     suspend fun removeTag(tagId: String) {
         val s = _state.value
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
-        if (write(ItemFailure.Action) { app.inventory.untag(listOf(itemId), tagId) }) offerUndo(ItemUndo.TagRemoved(tagId, label))
+        if (write(ItemFailure.Action) { app.inventory.untag(listOf(itemId), tagId) }) {
+            offerUndo(ItemUndo.TagRemoved(tagId, label))
+            changed()
+        }
     }
 
     /**
@@ -455,14 +582,171 @@ class ItemModel(
 
     private fun endUndo() = _state.update { it.copy(undo = null) }
 
-    // ---- Earlier values (decision 4, R54) ----
+    // ---- Place (P9, P15, R29, R30) ----
 
-    /** The values of [group] this device's own edits or another device's later edit replaced (R52, R54), oldest first. */
-    suspend fun earlier(group: ItemGroup): List<EarlierValue> = app.history.earlier(ITEM, itemId, group.key)
+    /** Opens the place picker (P15), its field empty and nothing picked. */
+    fun openMove() {
+        if (_state.value.gone) return
+        _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null, askPhoto = false) }
+        closePicker()
+        own.launch { refreshMove() }
+    }
+
+    fun setMoveText(text: String) {
+        _state.update { it.copy(moveText = text) }
+        own.launch { refreshMove() }
+    }
+
+    /**
+     * The picker's rows: up to [EARLIER_PLACES] places the item was in before (this device's own history, newest first,
+     * the current place and deleted ones left out), then every place as a tree, the current one reading "now".
+     */
+    private suspend fun refreshMove() {
+        val s = _state.value
+        val item = s.item ?: return
+        val (all, before) = try {
+            app.inventory.places().associateBy { it.id } to app.history.earlier(ITEM, itemId, ItemGroup.PLACE.key)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        val earlier = before.asReversed().mapNotNull { it.values["placeId"] as? String }
+            .filter { it != item.placeId }.distinct().mapNotNull { all[it] }.take(EARLIER_PLACES)
+        val rows = placeTree(all, s.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target }
+        _state.update {
+            if (it.sheet != ItemSheet.Move) it
+            else it.copy(moveRows = rows, moveEarlier = if (it.moveText.isBlank()) earlier else emptyList())
+        }
+    }
+
+    /** A row of the picker picked; Move here then puts the item there. */
+    fun pickMove(placeId: String) = _state.update { it.copy(movePick = placeId) }
+
+    /** Puts the item in the place picked (an item taken out is put back there, R30), and closes the picker. */
+    suspend fun confirmMove(): Boolean {
+        val pick = _state.value.movePick ?: return false
+        closeSheet()
+        return moveTo(pick)
+    }
+
+    /** Puts the item in [placeId]. */
+    suspend fun moveTo(placeId: String): Boolean {
+        val item = _state.value.item ?: return false
+        if (item.placeId == placeId && !item.away) return true
+        if (!write(ItemFailure.Action) { app.inventory.placeItem(itemId, placeId) }) return false
+        changed()
+        return true
+    }
+
+    /** Take out (R30): in use / away, its place kept. */
+    suspend fun takeOut(): Boolean = setAway(true)
+
+    /** Put back (R30): in its place again. */
+    suspend fun putBack(): Boolean = setAway(false)
+
+    /** Written even when the page shows it so already: the page may not have read the last change yet. */
+    private suspend fun setAway(away: Boolean): Boolean {
+        val item = _state.value.item ?: return false
+        if (away && item.placeId == null) return false
+        if (!write(ItemFailure.Action) { app.inventory.setAway(itemId, away) }) return false
+        changed()
+        return true
+    }
+
+    // ---- Fields (P10, R43–R46) ----
+
+    fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
+
+    /**
+     * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as
+     * `YYYY-MM-DD` or `YYYY-MM`, a web link. A value that does not read as its type is put back; false then, or when the
+     * write failed.
+     */
+    suspend fun commitField(defId: String): Boolean = saves.withLock {
+        val s = _state.value
+        val draft = s.fieldDrafts[defId] ?: return true
+        val row = s.fields.firstOrNull { it.def.id == defId }
+        if (row == null || draft == row.shown) {
+            _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
+            return true
+        }
+        val input = parse(row.def, draft)
+        if (input == null) {
+            _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
+            return false
+        }
+        if (!write(ItemFailure.Change) { app.fields.set(itemId, defId, input) }) return false
+        _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        changed()
+        true
+    }
+
+    /** A checkbox field ticked or not. */
+    suspend fun setCheck(defId: String, on: Boolean): Boolean = setField(defId, FieldInput.Check(on))
+
+    /**
+     * A choice field's [optionId] picked, or unpicked; a field that takes one pick holds only the last one picked. The
+     * picks are read from the store, not the page: two quick taps would otherwise both start from the same picks.
+     */
+    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saves.withLock {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
+        val ok = write(ItemFailure.Action) {
+            val now = (app.fields.get(itemId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
+            val next = when {
+                optionId in now -> now - optionId
+                row.def.multi -> now + optionId
+                else -> listOf(optionId)
+            }
+            app.fields.set(itemId, defId, FieldInput.Choice(next))
+        }
+        if (ok) changed()
+        ok
+    }
+
+    private suspend fun setField(defId: String, input: FieldInput): Boolean {
+        if (!write(ItemFailure.Action) { app.fields.set(itemId, defId, input) }) return false
+        changed()
+        return true
+    }
+
+    /** "Add field": [defId] goes on this item. */
+    suspend fun addField(defId: String) {
+        closeSheet()
+        write(ItemFailure.Action) { app.fields.attachToItem(defId, itemId) }
+    }
+
+    // ---- Photos (P11, P14, R31) ----
+
+    /** A stored picture's bytes (a thumbnail); null while its file is not here, or when it cannot be read. */
+    fun photoBytes(hash: String): ByteArray? = runCatching { app.photos.read(hash) }.getOrNull()
+
+    /** The photo question's answer: "It’s outdated" marks the photos to retake; either way the question goes. */
+    suspend fun answerPhoto(outdated: Boolean) {
+        _state.update { it.copy(askPhoto = false) }
+        if (outdated) write(ItemFailure.Action) { app.inventory.setPhotoOutdated(itemId, true) }
+    }
+
+    // ---- Earlier values (P13, R52, R54) ----
+
+    /**
+     * Both kinds of earlier value of [group], oldest first: this device's own edits and another device's replaced
+     * values. The Place section's ([ItemGroup.PLACE]) holds its away values too.
+     */
+    suspend fun earlier(group: ItemGroup): List<EarlierValue> {
+        val history = app.history
+        val values = history.earlier(ITEM, itemId, group.key)
+        if (group != ItemGroup.PLACE) return values
+        return (values + history.earlier(ITEM, itemId, ItemGroup.AWAY.key)).sortedWith(compareBy({ it.stamp }, { it.entryId }))
+    }
+
+    /** The earlier values of the field [defId], oldest first. */
+    suspend fun earlierField(defId: String): List<EarlierValue> = app.history.earlierFieldValues(itemId, defId)
 
     /**
      * Makes [lost] current again, everywhere; the field takes the restored value. False when the data layer refuses it
-     * (restored already, or the item gone): nothing changes then, and the sheet closes (no failure bar: nothing to retry).
+     * (restored already, or the item or what it names gone): nothing changes then, and the sheet closes (no failure bar:
+     * nothing to retry).
      */
     suspend fun restore(lost: EarlierValue): Boolean {
         _state.update {
@@ -470,11 +754,15 @@ class ItemModel(
                 ItemGroup.NAME.key -> it.copy(nameEdit = it.nameEdit.copy(dirty = false))
                 ItemGroup.NOTES.key -> it.copy(notesEdit = it.notesEdit.copy(dirty = false))
                 ItemGroup.QUANTITY.key -> it.copy(countEdit = it.countEdit.copy(dirty = false))
-                else -> it
+                else -> {
+                    val defId = (lost.values["defId"] as? String)
+                    if (defId != null) it.copy(fieldDrafts = it.fieldDrafts - defId) else it
+                }
             }
         }
         return try {
             withContext(NonCancellable) { app.history.restore(lost) }
+            changed()
             true
         } catch (e: CancellationException) {
             throw e
@@ -485,8 +773,12 @@ class ItemModel(
 
     // ---- Sheets and panels ----
 
-    /** Opens [sheet] over the page: Split only while there is something to split; the tag picker's text starts empty. */
+    /**
+     * Opens [sheet] over the page: Split only while there is something to split; the tag picker's text starts empty.
+     * Move goes through [openMove].
+     */
     fun openSheet(sheet: ItemSheet) {
+        if (sheet == ItemSheet.Move) return openMove()
         var opened = false
         _state.update {
             opened = !(it.gone || (sheet == ItemSheet.Split && !it.canSplit))
@@ -498,7 +790,7 @@ class ItemModel(
     }
 
     fun closeSheet() {
-        _state.update { it.copy(sheet = null) }
+        _state.update { it.copy(sheet = null, moveText = "", movePick = null) }
         closePicker()
     }
 
@@ -518,7 +810,7 @@ class ItemModel(
         _tagPicker.value = null
     }
 
-    // ---- Delete (decisions 7 and 10, R152) ----
+    // ---- Delete (P12, R152) ----
 
     fun requestDelete() {
         _state.update { if (it.gone) it else it.copy(confirmingDelete = true, sheet = null) }
@@ -568,6 +860,7 @@ class ItemModel(
         commitName()
         commitNotes()
         commitCount()
+        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
         return _state.value.failures == before
     }
 
@@ -582,6 +875,7 @@ class ItemModel(
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
         if (_state.value.draftCount.isNotBlank()) commitCount()
+        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */

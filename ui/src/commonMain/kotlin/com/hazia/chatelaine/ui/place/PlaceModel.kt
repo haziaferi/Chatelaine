@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.FIELD_DEF
 import com.hazia.chatelaine.data.FIELD_VALUE
 import com.hazia.chatelaine.data.FieldDef
 import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldOption
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
@@ -48,9 +49,19 @@ data class InsideRow(val place: Place, val count: PlaceCount)
 /** An item inside this place: [tags] are its tags' paths, joined as Search's results show them. */
 data class InsideItem(val item: Item, val tags: String)
 
-/** A field on the place (R43–R46): [shown] is its value as text; only a text, number or date field is typed into. */
-data class FieldRow(val def: FieldDef, val shown: String) {
-    val typed: Boolean get() = def.type == FieldType.TEXT || def.type == FieldType.NUMBER || def.type == FieldType.DATE
+/**
+ * A field on a place or an item (R43–R46): [shown] is its value as text, [value] as stored, and [options] a choice
+ * list's picks. A text, number, date or web link field is typed into; a checkbox is ticked, a choice picked.
+ */
+data class FieldRow(
+    val def: FieldDef,
+    val shown: String,
+    val value: FieldInput? = null,
+    val options: List<FieldOption> = emptyList(),
+) {
+    val typed: Boolean
+        get() = def.type == FieldType.TEXT || def.type == FieldType.NUMBER || def.type == FieldType.DATE ||
+            def.type == FieldType.WEB_LINK
 }
 
 /** How a row of the move picker reads (place.md decision 7). */
@@ -203,7 +214,7 @@ class PlaceModel(
             .map { it to tagPath(it, tree) }
             .sortedWith { a, b -> compareNames(a.second, b.second) }
         val fields = app.fields.fieldsForPlace(placeId)
-        val rows = fields.map { FieldRow(it, shown(it, app.fields.get(placeId, it.id))) }
+        val rows = fields.map { fieldRow(app, placeId, it) }
         val on = fields.mapTo(HashSet()) { it.id }
         val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
         val photo = app.photos.of(placeId).lastOrNull()
@@ -441,29 +452,14 @@ class PlaceModel(
             val p = stack.removeLast()
             if (inside.add(p.id)) stack.addAll(under[p.id].orEmpty())
         }
-        fun kind(p: Place) = when {
-            p.id == place.id -> MoveKind.Self
-            p.id in inside -> MoveKind.Inside
-            p.id == place.parentId -> MoveKind.Now
-            else -> MoveKind.Target
+        return placeTree(all, text) { p ->
+            when {
+                p.id == place.id -> MoveKind.Self
+                p.id in inside -> MoveKind.Inside
+                p.id == place.parentId -> MoveKind.Now
+                else -> MoveKind.Target
+            }
         }
-        val needle = text.trim()
-        if (needle.isNotEmpty()) {
-            return all.values.filter { it.name.contains(needle, ignoreCase = true) }
-                .sortedWith { a, b -> compareNames(a.name, b.name) }
-                .map { MoveRow(it, 0, kind(it)) }
-        }
-        val out = mutableListOf<MoveRow>()
-        val seen = HashSet<String>()
-        fun walk(p: Place, depth: Int) {
-            if (!seen.add(p.id)) return
-            out += MoveRow(p, depth, kind(p))
-            under[p.id].orEmpty().sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, depth + 1) }
-        }
-        val tops = under[null].orEmpty()
-        tops.filter { it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
-        tops.filter { !it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
-        return out
     }
 
     /** A row of the picker picked ([parentId] null: the top level); Move here then moves there. */
@@ -634,6 +630,32 @@ class PlaceModel(
     }
 }
 
+/**
+ * The move picker's rows over [all] places: with no [text] the tree, sites first, children under their parent, by name;
+ * with text the places whose name holds it, flat. [kind] says how each reads.
+ */
+internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> MoveKind): List<MoveRow> {
+    val under = HashMap<String?, MutableList<Place>>()
+    all.values.forEach { under.getOrPut(it.parentId?.takeIf { p -> p in all }) { mutableListOf() } += it }
+    val needle = text.trim()
+    if (needle.isNotEmpty()) {
+        return all.values.filter { it.name.contains(needle, ignoreCase = true) }
+            .sortedWith { a, b -> compareNames(a.name, b.name) }
+            .map { MoveRow(it, 0, kind(it)) }
+    }
+    val out = mutableListOf<MoveRow>()
+    val seen = HashSet<String>()
+    fun walk(p: Place, depth: Int) {
+        if (!seen.add(p.id)) return
+        out += MoveRow(p, depth, kind(p))
+        under[p.id].orEmpty().sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, depth + 1) }
+    }
+    val tops = under[null].orEmpty()
+    tops.filter { it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
+    tops.filter { !it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
+    return out
+}
+
 /** A field's value as its row reads it. */
 internal fun shown(def: FieldDef, value: FieldInput?): String = when (value) {
     null -> ""
@@ -670,6 +692,14 @@ internal fun parse(def: FieldDef, text: String): FieldInput? {
             if (y == null || m == null || parts.size > 3 || (parts.size == 3 && d == null)) null
             else runCatching { FieldInput.Date(y, m, d) }.getOrNull()
         }
+        FieldType.WEB_LINK -> if (t.isEmpty()) null else FieldInput.Web(t)
         else -> null
     }
+}
+
+/** The row of the field [def] on [ownerId], with its value and, for a choice list, its options. */
+internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef): FieldRow {
+    val value = app.fields.get(ownerId, def.id)
+    val options = if (def.type == FieldType.CHOICE) app.fields.options(def.id) else emptyList()
+    return FieldRow(def, shown(def, value), value, options)
 }

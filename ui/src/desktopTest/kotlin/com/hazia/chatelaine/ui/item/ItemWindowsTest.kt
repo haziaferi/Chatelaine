@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -265,7 +266,8 @@ class ItemWindowsTest {
     @Test
     fun theAddTagPanelStaysInsideAShortPane() = withSession(height = androidx.compose.ui.unit.Dp(560f)) {
         openPins()
-        onNodeWithTag("item-tag-add").performClick()
+        // The Place section above puts Tags below the fold of a short pane.
+        onNodeWithTag("item-tag-add").performScrollTo().performClick()
         waitFor("item-panel")
         val panel = onNodeWithTag("item-panel").getUnclippedBoundsInRoot()
         val pane = onNodeWithTag("item-pane").getUnclippedBoundsInRoot()
@@ -482,7 +484,8 @@ class ItemWindowsTest {
         // This device's own earlier name comes first (R52), then the one the other device's rename replaced.
         onNodeWithTag("earlier-0").assertTextContains("Pins", substring = true)
         onNodeWithTag("earlier-1").assertTextContains("Glass head pins", substring = true)
-        onNodeWithTag("earlier-1").assertTextContains("from ", substring = true)
+        // Where and when it was written (P13): this PC wrote it, the other device's rename replaced it.
+        onNodeWithTag("earlier-1").assertTextContains("This PC, ", substring = true)
         onNodeWithTag("earlier-1-restore").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
         // The list is read again: the name the restore replaced is the earlier one now.
@@ -563,5 +566,55 @@ class ItemWindowsTest {
         runBlocking { f.app.inventory.deleteItem(pinsId(f)) }
         waitGone("item-name")
         waitText("undo-text", "This item was deleted on another device.")
+    }
+
+    /** Pins and the rest, a site Home with a Sewing box in it, and a Brand field nothing has yet. */
+    private suspend fun withPlaces(app: LocalAppData) {
+        sewingSet(app)
+        val home = app.inventory.addPlace("Home", isSite = true)
+        app.inventory.addPlace("Sewing box", home)
+        app.fields.define("Brand", com.hazia.chatelaine.data.FieldType.TEXT)
+    }
+
+    /** P9, P15, R30: placed from the panel, taken out, put back; a part of the path opens its place. */
+    @Test
+    fun placeTakeOutAndPutBack() = withSession(seed = ::withPlaces) { f ->
+        openPins()
+        waitFor("item-place-none")
+        onNodeWithTag("item-move").performScrollTo().assertTextContains("Place it…", substring = true).performClick()
+        waitFor("move-1")
+        onNodeWithTag("pop-title").assertTextEquals("Move “Pins” to…")
+        onNodeWithTag("move-1").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitGone("item-panel")
+        waitText("item-place-path-1", "Sewing box")
+        onNodeWithTag("item-move").assertTextContains("Move…", substring = true)
+
+        onNodeWithTag("item-takeout").performScrollTo().performClick()
+        waitText("item-place-path", "Taken out · its place: Home › Sewing box")
+        onNodeWithTag("item-putback").performScrollTo().performClick()
+        waitText("item-place-path-0", "Home")
+        assertTrue(runBlocking { f.app.inventory.getItem(pinsId(f)) }?.away == false)
+
+        onNodeWithTag("item-place-path-0").performScrollTo().performClick()
+        val home = runBlocking { f.app.inventory.places() }.single { it.name == "Home" }.id
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.lastOrNull() == Route.Place(home) }
+    }
+
+    /** P10: Add field lists Dates and Ready-made; the field picked shows, typed into and saved with Enter. */
+    @Test
+    fun addAFieldAndFillIt() = withSession(seed = ::withPlaces) { f ->
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-add-ready")
+        assertTrue(exists("field-add-dates"))
+        onNode(hasText("Brand") and hasTestTag("field-pick-3")).performScrollTo().performClick()
+        waitText("field-0-label", "Brand")
+        onNodeWithTag("field-0").performScrollTo().performTextInput("Acme")
+        keys("field-0") { pressKey(Key.Enter) }
+        val brand = runBlocking { f.app.fields.allDefs() }.single { it.name == "Brand" }.id
+        waitUntil(timeoutMillis = 5_000) {
+            runBlocking { f.app.fields.get(pinsId(f), brand) } == com.hazia.chatelaine.data.FieldInput.Text("Acme")
+        }
     }
 }

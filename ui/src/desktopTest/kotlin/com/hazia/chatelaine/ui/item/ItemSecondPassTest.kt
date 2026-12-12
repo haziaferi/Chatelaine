@@ -1,0 +1,236 @@
+package com.hazia.chatelaine.ui.item
+
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.place.MoveKind
+import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Item page's second pass (docs/design/item.md P9–P15): place, away, fields, photos, the trash, earlier values. */
+class ItemSecondPassTest {
+
+    private suspend fun page(app: AppData, id: String, scope: CoroutineScope) =
+        ItemModel(app, id, scope, 10_000).also { m -> m.state.await { !it.loading } }
+
+    private fun ItemPageState.pathNames() = path.map { it.name }
+
+    /** P15 and R30: unplaced, placed from the picker, taken out, put back; earlier places offered newest first. */
+    @Test
+    fun placeStatesInOrder() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val bathroom = inv.addPlace("Bathroom", home)
+        val cabinet = inv.addPlace("Cabinet", bathroom)
+        val id = inv.addItem("Plasters")
+        val m = page(app, id, scope)
+        assertEquals(PlaceState.Unplaced, m.state.value.placeState)
+
+        m.openMove()
+        val open = m.state.await { it.moveRows.size == 3 }
+        assertEquals(listOf("Home", "Bathroom", "Cabinet"), open.moveRows.map { it.place.name })
+        assertEquals(listOf(0, 1, 2), open.moveRows.map { it.depth })
+        assertTrue(open.moveEarlier.isEmpty())
+        m.pickMove(cabinet)
+        assertTrue(m.confirmMove())
+        val placed = m.state.await { it.placeState == PlaceState.Placed }
+        assertNull(placed.sheet)
+        assertEquals(listOf("Home", "Bathroom", "Cabinet"), placed.pathNames())
+
+        assertTrue(m.takeOut())
+        m.state.await { it.placeState == PlaceState.Away }
+        assertEquals(listOf("Home", "Bathroom", "Cabinet"), m.state.value.pathNames())
+        assertTrue(m.putBack())
+        m.state.await { it.placeState == PlaceState.Placed }
+
+        assertTrue(m.moveTo(bathroom))
+        m.state.await { it.item?.placeId == bathroom }
+        m.openMove()
+        val again = m.state.await { it.moveRows.isNotEmpty() && it.moveEarlier.isNotEmpty() }
+        // The current place reads "now"; the place it was in before is offered first.
+        assertEquals(listOf(cabinet), again.moveEarlier.map { it.id })
+        assertEquals(MoveKind.Now, again.moveRows.single { it.place.id == bathroom }.kind)
+        // Typing filters the tree flat, and hides the earlier places.
+        m.setMoveText("cab")
+        val found = m.state.await { it.moveRows.size == 1 }
+        assertEquals("Cabinet", found.moveRows.single().place.name)
+        assertTrue(found.moveEarlier.isEmpty())
+        m.closeSheet()
+
+        // Moving an item taken out puts it back (R30).
+        assertTrue(m.takeOut())
+        m.state.await { it.placeState == PlaceState.Away }
+        assertTrue(m.moveTo(cabinet))
+        val back = m.state.await { it.item?.placeId == cabinet }
+        assertFalse(back.item!!.away)
+    }
+
+    /** P10, R43: each typed field saves as its type; a value that does not read as its type is put back. */
+    @Test
+    fun everyFieldTypeIsEditable() = withApp { app, scope ->
+        val f = app.fields
+        val id = app.inventory.addItem("Flour")
+        val text = f.define("Brand", FieldType.TEXT)
+        val number = f.define("Weight", FieldType.NUMBER, unit = "g")
+        val date = f.define("Bought", FieldType.DATE)
+        val check = f.define("Opened", FieldType.CHECKBOX)
+        val choice = f.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        val web = f.define("Shop", FieldType.WEB_LINK)
+        for (def in listOf(text, number, date, check, choice, web)) f.attachToItem(def, id)
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 6 }
+
+        suspend fun typed(def: String, value: String): Boolean {
+            m.editField(def, value)
+            return m.commitField(def)
+        }
+        assertTrue(typed(text, "Mill & Co"))
+        assertTrue(typed(number, "500 g"))
+        assertTrue(typed(date, "2027-03-01"))
+        assertTrue(typed(web, "https://example.org"))
+        assertTrue(m.setCheck(check, true))
+        val top = f.options(choice).first { it.name == "Top" }.id
+        assertTrue(m.toggleChoice(choice, top))
+
+        assertEquals(FieldInput.Text("Mill & Co"), f.get(id, text))
+        assertEquals(500.0, (f.get(id, number) as FieldInput.Number).n)
+        assertEquals(FieldInput.Date(2027, 3, 1), f.get(id, date))
+        assertEquals(FieldInput.Web("https://example.org"), f.get(id, web))
+        assertEquals(FieldInput.Check(true), f.get(id, check))
+        assertEquals(listOf(top), (f.get(id, choice) as FieldInput.Choice).optionIds)
+        // One pick only: picking the other replaces it; picking it again clears it.
+        val bottom = f.options(choice).first { it.name == "Bottom" }.id
+        m.toggleChoice(choice, bottom)
+        assertEquals(listOf(bottom), (f.get(id, choice) as FieldInput.Choice).optionIds)
+        m.toggleChoice(choice, bottom)
+        assertEquals(emptyList(), (f.get(id, choice) as FieldInput.Choice).optionIds)
+
+        // Not a number: nothing saved, the draft goes.
+        assertFalse(typed(number, "lots"))
+        assertEquals(500.0, (f.get(id, number) as FieldInput.Number).n)
+        assertTrue(text !in m.state.value.fieldDrafts && number !in m.state.value.fieldDrafts)
+    }
+
+    /** P10: Add field offers Dates (the Inventory presets) and Ready-made (the rest), and adds the one picked. */
+    @Test
+    fun addFieldGroups() = withApp { app, scope ->
+        val id = app.inventory.addItem("Milk")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val m = page(app, id, scope)
+        val s = m.state.await { it.addReady.isNotEmpty() }
+        assertTrue(s.addDates.isNotEmpty())
+        assertTrue(s.addDates.all { it.presetModule == Presets.INVENTORY })
+        assertEquals(listOf(brand), s.addReady.map { it.id })
+        m.openSheet(ItemSheet.AddField)
+        m.addField(brand)
+        val added = m.state.await { st -> st.fields.any { it.def.id == brand } }
+        assertNull(added.sheet)
+        assertTrue(added.addReady.isEmpty())
+    }
+
+    /** P12, R152: delete moves the item to the trash. */
+    @Test
+    fun deleteGoesToTheTrash() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.requestDelete()
+        m.confirmDelete()
+        assertTrue(m.state.value.gone)
+        assertNull(app.inventory.getItem(id))
+        assertEquals(listOf(id), app.inventory.trash().map { it.item.id })
+    }
+
+    /** P13, R52: the earlier values of the place (away with it), the tags and a field come back with Restore. */
+    @Test
+    fun earlierValuesRestore() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val drawer = inv.addPlace("Drawer")
+        val sewing = inv.addTag("sewing")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val id = inv.addItem("Pins")
+        app.fields.attachToItem(brand, id)
+        val m = page(app, id, scope)
+
+        m.moveTo(shelf)
+        m.state.await { it.item?.placeId == shelf }
+        m.moveTo(drawer)
+        m.state.await { ItemGroup.PLACE in it.hasEarlier && it.item?.placeId == drawer }
+        val wasShelf = m.earlier(ItemGroup.PLACE).last { it.values["placeId"] == shelf }
+        assertEquals("Shelf", lostText(EnStrings, m.state.value, wasShelf))
+        assertTrue(m.restore(wasShelf))
+        m.state.await { it.item?.placeId == shelf }
+
+        m.takeOut()
+        m.putBack()
+        m.state.await { it.item?.away == false }
+        val away = m.earlier(ItemGroup.PLACE).filter { it.group == ItemGroup.AWAY.key }
+        assertTrue(away.isNotEmpty())
+        assertEquals(EnStrings.takenOut, lostText(EnStrings, m.state.value, away.last()))
+
+        m.addTag(sewing)
+        m.state.await { st -> st.tags.map { it.id } == listOf(sewing) }
+        m.removeTag(sewing)
+        m.state.await { it.tags.isEmpty() && ItemGroup.TAGS in it.hasEarlier }
+        val tagged = m.earlier(ItemGroup.TAGS).last { it.tagIds == setOf(sewing) }
+        assertEquals("sewing", lostText(EnStrings, m.state.value, tagged))
+        assertTrue(m.restore(tagged))
+        m.state.await { st -> st.tags.map { it.id } == listOf(sewing) }
+
+        m.editField(brand, "Acme")
+        m.commitField(brand)
+        m.editField(brand, "Bolt")
+        m.commitField(brand)
+        m.state.await { brand in it.fieldsEarlier }
+        val acme = m.earlierField(brand).last { it.fieldInput == FieldInput.Text("Acme") }
+        assertEquals("Acme", lostText(EnStrings, m.state.value, acme))
+        // Written here: this device, by its kind.
+        assertTrue(earlierWho(EnStrings, m.state.value, acme).startsWith(EnStrings.deviceThisPc + ", "))
+        assertTrue(m.restore(acme))
+        assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
+    }
+
+    /** P14, R31: a change to an item with photos asks whether they still show it; "It’s outdated" marks them. */
+    @Test
+    fun photoQuestionAfterAChange() = withApp { app, scope ->
+        val bare = app.inventory.addItem("Spoon")
+        val plain = page(app, bare, scope)
+        plain.editName("Teaspoon")
+        plain.commitName()
+        assertFalse(plain.state.value.askPhoto)
+
+        val id = app.inventory.addItem("Lamp")
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 7).toByte() }) })
+        val m = page(app, id, scope)
+        m.state.await { it.photos.size == 1 }
+        m.editName("Desk lamp")
+        assertTrue(m.commitName())
+        assertTrue(m.state.value.askPhoto)
+        m.answerPhoto(outdated = true)
+        assertFalse(m.state.value.askPhoto)
+        m.state.await { it.item?.photoOutdated == true }
+    }
+
+    /** P13: a value from another year says the year. */
+    @Test
+    fun shortDateAddsTheYearWhenNotThisOne() {
+        val zone = TimeZone.currentSystemDefault()
+        val then = LocalDateTime(2020, 3, 4, 9, 5).toInstant(zone).toEpochMilliseconds()
+        val now = LocalDateTime(2026, 6, 1, 12, 0).toInstant(zone).toEpochMilliseconds()
+        assertTrue("2020" in shortDate(EnStrings, then, now))
+        assertFalse("2026" in shortDate(EnStrings, now, now))
+    }
+}
