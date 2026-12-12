@@ -36,6 +36,7 @@ enum class ButtonKind { Primary, Secondary, Ghost }
  * every kind's label turns `colour-sub`. A secondary that stays [on] (Windows' "New item" while the pane holds Quick
  * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
  * [contentStart] puts the icon and label at the start (the Item page's full-width buttons), not in the middle.
+ * [quietWhenDisabled]: a disabled primary takes a flat `colour-selected` fill and no edge instead of the outline.
  */
 @Composable
 fun ActionButton(
@@ -48,6 +49,7 @@ fun ActionButton(
     icon: LineIcon? = null,
     on: Boolean? = null,
     contentStart: Boolean = false,
+    quietWhenDisabled: Boolean = false,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -61,6 +63,11 @@ fun ActionButton(
             fill = if (down) p.accentPressed else p.accent
             edge = fill
             ink = p.onAccent
+        } else if (quietWhenDisabled) {
+            // The typed-word question's confirm (place.md decision 9): a flat fill, so it never reads as a second Keep it.
+            fill = p.selected
+            edge = Color.Transparent
+            ink = p.sub
         } else {
             fill = Color.Transparent
             edge = p.edge

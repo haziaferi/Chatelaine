@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assert
@@ -244,7 +245,10 @@ class TagsWindowsTest {
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
         onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
-        onNodeWithTag("delete-confirm").isTarget()
+        // R152 as changed 2026-12-12: the word is asked for, its field focused; "Delete tag" waits for it.
+        onNodeWithTag("delete-type-label").assertTextEquals("Type DELETE to go ahead.")
+        onNodeWithTag("delete-type").isTarget().assertIsFocused()
+        onNodeWithTag("delete-confirm").isTarget().assertTextEquals("Delete tag").assertIsNotEnabled()
         onNodeWithTag("delete-body").assertTextEquals(
             "Its sub-tag “red skirt” moves up to the top level. 1 item loses this tag; nothing else changes. This can’t be undone.",
         )
@@ -340,7 +344,13 @@ class TagsWindowsTest {
             "Its sub-tag “red” moves up to the top level, renamed “red (fabric)” because a top-level “red” is already " +
                 "there. This can’t be undone.",
         )
-        onNodeWithTag("delete-confirm").performClick()
+        onNodeWithTag("delete-confirm").assertIsNotEnabled()
+        // Enter before the word is in does nothing; once it is in, Enter deletes.
+        keys("delete-type") { pressKey(Key.Enter) }
+        onNodeWithTag("delete-dialog").assertExists()
+        onNodeWithTag("delete-type").performTextInput("delete")
+        onNodeWithTag("delete-confirm").assertIsEnabled()
+        keys("delete-type") { pressKey(Key.Enter) }
         waitGone("tag-pane")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tags() }.map { it.name }.toSet() == setOf("red", "red (fabric)") }
         assertNull(f.session.tags.state.value.openId)

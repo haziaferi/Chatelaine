@@ -973,6 +973,40 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     suspend fun places(): List<Place> = places.allPlaces().toPlaces()
 
+    /** Gives the place the name [name], trimmed; [seen] as for [rename]. */
+    suspend fun renamePlace(placeId: String, name: String, seen: String? = null) {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "a place needs a name" }
+        editPlace(placeId, NAME, mapOf("name" to trimmed), seen?.let { mapOf("name" to it) })
+    }
+
+    /** The place's notes; [seen] as for [rename]. */
+    suspend fun setPlaceNotes(placeId: String, notes: String, seen: String? = null) =
+        editPlace(placeId, NOTES, mapOf("notes" to notes), seen?.let { mapOf("notes" to it) })
+
+    private suspend fun editPlace(placeId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>?) {
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            mapOf(PLACE_TABLE to listOf(placeId))
+        }) { store, _ ->
+            val row = requireNotNull(store.row(placeId)) { "no $PLACE_TABLE row $placeId" }
+            val before = row.groups.getValue(group)
+            if (before.values == before.values + changes) return@write
+            if (seen != null && before.values != before.values + seen) store.lost(row, group, before)
+            store.put(row.edit(group, writes.clock.tick(), changes))
+        }
+    }
+
+    /** Takes [tagId] off [placeId]; a place without it is left alone. */
+    suspend fun untagPlace(placeId: String, tagId: String) {
+        val id = placeLinkId(placeId, tagId)
+        var there = false
+        writes.write({
+            there = placeLinks.links(listOf(id)).isNotEmpty()
+            mapOf(PLACE_TAG to if (there) listOf(id) else emptyList())
+        }) { store, _ -> if (there) writes.merger.purge(store, id) }
+    }
+
     /** Puts [tagId] on [placeId] (R33, R34); a place that carries it already is left alone. */
     suspend fun tagPlace(placeId: String, tagId: String) {
         val id = placeLinkId(placeId, tagId)

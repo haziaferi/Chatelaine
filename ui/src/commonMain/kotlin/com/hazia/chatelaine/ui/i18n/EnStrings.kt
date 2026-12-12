@@ -313,4 +313,83 @@ object EnStrings : Strings {
             "Close any other program that may be using it, then start Chatelaine again."
     override val databaseUnopenablePhone =
         "Chatelaine couldn’t open its data. Nothing was deleted. Free some storage space, then open Chatelaine again."
+    override val navPlaces = "Places"
+    override val placesTitle = "Places"
+    override val sitesHeading = "Sites"
+    override val placesHeading = "Places"
+    override fun placeCount(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "1 item" else "$it items" },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 place" else "$it places" },
+        )
+        return if (parts.isEmpty()) "Empty" else parts.joinToString(" · ")
+    }
+    override val newPlace = "New place"
+    override val newPlaceName = "Name"
+    override val newPlaceSite = "A separate site (another house, a garden, an allotment)"
+    override val newPlaceWhere = "A top-level place. Move it into another from its page."
+    override val addPlace = "Add place"
+    override val noPlacesTitle = "No places yet"
+    override val noPlacesBody = "Add a room, a cupboard or your home to start."
+    override val pickPlace = "Pick a place to see what it holds."
+    override val placeTitle = "Place"
+    override val whereItIs = "Where it is"
+    override val topLevel = "Top level"
+    override val aSite = "A site"
+    override val movePlace = "Move place…"
+    override val addPhoto = "Add photo"
+    override val addPhotoTitle = "Add a photo"
+    override val openCamera = "Open camera"
+    override val addFromGallery = "Add from gallery"
+    override val markItems = "Mark items"
+    override val placesInside = "Places inside"
+    override val itemsInside = "Items inside"
+    override val noneInside = "None yet."
+    override val placeHere = "Place here"
+    override val itemHere = "Item here"
+    override fun movePlaceTitle(name: String) = "Move “$name” to…"
+    override val findPlace = "Find a place"
+    override val thisPlace = "This place"
+    override val insideThisPlace = "It’s inside this place"
+    override val moveHere = "Move here"
+    override val deletePlace = "Delete place…"
+    override val deletePlaceWindows = "Delete…"
+    override fun deletePlaceTitle(name: String) = "Delete “$name”?"
+    override fun deletePlaceBody(items: Int, places: Int, parent: String): String {
+        val what = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "1 item" else "$it items" },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 place" else "$it places" },
+        )
+        val first = if (what.isEmpty()) "" else "Its ${what.joinToString(" and ")}, with what they hold, move up to $parent. "
+        return first + "Its photo, tags, notes and fields go. This can’t be undone."
+    }
+    override fun deleteSiteBody(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "Its 1 item becomes unplaced" else "Its $it items become unplaced" },
+            places.takeIf { it > 0 }?.let {
+                val its = if (items > 0) "its" else "Its"
+                if (it == 1) "$its 1 place stays, with no site above it" else "$its $it places stay, with no site above them"
+            },
+        )
+        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
+        return first + "Its photo, tags, notes and fields go. This can’t be undone."
+    }
+    override fun typeWord(word: String) = "Type $word to go ahead."
+    override val deleteWord = "DELETE"
+    override val deletePlaceConfirm = "Delete place"
+    override val deleteTagConfirm = "Delete tag"
+    override fun photoAsk(name: String, many: Boolean) =
+        if (many) "Do the photos of $name still show it?" else "Does the photo of $name still show it?"
+    override val stillRight = "Still right"
+    override val itsOutdated = "It’s outdated"
+    override fun outdatedHint(many: Boolean) =
+        if (many) "“It’s outdated” marks them to retake." else "“It’s outdated” marks it to retake."
+    override val placeDeletedElsewhere = "This place was deleted on another device."
+    override val fieldsLabel = "Fields"
+    override val addField = "Add field"
+    override val fieldGroupDates = "Dates"
+    override val fieldGroupReady = "Ready-made"
+    override val photoOnItsWay = "On its way"
+    override fun photoOf(name: String) = "Photo of $name"
+    override fun openPlace(name: String) = "Open $name"
 }

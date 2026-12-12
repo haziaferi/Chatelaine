@@ -240,6 +240,7 @@ class TagsModelTest {
 
         m.requestDelete()
         m.state.await { it.question != null }
+        m.setTyped("DELETE")
         assertTrue(m.confirmDelete())
         assertNull(inv.getTag(sewing))
         assertNull(inv.getTag(skirt)?.parentId)
@@ -286,6 +287,7 @@ class TagsModelTest {
                 "there. 3 items lose “fabric”. This can’t be undone.",
             q.body,
         )
+        m.setTyped("DELETE")
         assertTrue(m.confirmDelete())
         assertEquals("red (fabric)", inv.getTag(red)?.name)
 
@@ -549,6 +551,7 @@ class TagsModelTest {
         m.hidden()
         hooked.following.await { it == 0 }
         inv.addTag("Red")
+        m.setTyped("DELETE")
         assertFalse(m.confirmDelete())
         assertNotNull(inv.getTag(fabric))
         assertEquals(fabric, inv.getTag(red)?.parentId)
@@ -558,6 +561,7 @@ class TagsModelTest {
         assertEquals(fabric, s.openId)
         assertEquals("${renameText("red", "red (fabric)", "Red")} This can’t be undone.", s.question?.body)
 
+        m.setTyped("DELETE")
         assertTrue(m.confirmDelete())
         assertNull(inv.getTag(fabric))
         assertEquals("red (fabric)", inv.getTag(red)?.name)
@@ -682,6 +686,7 @@ class TagsModelTest {
         m.state.await { it.open != null }
         m.requestDelete()
         m.state.await { it.question != null }
+        m.setTyped("DELETE")
         val one = Executors.newSingleThreadExecutor()
         try {
             val first = async(one.asCoroutineDispatcher()) {
@@ -1009,5 +1014,45 @@ class TagsModelTest {
         assertNull(m.state.value.undo)
         assertFalse(m.undo())
         assertNull(inv.getTag(sewing)?.kind)
+    }
+
+    /** R152 as changed 2026-12-12: the delete goes ahead only once the word is typed; capitals and spaces aside. */
+    @Test
+    fun deleteWaitsForTheTypedWord() = withApp { app, scope ->
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(sewing)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertEquals("DELETE", m.state.await { it.question != null }.word)
+        assertFalse(m.confirmDelete(), "nothing typed")
+        m.setTyped("DELET")
+        assertFalse(m.confirmDelete(), "not the word")
+        assertNotNull(inv.getTag(sewing))
+        assertNotNull(m.state.value.question, "the question stays while the word is not typed")
+        m.cancelQuestion()
+        m.requestDelete()
+        assertEquals("", m.state.await { it.question != null }.typed, "a new question starts empty")
+        m.setTyped("  delete ")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getTag(sewing))
+    }
+
+    /** The word follows the app's language (R18): ELIMINA in Italian. */
+    @Test
+    fun theWordFollowsTheLanguage() = withApp { app, scope ->
+        val sewing = app.inventory.addTag("sewing")
+        val m = model(app, scope) { ItStrings }
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(sewing)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertEquals("ELIMINA", m.state.await { it.question != null }.word)
+        m.setTyped("DELETE")
+        assertFalse(m.confirmDelete())
+        m.setTyped("Elimina")
+        assertTrue(m.confirmDelete())
     }
 }

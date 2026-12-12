@@ -44,6 +44,9 @@ class Photos internal constructor(
     /** Removes the photo and its regions; its file stays until the sweep finds nothing naming it ([Inventory.removePhoto]). */
     suspend fun remove(photoId: String) = inventory.removePhoto(photoId)
 
+    /** The picture stored under [hash], or null while its file has not arrived from the other device. */
+    fun read(hash: String): ByteArray? = store.read(hash)
+
     private inline fun pieces(read: (ByteArray) -> Int, use: (ByteArray, Int) -> Unit) {
         val buffer = ByteArray(BUFFER)
         while (true) {

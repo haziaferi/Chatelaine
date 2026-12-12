@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +32,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import com.hazia.chatelaine.ui.components.ActionButton
+import com.hazia.chatelaine.ui.components.TypedWordField
+import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.UndoBar
@@ -401,8 +404,9 @@ private fun KindPickRow(label: String, checked: Boolean, onClick: () -> Unit, te
 }
 
 /**
- * A question's content (decisions 5 and 6): its title, its body, and Keep it (outlined, focused, so Enter keeps) and
- * the confirm (filled). [stem] is `delete` or `kind-remove`; [buttons] lays out the two buttons.
+ * A question's content (decisions 5 and 6): its title, its body, a delete's typed word (its field focused; R152), and
+ * Keep it (outlined; a kind's removal focuses it, so Enter keeps) and the confirm (filled; a delete's, "Delete tag",
+ * only once the word is typed). [stem] is `delete` or `kind-remove`; [buttons] lays out the two buttons.
  */
 @Composable
 internal fun QuestionBody(
@@ -418,7 +422,16 @@ internal fun QuestionBody(
     val stem = questionStem(question)
     BasicText(question.title, Modifier.testTag("$stem-title").semantics { heading() }, style = type("title", p.ink))
     BasicText(question.body, Modifier.testTag("$stem-body").padding(top = spaceToken("s")), style = type("body", p.ink))
-    LaunchedEffect(question) { keepFocus.requestFocus() }
+    // A delete asks for the word first, and its field has the focus; a kind's removal focuses Keep it.
+    val shown = model.state.collectAsState().value
+    val ready = !delete || wordTyped(shown.typed, shown.word)
+    if (delete) {
+        key(question) {
+            TypedWordField(shown.typed, model::setTyped, onConfirm = { model.launch { confirmDelete() } }, word = shown.word, stem = stem)
+        }
+    } else {
+        LaunchedEffect(question) { keepFocus.requestFocus() }
+    }
     buttons(
         {
             ActionButton(
@@ -428,9 +441,10 @@ internal fun QuestionBody(
         },
         {
             ActionButton(
-                if (delete) s.delete else s.remove,
+                if (delete) s.deleteTagConfirm else s.remove,
                 { model.launch { if (delete) confirmDelete() else confirmRemoveKind() } },
                 testTag = "$stem-confirm", kind = ButtonKind.Primary, modifier = buttonModifier,
+                enabled = ready, quietWhenDisabled = true,
             )
         },
     )
