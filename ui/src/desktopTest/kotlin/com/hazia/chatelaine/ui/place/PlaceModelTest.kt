@@ -1,6 +1,10 @@
 package com.hazia.chatelaine.ui.place
 
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.PlaceDeleteChanged
+import com.hazia.chatelaine.data.PlaceDeleteShape
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.await
@@ -19,6 +23,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -89,7 +94,7 @@ class PlaceModelTest {
         m.state.await { !it.loading }
         m.requestDelete()
         val p = assertNotNull(m.state.await { it.deleting != null }.deleting)
-        assertEquals(PlaceDeletePreview("Cabinet under the sink", 4, 1, "Bathroom"), p)
+        assertEquals(PlaceDeletePreview("Cabinet under the sink", 4, 1, "Bathroom", bathroom, site = false), p)
         assertEquals(
             "Its 4 items and 1 place, with what they hold, move up to Bathroom. Its photo, tags, notes and fields go. " +
                 "This can’t be undone.",
@@ -249,6 +254,101 @@ class PlaceModelTest {
         m.editField(volume, "a lot")
         assertFalse(m.commitField(volume))
         assertTrue(volume !in m.state.value.fieldDrafts)
+        m.close()
+    }
+
+    /** A top-level place (not a site): its items become unplaced, its places move to the top level, and it says so. */
+    @Test
+    fun aTopLevelPlaceDeleteSaysWhereThingsGo() = withApp { app, scope ->
+        val inv = app.inventory
+        val cellar = inv.addPlace("Cellar")
+        val unit = inv.addPlace("Shelving unit", cellar)
+        val jar = inv.addItem("jar")
+        inv.placeItem(jar, cellar)
+        val m = PlaceModel(app, cellar, scope)
+        m.state.await { !it.loading }
+        m.requestDelete()
+        val p = assertNotNull(m.state.await { it.deleting != null }.deleting)
+        assertEquals(PlaceDeletePreview("Cellar", 1, 1, null, null, site = false), p)
+        assertEquals(
+            "Its 1 item becomes unplaced; its 1 place moves to the top level. Its photo, tags, notes and fields go. " +
+                "This can’t be undone.",
+            EnStrings.deleteTopPlaceBody(p.items, p.places),
+        )
+        assertEquals(
+            "Its 1 item, with what it holds, moves up to Bathroom. Its photo, tags, notes and fields go. This can’t be undone.",
+            EnStrings.deletePlaceBody(1, 0, "Bathroom"),
+        )
+        m.setTyped("DELETE")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getItem(jar)?.placeId)
+        assertNull(inv.getPlace(unit)?.parentId)
+        m.close()
+    }
+
+    /** A delete given what the person was asked about refuses, and deletes nothing, when it would now move otherwise. */
+    @Test
+    fun aDeleteRefusesWhenItWouldNowMoveOtherwise() = withApp { app, _ ->
+        val inv = app.inventory
+        val bathroom = inv.addPlace("Bathroom")
+        val cabinet = inv.addPlace("Cabinet", bathroom)
+        inv.placeItem(inv.addItem("soap"), cabinet)
+        val e = assertFailsWith<PlaceDeleteChanged> { inv.deletePlace(cabinet, PlaceDeleteShape(0, 0, bathroom)) }
+        assertEquals(PlaceDeleteShape(1, 0, bathroom), e.now)
+        assertNotNull(inv.getPlace(cabinet))
+        inv.deletePlace(cabinet, PlaceDeleteShape(1, 0, bathroom))
+        assertNull(inv.getPlace(cabinet))
+    }
+
+    /** Decision 10, R31: a saved change to a place with a photo asks once; the answer is stored; no photo, no question. */
+    @Test
+    fun thePhotoQuestionAfterAChange() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        val drawer = inv.addPlace("Drawer")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        assertFalse(m.state.value.askPhoto)
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        assertTrue(m.state.value.askPhoto)
+        m.answerPhoto(outdated = false)
+        assertFalse(m.state.value.askPhoto)
+        assertFalse(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
+        m.editName("Cabinet under the sink")
+        assertTrue(m.commitName())
+        assertTrue(m.state.value.askPhoto)
+        m.answerPhoto(outdated = true)
+        assertFalse(m.state.value.askPhoto)
+        assertTrue(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
+        m.close()
+
+        val plain = PlaceModel(app, drawer, scope)
+        plain.state.await { !it.loading }
+        plain.editName("Drawer 2")
+        assertTrue(plain.commitName())
+        assertFalse(plain.state.value.askPhoto)
+        plain.close()
+    }
+
+    /** A move a sync made impossible (the target now inside this place) is refused, and the picker shows it so. */
+    @Test
+    fun aMoveMadeImpossibleMeanwhileShowsTheRowsAsTheyAre() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        val kitchen = inv.addPlace("Kitchen")
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { !it.loading }
+        m.openMove()
+        m.state.await { s -> s.moveRows.any { it.place.id == kitchen && it.kind == MoveKind.Target } }
+        m.pickMove(kitchen)
+        inv.movePlace(kitchen, cabinet)
+        assertFalse(m.confirmMove())
+        assertNull(inv.getPlace(cabinet)?.parentId)
+        val s = m.state.await { st -> st.moveRows.any { it.place.id == kitchen && it.kind == MoveKind.Inside } }
+        assertFalse(s.movePicked)
+        assertEquals(PlaceSheet.Move, s.sheet)
         m.close()
     }
 

@@ -361,9 +361,25 @@ object EnStrings : Strings {
             items.takeIf { it > 0 }?.let { if (it == 1) "1 item" else "$it items" },
             places.takeIf { it > 0 }?.let { if (it == 1) "1 place" else "$it places" },
         )
-        val first = if (what.isEmpty()) "" else "Its ${what.joinToString(" and ")}, with what they hold, move up to $parent. "
+        val first = when {
+            what.isEmpty() -> ""
+            items + places == 1 -> "Its ${what.single()}, with what it holds, moves up to $parent. "
+            else -> "Its ${what.joinToString(" and ")}, with what they hold, move up to $parent. "
+        }
         return first + "Its photo, tags, notes and fields go. This can’t be undone."
     }
+    override fun deleteTopPlaceBody(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "Its 1 item becomes unplaced" else "Its $it items become unplaced" },
+            places.takeIf { it > 0 }?.let {
+                val its = if (items > 0) "its" else "Its"
+                if (it == 1) "$its 1 place moves to the top level" else "$its $it places move to the top level"
+            },
+        )
+        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
+        return first + "Its photo, tags, notes and fields go. This can’t be undone."
+    }
+    override fun placeNameNeeded(name: String) = "A place needs a name. “$name” is kept."
     override fun deleteSiteBody(items: Int, places: Int): String {
         val parts = listOfNotNull(
             items.takeIf { it > 0 }?.let { if (it == 1) "Its 1 item becomes unplaced" else "Its $it items become unplaced" },

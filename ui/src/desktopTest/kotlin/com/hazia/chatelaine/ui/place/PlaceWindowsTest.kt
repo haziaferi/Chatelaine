@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.nav.Route
@@ -33,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -95,7 +99,7 @@ class PlaceWindowsTest {
 
     private fun ComposeUiTest.press(key: Key) = onNodeWithTag("places-screen").performKeyInput { pressKey(key) }
 
-    /** Decision 2: the sections in order, what the place holds, and no camera or Mark items on Windows. */
+    /** Decision 2: the sections in order, what the place holds, and no Mark items on Windows (Add photo comes with its sources, Task 17). */
     @Test
     fun thePaneShowsThePlace() = withBathroom {
         onNodeWithTag("place-title").assertTextEquals("Place")
@@ -106,7 +110,6 @@ class PlaceWindowsTest {
         onNodeWithTag("tags-label").assertTextEquals("Tags")
         onNodeWithTag("notes-label").assertTextEquals("Notes")
         assertTrue(!exists("place-photo"))
-        assertTrue(!exists("place-photo-add"))
         assertTrue(!exists("place-photo-mark"))
 
         // A part of the path opens that place in the pane.
@@ -184,5 +187,40 @@ class PlaceWindowsTest {
             exists("place-item-1") && runCatching { onNodeWithTag("place-item-1").assertTextContains("Soap", substring = true) }.isSuccess ||
                 exists("place-item-0") && runCatching { onNodeWithTag("place-item-0").assertTextContains("Soap", substring = true) }.isSuccess
         }
+    }
+
+    /** Decision 14, as the Item pane's W2: Esc first puts back the name being edited, then a second Esc closes the pane. */
+    @Test
+    fun escPutsBackTheNameBeforeClosing() = withBathroom { f ->
+        onNodeWithTag("place-name").performClick()
+        onNodeWithTag("place-name").performTextInput(" upstairs")
+        onNodeWithTag("place-name").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("place-name").assertTextContains("Bathroom", substring = false) }.isSuccess
+        }
+        assertTrue(exists("place-pane"))
+        assertTrue(runBlocking { f.app.inventory.places().any { it.name == "Bathroom" } })
+        press(Key.Escape)
+        waitGone("place-pane")
+        assertFalse(runBlocking { f.app.inventory.places().any { it.name.contains("upstairs") } })
+    }
+
+    /** Decisions 4 and 10, R31: the photo shows; a saved change asks about it once; It's outdated is stored. */
+    @Test
+    fun thePhotoQuestionAfterAChange() = withBathroom { f ->
+        val inv = f.app.inventory
+        val bathroom = runBlocking { inv.places().single { it.name == "Bathroom" }.id }
+        runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
+        waitFor("place-photo")
+        assertTrue(!exists("outdated"))
+        onNodeWithTag("place-name").performClick()
+        onNodeWithTag("place-name").performTextInput(" 1")
+        onNodeWithTag("place-name").performImeAction()
+        waitFor("outdated")
+        onNodeWithTag("outdated-text").assertTextContains("Bathroom", substring = true)
+        onNodeWithTag("outdated-keep").assertExists()
+        onNodeWithTag("outdated-raise").performClick()
+        waitGone("outdated")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { inv.getPlace(bathroom)?.photoOutdated == true } }
     }
 }

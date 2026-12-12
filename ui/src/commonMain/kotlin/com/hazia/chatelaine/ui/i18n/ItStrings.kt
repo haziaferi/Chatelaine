@@ -398,6 +398,23 @@ object ItStrings : Strings {
         }
         return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
     }
+    override fun deleteTopPlaceBody(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },
+            places.takeIf { it > 0 }?.let {
+                val first = items == 0
+                when {
+                    it == 1 && first -> "Il suo posto passa al livello più alto"
+                    it == 1 -> "il suo posto passa al livello più alto"
+                    first -> "I suoi $it posti passano al livello più alto"
+                    else -> "i suoi $it posti passano al livello più alto"
+                }
+            },
+        )
+        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
+        return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
+    }
+    override fun placeNameNeeded(name: String) = "Un posto ha bisogno di un nome. Resta «$name»."
     override fun deleteSiteBody(items: Int, places: Int): String {
         val parts = listOfNotNull(
             items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },

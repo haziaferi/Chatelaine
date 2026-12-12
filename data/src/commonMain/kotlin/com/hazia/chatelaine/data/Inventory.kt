@@ -934,8 +934,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home;
      * for a site, or a place with no parent, the items become unplaced and the places lose their parent. This is one
      * write, however many items it holds. No "photo outdated" flag changes: the person is asked (R31).
+     *
+     * Given what the person was asked about ([expected]), the delete goes ahead only when it still moves as many items
+     * and places to the same parent; otherwise [PlaceDeleteChanged] and nothing changes (a sync came in between).
      */
-    suspend fun deletePlace(placeId: String) {
+    suspend fun deletePlace(placeId: String, expected: PlaceDeleteShape? = null) {
         val childIds = mutableListOf<String>()
         val itemIds = mutableListOf<String>()
         val linkIds = mutableListOf<String>()
@@ -957,6 +960,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
             attachIds += fieldAttaches.attachesToPlace(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
+            val now = PlaceDeleteShape(itemIds.size, childIds.size, up)
+            if (expected != null && now != expected) throw PlaceDeleteChanged(now)
             mapOf(
                 PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
                 ITEM to itemIds.toList(),
@@ -1291,6 +1296,12 @@ internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean {
  * would do now, to ask again with.
  */
 class DeletePreviewChanged(val now: TagDeletePreview) : IllegalStateException("what deleting “${now.tag.name}” does has changed")
+
+/** What deleting a place moves: its own [items] and [places], to [parentId] (null: they become unplaced or top-level). */
+data class PlaceDeleteShape(val items: Int, val places: Int, val parentId: String?)
+
+/** [Inventory.deletePlace] refused: it would now move [now], not what the person was asked about. */
+class PlaceDeleteChanged(val now: PlaceDeleteShape) : IllegalStateException("what deleting the place does has changed")
 
 /** [Inventory.deleteKind] refused: [now] tags have the kind, not the count the person saw. */
 class KindTagCountChanged(val now: Int) : IllegalStateException("$now tags have the kind now")
