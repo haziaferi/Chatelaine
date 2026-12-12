@@ -358,6 +358,8 @@ interface Strings {
     val pickPlace: String
     val placeTitle: String
     val whereItIs: String
+    /** Where a place is: "In Home › Bathroom", the path's parts links. */
+    val placeInPrefix: String
     val topLevel: String
     val aSite: String
     val movePlace: String

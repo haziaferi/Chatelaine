@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -17,6 +18,10 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import com.hazia.chatelaine.ui.item.ItemScreen
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.place.PlaceScreen
+import com.hazia.chatelaine.ui.place.photoReader
+import com.hazia.chatelaine.ui.places.PlacePages
+import com.hazia.chatelaine.ui.places.PlacesScreen
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
 import com.hazia.chatelaine.ui.search.SearchScreen
 import com.hazia.chatelaine.ui.settings.SettingsScreen
@@ -35,6 +40,16 @@ fun ChatelaineApp(session: AppSession) {
     val language by session.language.collectAsState()
     val stack by session.nav.stack.collectAsState()
     val nav = session.nav
+    val photoBytes = remember(session) { photoReader(session.app) }
+    // An item opens as its own page on the phone; on Windows in Search's pane (item.md W1), back on Search.
+    val openItem: (String) -> Unit = { id ->
+        if (itemOpensInPane) {
+            session.search.showInPane(id)
+            while (nav.stack.value.last() != Route.Search) if (!nav.back()) break
+        } else {
+            nav.open(Route.Item(id))
+        }
+    }
     ChatelaineTheme(language, isSystemInDarkTheme()) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
         Box(
@@ -82,6 +97,15 @@ fun ChatelaineApp(session: AppSession) {
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeTagItems(model) } }
                 }
                 Route.Settings -> SettingsScreen(session.settingsScreen, nav)
+                Route.Places -> PlacesScreen(
+                    session.places, nav, PlacePages(session::placePage, session::closePlacePage, photoBytes, openItem),
+                )
+                is Route.Place -> {
+                    val model = session.placePage(top.id)
+                    PlaceScreen(model, photoBytes, { nav.open(Route.Place(it)) }, openItem) { nav.back() }
+                    // The page ends when its route leaves the stack (not for a rotation), its drafts saved first.
+                    DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closePlacePage(model) } }
+                }
             }
         }
     }

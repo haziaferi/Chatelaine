@@ -1,0 +1,158 @@
+package com.hazia.chatelaine.ui.places
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The Places screen on Windows (docs/design/places.md), in the app over a real database. */
+@OptIn(ExperimentalTestApi::class)
+class PlacesWindowsTest {
+
+    private class Fixture(val app: LocalAppData, val session: AppSession)
+
+    private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+        val dir = testDir()
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking { seed(app) }
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            runComposeUiTest {
+                setContent { ChatelaineApp(session) }
+                waitFor("nav-places")
+                onNodeWithTag("nav-places").performClick()
+                waitFor("places-screen")
+                check(Fixture(app, session))
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Home (a site) holding Hallway with two items; Cellar, a top-level place, empty. */
+    private suspend fun homeSet(app: LocalAppData) {
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val hallway = inv.addPlace("Hallway", home)
+        inv.addItem("Umbrella", hallway)
+        inv.addItem("Keys", hallway)
+        inv.addPlace("Cellar")
+    }
+
+    private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) { exists(tag) }
+    private fun ComposeUiTest.waitGone(tag: String) = waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+    private fun ComposeUiTest.waitText(tag: String, text: String) = waitUntil(timeoutMillis = 5_000) {
+        exists(tag) && runCatching { onNodeWithTag(tag).assertTextEquals(text) }.isSuccess
+    }
+
+    private fun ComposeUiTest.press(key: Key) = onNodeWithTag("places-screen").performKeyInput { pressKey(key) }
+
+    /** Decision 2: sites first, then places, each row with what it holds through the tree; "Pick a place" in the pane. */
+    @Test
+    fun sitesThenPlaces() = withSession(::homeSet) {
+        waitFor("place-row-home")
+        onNodeWithTag("sites-heading").assertTextEquals("Sites")
+        onNodeWithTag("places-heading").assertTextEquals("Places")
+        onNodeWithTag("place-row-home").assertTextContains("2 items · 1 place", substring = true)
+        onNodeWithTag("place-row-cellar").assertTextContains("Empty", substring = true)
+        onNodeWithTag("place-pane-empty").assertWidthIsEqualTo(Tokens.size.getValue("pane"))
+        assertTrue(!exists("place-pane"))
+    }
+
+    /** Decision 4: New place adds a place (or a site) and opens it in the pane; Add place waits for a name. */
+    @Test
+    fun newPlaceOpensInThePane() = withSession {
+        waitFor("empty-title")
+        onNodeWithTag("empty-title").assertTextEquals("No places yet")
+        onNodeWithTag("place-new").performClick()
+        waitFor("new-place-field")
+        onNodeWithTag("places-panel").assertExists()
+        onNodeWithTag("new-place-add").assertIsNotEnabled()
+        onNodeWithTag("new-place-field").performTextInput("Garage")
+        onNodeWithTag("new-place-add").assertIsEnabled()
+        onNodeWithTag("new-place-add").performClick()
+        waitGone("places-panel")
+        waitFor("place-row-garage")
+        waitFor("place-pane")
+        onNodeWithTag("place-name").assertTextContains("Garage", substring = true)
+        onNodeWithTag("place-path").assertTextEquals("Top level")
+        onNodeWithTag("place-row-garage").performClick()
+
+        // A site: no Move place… on its page.
+        onNodeWithTag("place-new").performClick()
+        waitFor("new-place-field")
+        onNodeWithTag("new-place-field").performTextInput("Allotment")
+        onNodeWithTag("new-place-site").performClick()
+        onNodeWithTag("new-place-add").performClick()
+        waitFor("place-row-allotment")
+        waitText("place-path", "A site")
+        assertTrue(!exists("place-move"))
+    }
+
+    /** The keys: the arrows show the next place in the pane, Esc closes the pane, then goes back to Search. */
+    @Test
+    fun keysWalkTheList() = withSession(::homeSet) { f ->
+        waitFor("place-row-home")
+        press(Key.DirectionDown)
+        waitFor("place-pane")
+        waitText("place-path", "A site")
+        press(Key.DirectionDown)
+        waitText("place-path", "Top level")
+        press(Key.Escape)
+        waitGone("place-pane")
+        assertEquals(null, f.session.places.state.value.openId)
+        press(Key.Escape)
+        waitFor("search-field")
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+    }
+
+    /** Decision 6 (place.md 11): a place deleted on the other device closes its pane and Places says so. */
+    @Test
+    fun deletedElsewhereClosesThePane() = withSession(::homeSet) { f ->
+        waitFor("place-row-cellar")
+        onNodeWithTag("place-row-cellar").performClick()
+        waitFor("place-pane")
+        val cellar = runBlocking { f.app.inventory.topLevelPlaces() }.single { it.name == "Cellar" }.id
+        runBlocking { f.app.inventory.deletePlace(cellar) }
+        waitGone("place-pane")
+        waitFor("place-deleted")
+        onNode(hasText("This place was deleted on another device.")).assertExists()
+        assertTrue(!exists("place-row-cellar"))
+    }
+}

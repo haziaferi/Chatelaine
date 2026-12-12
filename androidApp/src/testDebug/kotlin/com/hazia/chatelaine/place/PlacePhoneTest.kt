@@ -1,0 +1,137 @@
+package com.hazia.chatelaine.place
+
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.hazia.chatelaine.ChatelaineApplication
+import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.theme.Tokens
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Places and the Place page, the phone layout (docs/design/places.md, place.md), in the app as it starts. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp")
+// Real text measuring: the legacy mode's made-up font metrics would give text another height than the phone's.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PlacePhoneTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val target = Tokens.size.getValue("target")
+
+    private val session: AppSession by lazy {
+        val app = ApplicationProvider.getApplicationContext<ChatelaineApplication>()
+        runBlocking { withTimeout(10_000) { app.session.filterNotNull().first() } }
+    }
+
+    /** Home (a site) › Bathroom holding Towel. */
+    private fun homeSet() = runBlocking {
+        val inv = session.app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val bathroom = inv.addPlace("Bathroom", home)
+        inv.addItem("Towel", bathroom)
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { exists(tag) }
+    private fun waitGone(tag: String) = compose.waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+    private fun waitText(tag: String, text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        exists(tag) && runCatching { node(tag).assertTextEquals(text) }.isSuccess
+    }
+    private fun node(tag: String) = compose.onNodeWithTag(tag)
+    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun openPlaces() {
+        session // the session first, so a seed lands before the list reads
+        waitFor("nav-places")
+        node("nav-places").performClick()
+        waitFor("places-screen")
+    }
+
+    /** Decisions 2 and 4: the list, New place's sheet, and the page a row opens; back goes back to the list. */
+    @Test
+    fun listNewPlaceAndItsPage() {
+        homeSet()
+        openPlaces()
+        node("places-title").assertTextEquals("Places")
+        waitFor("place-row-home")
+        node("place-row-home").assertTextContains("1 item · 1 place", substring = true)
+        node("place-new").performClick()
+        waitFor("new-place-field")
+        node("sheet-title").assertTextEquals("New place")
+        node("new-place-add").assertIsNotEnabled()
+        node("new-place-field").performTextInput("Garage")
+        node("new-place-add").assertIsEnabled().performClick()
+        waitGone("new-place-field")
+        waitFor("place-row-garage")
+
+        node("place-row-home").performClick()
+        waitFor("place-screen")
+        node("place-title").assertTextEquals("Place")
+        node("place-back").assertHeightIsEqualTo(target)
+        node("place-path").assertTextEquals("A site")
+        assertFalse(exists("place-move"))
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-item-0").assertTextContains("Towel", substring = true)
+        assertEquals(Route.Place::class, session.nav.stack.value.last()::class)
+
+        back()
+        waitText("place-path", "A site")
+        back()
+        waitFor("places-screen")
+        assertEquals(Route.Places, session.nav.stack.value.last())
+    }
+
+    /** Decisions 8 and 9: Delete place… waits for the typed word, its field focused; the items move up a level. */
+    @Test
+    fun theDeleteWaitsForTheWord() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        node("delete-title").assertTextEquals("Delete “Bathroom”?")
+        node("delete-type-label").assertTextEquals("Type DELETE to go ahead.")
+        node("delete-type").assertIsFocused()
+        node("delete-confirm").assertIsNotEnabled()
+        node("delete-type").performTextInput("Delete ")
+        node("delete-confirm").assertIsEnabled().performClick()
+        // Back on the page it was opened from, Home's, with Towel moved up into it.
+        waitText("place-path", "A site")
+        val inv = session.app.inventory
+        val home = runBlocking { inv.sites() }.single()
+        assertEquals(Route.Place(home.id), session.nav.stack.value.last())
+        waitFor("place-children-none")
+        assertEquals(emptyList<String>(), runBlocking { inv.childrenOfPlace(home.id) }.map { it.name })
+        assertEquals(listOf("Towel"), runBlocking { inv.items() }.filter { it.placeId == home.id }.map { it.name })
+    }
+}

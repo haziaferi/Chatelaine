@@ -1,0 +1,549 @@
+package com.hazia.chatelaine.ui.place
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
+import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.components.ActionButton
+import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.FailureBar
+import com.hazia.chatelaine.ui.components.Icon
+import com.hazia.chatelaine.ui.components.IconButton
+import com.hazia.chatelaine.ui.components.ItemRow
+import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.PickRow
+import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.components.TagPicker
+import com.hazia.chatelaine.ui.components.TagPickerMode
+import com.hazia.chatelaine.ui.components.TypedWordField
+import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.decodePhoto
+import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.shapeToken
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.item.FieldLabel
+import com.hazia.chatelaine.ui.places.PlaceListRow
+import com.hazia.chatelaine.ui.places.placeRowTag
+import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.theme.LocalPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/*
+ * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
+ * in Places' pane (decision 13), in `desktopMain`. What both draw the same ("same" in the record's table) is here.
+ */
+
+/**
+ * A place's page on the phone (`Route.Place`). [onOpenPlace] opens another place's page (the path, a place inside),
+ * [onOpenItem] an item, [onClose] goes back. [photoBytes] reads a stored picture.
+ */
+@Composable
+fun PlaceScreen(
+    model: PlaceModel,
+    photoBytes: (String) -> ByteArray?,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+    onClose: () -> Unit,
+) = PlacePageLayout(model, photoBytes, onOpenPlace, onOpenItem, onClose)
+
+/** The page's layout on this platform: the phone's screen in `androidMain`; on Windows, Places' pane. */
+@Composable
+internal expect fun PlacePageLayout(
+    model: PlaceModel,
+    photoBytes: (String) -> ByteArray?,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+    onClose: () -> Unit,
+)
+
+/** Where the actions sit under a section: the gutters, `space-l` above. */
+private val sectionPad @Composable get() = Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"))
+
+/**
+ * The page's sections in the record's order (decision 2): Name, Where it is, the photo, Places inside, Items inside,
+ * Tags, Notes, Fields. [onOpenPlace] opens a place of the path or inside; [onOpenItem] an item inside. [anchor] lets
+ * Windows place a panel under the control that opened it. [photoBytes] reads a stored picture.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PlaceSections(
+    model: PlaceModel,
+    state: PlacePageState,
+    photoBytes: (String) -> ByteArray?,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+    nameModifier: Modifier = Modifier,
+    anchor: (String) -> Modifier = { Modifier },
+) {
+    val place = state.place ?: return
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+
+    // Name (decision 1): edited where it is read; a blank one is refused.
+    Column(sectionPad) {
+        FieldLabel(s.nameLabel, "name-label")
+        var had by remember { mutableStateOf(false) }
+        SearchField(
+            state.draftName,
+            model::editName,
+            nameModifier.onFocusChanged {
+                if (had && !it.isFocused) model.save { commitName() }
+                had = it.isFocused
+            },
+            testTag = "place-name",
+            placeholder = "",
+            icon = null,
+            label = s.nameLabel,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { model.save { commitName() } }),
+        )
+        if (state.nameRefused) {
+            FailureBar(
+                s.nameNeeded(place.name), Modifier.testTag("name-error").padding(top = spaceToken("s")),
+                textTag = "name-error-text", iconTag = "name-error-icon", inline = true,
+            )
+        }
+    }
+
+    // Where it is (decision 3): the path's parts as links, Move place… under it; a site has no Move.
+    Column(Modifier.testTag("place-where").then(sectionPad)) {
+        FieldLabel(s.whereItIs, "place-label")
+        when {
+            place.isSite -> BasicText(s.aSite, Modifier.testTag("place-path"), style = type("meta", p.sub))
+            state.path.isEmpty() -> BasicText(s.topLevel, Modifier.testTag("place-path"), style = type("meta", p.sub))
+            else -> FlowRow(
+                Modifier.testTag("place-path"),
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(s.placeInPrefix, style = type("meta", p.sub))
+                state.path.forEachIndexed { i, part ->
+                    if (i > 0) BasicText("›", style = type("meta", p.sub))
+                    PathLink(part.name, s.openPlace(part.name), { onOpenPlace(part.id) }, "place-path-$i")
+                }
+            }
+        }
+        if (!place.isSite) {
+            ActionButton(
+                s.movePlace, { model.openSheet(PlaceSheet.Move) }, testTag = "place-move", kind = ButtonKind.Secondary,
+                modifier = anchor("place-move").padding(top = spaceToken("s")), icon = LineIcons.moveUnder,
+            )
+        }
+    }
+
+    // The photo (decisions 4 and 10): 16:9; the question under it after a change. Add photo comes with its sources.
+    state.photo?.let { photo ->
+        Column(sectionPad) {
+            PlacePhoto(photo.hash, photo.present, s.photoOf(place.name), photoBytes)
+            if (state.askPhoto) PhotoQuestion(model, place.name)
+        }
+    }
+
+    // Places inside, Items inside (decision 6).
+    Column(Modifier.testTag("place-children").then(sectionPad)) {
+        FieldLabel(s.placesInside, "children-label")
+        if (state.children.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-children-none"), style = type("meta", p.sub))
+    }
+    state.children.forEach { row ->
+        PlaceListRow(row, { onOpenPlace(row.place.id) }, placeRowTag(row.place.name, "place-child-"))
+    }
+    Box(sectionPad) {
+        ActionButton(
+            s.placeHere, { model.openSheet(PlaceSheet.NewPlace) }, testTag = "place-child-add", kind = ButtonKind.Secondary,
+            modifier = anchor("place-child-add"), icon = LineIcons.plus,
+        )
+    }
+    Column(Modifier.testTag("place-items").then(sectionPad)) {
+        FieldLabel(s.itemsInside, "items-label")
+        if (state.items.isEmpty()) BasicText(s.noneInside, Modifier.testTag("place-items-none"), style = type("meta", p.sub))
+    }
+    state.items.forEachIndexed { i, row ->
+        ItemRow(
+            row.item.name, listOfNotNull(row.tags.takeIf { it.isNotEmpty() }), notPlaced = false,
+            onClick = { onOpenItem(row.item.id) }, testTag = "place-item-$i", count = row.item.count, approx = row.item.approx,
+        )
+    }
+    Box(sectionPad) {
+        ActionButton(
+            s.itemHere, { model.openSheet(PlaceSheet.NewItem) }, testTag = "place-item-add", kind = ButtonKind.Secondary,
+            modifier = anchor("place-item-add"), icon = LineIcons.plus,
+        )
+    }
+
+    // Tags (R43), as the Item page's.
+    Column(sectionPad) {
+        FieldLabel(s.tagsLabel, "tags-label")
+        state.tags.forEachIndexed { i, tag ->
+            val label = state.tagLabels.getOrElse(i) { tag.name }
+            Row(
+                Modifier.testTag("tag-$i").semantics(mergeDescendants = true) {}.fillMaxWidth().heightIn(min = sizeToken("target"))
+                    .bottomRule(sizeToken("rule"), p.rule).padding(start = spaceToken("xs")),
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(LineIcons.tag)
+                BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
+                IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub)
+            }
+        }
+        ActionButton(
+            s.tagAdd, { model.openSheet(PlaceSheet.AddTag) }, testTag = "tag-add", kind = ButtonKind.Secondary,
+            modifier = anchor("tag-add").padding(top = spaceToken("l")), icon = LineIcons.plus,
+        )
+    }
+
+    // Notes: Enter makes a new line; saved on leaving the field or the page.
+    Column(sectionPad) {
+        FieldLabel(s.notesLabel, "notes-label")
+        PlaceNotes(model, state)
+    }
+
+    // Fields (R43–R46).
+    Column(Modifier.testTag("fields").then(sectionPad)) {
+        FieldLabel(s.fieldsLabel, "fields-label")
+        state.fields.forEachIndexed { i, row -> FieldEntry(model, state, row, i) }
+        if (state.addable.isNotEmpty()) {
+            ActionButton(
+                s.addField, { model.openSheet(PlaceSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
+                modifier = anchor("field-add").padding(top = spaceToken("s")), icon = LineIcons.plus,
+            )
+        }
+    }
+}
+
+/** A part of the path (`place-path-N`, place/up): `meta`, underlined, `size-target-min` tall. */
+@Composable
+private fun PathLink(text: String, description: String, onClick: () -> Unit, testTag: String) {
+    val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
+    Box(
+        Modifier.testTag(testTag).heightIn(min = sizeToken("target-min")).focusRing(source, shapeToken("control"))
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(text, style = type("meta", p.ink).copy(textDecoration = TextDecoration.Underline))
+    }
+}
+
+/** The place's photo (`place-photo`): 16:9, `radius-control`, cropped to fill; "On its way" while its file is not here. */
+@Composable
+private fun PlacePhoto(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val shape = shapeToken("control")
+    val image by produceState<ImageBitmap?>(null, hash, present) {
+        value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
+    }
+    Box(
+        Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(p.selected)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shown = image
+        if (shown != null) {
+            Image(shown, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        } else if (!present) {
+            BasicText(s.photoOnItsWay, style = type("meta", p.sub))
+        }
+    }
+}
+
+/**
+ * The photo question (decision 10, R31): a card under the photo with no fill and an `colour-info` edge and "i" icon,
+ * the question, Still right and It's outdated (outlined), and what It's outdated does.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoQuestion(model: PlaceModel, name: String) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val shape = shapeToken("control")
+    Column(
+        Modifier.testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
+            .border(sizeToken("rule-strong"), p.info, shape).padding(spaceToken("m")),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
+            Icon(LineIcons.info, color = p.info)
+            BasicText(s.photoAsk(name, many = false), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+        }
+        FlowRow(
+            Modifier.padding(top = spaceToken("s")),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+        ) {
+            ActionButton(s.stillRight, { model.save { answerPhoto(false) } }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
+            ActionButton(s.itsOutdated, { model.save { answerPhoto(true) } }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
+        }
+        BasicText(s.outdatedHint(many = false), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
+    }
+}
+
+/** Notes (`place-notes`): several lines, three lines high, underlined in `colour-accent`, as the Item page's. */
+@Composable
+private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val source = remember { MutableInteractionSource() }
+    var had by remember { mutableStateOf(false) }
+    val body = type("body", p.ink)
+    BasicTextField(
+        value = state.draftNotes,
+        onValueChange = model::editNotes,
+        modifier = Modifier
+            .testTag("place-notes")
+            .fillMaxWidth()
+            .heightIn(min = with(LocalDensity.current) { (body.lineHeight * 3).toDp() } + spaceToken("s") * 2)
+            .focusRing(source, shapeToken("control"))
+            .bottomRule(sizeToken("rule-strong"), p.accent)
+            .semantics { contentDescription = s.notesLabel }
+            .onFocusChanged {
+                if (had && !it.isFocused) model.save { commitNotes() }
+                had = it.isFocused
+            },
+        textStyle = body,
+        cursorBrush = SolidColor(p.ink),
+        interactionSource = source,
+        decorationBox = { inner -> Box(Modifier.padding(horizontal = spaceToken("xs"), vertical = spaceToken("s"))) { inner() } },
+    )
+}
+
+/**
+ * A field (`field-N-row`): its name (`field-N-label`) over its value (`field-N`). A text, number or date field is typed
+ * into and saved on leaving it or on Enter; the others read as their value for now.
+ */
+@Composable
+private fun FieldEntry(model: PlaceModel, state: PlacePageState, row: FieldRow, i: Int) {
+    val p = LocalPalette.current
+    Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
+        BasicText(row.def.name, Modifier.testTag("field-$i-label").semantics { heading() }, style = type("meta-strong", p.sub))
+        if (row.typed) {
+            var had by remember { mutableStateOf(false) }
+            SearchField(
+                state.fieldDrafts[row.def.id] ?: row.shown,
+                { model.editField(row.def.id, it) },
+                Modifier.onFocusChanged {
+                    if (had && !it.isFocused) model.save { commitField(row.def.id) }
+                    had = it.isFocused
+                },
+                testTag = "field-$i",
+                placeholder = "",
+                icon = null,
+                label = row.def.name,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { model.save { commitField(row.def.id) } }),
+            )
+        } else {
+            BasicText(row.shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
+        }
+    }
+}
+
+/** The sheet's or panel's title for [sheet]. */
+internal fun placeSheetTitle(s: Strings, sheet: PlaceSheet, name: String): String = when (sheet) {
+    PlaceSheet.Move -> s.movePlaceTitle(name)
+    PlaceSheet.AddTag -> s.tagAdd
+    PlaceSheet.AddField -> s.addField
+    PlaceSheet.NewPlace -> s.placeHere
+    PlaceSheet.NewItem -> s.itemHere
+}
+
+/** What the sheet or panel holds for [sheet]; [focus] goes on what takes the focus as it opens. */
+@Composable
+internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: PlaceSheet, focus: FocusRequester, fieldTestTag: String) {
+    when (sheet) {
+        PlaceSheet.Move -> MoveBody(model, state, focus)
+        PlaceSheet.AddTag -> TagBody(model, state, focus, fieldTestTag)
+        PlaceSheet.AddField -> FieldBody(model, state, focus)
+        PlaceSheet.NewPlace, PlaceSheet.NewItem -> NameBody(model, state, focus)
+    }
+}
+
+/**
+ * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, indented `space-l` a
+ * level. The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
+ * Move here (the primary) moves there.
+ */
+@Composable
+private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
+    val s = LocalStrings.current
+    val p = LocalPalette.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    SearchField(
+        state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
+        icon = LineIcons.find, label = s.findPlace,
+    )
+    fun reason(kind: MoveKind): String? = when (kind) {
+        MoveKind.Now -> s.now
+        MoveKind.Self -> s.thisPlace
+        MoveKind.Inside -> s.insideThisPlace
+        MoveKind.Target -> null
+    }
+    val pickedTop = state.movePicked && state.movePick == null
+    PickRow(
+        LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
+        modifier = Modifier.padding(top = spaceToken("s")).then(if (pickedTop) Modifier.background(p.selected) else Modifier),
+        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target,
+    )
+    state.moveRows.forEachIndexed { i, row ->
+        val picked = state.movePicked && state.movePick == row.place.id
+        PickRow(
+            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { model.pickMove(row.place.id) },
+            testTag = "move-$i",
+            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
+            count = reason(row.kind), enabled = row.kind == MoveKind.Target,
+        )
+    }
+    ActionButton(
+        s.moveHere, { model.save { confirmMove() } }, testTag = "move-confirm", kind = ButtonKind.Primary, enabled = state.movePicked,
+        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
+    )
+}
+
+/** Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. */
+@Composable
+private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester, fieldTestTag: String) {
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val on = state.tags.mapTo(HashSet()) { it.id }
+    val tree = state.allTags.associateBy { it.id }
+    val needle = text.trim()
+    val matches = state.allTags.filter { it.id !in on && (needle.isEmpty() || it.name.contains(needle, ignoreCase = true)) }
+        .map { it to tagPath(it, tree) }
+        .sortedWith { a, b -> com.hazia.chatelaine.data.compareNames(a.second, b.second) }
+    TagPicker(
+        mode = TagPickerMode.Add,
+        selectedCount = 1,
+        tags = matches.map { TagCount(it.first, 0) },
+        onPick = { tag -> model.save { addTag(tag.id) } },
+        text = text,
+        onText = { text = it },
+        onNewTag = { name -> model.save { addNewTag(name) } },
+        fieldTestTag = fieldTestTag,
+        focusModifier = Modifier.focusRequester(focus),
+        tagNames = state.allTags.filter { it.parentId == null }.map { it.name },
+        labels = matches.associate { it.first.id to it.second },
+    )
+}
+
+/** Add field: the fields not on the place yet, by name (`field-pick-N`). */
+@Composable
+private fun FieldBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    state.addable.forEachIndexed { i, def ->
+        PickRow(
+            LineIcons.kind, def.name, { model.save { addField(def.id) } }, testTag = "field-pick-$i",
+            modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
+        )
+    }
+}
+
+/** Place here and Item here: the name, and Add, which does nothing while the name is blank. */
+@Composable
+private fun NameBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
+    val s = LocalStrings.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val add: () -> Unit = { if (model.state.value.draft.isNotBlank()) model.save { submitDraft() } }
+    FieldLabel(s.newPlaceName, "new-here-label")
+    SearchField(
+        state.draft, model::editDraft, Modifier.focusRequester(focus), testTag = "new-here-field", placeholder = "", icon = null,
+        label = s.newPlaceName,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+    )
+    ActionButton(
+        s.add, add, testTag = "new-here-add", kind = ButtonKind.Primary, enabled = state.draft.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
+    )
+}
+
+/**
+ * The delete question (decisions 8 and 9, R152): its title, what moves where, the typed word (its field focused), and
+ * Keep it and Delete place, disabled until the word is typed. [buttons] lays out the two buttons.
+ */
+@Composable
+internal fun PlaceDeleteQuestion(
+    model: PlaceModel,
+    state: PlacePageState,
+    buttonModifier: Modifier,
+    buttons: @Composable (keep: @Composable () -> Unit, delete: @Composable () -> Unit) -> Unit,
+) {
+    val preview = state.deleting ?: return
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val body = preview.parent?.let { s.deletePlaceBody(preview.items, preview.places, it) } ?: s.deleteSiteBody(preview.items, preview.places)
+    BasicText(s.deletePlaceTitle(preview.name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
+    BasicText(body, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+    androidx.compose.runtime.key(preview) {
+        TypedWordField(state.typed, model::setTyped, onConfirm = { model.save { confirmDelete() } }, word = state.word)
+    }
+    buttons(
+        { ActionButton(s.keepIt, model::cancelDelete, testTag = "delete-keep", kind = ButtonKind.Secondary, modifier = buttonModifier) },
+        {
+            ActionButton(
+                s.deletePlaceConfirm, { model.save { confirmDelete() } }, testTag = "delete-confirm", kind = ButtonKind.Primary,
+                modifier = buttonModifier, enabled = state.deleteReady, quietWhenDisabled = true,
+            )
+        },
+    )
+}
+
+/** The page's foot: a write that failed shows the Item page's line, a new one for each failure. */
+@Composable
+internal fun PlaceFootBar(state: PlacePageState, modifier: Modifier) {
+    if (state.failed) {
+        androidx.compose.runtime.key(state.failures) {
+            FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
+        }
+    }
+}
+
+/** A stored picture's bytes (what [PlaceSections] shows); null while its file is not here. */
+internal fun photoReader(app: AppData): (String) -> ByteArray? = { hash -> runCatching { app.photos.read(hash) }.getOrNull() }

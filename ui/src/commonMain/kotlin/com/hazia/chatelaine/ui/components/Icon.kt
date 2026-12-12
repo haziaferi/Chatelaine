@@ -53,6 +53,7 @@ object LineIcons {
         knockouts = listOf("M7 10l2 2 4-4.5"),
     )
     val pin = LineIcon(listOf("M10 17s5-4.6 5-8.5a5 5 0 0 0-10 0C5 12.4 10 17 10 17z", circle(10f, 8.5f, 1.6f)))
+    val house = LineIcon(listOf("M3 9.5L10 3.5l7 6", "M5 8.5V17h10V8.5", "M8.5 17v-4.5h3V17"))
     val find = LineIcon(listOf(circle(9f, 9f, 5f), "M13 13l4 4"))
     /** Quick add's failed save (decision 12): a triangle with a mark; the dot is filled and stroked, as drawn. */
     val warning = LineIcon(

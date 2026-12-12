@@ -334,6 +334,7 @@ object EnStrings : Strings {
     override val pickPlace = "Pick a place to see what it holds."
     override val placeTitle = "Place"
     override val whereItIs = "Where it is"
+    override val placeInPrefix = "In"
     override val topLevel = "Top level"
     override val aSite = "A site"
     override val movePlace = "Move place…"

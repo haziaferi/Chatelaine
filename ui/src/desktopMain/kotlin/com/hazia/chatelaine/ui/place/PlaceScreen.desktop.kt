@@ -1,0 +1,280 @@
+package com.hazia.chatelaine.ui.place
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.components.IconButton
+import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.Panel
+import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.shapeToken
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
+import com.hazia.chatelaine.ui.item.TextButton
+import com.hazia.chatelaine.ui.theme.LocalPalette
+import kotlin.math.roundToInt
+
+private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
+
+/**
+ * Windows reaches a place through Places' pane (decision 13); a `Route.Place` on its own (none is opened on Windows)
+ * shows the same pane at the window's left, with its panels and dialog.
+ */
+@Composable
+internal actual fun PlacePageLayout(
+    model: PlaceModel,
+    photoBytes: (String) -> ByteArray?,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val frame = rememberPaneFrame()
+    val root = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { root.requestFocus() }
+    Box(
+        Modifier.fillMaxSize().background(LocalPalette.current.bg).then(frame.origin)
+            .onPreviewKeyEvent { placeKey(it, model, fieldFocused, onClose) }
+            .focusRequester(root).focusable(),
+    ) {
+        PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, { fieldFocused = it })
+        PlaceOverlays(model, frame)
+    }
+}
+
+/** Where the pane's panels open: the screen's bounds and each control's, by name. */
+internal class PaneFrame(val anchors: SnapshotStateMap<String, Rect>) {
+    var bounds by mutableStateOf(Rect.Zero)
+    val origin: Modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
+    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
+}
+
+@Composable
+internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
+
+/**
+ * The place's keys (decision 14): Esc closes the delete question, then a panel, then the pane ([onClose]); Delete asks
+ * to delete the place when no field of the page has the focus ([fieldFocused]).
+ */
+internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onClose: () -> Unit): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false
+    val st = model.state.value
+    return when {
+        st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
+        st.sheet != null -> if (e.key == Key.Escape) { model.closeSheet(); true } else false
+        e.key == Key.Escape -> { onClose(); true }
+        e.key == Key.Delete && e.plain() && !fieldFocused && st.place != null -> {
+            model.launch { requestDelete() }
+            true
+        }
+        else -> false
+    }
+}
+
+/**
+ * The place's pane (`size-pane`, decision 13): "Place" and ✕ (Esc), "Delete…" (Delete) in the header's second row, then
+ * the page's sections. [onFieldFocus] hears whether a field of the page has the focus, for the Delete key.
+ */
+@Composable
+internal fun PlacePane(
+    model: PlaceModel,
+    photoBytes: (String) -> ByteArray?,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+    onClose: () -> Unit,
+    frame: PaneFrame,
+    onFieldFocus: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by model.state.collectAsState()
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    Column(
+        modifier
+            .testTag("place-pane")
+            .width(sizeToken("pane"))
+            .fillMaxHeight()
+            .background(p.bg)
+            .startBar(sizeToken("rule"), p.rule),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(top = spaceToken("s"), bottom = spaceToken("s"))) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = sizeToken("target")).padding(start = spaceToken("gutter"), end = spaceToken("s")),
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(s.placeTitle, Modifier.testTag("place-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
+                Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "place-close") }
+            }
+            if (state.place != null) {
+                Row(Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"))) {
+                    Tip(s.keyDelete) {
+                        TextButton(s.deletePlaceWindows, LineIcons.bin, { model.launch { requestDelete() } }, testTag = "place-delete", strong = true)
+                    }
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))
+                .onFocusChanged { onFieldFocus(it.hasFocus) },
+        ) {
+            PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored)
+        }
+        PlaceFootBar(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+    }
+}
+
+/** The pane's panel, under the control that opened it, and the delete question over the window. */
+@Composable
+internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame) {
+    val state by model.state.collectAsState()
+    val s = LocalStrings.current
+    val sheet = state.sheet
+    if (sheet != null) {
+        // A click outside the panel closes it.
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeSheet() } })
+        val focus = remember(sheet) { FocusRequester() }
+        val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
+        Panel(
+            title = title,
+            onClose = model::closeSheet,
+            modifier = Modifier
+                .anchoredPanel(frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds)
+                .testTag("place-panel")
+                .semantics { paneTitle = title }
+                .pointerInput(Unit) { detectTapGestures { } },
+            width = sizeToken("panel"),
+            closeTip = s.keyEscape,
+            titleTag = "pop-title",
+        ) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")
+            }
+        }
+    }
+    if (state.deleting != null) DeleteDialog(model, state)
+}
+
+/**
+ * Places a panel `size-panel` wide by the control that opened it ([under]), inside the window ([origin]): its right
+ * edge on the control's, below it when it fits, else above it (a control near the window's foot), never past the
+ * window's gutters; taller than the window, its content scrolls.
+ */
+@Composable
+internal fun Modifier.anchoredPanel(under: Rect, origin: Rect): Modifier {
+    val density = LocalDensity.current
+    val widthPx = with(density) { sizeToken("panel").toPx() }
+    val gutter = with(density) { spaceToken("gutter").toPx() }
+    val gap = with(density) { spaceToken("xs").toPx() }
+    return layout { measurable, constraints ->
+        val tallest = (origin.height - 2 * gutter).coerceAtLeast(0f).roundToInt()
+        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = tallest.coerceAtMost(constraints.maxHeight)))
+        val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
+        val below = under.bottom - origin.top + gap
+        val above = under.top - origin.top - gap - placeable.height
+        val y = when {
+            below + placeable.height <= origin.height - gutter -> below
+            above >= gutter -> above
+            else -> (origin.height - gutter - placeable.height).coerceAtLeast(gutter)
+        }
+        layout(placeable.width, placeable.height) { placeable.place(x.roundToInt(), y.roundToInt()) }
+    }
+}
+
+/** The control a panel opens under: the button that opened it. */
+private fun anchorOf(sheet: PlaceSheet): String = when (sheet) {
+    PlaceSheet.Move -> "place-move"
+    PlaceSheet.AddTag -> "tag-add"
+    PlaceSheet.AddField -> "field-add"
+    PlaceSheet.NewPlace -> "place-child-add"
+    PlaceSheet.NewItem -> "place-item-add"
+}
+
+/** The delete question over a scrim that covers the window (the Item page's W4): `size-panel-wide`, centred, 30 % down. */
+@Composable
+private fun DeleteDialog(model: PlaceModel, state: PlacePageState) {
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val title = state.deleting?.let { s.deletePlaceTitle(it.name) }.orEmpty()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
+        val shape = shapeToken("control")
+        Column(
+            Modifier
+                .testTag("delete-dialog")
+                .align(Alignment.TopCenter)
+                .padding(top = maxHeight * 0.3f)
+                .width(sizeToken("panel-wide"))
+                .semantics { paneTitle = title }
+                .clip(shape)
+                .background(p.bg)
+                .border(sizeToken("rule-strong"), p.ink, shape)
+                .padding(spaceToken("l")),
+        ) {
+            PlaceDeleteQuestion(model, state, Modifier.widthIn(min = DIALOG_BUTTON_MIN)) { keep, delete ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
+                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s"), Alignment.End),
+                ) {
+                    Tip(s.keyEscape) { keep() }
+                    delete()
+                }
+            }
+        }
+    }
+}

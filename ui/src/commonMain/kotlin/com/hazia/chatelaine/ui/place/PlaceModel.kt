@@ -1,0 +1,675 @@
+package com.hazia.chatelaine.ui.place
+
+import com.hazia.chatelaine.data.FIELD_ATTACH
+import com.hazia.chatelaine.data.FIELD_DEF
+import com.hazia.chatelaine.data.FIELD_VALUE
+import com.hazia.chatelaine.data.FieldDef
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.ITEM
+import com.hazia.chatelaine.data.ITEM_TAG
+import com.hazia.chatelaine.data.Item
+import com.hazia.chatelaine.data.PHOTO
+import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.PLACE_TAG
+import com.hazia.chatelaine.data.PhotoRef
+import com.hazia.chatelaine.data.Place
+import com.hazia.chatelaine.data.PlaceCount
+import com.hazia.chatelaine.data.PlaceCycle
+import com.hazia.chatelaine.data.TAG
+import com.hazia.chatelaine.data.Tag
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.components.wordTyped
+import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.item.FieldEdit
+import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.selection.tagNamed
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** A place inside this one, with what it holds through its tree (places.md decision 3). */
+data class InsideRow(val place: Place, val count: PlaceCount)
+
+/** An item inside this place: [tags] are its tags' paths, joined as Search's results show them. */
+data class InsideItem(val item: Item, val tags: String)
+
+/** A field on the place (R43–R46): [shown] is its value as text; only a text, number or date field is typed into. */
+data class FieldRow(val def: FieldDef, val shown: String) {
+    val typed: Boolean get() = def.type == FieldType.TEXT || def.type == FieldType.NUMBER || def.type == FieldType.DATE
+}
+
+/** How a row of the move picker reads (place.md decision 7). */
+enum class MoveKind {
+    /** A place it can move into. */
+    Target,
+
+    /** Where it is now ("now"): moving there changes nothing. */
+    Now,
+
+    /** The place itself ("This place"), greyed. */
+    Self,
+
+    /** A place it holds ("It’s inside this place"), greyed: a move there would put it inside itself (R32). */
+    Inside,
+}
+
+/** A row of the move picker: [depth] is its indent in the tree (0 for a search's matches). */
+data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind)
+
+/**
+ * What deleting the place would do (decision 8, R152): its own [items] and [places] (what they hold goes with them).
+ * [parent] is the place they move up to; null for a site or a top-level place, whose items become unplaced and whose
+ * places stay, with nothing above them.
+ */
+data class PlaceDeletePreview(val name: String, val items: Int, val places: Int, val parent: String?)
+
+/** The sheet (phone) or panel (Windows) open over the page. */
+sealed interface PlaceSheet {
+    data object Move : PlaceSheet
+    data object AddTag : PlaceSheet
+    data object AddField : PlaceSheet
+
+    /** "Place here": a name for a new place inside this one. */
+    data object NewPlace : PlaceSheet
+
+    /** "Item here": a name for a new item in this place. */
+    data object NewItem : PlaceSheet
+}
+
+/**
+ * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
+ * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
+ * [fields] its fields and [addable] the fields not on it yet. [draftName] and [draftNotes] with their edits, as the
+ * Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
+ * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
+ * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
+ * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
+ * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them.
+ */
+data class PlacePageState(
+    val loading: Boolean = true,
+    val place: Place? = null,
+    val path: List<Place> = emptyList(),
+    val children: List<InsideRow> = emptyList(),
+    val items: List<InsideItem> = emptyList(),
+    val tags: List<Tag> = emptyList(),
+    val tagLabels: List<String> = emptyList(),
+    val allTags: List<Tag> = emptyList(),
+    val fields: List<FieldRow> = emptyList(),
+    val fieldDrafts: Map<String, String> = emptyMap(),
+    val addable: List<FieldDef> = emptyList(),
+    val draftName: String = "",
+    val draftNotes: String = "",
+    val nameEdit: FieldEdit<String> = FieldEdit(),
+    val notesEdit: FieldEdit<String> = FieldEdit(),
+    val nameRefused: Boolean = false,
+    val photo: PhotoRef? = null,
+    val askPhoto: Boolean = false,
+    val sheet: PlaceSheet? = null,
+    val moveText: String = "",
+    val moveTop: MoveKind = MoveKind.Target,
+    val moveRows: List<MoveRow> = emptyList(),
+    val movePicked: Boolean = false,
+    val draft: String = "",
+    val movePick: String? = null,
+    val deleting: PlaceDeletePreview? = null,
+    val typed: String = "",
+    val word: String = "",
+    val gone: Boolean = false,
+    val deletedHere: Boolean = false,
+    val failed: Boolean = false,
+    val failures: Int = 0,
+) {
+    /** The delete question's confirm acts: its word is typed. */
+    val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
+}
+
+/**
+ * One place's page (R09, R29, R31, R43–R46, R152). The place is read again after every change to places, items, tags,
+ * fields or photos, here or on another device; a read that fails leaves the last state. A field being edited keeps its
+ * draft over a synced value, which goes to history when the draft is saved (as the Item page's fields).
+ *
+ * [onGone] is called once, when the place is deleted, here ([PlacePageState.deletedHere]) or on another device. [close]
+ * ends the page's reads.
+ */
+class PlaceModel(
+    private val app: AppData,
+    val placeId: String,
+    private val scope: CoroutineScope,
+    private val strings: () -> Strings = { EnStrings },
+    private val onGone: (PlacePageState) -> Unit = {},
+) {
+    private val job = SupervisorJob(scope.coroutineContext[Job])
+    private val own = CoroutineScope(scope.coroutineContext + job)
+    private val _state = MutableStateFlow(PlacePageState())
+    val state: StateFlow<PlacePageState> = _state.asStateFlow()
+
+    /** One save of a field at a time, so Enter and leaving the field never save twice. */
+    private val saves = Mutex()
+
+    /** This page's delete is under way: a place seen gone meanwhile was deleted here. */
+    @Volatile
+    private var deleting = false
+
+    init {
+        own.launch {
+            app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_ATTACH, FIELD_VALUE, PHOTO).collectLatest {
+                try {
+                    read()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The last good state stays; the next change reads again.
+                }
+            }
+        }
+    }
+
+    private suspend fun read() {
+        if (_state.value.gone) return
+        val inventory = app.inventory
+        val place = inventory.getPlace(placeId)
+        if (place == null) {
+            markGone(deleting)
+            return
+        }
+        val all = inventory.places().associateBy { it.id }
+        val path = above(place, all)
+        val contents = inventory.contents(placeId)
+        val counts = inventory.placeCounts(contents.places.map { it.id })
+        val children = contents.places.sortedWith { a, b -> compareNames(a.name, b.name) }
+            .map { InsideRow(it, counts[it.id] ?: PlaceCount(0, 0)) }
+        val tree = inventory.tags().associateBy { it.id }
+        val itemTags = inventory.tagsOfItems(contents.items.map { it.id })
+        val items = contents.items.sortedWith { a, b -> compareNames(a.name, b.name) }.map { item ->
+            InsideItem(item, itemTags[item.id].orEmpty().map { tagPath(it, tree) }.sortedWith(::compareNames).joinToString(", "))
+        }
+        val tags = inventory.tagsOfPlace(placeId)
+            .map { it to tagPath(it, tree) }
+            .sortedWith { a, b -> compareNames(a.second, b.second) }
+        val fields = app.fields.fieldsForPlace(placeId)
+        val rows = fields.map { FieldRow(it, shown(it, app.fields.get(placeId, it.id))) }
+        val on = fields.mapTo(HashSet()) { it.id }
+        val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
+        val photo = app.photos.of(placeId).lastOrNull()
+        _state.update { s ->
+            if (s.gone) return@update s
+            s.copy(
+                loading = false,
+                place = place,
+                path = path,
+                children = children,
+                items = items,
+                tags = tags.map { it.first },
+                tagLabels = tags.map { it.second },
+                allTags = tree.values.toList(),
+                fields = rows,
+                addable = addable,
+                draftName = if (s.nameEdit.dirty) s.draftName else place.name,
+                nameEdit = if (s.nameEdit.dirty) s.nameEdit else FieldEdit(seen = place.name),
+                draftNotes = if (s.notesEdit.dirty) s.draftNotes else place.notes,
+                notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
+                photo = photo,
+                askPhoto = s.askPhoto && photo != null,
+                moveRows = if (s.sheet == PlaceSheet.Move) moveRows(place, all, s.moveText) else s.moveRows,
+                moveTop = if (place.parentId == null) MoveKind.Now else MoveKind.Target,
+            )
+        }
+    }
+
+    /** The places above [place], top first; the walk stops at a place it has met, so a cycle cannot loop it. */
+    private fun above(place: Place, all: Map<String, Place>): List<Place> {
+        val out = ArrayDeque<Place>()
+        val seen = hashSetOf(place.id)
+        var at = place.parentId?.let { all[it] }
+        while (at != null && seen.add(at.id)) {
+            out.addFirst(at)
+            at = at.parentId?.let { all[it] }
+        }
+        return out.toList()
+    }
+
+    /** The place is gone: the page's state says so once, and [onGone] hears of it once. */
+    private fun markGone(deletedHere: Boolean) {
+        while (true) {
+            val s = _state.value
+            if (s.gone) return
+            val next = s.copy(
+                gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false,
+                nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false,
+            )
+            if (_state.compareAndSet(s, next)) {
+                onGone(next)
+                return
+            }
+        }
+    }
+
+    // ---- Name and notes (decision 1) ----
+
+    fun editName(text: String) =
+        _state.update { it.copy(draftName = text, nameRefused = false, nameEdit = it.nameEdit.copy(dirty = true)) }
+
+    /** Saves the name (Enter, leaving the field or the page); a blank name is refused and the stored one comes back. */
+    suspend fun commitName(): Boolean = saves.withLock {
+        val s = _state.value
+        if (!s.nameEdit.dirty) return true
+        val stored = s.place ?: return false
+        val draft = s.draftName
+        val trimmed = draft.trim()
+        if (trimmed.isEmpty()) {
+            // The name last saved here, or else the stored one: a read may not have caught up with a rename yet.
+            val back = s.nameEdit.seen ?: stored.name
+            _state.update {
+                if (it.draftName != draft) it
+                else it.copy(draftName = back, nameRefused = true, nameEdit = FieldEdit(seen = back))
+            }
+            return false
+        }
+        val seen = s.nameEdit.seen
+        val same = trimmed == stored.name && seen == stored.name
+        if (!same && !write { app.inventory.renamePlace(placeId, trimmed, seen) }) return false
+        _state.update {
+            if (it.draftName == draft) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
+        }
+        if (!same) changed()
+        true
+    }
+
+    fun editNotes(text: String) = _state.update { it.copy(draftNotes = text, notesEdit = it.notesEdit.copy(dirty = true)) }
+
+    /** Saves the notes (leaving the field or the page); a failed save keeps the draft. */
+    suspend fun commitNotes(): Boolean = saves.withLock {
+        val s = _state.value
+        if (!s.notesEdit.dirty) return true
+        val stored = s.place ?: return false
+        val draft = s.draftNotes
+        val seen = s.notesEdit.seen
+        val same = draft == stored.notes && seen == stored.notes
+        if (!same && !write { app.inventory.setPlaceNotes(placeId, draft, seen) }) return false
+        _state.update {
+            if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
+            else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
+        }
+        if (!same) changed()
+        true
+    }
+
+    /** Puts back the stored name (Esc while editing it). */
+    fun revertName() = _state.update {
+        val place = it.place ?: return@update it
+        it.copy(draftName = place.name, nameRefused = false, nameEdit = FieldEdit(seen = place.name))
+    }
+
+    /** Puts back the stored notes (Esc while editing them). */
+    fun revertNotes() = _state.update {
+        val place = it.place ?: return@update it
+        it.copy(draftNotes = place.notes, notesEdit = FieldEdit(seen = place.notes))
+    }
+
+    // ---- Inside it (decision 6) ----
+
+    /** "Place here": a new place inside this one; its id, or null when the name is blank or the write failed. */
+    suspend fun addPlaceHere(name: String): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return null
+        var id: String? = null
+        if (!write { id = app.inventory.addPlace(trimmed, placeId) }) return null
+        changed()
+        return id
+    }
+
+    /** "Item here": a new item placed here; its id, or null when the name is blank or the write failed. */
+    suspend fun addItemHere(name: String): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return null
+        var id: String? = null
+        if (!write { id = app.inventory.addItem(trimmed, placeId) }) return null
+        changed()
+        return id
+    }
+
+    // ---- Tags (R43) ----
+
+    suspend fun addTag(tagId: String) {
+        if (write { app.inventory.tagPlace(placeId, tagId) }) changed()
+        closeSheet()
+    }
+
+    /** A top-level tag named [name] (or the one of that name already there) put on the place. */
+    suspend fun addNewTag(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val ok = write {
+            val inventory = app.inventory
+            val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
+            inventory.tagPlace(placeId, id)
+        }
+        if (ok) changed()
+        closeSheet()
+    }
+
+    suspend fun removeTag(tagId: String) {
+        if (write { app.inventory.untagPlace(placeId, tagId) }) changed()
+    }
+
+    // ---- Fields (R44–R46) ----
+
+    fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
+
+    /**
+     * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as
+     * `YYYY-MM-DD` or `YYYY-MM`. A value that does not read as its type is put back; false then, or when the write failed.
+     */
+    suspend fun commitField(defId: String): Boolean = saves.withLock {
+        val s = _state.value
+        val draft = s.fieldDrafts[defId] ?: return true
+        val row = s.fields.firstOrNull { it.def.id == defId }
+        if (row == null || draft == row.shown) {
+            _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
+            return true
+        }
+        val input = parse(row.def, draft)
+        if (input == null) {
+            _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
+            return false
+        }
+        if (!write { app.fields.set(placeId, defId, input) }) return false
+        _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        changed()
+        true
+    }
+
+    /** "Add field": [defId] goes on this place. */
+    suspend fun addField(defId: String) {
+        if (write { app.fields.attachToPlace(defId, placeId) }) changed()
+        closeSheet()
+    }
+
+    // ---- Moving (decision 7, R29) ----
+
+    fun openMove() {
+        val place = _state.value.place ?: return
+        if (place.isSite) return
+        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null, askPhoto = false) }
+        own.launch { refreshMove() }
+    }
+
+    fun setMoveText(text: String) {
+        _state.update { it.copy(moveText = text) }
+        own.launch { refreshMove() }
+    }
+
+    private suspend fun refreshMove() {
+        val place = _state.value.place ?: return
+        val all = try {
+            app.inventory.places().associateBy { it.id }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        _state.update { if (it.sheet == PlaceSheet.Move) it.copy(moveRows = moveRows(place, all, it.moveText)) else it }
+    }
+
+    /**
+     * The picker's rows: with no text the tree, sites first, children under their parent, by name; with text the
+     * places whose name holds it, flat. The place itself and what it holds stay in, greyed with the reason.
+     */
+    private fun moveRows(place: Place, all: Map<String, Place>, text: String): List<MoveRow> {
+        val under = HashMap<String?, MutableList<Place>>()
+        all.values.forEach { under.getOrPut(it.parentId?.takeIf { p -> p in all }) { mutableListOf() } += it }
+        val inside = HashSet<String>()
+        val stack = ArrayDeque(under[place.id].orEmpty())
+        while (stack.isNotEmpty()) {
+            val p = stack.removeLast()
+            if (inside.add(p.id)) stack.addAll(under[p.id].orEmpty())
+        }
+        fun kind(p: Place) = when {
+            p.id == place.id -> MoveKind.Self
+            p.id in inside -> MoveKind.Inside
+            p.id == place.parentId -> MoveKind.Now
+            else -> MoveKind.Target
+        }
+        val needle = text.trim()
+        if (needle.isNotEmpty()) {
+            return all.values.filter { it.name.contains(needle, ignoreCase = true) }
+                .sortedWith { a, b -> compareNames(a.name, b.name) }
+                .map { MoveRow(it, 0, kind(it)) }
+        }
+        val out = mutableListOf<MoveRow>()
+        val seen = HashSet<String>()
+        fun walk(p: Place, depth: Int) {
+            if (!seen.add(p.id)) return
+            out += MoveRow(p, depth, kind(p))
+            under[p.id].orEmpty().sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, depth + 1) }
+        }
+        val tops = under[null].orEmpty()
+        tops.filter { it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
+        tops.filter { !it.isSite }.sortedWith { a, b -> compareNames(a.name, b.name) }.forEach { walk(it, 0) }
+        return out
+    }
+
+    /** A row of the picker picked ([parentId] null: the top level); Move here then moves there. */
+    fun pickMove(parentId: String?) = _state.update { it.copy(movePicked = true, movePick = parentId) }
+
+    /** Move here (`move-confirm`): to the row picked; nothing while none is. */
+    suspend fun confirmMove(): Boolean {
+        val s = _state.value
+        if (!s.movePicked) return false
+        return moveTo(s.movePick)
+    }
+
+    /**
+     * Move here: the place goes into [parentId] (null: the top level). A move into itself or a place it holds is
+     * refused (R32): false, nothing changes. Moving where it is closes the picker and writes nothing.
+     */
+    suspend fun moveTo(parentId: String?): Boolean {
+        val place = _state.value.place ?: return false
+        if (place.isSite) return false
+        if (parentId == place.parentId) {
+            closeSheet()
+            return true
+        }
+        var cycle = false
+        val ok = try {
+            withContext(NonCancellable) { app.inventory.movePlace(placeId, parentId) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: PlaceCycle) {
+            cycle = true
+            false
+        } catch (_: Exception) {
+            false
+        }
+        if (cycle) return false
+        _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
+        if (ok) {
+            closeSheet()
+            changed()
+        }
+        return ok
+    }
+
+    // ---- Sheets ----
+
+    fun openSheet(sheet: PlaceSheet) {
+        if (sheet == PlaceSheet.Move) openMove() else _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "") }
+    }
+
+    fun closeSheet() = _state.update { it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, draft = "") }
+
+    fun editDraft(text: String) = _state.update { it.copy(draft = text) }
+
+    /** Add in Place here's or Item here's sheet: the new place or item; the sheet closes. A blank name does nothing. */
+    suspend fun submitDraft(): String? {
+        val s = _state.value
+        if (s.draft.isBlank()) return null
+        val id = when (s.sheet) {
+            PlaceSheet.NewPlace -> addPlaceHere(s.draft)
+            PlaceSheet.NewItem -> addItemHere(s.draft)
+            else -> return null
+        } ?: return null
+        closeSheet()
+        return id
+    }
+
+    // ---- The photo question (decision 10, R31) ----
+
+    /** After a change saved here: a place with a photo asks whether the photo still shows it. */
+    private fun changed() = _state.update { if (it.photo != null) it.copy(askPhoto = true) else it }
+
+    /** Still right, or It's outdated ([outdated]): the question goes, the answer is stored. */
+    suspend fun answerPhoto(outdated: Boolean) {
+        _state.update { it.copy(askPhoto = false) }
+        if (outdated) write { app.inventory.setPhotoOutdated(placeId, true) }
+    }
+
+    // ---- Delete (decisions 8 and 9, R152) ----
+
+    /** Reads what deleting the place would do, and asks; the word field starts empty. */
+    suspend fun requestDelete() {
+        if (_state.value.gone) return
+        val word = strings().deleteWord
+        val preview = preview() ?: return
+        _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = word, sheet = null, askPhoto = false) }
+    }
+
+    fun setTyped(text: String) = _state.update { if (it.deleting != null) it.copy(typed = text) else it }
+
+    /** Keep it: the question goes, nothing changes. */
+    fun cancelDelete() = _state.update { it.copy(deleting = null, typed = "") }
+
+    /**
+     * Delete place, only once the word is typed. The question goes in the same step as it is read, so a second quick
+     * confirm does nothing. When the delete would no longer do what the question said (a sync came in between), nothing
+     * is deleted and the question shows again with what it would do now, its field empty. True once deleted.
+     */
+    suspend fun confirmDelete(): Boolean {
+        var shown: PlaceDeletePreview? = null
+        _state.update { s ->
+            shown = s.deleting?.takeIf { wordTyped(s.typed, s.word) }
+            if (shown == null) s else s.copy(deleting = null, typed = "")
+        }
+        val asked = shown ?: return false
+        val now = preview() ?: return false
+        if (now != asked) {
+            _state.update { if (it.gone) it else it.copy(deleting = now, typed = "") }
+            return false
+        }
+        deleting = true
+        val ok = write { app.inventory.deletePlace(placeId) }
+        if (ok) markGone(deletedHere = true) else deleting = false
+        return ok
+    }
+
+    private suspend fun preview(): PlaceDeletePreview? = try {
+        withContext(NonCancellable) {
+            val inventory = app.inventory
+            val place = inventory.getPlace(placeId) ?: return@withContext null
+            val contents = inventory.contents(placeId)
+            val parent = place.parentId?.takeIf { !place.isSite }?.let { inventory.getPlace(it) }
+            PlaceDeletePreview(place.name, contents.items.size, contents.places.size, parent?.name)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        _state.update { it.copy(failed = true, failures = it.failures + 1) }
+        null
+    }
+
+    // ---- The page's life ----
+
+    /** Saves the drafts as a closing page does; true when nothing failed (the page may close). */
+    suspend fun finish(): Boolean {
+        val before = _state.value.failures
+        if (_state.value.gone) return true
+        commitName()
+        commitNotes()
+        _state.value.fieldDrafts.keys.toList().forEach { commitField(it) }
+        return _state.value.failures == before
+    }
+
+    /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */
+    fun save(block: suspend PlaceModel.() -> Unit) {
+        scope.launch { block() }
+    }
+
+    /** Runs [block] in the page's own scope (ended by [close]). */
+    fun launch(block: suspend PlaceModel.() -> Unit) {
+        own.launch { block() }
+    }
+
+    fun close() = job.cancel()
+
+    /** One write, not cancelled with the page; false when it failed, which shows the failure line. */
+    private suspend fun write(block: suspend () -> Unit): Boolean {
+        val ok = try {
+            withContext(NonCancellable) { block() }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
+        return ok
+    }
+}
+
+/** A field's value as its row reads it. */
+internal fun shown(def: FieldDef, value: FieldInput?): String = when (value) {
+    null -> ""
+    is FieldInput.Text -> value.s
+    is FieldInput.Number -> {
+        val n = if (value.n == kotlin.math.floor(value.n) && kotlin.math.abs(value.n) < 1e15) value.n.toLong().toString() else value.n.toString()
+        listOfNotNull(n, value.unit ?: def.unit).joinToString(" ")
+    }
+    is FieldInput.Date -> buildString {
+        append(value.year.toString().padStart(4, '0')).append('-').append(value.month.toString().padStart(2, '0'))
+        value.day?.let { append('-').append(it.toString().padStart(2, '0')) }
+    }
+    is FieldInput.Check -> if (value.on) "✓" else ""
+    is FieldInput.Web -> value.url
+    is FieldInput.Choice -> value.optionIds.size.toString()
+    is FieldInput.Link -> value.ids.size.toString()
+}
+
+/** What a typed field's text saves as; null when it does not read as the field's type. */
+internal fun parse(def: FieldDef, text: String): FieldInput? {
+    val t = text.trim()
+    return when (def.type) {
+        FieldType.TEXT -> FieldInput.Text(text)
+        FieldType.NUMBER -> {
+            val unit = def.unit
+            val digits = if (unit != null && t.endsWith(unit)) t.removeSuffix(unit).trim() else t
+            digits.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }?.let { FieldInput.Number(it, unit) }
+        }
+        FieldType.DATE -> {
+            val parts = t.split('-')
+            val y = parts.getOrNull(0)?.toIntOrNull()
+            val m = parts.getOrNull(1)?.toIntOrNull()
+            val d = parts.getOrNull(2)?.toIntOrNull()
+            if (y == null || m == null || parts.size > 3 || (parts.size == 3 && d == null)) null
+            else runCatching { FieldInput.Date(y, m, d) }.getOrNull()
+        }
+        else -> null
+    }
+}

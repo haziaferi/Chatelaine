@@ -364,6 +364,7 @@ object ItStrings : Strings {
     override val pickPlace = "Scegli un posto per vedere cosa contiene."
     override val placeTitle = "Posto"
     override val whereItIs = "Dove si trova"
+    override val placeInPrefix = "In"
     override val topLevel = "Primo livello"
     override val aSite = "Un luogo"
     override val movePlace = "Sposta posto…"

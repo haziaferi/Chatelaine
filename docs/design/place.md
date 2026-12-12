@@ -65,7 +65,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 |---|---|---|
 | `placeTitle` | Place | Posto |
 | `whereItIs` | Where it is | Dove si trova |
-| `placeIn` | In %s | In %s |
+| `placeInPrefix` | In (before the path's parts, each a link) | In |
 | `topLevel` | Top level | Primo livello |
 | `aSite` | A site | Un luogo |
 | `movePlace` | Move place… | Sposta posto… |

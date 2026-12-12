@@ -35,6 +35,21 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
+    /** A new item named [name] in [placeId] (the Place page's "Item here"), in one write: never left unplaced. */
+    suspend fun addItem(name: String, placeId: String): String {
+        require(name.isNotBlank()) { "an item needs a name" }
+        val id = Ids.new()
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            mapOf(ITEM to listOf(id))
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            val row = itemRow(id, s, name)
+            writes.merger.created(store, row.copy(groups = row.groups + (PLACE to Group(s, mapOf("placeId" to placeId)))))
+        }
+        return id
+    }
+
     /**
      * Gives the item the name [name]. [seen] is the name the person was editing from, when known: if another device's
      * edit replaced it meanwhile (a sync while typing), that replaced value is kept in history (R54), as a merge keeps
