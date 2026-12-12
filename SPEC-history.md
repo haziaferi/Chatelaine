@@ -499,3 +499,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-12 · R52 · changed · each history entry names its device by kind, from a small synced device record · owner
 - 2026-12-12 · R108 · changed · Why: the device record gains a person when households come · owner
 - 2026-12-12 · R152 · changed · places, sites and tags: no trash, the delete asks for a typed word; never deletes items · owner
+- 2026-12-12 · spec · changed · stages table, stage 3 row: gallery and file photos, typed-word deletes, devices named in history · owner
