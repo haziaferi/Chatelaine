@@ -616,5 +616,18 @@ class ItemWindowsTest {
         waitUntil(timeoutMillis = 5_000) {
             runBlocking { f.app.fields.get(pinsId(f), brand) } == com.hazia.chatelaine.data.FieldInput.Text("Acme")
         }
+
+        // W2 in a typed field: Delete deletes text, not the item; Esc puts the field back, then closes.
+        onNodeWithTag("field-0").requestFocus()
+        onNodeWithTag("field-0").performTextReplacement("Acme Ltd")
+        keys("field-0") { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
+        keys("field-0") { pressKey(Key.Escape) }
+        waitText("field-0", "Acme")
+        assertTrue(exists("item-pane"))
+        keys("field-0") { pressKey(Key.Escape) }
+        waitGone("item-name")
+        assertEquals(com.hazia.chatelaine.data.FieldInput.Text("Acme"), runBlocking { f.app.fields.get(pinsId(f), brand) })
     }
 }

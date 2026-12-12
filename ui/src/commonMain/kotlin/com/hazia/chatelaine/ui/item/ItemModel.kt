@@ -613,10 +613,13 @@ class ItemModel(
         }
         val earlier = before.asReversed().mapNotNull { it.values["placeId"] as? String }
             .filter { it != item.placeId }.distinct().mapNotNull { all[it] }.take(EARLIER_PLACES)
-        val rows = placeTree(all, s.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target }
+        // The rows follow the text as it is now: a read started for an earlier keystroke cannot put back its rows.
         _state.update {
             if (it.sheet != ItemSheet.Move) it
-            else it.copy(moveRows = rows, moveEarlier = if (it.moveText.isBlank()) earlier else emptyList())
+            else it.copy(
+                moveRows = placeTree(all, it.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target },
+                moveEarlier = if (it.moveText.isBlank()) earlier else emptyList(),
+            )
         }
     }
 
@@ -657,6 +660,16 @@ class ItemModel(
     // ---- Fields (P10, R43–R46) ----
 
     fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
+
+    /**
+     * Esc in a typed field (W2): its draft goes, the stored value shows again. A field saves as it loses the focus, so
+     * the drafts are the focused field's. False when there was nothing to put back.
+     */
+    fun revertFields(): Boolean {
+        var had = false
+        _state.update { had = it.fieldDrafts.isNotEmpty(); it.copy(fieldDrafts = emptyMap()) }
+        return had
+    }
 
     /**
      * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as

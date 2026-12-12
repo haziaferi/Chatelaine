@@ -139,6 +139,7 @@ internal fun ItemPane(
                     focus.name && st.nameEdit.dirty -> model.revertName()
                     focus.notes && st.notesEdit.dirty -> model.revertNotes()
                     focus.quantity && model.revertCount() -> Unit
+                    focus.typed && model.revertFields() -> Unit
                     else -> onClose()
                 }
                 true

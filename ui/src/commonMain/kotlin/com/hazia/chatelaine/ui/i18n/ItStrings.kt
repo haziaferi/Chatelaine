@@ -454,7 +454,7 @@ object ItStrings : Strings {
     override val earlierPlaces = "Posti precedenti"
     override val allPlaces = "Tutti i posti"
     override val earlierWhyOwn = "I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque."
-    override val earlierTags = "Tag precedenti"
+    override val earlierTags = "Etichette precedenti"
     override val deviceThisPhone = "Questo telefono"
     override val deviceThisPc = "Questo PC"
     override val devicePhone = "Telefono"

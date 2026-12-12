@@ -18,6 +18,15 @@ rule, in the code for anything else.
   design pass decides whether words may match across name, tags and path, and whether accents are folded.
 - **Results under place headings; "#12" for box 12 (boxorg).** The Place page lists what a place holds (round A);
   Search's results grouped by place are round B's (Search's additions).
+- **Where "outdated" shows (R31, PR 61 gap check).** "It’s outdated" raises the item's or place's flag, but no page
+  draws it yet: the thumbnails look the same afterwards. Round A names `item/photo-open` on a thumbnail, but no photo
+  view is drawn, so a tap does nothing today. Both belong with the camera's round (Task 17).
+- **A field value that does not read as its type (P10, PR 61 gap check).** "lots" typed into a number field, or a
+  date that is not one, is put back without a word, on the Item and Place pages alike. Whether it says why (as a
+  blank name does) is round B's, with Fields.
+- **Placed, its place not here yet (PR 61 gap check).** An item whose place has not arrived from the other device
+  reads "Not placed" with "Place it…" until it does. Whether to say "Its place is on its way" instead is for the
+  refinement pass.
 
 Decided in round A (2026-12-12): "I moved it" with earlier places (`docs/design/item.md` P15). Two look-alikes are
 recorded there, not open: "Add photo" and "Add field" beside "Add tag" (same verb, same meaning, as Tags' "Add items…"

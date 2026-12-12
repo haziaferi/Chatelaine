@@ -375,7 +375,8 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
  * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values) over its
  * value (`field-N`). A text, number, date or web link field is typed into ([draft] while typed, [onEdit], [onCommit] on
  * leaving it or on Enter); a checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles
- * one). Without the callback, or for a link field, the value reads as text.
+ * one). Without the callback, or for a link field, the value reads as text. [onFocus] hears whether a typed field has
+ * the focus (the Item pane's keys).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -387,6 +388,7 @@ internal fun FieldEntry(
     onCommit: () -> Unit,
     onCheck: ((Boolean) -> Unit)? = null,
     onChoice: ((String) -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
     val p = LocalPalette.current
@@ -411,6 +413,7 @@ internal fun FieldEntry(
                     onEdit,
                     Modifier.onFocusChanged {
                         if (had && !it.isFocused) onCommit()
+                        if (had != it.isFocused) onFocus(it.isFocused)
                         had = it.isFocused
                     },
                     testTag = "field-$i",

@@ -1,6 +1,10 @@
 package com.hazia.chatelaine.ui.item
 
+import com.hazia.chatelaine.core.sync.Stamp
+import com.hazia.chatelaine.data.DeviceKind
+import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.AppData
@@ -8,6 +12,7 @@ import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.withApp
 import kotlinx.coroutines.CoroutineScope
@@ -232,5 +237,22 @@ class ItemSecondPassTest {
         val now = LocalDateTime(2026, 6, 1, 12, 0).toInstant(zone).toEpochMilliseconds()
         assertTrue("2020" in shortDate(EnStrings, then, now))
         assertFalse("2026" in shortDate(EnStrings, now, now))
+    }
+
+    /** P13: another device by its record's kind, and "Another device" while its record has not arrived. */
+    @Test
+    fun earlierValuesNameTheOtherDevice() {
+        val state = ItemPageState(deviceId = "here", devices = mapOf("ph" to DeviceKind.PHONE, "pc" to DeviceKind.PC))
+        fun from(device: String) = EarlierValue(
+            EarlierValue.Kind.OVERWRITTEN, ITEM, "item", ItemGroup.NAME.key, mapOf("name" to "Pins"), Stamp(0L, device), 1L,
+        )
+        for (s in listOf(EnStrings, ItStrings)) {
+            assertTrue(earlierWho(s, state, from("ph")).startsWith(s.devicePhone + ", "))
+            assertTrue(earlierWho(s, state, from("pc")).startsWith(s.devicePc + ", "))
+            assertTrue(earlierWho(s, state, from("unknown")).startsWith(s.deviceOther + ", "))
+        }
+        assertTrue(earlierWho(EnStrings, state, from("ph")).startsWith("Phone, "))
+        assertTrue(earlierWho(EnStrings, state, from("pc")).startsWith("Windows PC, "))
+        assertTrue(earlierWho(EnStrings, state, from("unknown")).startsWith("Another device, "))
     }
 }

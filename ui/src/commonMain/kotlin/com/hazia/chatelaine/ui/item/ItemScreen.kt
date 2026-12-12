@@ -148,7 +148,10 @@ internal class FieldFocus {
     var name by mutableStateOf(false)
     var quantity by mutableStateOf(false)
     var notes by mutableStateOf(false)
-    val any: Boolean get() = name || quantity || notes
+
+    /** A typed field of Fields (P10). */
+    var typed by mutableStateOf(false)
+    val any: Boolean get() = name || quantity || notes || typed
 }
 
 /**
@@ -455,6 +458,7 @@ internal fun ItemSections(
                 onCommit = { model.save { commitField(id) } },
                 onCheck = { on -> model.save { setCheck(id, on) } },
                 onChoice = { option -> model.save { toggleChoice(id, option) } },
+                onFocus = { focus.typed = it },
             ) {
                 if (id in state.fieldsEarlier) {
                     TextButton(

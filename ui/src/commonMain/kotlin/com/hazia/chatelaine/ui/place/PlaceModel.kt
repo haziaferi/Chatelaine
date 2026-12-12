@@ -393,6 +393,9 @@ class PlaceModel(
 
     fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
 
+    /** Esc in a typed field: its draft goes (a field saves as it loses the focus, so the drafts are the focused one's). */
+    fun revertFields() = _state.update { it.copy(fieldDrafts = emptyMap()) }
+
     /**
      * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as
      * `YYYY-MM-DD` or `YYYY-MM`. A value that does not read as its type is put back; false then, or when the write failed.
