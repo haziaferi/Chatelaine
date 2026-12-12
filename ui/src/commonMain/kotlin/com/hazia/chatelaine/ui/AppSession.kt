@@ -14,6 +14,8 @@ import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.item.UnsavedItem
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.place.PlaceModel
+import com.hazia.chatelaine.ui.places.PlacesModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -77,6 +79,33 @@ class AppSession(
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
     val tags = TagsModel(app, scope, undoMillis) { stringsFor(language.value) }.also { model ->
         scope.launch { language.collect { model.refresh() } }
+    }
+
+    /** The Places screen's model (docs/design/places.md). */
+    val places = PlacesModel(app, scope, undoMillis = undoMillis)
+
+    private val placePageModel = MutableStateFlow<PlaceModel?>(null)
+
+    /**
+     * The Place page's model for [placeId]: the open one when it is that place's (a rotation keeps its drafts), else a
+     * new one, the older one's drafts saved and closed. A place deleted on another device closes its page, and Places
+     * says so (place.md decision 11).
+     */
+    fun placePage(placeId: String): PlaceModel {
+        placePageModel.value?.let { if (it.placeId == placeId) return it }
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }) { gone ->
+            places.placeGone(placeId, elsewhere = !gone.deletedHere)
+            if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
+                nav.closePlace(placeId)
+            }
+        }
+        placePageModel.getAndUpdate { made }?.let { old -> scope.launch { old.finish(); old.close() } }
+        return made
+    }
+
+    /** Saves [model]'s drafts and ends it, if it is still the open Place page. */
+    fun closePlacePage(model: PlaceModel) {
+        if (placePageModel.compareAndSet(model, null)) scope.launch { model.finish(); model.close() }
     }
 
     private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)

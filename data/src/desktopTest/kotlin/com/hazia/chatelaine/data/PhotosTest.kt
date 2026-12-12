@@ -111,4 +111,14 @@ class PhotosTest {
         photos.remove(second)
         assertFalse(inventory.getItem(lamp)!!.photoOutdated)
     }
+
+    /** The pages show a photo from its stored file; one not here yet reads as null (the "On its way" tile). */
+    @Test
+    fun aStoredPhotoIsReadBackAndAMissingOneIsNull() = run {
+        val shelf = inventory.addPlace("shelf")
+        photos.add(null, shelf, source(jpeg))
+        val ref = photos.of(shelf).single()
+        assertTrue(photos.read(ref.hash)!!.contentEquals(jpeg))
+        assertEquals(null, photos.read("0".repeat(64)))
+    }
 }

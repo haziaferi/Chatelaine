@@ -17,6 +17,7 @@ import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.i18n.stringsFor
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -107,7 +108,7 @@ data class KindRemoval(val kindId: String, val tags: Int)
  * the top-level tag it sits under (its list row is marked). [sheet] is the sheet or panel open, with [draft] its field's
  * text; [draftError] the taken-name message and [draftReady] whether Add or Save may act. [moveTop] and [moveTargets]
  * are the move picker's rows for [moveText]. [question] asks before a delete ([deleting]) or a kind's removal
- * ([removingKind]). [failed] while the last write failed ([failures] counts them, so each is announced anew).
+ * ([removingKind]); [typed] is what is typed in a delete's field, and [word] what it asks for (decision 5, R152). [failed] while the last write failed ([failures] counts them, so each is announced anew).
  * [openParents] are the parents the open tag may have without its page closing (where it was opened, and where this
  * screen moved it): seen anywhere else, it was moved on another device.
  */
@@ -127,6 +128,8 @@ data class TagsState(
     val moveTop: MoveTarget? = null,
     val moveTargets: List<MoveTarget> = emptyList(),
     val deleting: TagDeletePreview? = null,
+    val typed: String = "",
+    val word: String = "",
     val removingKind: KindRemoval? = null,
     val question: TagsQuestion? = null,
     val failed: Boolean = false,
@@ -408,6 +411,7 @@ class TagsModel(
     /** Reads what deleting the open tag would do, and asks (R152). */
     suspend fun requestDelete() {
         val tag = _state.value.open?.tag ?: return
+        val word = strings().deleteWord
         val preview = try {
             withContext(NonCancellable) { app.inventory.deletePreview(tag.id) }
         } catch (e: CancellationException) {
@@ -416,17 +420,20 @@ class TagsModel(
             failed()
             return
         }
-        derive { if (it.openId == tag.id) it.copy(deleting = preview, removingKind = null, sheet = null) else it }
+        derive { if (it.openId == tag.id) it.copy(deleting = preview, typed = "", word = word, removingKind = null, sheet = null) else it }
     }
 
     /**
      * Delete: the tag goes, its sub-tags move up (renamed where the question said); its page closes. The question goes
      * in the same step as it is read, so a second quick Delete does nothing. When the delete would no longer do what the
      * question said (a sync came in between), nothing is deleted and the question shows again, saying what it would do
-     * now, Keep it focused, with no failure line (decision 4; the owner's default, 2026-12-03).
+     * now, its word field empty again, with no failure line (decision 4; the owner's default, 2026-12-03). Nothing
+     * happens until the word is typed (decision 5, R152).
      */
     suspend fun confirmDelete(): Boolean {
-        val preview = take({ it.deleting }) { it.copy(deleting = null) } ?: return false
+        // Only once the word is typed (decision 5, R152): a delete cannot be undone.
+        val preview = take({ s -> s.deleting?.takeIf { wordTyped(s.typed, s.word) } }) { it.copy(deleting = null, typed = "") }
+            ?: return false
         var now: TagDeletePreview? = null
         val ok = write(refused = { e -> (e as? DeletePreviewChanged)?.now?.also { now = it } != null }) {
             app.inventory.deleteTag(preview.tag.id, expected = preview)
@@ -441,7 +448,10 @@ class TagsModel(
     }
 
     /** Keep it: the question goes, nothing changes. */
-    fun cancelQuestion() = derive { it.copy(deleting = null, removingKind = null) }
+    fun cancelQuestion() = derive { it.copy(deleting = null, typed = "", removingKind = null) }
+
+    /** What is typed in the delete question's word field. */
+    fun setTyped(text: String) = derive { if (it.deleting != null) it.copy(typed = text) else it }
 
     /**
      * Asks before removing the kind [kindId], saying how many tags have it, none included (owner, 2026-12-06: a kind

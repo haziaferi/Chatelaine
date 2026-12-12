@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** The places the stage 2 app can show. */
+/** The places the app can show. */
 sealed interface Route {
     data object Search : Route
     data object QuickAdd : Route
@@ -14,6 +14,10 @@ sealed interface Route {
     /** A tag's "Add items…": pick items to tag with [tagId] (tags.md, "Adding items from a tag"). */
     data class TagItems(val tagId: String) : Route
     data object Settings : Route
+    /** Sites and top-level places (docs/design/places.md); on Windows with the open place in its pane. */
+    data object Places : Route
+    /** One place's page, on the phone (docs/design/place.md); Windows shows it in Places' pane. */
+    data class Place(val id: String) : Route
 }
 
 /** A back stack of [Route]s; the last one is on screen. R84: until the homepage exists, it starts on Search. */
@@ -26,6 +30,15 @@ class Navigator(start: Route = Route.Search) {
     /** Shows [route] on top; opening the route already on top does nothing. */
     fun open(route: Route) {
         _stack.update { if (it.last() == route) it else it + route }
+    }
+
+    /** Takes the pages of [placeId] out of the stack (the place was deleted); the root stays. */
+    fun closePlace(placeId: String) {
+        _stack.update { stack ->
+            val kept = stack.filterIndexed { i, r -> i == 0 || r != Route.Place(placeId) }
+            // Two pages of one place that end up side by side read as one.
+            kept.filterIndexed { i, r -> i == 0 || r != kept[i - 1] }
+        }
     }
 
     /** Goes back one step; false at the root, where the stack stays as it is. */

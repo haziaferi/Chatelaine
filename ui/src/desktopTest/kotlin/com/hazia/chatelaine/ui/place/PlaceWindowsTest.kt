@@ -1,0 +1,226 @@
+package com.hazia.chatelaine.ui.place
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Place page in Places' pane on Windows (docs/design/place.md decisions 13 and 14), over a real database. */
+@OptIn(ExperimentalTestApi::class)
+class PlaceWindowsTest {
+
+    private class Fixture(val app: LocalAppData, val session: AppSession)
+
+    /** Home (a site) › Bathroom › Cabinet; Plasters in the Cabinet, Towel in the Bathroom; Bathroom is opened. */
+    private fun withBathroom(check: suspend ComposeUiTest.(Fixture) -> Unit) {
+        val dir = testDir()
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking {
+                val inv = app.inventory
+                val home = inv.addPlace("Home", isSite = true)
+                val bathroom = inv.addPlace("Bathroom", home)
+                val cabinet = inv.addPlace("Cabinet", bathroom)
+                inv.addItem("Plasters", cabinet)
+                inv.addItem("Towel", bathroom)
+            }
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            runComposeUiTest {
+                setContent { ChatelaineApp(session) }
+                waitFor("nav-places")
+                onNodeWithTag("nav-places").performClick()
+                waitFor("place-row-home")
+                onNodeWithTag("place-row-home").performClick()
+                waitFor("place-child-bathroom")
+                onNodeWithTag("place-child-bathroom").performClick()
+                waitText("place-path-0", "Home")
+                check(Fixture(app, session))
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            app.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) { exists(tag) }
+    private fun ComposeUiTest.waitGone(tag: String) = waitUntil(timeoutMillis = 5_000) { !exists(tag) }
+    private fun ComposeUiTest.waitText(tag: String, text: String) = waitUntil(timeoutMillis = 5_000) {
+        exists(tag) && runCatching { onNodeWithTag(tag).assertTextEquals(text) }.isSuccess
+    }
+
+    /** The move picker's row for [name]. */
+    private fun ComposeUiTest.moveRow(name: String): String {
+        var i = 0
+        while (exists("move-$i")) {
+            if (runCatching { onNodeWithTag("move-$i").assertTextContains(name, substring = true) }.isSuccess) return "move-$i"
+            i++
+        }
+        error("no move row for $name")
+    }
+
+    private fun ComposeUiTest.press(key: Key) = onNodeWithTag("places-screen").performKeyInput { pressKey(key) }
+
+    /** Decision 2: the sections in order, what the place holds, and no Mark items on Windows (Add photo comes with its sources, Task 17). */
+    @Test
+    fun thePaneShowsThePlace() = withBathroom {
+        onNodeWithTag("place-title").assertTextEquals("Place")
+        onNodeWithTag("place-name").assertTextContains("Bathroom", substring = true)
+        onNodeWithTag("place-child-cabinet").assertTextContains("1 item", substring = true)
+        onNodeWithTag("place-item-0").assertTextContains("Towel", substring = true)
+        onNodeWithTag("place-delete").assertTextContains("Delete…", substring = true)
+        onNodeWithTag("tags-label").assertTextEquals("Tags")
+        onNodeWithTag("notes-label").assertTextEquals("Notes")
+        assertTrue(!exists("place-photo"))
+        assertTrue(!exists("place-photo-mark"))
+
+        // A part of the path opens that place in the pane.
+        onNodeWithTag("place-path-0").performClick()
+        waitText("place-path", "A site")
+    }
+
+    /** Decision 7: Move place… greys the place's own subtree; Move here waits for a pick; the path follows. */
+    @Test
+    fun aMoveRefusesItsOwnSubtree() = withBathroom {
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-field")
+        onNodeWithTag("place-panel").assertExists()
+        onNodeWithTag("move-confirm").assertIsNotEnabled()
+        onNodeWithTag(moveRow("Bathroom")).assertIsNotEnabled()
+        onNodeWithTag(moveRow("Cabinet")).assertIsNotEnabled()
+        // Its parent now: shown, not offered.
+        onNodeWithTag(moveRow("Home")).assertTextContains("now", substring = true).assertIsNotEnabled()
+        onNodeWithTag("move-top").performClick()
+        onNodeWithTag("move-confirm").assertIsEnabled()
+        onNodeWithTag("move-confirm").performClick()
+        waitGone("place-panel")
+        waitText("place-path", "Top level")
+    }
+
+    /** Decisions 8, 9 and 14: Delete asks; Delete place waits for the typed word; the items move up; the pane closes. */
+    @Test
+    fun theDeleteWaitsForTheWord() = withBathroom { f ->
+        press(Key.Delete)
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-title").assertTextEquals("Delete “Bathroom”?")
+        onNodeWithTag("delete-body").assertTextContains("move up to Home", substring = true)
+        onNodeWithTag("delete-type").assertIsFocused()
+        onNodeWithTag("delete-confirm").assertIsNotEnabled()
+        onNodeWithTag("delete-type").performKeyInput { pressKey(Key.Enter) }
+        assertTrue(exists("delete-dialog"))
+
+        // Esc keeps.
+        press(Key.Escape)
+        waitGone("delete-dialog")
+        assertTrue(exists("place-pane"))
+
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-type")
+        onNodeWithTag("delete-type").performTextInput("delete")
+        onNodeWithTag("delete-confirm").assertIsEnabled()
+        onNodeWithTag("delete-confirm").performClick()
+        waitGone("delete-dialog")
+        waitGone("place-pane")
+        assertNull(f.session.places.state.value.openId)
+        assertTrue(!exists("place-deleted"))
+        val inv = f.app.inventory
+        val cabinet = runBlocking { inv.sites().single().let { inv.childrenOfPlace(it.id) } }.single()
+        assertEquals("Cabinet", cabinet.name)
+        assertEquals(listOf<Route>(Route.Search, Route.Places), f.session.nav.stack.value)
+    }
+
+    /** Place here adds a place inside this one; Item here an item; each sheet's Add waits for a name. */
+    @Test
+    fun placeHereAndItemHere() = withBathroom {
+        onNodeWithTag("place-child-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        onNodeWithTag("new-here-add").assertIsNotEnabled()
+        onNodeWithTag("new-here-field").performTextInput("Shelf")
+        onNodeWithTag("new-here-add").performClick()
+        waitGone("place-panel")
+        waitFor("place-child-shelf")
+
+        onNodeWithTag("place-item-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        onNodeWithTag("new-here-field").performTextInput("Soap")
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+        waitGone("place-panel")
+        waitUntil(timeoutMillis = 5_000) {
+            exists("place-item-1") && runCatching { onNodeWithTag("place-item-1").assertTextContains("Soap", substring = true) }.isSuccess ||
+                exists("place-item-0") && runCatching { onNodeWithTag("place-item-0").assertTextContains("Soap", substring = true) }.isSuccess
+        }
+    }
+
+    /** Decision 14, as the Item pane's W2: Esc first puts back the name being edited, then a second Esc closes the pane. */
+    @Test
+    fun escPutsBackTheNameBeforeClosing() = withBathroom { f ->
+        onNodeWithTag("place-name").performClick()
+        onNodeWithTag("place-name").performTextInput(" upstairs")
+        onNodeWithTag("place-name").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("place-name").assertTextContains("Bathroom", substring = false) }.isSuccess
+        }
+        assertTrue(exists("place-pane"))
+        assertTrue(runBlocking { f.app.inventory.places().any { it.name == "Bathroom" } })
+        press(Key.Escape)
+        waitGone("place-pane")
+        assertFalse(runBlocking { f.app.inventory.places().any { it.name.contains("upstairs") } })
+    }
+
+    /** Decisions 4 and 10, R31: the photo shows; a saved change asks about it once; It's outdated is stored. */
+    @Test
+    fun thePhotoQuestionAfterAChange() = withBathroom { f ->
+        val inv = f.app.inventory
+        val bathroom = runBlocking { inv.places().single { it.name == "Bathroom" }.id }
+        runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
+        waitFor("place-photo")
+        assertTrue(!exists("outdated"))
+        onNodeWithTag("place-name").performClick()
+        onNodeWithTag("place-name").performTextInput(" 1")
+        onNodeWithTag("place-name").performImeAction()
+        waitFor("outdated")
+        onNodeWithTag("outdated-text").assertTextContains("Bathroom", substring = true)
+        onNodeWithTag("outdated-keep").assertExists()
+        onNodeWithTag("outdated-raise").performClick()
+        waitGone("outdated")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { inv.getPlace(bathroom)?.photoOutdated == true } }
+    }
+}

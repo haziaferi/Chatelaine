@@ -407,4 +407,23 @@ class PlaceTest {
         assertEquals(listOf("Home", "Bathroom", "Cabinet under the sink"), inventory.path(cabinet))
         assertEquals(setOf(bleach, sponge), inventory.contents(cabinet).items.map { it.id }.toSet())
     }
+
+    /** The Place page edits a place where it is read (place.md decisions 1, 6): its name, its notes, its tags. */
+    @Test
+    fun aPlaceIsRenamedNotedAndUntagged() = run {
+        val cabinet = inventory.addPlace("Cabinet")
+        inventory.renamePlace(cabinet, "  Cabinet under the sink ")
+        assertEquals("Cabinet under the sink", inventory.getPlace(cabinet)?.name)
+        assertFailsWith<IllegalArgumentException> { inventory.renamePlace(cabinet, "  ") }
+        inventory.setPlaceNotes(cabinet, "the left door sticks")
+        assertEquals("the left door sticks", inventory.getPlace(cabinet)?.notes)
+        val cleaning = inventory.addTag("cleaning")
+        inventory.tagPlace(cabinet, cleaning)
+        assertEquals(listOf("cleaning"), inventory.tagsOfPlace(cabinet).map { it.name })
+        inventory.untagPlace(cabinet, cleaning)
+        assertTrue(inventory.tagsOfPlace(cabinet).isEmpty())
+        inventory.untagPlace(cabinet, cleaning) // nothing to take off: no change, no failure
+        inventory.tagPlace(cabinet, cleaning)
+        assertEquals(listOf("cleaning"), inventory.tagsOfPlace(cabinet).map { it.name }, "tagged again after the untag")
+    }
 }

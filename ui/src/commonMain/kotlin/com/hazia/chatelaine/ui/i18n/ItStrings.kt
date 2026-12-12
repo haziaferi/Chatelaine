@@ -343,4 +343,110 @@ object ItStrings : Strings {
     override val databaseUnopenablePhone =
         "Chatelaine non è riuscita ad aprire i suoi dati. Non è stato eliminato nulla. " +
             "Libera un po’ di spazio, poi riapri Chatelaine."
+    override val navPlaces = "Posti"
+    override val placesTitle = "Posti"
+    override val sitesHeading = "Luoghi"
+    override val placesHeading = "Posti"
+    override fun placeCount(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "1 oggetto" else "$it oggetti" },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
+        )
+        return if (parts.isEmpty()) "Vuoto" else parts.joinToString(" · ")
+    }
+    override val newPlace = "Nuovo posto"
+    override val newPlaceName = "Nome"
+    override val newPlaceSite = "Un luogo a sé (un’altra casa, un giardino, un orto)"
+    override val newPlaceWhere = "Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina."
+    override val addPlace = "Aggiungi posto"
+    override val noPlacesTitle = "Ancora nessun posto"
+    override val noPlacesBody = "Per iniziare aggiungi una stanza, un armadio o la tua casa."
+    override val pickPlace = "Scegli un posto per vedere cosa contiene."
+    override val placeTitle = "Posto"
+    override val whereItIs = "Dove si trova"
+    override val placeInPrefix = "In"
+    override val topLevel = "Primo livello"
+    override val aSite = "Un luogo"
+    override val movePlace = "Sposta posto…"
+    override val addPhoto = "Aggiungi foto"
+    override val addPhotoTitle = "Aggiungi una foto"
+    override val openCamera = "Apri la fotocamera"
+    override val addFromGallery = "Aggiungi dalla galleria"
+    override val markItems = "Segna oggetti"
+    override val placesInside = "Posti dentro"
+    override val itemsInside = "Oggetti dentro"
+    override val noneInside = "Ancora nessuno."
+    override val placeHere = "Posto qui"
+    override val itemHere = "Oggetto qui"
+    override fun movePlaceTitle(name: String) = "Sposta «$name» in…"
+    override val findPlace = "Cerca un posto"
+    override val thisPlace = "Questo posto"
+    override val insideThisPlace = "È dentro questo posto"
+    override val moveHere = "Sposta qui"
+    override val deletePlace = "Elimina posto…"
+    override val deletePlaceWindows = "Elimina…"
+    override fun deletePlaceTitle(name: String) = "Eliminare «$name»?"
+    override fun deletePlaceBody(items: Int, places: Int, parent: String): String {
+        val what = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "1 oggetto" else "$it oggetti" },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
+        )
+        val first = when {
+            what.isEmpty() -> ""
+            items + places == 1 -> "Il suo ${what.single()}, con quello che contiene, sale in $parent. "
+            else -> "I suoi ${what.joinToString(" e ")}, con quello che contengono, salgono in $parent. "
+        }
+        return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
+    }
+    override fun deleteTopPlaceBody(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },
+            places.takeIf { it > 0 }?.let {
+                val first = items == 0
+                when {
+                    it == 1 && first -> "Il suo posto passa al livello più alto"
+                    it == 1 -> "il suo posto passa al livello più alto"
+                    first -> "I suoi $it posti passano al livello più alto"
+                    else -> "i suoi $it posti passano al livello più alto"
+                }
+            },
+        )
+        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
+        return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
+    }
+    override fun placeNameNeeded(name: String) = "Un posto ha bisogno di un nome. Resta «$name»."
+    override fun deleteSiteBody(items: Int, places: Int): String {
+        val parts = listOfNotNull(
+            items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },
+            places.takeIf { it > 0 }?.let {
+                val first = items == 0
+                when {
+                    it == 1 && first -> "Il suo posto resta, senza un luogo sopra"
+                    it == 1 -> "il suo posto resta, senza un luogo sopra"
+                    first -> "I suoi $it posti restano, senza un luogo sopra"
+                    else -> "i suoi $it posti restano, senza un luogo sopra"
+                }
+            },
+        )
+        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
+        return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
+    }
+    override fun typeWord(word: String) = "Scrivi $word per procedere."
+    override val deleteWord = "ELIMINA"
+    override val deletePlaceConfirm = "Elimina posto"
+    override val deleteTagConfirm = "Elimina etichetta"
+    override fun photoAsk(name: String, many: Boolean) =
+        if (many) "Le foto di $name lo mostrano ancora?" else "La foto di $name lo mostra ancora?"
+    override val stillRight = "È ancora giusta"
+    override val itsOutdated = "È superata"
+    override fun outdatedHint(many: Boolean) =
+        if (many) "«È superata» le segna da rifare." else "«È superata» la segna da rifare."
+    override val placeDeletedElsewhere = "Questo posto è stato eliminato su un altro dispositivo."
+    override val fieldsLabel = "Campi"
+    override val addField = "Aggiungi campo"
+    override val fieldGroupDates = "Date"
+    override val fieldGroupReady = "Già pronti"
+    override val photoOnItsWay = "In arrivo"
+    override fun photoOf(name: String) = "Foto di $name"
+    override fun openPlace(name: String) = "Apri $name"
 }

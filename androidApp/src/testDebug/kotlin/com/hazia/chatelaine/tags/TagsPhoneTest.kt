@@ -11,6 +11,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -221,7 +223,10 @@ class TagsPhoneTest {
         node("tag-delete").performScrollTo().performClick()
         waitFor("delete-dialog")
         node("delete-keep").isTarget()
-        node("delete-confirm").isTarget()
+        node("delete-type").isTarget().assertIsFocused()
+        node("delete-confirm").isTarget().assertTextEquals("Delete tag").assertIsNotEnabled()
+        node("delete-type").performTextInput("DELETE")
+        node("delete-confirm").assertIsEnabled()
         node("delete-body").assertTextEquals(
             "Its sub-tag “red skirt” moves up to the top level. 1 item loses this tag; nothing else changes. This can’t be undone.",
         )

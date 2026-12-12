@@ -35,6 +35,21 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
+    /** A new item named [name] in [placeId] (the Place page's "Item here"), in one write: never left unplaced. */
+    suspend fun addItem(name: String, placeId: String): String {
+        require(name.isNotBlank()) { "an item needs a name" }
+        val id = Ids.new()
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            mapOf(ITEM to listOf(id))
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            val row = itemRow(id, s, name)
+            writes.merger.created(store, row.copy(groups = row.groups + (PLACE to Group(s, mapOf("placeId" to placeId)))))
+        }
+        return id
+    }
+
     /**
      * Gives the item the name [name]. [seen] is the name the person was editing from, when known: if another device's
      * edit replaced it meanwhile (a sync while typing), that replaced value is kept in history (R54), as a merge keeps
@@ -919,8 +934,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home;
      * for a site, or a place with no parent, the items become unplaced and the places lose their parent. This is one
      * write, however many items it holds. No "photo outdated" flag changes: the person is asked (R31).
+     *
+     * Given what the person was asked about ([expected]), the delete goes ahead only when it still moves as many items
+     * and places to the same parent; otherwise [PlaceDeleteChanged] and nothing changes (a sync came in between).
      */
-    suspend fun deletePlace(placeId: String) {
+    suspend fun deletePlace(placeId: String, expected: PlaceDeleteShape? = null) {
         val childIds = mutableListOf<String>()
         val itemIds = mutableListOf<String>()
         val linkIds = mutableListOf<String>()
@@ -942,6 +960,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
             attachIds += fieldAttaches.attachesToPlace(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
+            val now = PlaceDeleteShape(itemIds.size, childIds.size, up)
+            if (expected != null && now != expected) throw PlaceDeleteChanged(now)
             mapOf(
                 PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
                 ITEM to itemIds.toList(),
@@ -972,6 +992,40 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun getPlace(placeId: String): Place? = places.place(placeId)?.let { listOf(it).toPlaces().single() }
 
     suspend fun places(): List<Place> = places.allPlaces().toPlaces()
+
+    /** Gives the place the name [name], trimmed; [seen] as for [rename]. */
+    suspend fun renamePlace(placeId: String, name: String, seen: String? = null) {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "a place needs a name" }
+        editPlace(placeId, NAME, mapOf("name" to trimmed), seen?.let { mapOf("name" to it) })
+    }
+
+    /** The place's notes; [seen] as for [rename]. */
+    suspend fun setPlaceNotes(placeId: String, notes: String, seen: String? = null) =
+        editPlace(placeId, NOTES, mapOf("notes" to notes), seen?.let { mapOf("notes" to it) })
+
+    private suspend fun editPlace(placeId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>?) {
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            mapOf(PLACE_TABLE to listOf(placeId))
+        }) { store, _ ->
+            val row = requireNotNull(store.row(placeId)) { "no $PLACE_TABLE row $placeId" }
+            val before = row.groups.getValue(group)
+            if (before.values == before.values + changes) return@write
+            if (seen != null && before.values != before.values + seen) store.lost(row, group, before)
+            store.put(row.edit(group, writes.clock.tick(), changes))
+        }
+    }
+
+    /** Takes [tagId] off [placeId]; a place without it is left alone. */
+    suspend fun untagPlace(placeId: String, tagId: String) {
+        val id = placeLinkId(placeId, tagId)
+        var there = false
+        writes.write({
+            there = placeLinks.links(listOf(id)).isNotEmpty()
+            mapOf(PLACE_TAG to if (there) listOf(id) else emptyList())
+        }) { store, _ -> if (there) writes.merger.purge(store, id) }
+    }
 
     /** Puts [tagId] on [placeId] (R33, R34); a place that carries it already is left alone. */
     suspend fun tagPlace(placeId: String, tagId: String) {
@@ -1242,6 +1296,12 @@ internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean {
  * would do now, to ask again with.
  */
 class DeletePreviewChanged(val now: TagDeletePreview) : IllegalStateException("what deleting “${now.tag.name}” does has changed")
+
+/** What deleting a place moves: its own [items] and [places], to [parentId] (null: they become unplaced or top-level). */
+data class PlaceDeleteShape(val items: Int, val places: Int, val parentId: String?)
+
+/** [Inventory.deletePlace] refused: it would now move [now], not what the person was asked about. */
+class PlaceDeleteChanged(val now: PlaceDeleteShape) : IllegalStateException("what deleting the place does has changed")
 
 /** [Inventory.deleteKind] refused: [now] tags have the kind, not the count the person saw. */
 class KindTagCountChanged(val now: Int) : IllegalStateException("$now tags have the kind now")

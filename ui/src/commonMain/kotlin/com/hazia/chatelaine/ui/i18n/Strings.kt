@@ -339,6 +339,78 @@ interface Strings {
      * files there, so the likely cause is a full storage; the app tries again when it is opened again.
      */
     val databaseUnopenablePhone: String
+    // ---- Places and the Place page (docs/design/places.md, docs/design/place.md) ----
+
+    val navPlaces: String
+    val placesTitle: String
+    val sitesHeading: String
+    val placesHeading: String
+    /** What a place holds through its tree (places.md decision 3): "14 items · 8 places", a zero part left out, "Empty" for none. */
+    fun placeCount(items: Int, places: Int): String
+    val newPlace: String
+    val newPlaceName: String
+    val newPlaceSite: String
+    val newPlaceWhere: String
+    val addPlace: String
+    val noPlacesTitle: String
+    val noPlacesBody: String
+    /** Windows: the pane with no place open. */
+    val pickPlace: String
+    val placeTitle: String
+    val whereItIs: String
+    /** Where a place is: "In Home › Bathroom", the path's parts links. */
+    val placeInPrefix: String
+    val topLevel: String
+    val aSite: String
+    val movePlace: String
+    val addPhoto: String
+    val addPhotoTitle: String
+    val openCamera: String
+    val addFromGallery: String
+    val markItems: String
+    val placesInside: String
+    val itemsInside: String
+    /** Under Places inside or Items inside with nothing in it (masculine in Italian, unlike [noneYet]). */
+    val noneInside: String
+    val placeHere: String
+    val itemHere: String
+    fun movePlaceTitle(name: String): String
+    val findPlace: String
+    val thisPlace: String
+    val insideThisPlace: String
+    val moveHere: String
+    val deletePlace: String
+    val deletePlaceWindows: String
+    fun deletePlaceTitle(name: String): String
+    /** A place's delete (place.md decision 8): what moves up to [parent]; a zero part left out. */
+    fun deletePlaceBody(items: Int, places: Int, parent: String): String
+    /** A site's: its items become unplaced, its places stay, with no site above them. */
+    fun deleteSiteBody(items: Int, places: Int): String
+    /** A top-level place's (not a site): its items become unplaced, its places move to the top level. */
+    fun deleteTopPlaceBody(items: Int, places: Int): String
+    /** A place's name left blank: the stored one is kept. */
+    fun placeNameNeeded(name: String): String
+    /** The typed-word question (place.md decision 9, R152): "Type DELETE to go ahead." */
+    fun typeWord(word: String): String
+    /** The word to type, in the app's language. */
+    val deleteWord: String
+    val deletePlaceConfirm: String
+    val deleteTagConfirm: String
+    /** The photo question (R31): one photo or several. */
+    fun photoAsk(name: String, many: Boolean): String
+    val stillRight: String
+    val itsOutdated: String
+    fun outdatedHint(many: Boolean): String
+    val placeDeletedElsewhere: String
+    val fieldsLabel: String
+    val addField: String
+    val fieldGroupDates: String
+    val fieldGroupReady: String
+    val photoOnItsWay: String
+    /** Accessibility: the place's photo. */
+    fun photoOf(name: String): String
+    /** Accessibility: a place's path part, a link that opens it. */
+    fun openPlace(name: String): String
 }
 
 /**
