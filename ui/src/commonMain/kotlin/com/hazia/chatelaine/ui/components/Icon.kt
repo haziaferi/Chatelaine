@@ -54,6 +54,14 @@ object LineIcons {
     )
     val pin = LineIcon(listOf("M10 17s5-4.6 5-8.5a5 5 0 0 0-10 0C5 12.4 10 17 10 17z", circle(10f, 8.5f, 1.6f)))
     val house = LineIcon(listOf("M3 9.5L10 3.5l7 6", "M5 8.5V17h10V8.5", "M8.5 17v-4.5h3V17"))
+
+    /** The Item page's Place section (item.md P9): Move…, Take out (an arrow leaving), Put back (an arrow entering). */
+    val moveRight = LineIcon(listOf("M3 10h13M11.5 5.5L16 10l-4.5 4.5"))
+    val takeOut = LineIcon(listOf("M8 3.5H4v13h4", "M8 10h9M13.5 6.5L17 10l-3.5 3.5"))
+    val putBack = LineIcon(listOf("M12 3.5h4v13h-4", "M3 10h9M8.5 6.5L12 10l-3.5 3.5"))
+
+    /** A photo on its way from another device (P11). */
+    val cloud = LineIcon(listOf("M6 15.5h8.5a3.2 3.2 0 0 0 .3-6.4A4.8 4.8 0 0 0 5.6 8 3.8 3.8 0 0 0 6 15.5z"))
     val find = LineIcon(listOf(circle(9f, 9f, 5f), "M13 13l4 4"))
     /** Quick add's failed save (decision 12): a triangle with a mark; the dot is filled and stroked, as drawn. */
     val warning = LineIcon(

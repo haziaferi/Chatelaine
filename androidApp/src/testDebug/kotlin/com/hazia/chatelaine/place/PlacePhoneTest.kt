@@ -94,6 +94,7 @@ class PlacePhoneTest {
         waitFor("place-screen")
         node("place-title").assertTextEquals("Place")
         node("place-back").assertHeightIsEqualTo(target)
+        waitFor("place-path")
         node("place-path").assertTextEquals("A site")
         assertFalse(exists("place-move"))
         node("place-child-bathroom").performClick()

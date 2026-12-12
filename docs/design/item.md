@@ -229,10 +229,17 @@ exist; everything above stands unless a row here changes it.
 | `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |
 | `valueFromDevice` | %s, %s | %s, %s |
 | `deleteToTrashBody` | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. |
+| `earlierTags` (build) | Earlier tags | Etichette precedenti |
+| `takenOut`, `inItsPlace` (build: an earlier away value) | Taken out / In its place | Portato via / Al suo posto |
+| `shortDateYear` (build: P13's year) | 4 Mar 2020, 09:05 | 4 mar 2020, 09:05 |
 
 `addPhoto`, `addPhotoTitle`, `openCamera`, `addFromGallery`, the photo question's strings and the picker's are the Place
-page's (`docs/design/place.md`). `deleteBody` and `earlierWhy` give way to `deleteToTrashBody` and `earlierWhyOwn`;
-`notPlacedLabel` stays, now in the Place section.
+page's (`docs/design/place.md`); the picker's title is its `movePlaceTitle` ("Move “Bleach” to…"), and the Place
+section's Earlier values sheet is titled `earlierPlaces`, its away values among the places. `deleteBody` and
+`earlierWhy` give way to `deleteToTrashBody` and `earlierWhyOwn`; `notPlacedLabel` stays, now in the Place section.
+
+Keys (W2, build): a typed field of Fields counts as a text field. Delete there deletes text and Ctrl+Z is the field's
+own; Esc puts its typed value back, then closes the item.
 
 Checks: as `docs/design/place.md` (the same run). R30's four states, R31, R52, R97 and R152 (items to the trash) pass as
 drawn.

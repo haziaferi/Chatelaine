@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.ChatelaineDatabase
 import com.hazia.chatelaine.data.DEVICE_ID_DIR
 import com.hazia.chatelaine.data.DatabaseOpen
 import com.hazia.chatelaine.data.Fields
+import com.hazia.chatelaine.data.Devices
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.Photos
@@ -73,6 +74,7 @@ class LocalAppData private constructor(
     override val inventory = Inventory(db, writes)
     override val fields = Fields(db, writes)
     override val history = History(db, writes)
+    override val devices = Devices(db, writes)
     override val photos = Photos(db, inventory, photoFiles)
     private val lock = ImportLock()
     private val backups = Backup(db, photoFiles, clock, ZipBackup, wallMillis, importLock = lock)

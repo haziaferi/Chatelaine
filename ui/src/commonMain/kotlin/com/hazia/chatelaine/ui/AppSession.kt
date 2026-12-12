@@ -62,6 +62,12 @@ class AppSession(
 ) : QuickAddVisits, ItemPages {
     val nav = Navigator()
 
+    init {
+        // This device's record, for the names of earlier values on every device (item.md P13); a failed write is
+        // tried again at the next start.
+        scope.launch { runCatching { app.devices.register(app.deviceId, thisDeviceKind) } }
+    }
+
     val language: StateFlow<AppLanguage> = settings.settings
         .map { AppLanguage.resolve(it.language, deviceTag) }
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
