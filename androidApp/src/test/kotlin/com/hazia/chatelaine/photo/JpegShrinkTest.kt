@@ -78,4 +78,31 @@ class JpegShrinkTest {
         assertEquals(800, picture.width)
         assertEquals(600, picture.height)
     }
+
+    /** Each of the eight EXIF orientations ends upright: where the stored top-left quarter shows, and the size. */
+    @Test
+    fun everyOrientationEndsUpright() {
+        // orientation to the corner (left?, top?) where the red quarter must show once upright
+        val expected = mapOf(
+            ExifInterface.ORIENTATION_NORMAL to (true to true),
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL to (false to true),
+            ExifInterface.ORIENTATION_ROTATE_180 to (false to false),
+            ExifInterface.ORIENTATION_FLIP_VERTICAL to (true to false),
+            ExifInterface.ORIENTATION_TRANSPOSE to (true to true),
+            ExifInterface.ORIENTATION_ROTATE_90 to (false to true),
+            ExifInterface.ORIENTATION_TRANSVERSE to (false to false),
+            ExifInterface.ORIENTATION_ROTATE_270 to (true to false),
+        )
+        for ((orientation, corner) in expected) {
+            val out = shrink(jpeg(400, 300, mapOf(ExifInterface.TAG_ORIENTATION to orientation.toString())))
+            val picture = BitmapFactory.decodeByteArray(out, 0, out.size)
+            val turned = orientation >= ExifInterface.ORIENTATION_TRANSPOSE
+            assertEquals("width, orientation $orientation", if (turned) 300 else 400, picture.width)
+            val x = if (corner.first) 20 else picture.width - 20
+            val y = if (corner.second) 20 else picture.height - 20
+            val pixel = picture.getPixel(x, y)
+            assertTrue("orientation $orientation: red at ($x, $y), got ${Integer.toHexString(pixel)}",
+                Color.red(pixel) > 200 && Color.green(pixel) < 80)
+        }
+    }
 }

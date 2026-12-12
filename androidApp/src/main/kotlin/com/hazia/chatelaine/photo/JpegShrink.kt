@@ -36,9 +36,13 @@ object JpegShrink {
         val scale = min(1f, maxSide.toFloat() / max(decoded.width, decoded.height))
         matrix.postScale(scale, scale)
         val result = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-        result.compress(Bitmap.CompressFormat.JPEG, quality, out)
-        if (result !== decoded) result.recycle()
-        decoded.recycle()
+        try {
+            // A JPEG that could not be written would leave an empty file to be stored as the photo.
+            check(result.compress(Bitmap.CompressFormat.JPEG, quality, out)) { "the photo could not be written" }
+        } finally {
+            if (result !== decoded) result.recycle()
+            decoded.recycle()
+        }
     }
 
     /** The turn and mirror that show a picture stored with EXIF [orientation] the right way up. */
