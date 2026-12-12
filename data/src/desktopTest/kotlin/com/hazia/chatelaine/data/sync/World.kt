@@ -3,6 +3,7 @@ package com.hazia.chatelaine.data.sync
 import com.hazia.chatelaine.core.sync.Group
 import com.hazia.chatelaine.core.sync.Row
 import com.hazia.chatelaine.data.ChatelaineDatabase
+import com.hazia.chatelaine.data.Devices
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.ITEM
@@ -87,6 +88,7 @@ internal class World(private val dir: File, seed: Int, private val segmentBytes:
         val writes = LocalWrites(db, clock)
         val inventory = Inventory(db, writes)
         val fields = Fields(db, writes)
+        val devices = Devices(db, writes)
         val history = History(db, writes)
         val sync = FolderSync(
             db, wrap(syncthing.folder(name)), id, clock, tables, PlainLines, wall, segmentBytes, snapshotEvery,

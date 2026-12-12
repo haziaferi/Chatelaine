@@ -41,6 +41,9 @@ class MigrationTest {
             assertEquals(listOf("pins"), earlier.map { it.values["name"] }, "version 3's own history works")
             runBlocking { inventory.trashItem(id) }
             assertEquals(listOf("hat pins"), runBlocking { inventory.trash() }.map { it.item.name }, "version 2's trash works")
+            val devices = Devices(open.database, writes)
+            runBlocking { devices.register("d", DeviceKind.PC) }
+            assertEquals(mapOf("d" to DeviceKind.PC), runBlocking { devices.kinds() }, "version 5's devices work")
         } finally {
             open.database.close()
         }

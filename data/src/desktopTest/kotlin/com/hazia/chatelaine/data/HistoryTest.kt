@@ -111,9 +111,10 @@ class HistoryTest {
         fields.attachToItem(def, item)
         fields.set(item, def, FieldInput.Text("big"))
         fields.define("colour", FieldType.CHOICE, options = listOf("red"))
+        Devices(db, writes).register("d", DeviceKind.PHONE)
 
-        // Groups that are not user-visible would be listed here with a reason; there are none.
-        val notUserVisible = emptySet<Pair<String, String>>()
+        // Groups that are not user-visible, each with its reason: a device's person stays empty until households (R108).
+        val notUserVisible = setOf(DEVICE to PERSON)
         for ((table, rowTable) in db.syncedTables()) {
             val rows = rowTable.all()
             assertTrue(rows.isNotEmpty(), "no $table row to read the groups from")
