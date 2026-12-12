@@ -440,9 +440,9 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Default:** Later than v1, an optional household-structured sync, building on R51's change files. The owner is working out the rest.
 
-**Why:** R15 lists it among the optional network uses; R01 keeps one user in v1 but leaves a household's devices open for later.
+**Why:** R15 lists it among the optional network uses; R01 keeps one user in v1 but leaves a household's devices open for later. R52's device record (id and kind) gains the person a device belongs to, so history can say "Your phone" or another person's phone by their name; a device's own name is needed only when one person has two of a kind (owner, 2026-12-12).
 
-**Since:** 2026-11-22 · owner · agreed rewording
+**Since:** 2026-12-12 · owner · own words (the device record); agreed rewording 2026-11-22
 
 ### D-R16 · No Google services
 
@@ -499,13 +499,13 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### O-R21 · Desk companion
 
-**Rule:** The Windows PC is a desk companion: it does everything except taking photos and dictation. It runs recognition on photos taken with the phone, and handles bulk editing, the place map, label printing and backup. In stage 3 it adds no photos from files either; it shows the photos synced from the phone.
+**Rule:** The Windows PC is a desk companion: it does everything except taking photos and dictation. It adds photos from files (R41) and shows the photos synced from the phone, runs recognition on photos, and handles bulk editing, the place map, label printing and backup.
 
 **Why:** The PC has no camera at hand and no reason to dictate; bulk editing, the map and printing are easier with a keyboard and a big screen.
 
-**Acceptance:** The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+**Acceptance:** The Windows build has no camera capture and no dictation entry, and adds a photo from a file to an item or a place. Recognition on photos, bulk editing, the place map, label printing and backup all work there.
 
-**Since:** 2026-12-11 · owner · own words
+**Since:** 2026-12-12 · owner · own words
 
 ### O-R22 · Publishing rules
 
@@ -756,7 +756,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R41 · Photos
 
-**Rule:** A photo belongs to an item or to a place. A place photo of a settled area can have regions that point to the items they show, like the marked spots of Spot It. Photos are taken with the app's own camera on the phone (R21), one camera for items and places, and stored as below; a place's photo is optional.
+**Rule:** A photo belongs to an item or to a place. A place photo of a settled area can have regions that point to the items they show, like the marked spots of Spot It. On the phone a photo is taken with the app's own camera, one camera for items and places, or added from the gallery, on Windows it is added from a file (R21), and every photo, whatever its source, is stored as below; a place's photo is optional.
 
 **Why:** Photos travel through the sync folder (R56), so smaller files sync sooner, and a location in a photo of a home is its address.
 
@@ -770,9 +770,9 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | metadata | none: no EXIF block, so no location |
 | regions | on a place's photo only, for v1 |
 
-**Acceptance:** A photo saves on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
+**Acceptance:** A photo taken with the camera, one added from the phone's gallery and one added from a file on Windows each save on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
 
-**Since:** 2026-12-11 · owner · own words
+**Since:** 2026-12-12 · owner · own words
 
 ### D-R42 · Proposals from a photo
 
@@ -859,7 +859,9 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R152 · Deleting items, places and tags
 
-**Rule:** Items, places and tags can be deleted, and every delete asks first. What a deletion leaves behind goes as the table below says.
+**Rule:** Items, places and tags can be deleted, every delete asks first, and what a deletion leaves behind goes as the table below says; deleting a place or a tag never deletes an item. An item goes to the trash; a place, a site or a tag is deleted for good, so its question asks the user to type the word for delete (DELETE, or ELIMINA in Italian; capitals and spaces around it not checked) before the delete can be confirmed.
+
+**Why:** Putting back what a place or a tag held means finding and selecting every item again, so the question is made hard to confirm by accident instead of adding a trash for them (owner, 2026-12-12).
 
 **Values:**
 
@@ -873,9 +875,9 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Evidence:** Not checked: the built item delete is still permanent until stage 3 builds the trash (R100). Open for stage 3's design pass (`docs/design-register.md`, Stage 3): how the trash and its 30 days sync, whether backups hold trashed items, whether "in the trash" is an item state (R30), and where a trashed item comes back when its place was deleted meanwhile. Deleted for good means the permanent purge registry (R59).
 
-**Acceptance:** Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+**Acceptance:** Each delete asks before it acts, and a place's, a site's or a tag's cannot be confirmed until the word is typed. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 
-**Since:** 2026-12-05 · owner · own words (the trash, 30 days)
+**Since:** 2026-12-12 · owner · own words (the typed word; the trash and 30 days, 2026-12-05)
 
 ## 5. Storage, sync and backup
 
@@ -931,12 +933,13 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | one entry | per saved change: retyping a field before it is saved makes one entry; a field's first fill keeps none, since a blank value (no notes, no count, no place, no tags) has nothing to restore |
 | kept | the last 50 entries per field, with no time limit, for as long as the record exists (an item emptied from the trash takes its history with it, R152) |
 | synced | no: each device keeps its own; the sync carries the values themselves |
+| where from | each entry names the device it came from by its kind ("This phone", "Windows PC"), read from a small synced record per device: its id and its kind, with room for the person it belongs to when households come (R108) |
 
 **Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own edits. Stage 3 builds the rest.
 
-**Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
+**Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54). Each entry says which device it came from: on the phone "This phone" or "Windows PC", on Windows "This PC" or "Phone".
 
-**Since:** 2026-12-11 · owner · agreed rewording
+**Since:** 2026-12-12 · owner · own words (where from); agreed rewording 2026-12-11
 
 ### D-R53 · No shared database file
 
@@ -2114,7 +2117,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 | 0 Foundations | the spec; purpose map scored on the axes of R91; screen-by-purpose decisions; reference apps walked on the Snapdragon 845 phone; throwaway spike: small LLM and open-vocabulary recognition timed against R65 on the target phones; Compose Multiplatform window running on Android and Windows (R102) | owner approves the spec and the purpose map's Inventory screens (R90); spike timings recorded (`docs/evidence/stage0-recognition.md`); KMP spike run recorded (`docs/evidence/stage0-kmp.md`) | — |
 | 1 Data and safety | data model (items, places, tags with parents and kept-together, photos, states, custom fields, history); database; backup and export; change-file sync | round-trip tests: export → import, two-device sync with conflicts, a corrupted database is kept, not deleted | — |
 | 2 Logging and tags | quick add by name; unplaced inbox; item editor; tags with parents; bulk tag add and remove through one selection toolbar; search including sub-tags, matching item and tag names as written, ignoring case; the look as theme tokens (R94); a minimal Settings: the sync folder, the backup folder with the daily backup, the app's language (R18) and the recovery note; each screen in a phone layout and a Windows layout (R14) | owner-approved screens built, each layout approved on its own; R05 passes; walked on the owner's phone and on the Windows PC | R05 |
-| 3 Places and photos | place tree; camera (phone only, R21); item and place photos; settled-area path; place contents view; in use / away; move and bulk move; the custom fields screen, fields on the Item and place pages (R43–R46), and the Inventory module's fields: expiry date, opened on, months after opening (R97); the trash for deleted items (R152) | R09 passes; the move part of R11 passes; R44 passes for items and places | R09 |
+| 3 Places and photos | place tree; camera (phone only, R21); item and place photos, also from the phone's gallery and from files on Windows (R41); typed-word deletes for places and tags (R152); devices named in history (R52); settled-area path; place contents view; in use / away; move and bulk move; the custom fields screen, fields on the Item and place pages (R43–R46), and the Inventory module's fields: expiry date, opened on, months after opening (R97); the trash for deleted items (R152) | R09 passes; the move part of R11 passes; R44 passes for items and places | R09 |
 | 4 Recognition | small open-vocabulary recognition model on phone and PC (PC works on synced phone photos); suggestions from photos; count; split a photo into items; bulk clear of suggestions; expiry dates read from labels (R109) | the bar of R65 is met on both target phones; R06, R07 and R08 pass | R06, R07, R08 |
 | 5 Suggestions and grouping | embedding model; personal nearest-neighbour layer; tag suggestions for new items; kept-together tags with home and away views; search across languages (R82) | suggestions accepted or corrected in one tap; R11 passes fully; R82 passes | R11 |
 | 6 Visual map | automatic stylised place map with rearrangeable blocks; filter search by house or floor; fallback results from other places | R10 passes | R10 |
@@ -2208,7 +2211,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R15 · Offline first: With the optional network uses off, a network capture over a full run of R05 to R11 shows no request at all.
 - R16 · No Google services: On every build, the core module's resolved dependencies hold no `com.google.android.gms` or `com.google.firebase` artifact, and the Android manifest sets `allowBackup="false"` with cloud-backup rules that exclude every domain, and the Android build turns `dependenciesInfo` off.
 - R18 · Languages: A dictated list of ten things becomes ten items, in Italian and in English, as stage 8's gate requires (R100).
-- R21 · Desk companion: The Windows build has no camera capture, no way to add a photo from a file in stage 3, and no dictation entry. Recognition on photos synced from the phone, bulk editing, the place map, label printing and backup all work there.
+- R21 · Desk companion: The Windows build has no camera capture and no dictation entry, and adds a photo from a file to an item or a place. Recognition on photos, bulk editing, the place map, label printing and backup all work there.
 - R22 · Publishing rules: The publish check reports no finding before each commit and push, and in CI, and a read of the new text finds none of the kinds above.
 - R23 · Borrowing code: A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
 - R25 · Item: An item saved with only a name is stored and found by search. Each field in its Values can be set and survives export and import.
@@ -2227,18 +2230,18 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R38 · Default tag kinds: A fresh install offers exactly these five tag kinds.
 - R39 · Suggested tags: R06 passes: the suggested tags the user keeps are saved with the item, and the deleted one is not.
 - R40 · Editing suggestions: R07 and R08 pass: suggested tags are cleared in one action, and wrong items are corrected one at a time.
-- R41 · Photos: A photo saves on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
+- R41 · Photos: A photo taken with the camera, one added from the phone's gallery and one added from a file on Windows each save on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
 - R42 · Proposals from a photo: R06, R07 and R08 pass, as stage 4's gate requires (R100).
 - R44 · Field types: A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 - R45 · Field presets: With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
 - R46 · Where a field attaches: A field attached to a tag appears on every item that carries the tag or one of its sub-tags, including items tagged later. A field added to one item appears only on that item. A preset for every item and wish appears on each while its module is on, and on none while it is off.
 - R47 · User-editable lists: The user can add, rename and remove tag kinds, homepage cards and widget content, and the change shows at once.
-- R152 · Deleting items, places and tags: Each delete asks before it acts. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
+- R152 · Deleting items, places and tags: Each delete asks before it acts, and a place's, a site's or a tag's cannot be confirmed until the word is typed. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 - R48 · Local database: Each device opens its own database with the network off.
 - R49 · Database library: The shared data module builds with Room KMP for Android and for the desktop JVM, and stage 1's round-trip tests pass on both (R100).
 - R50 · A database that fails to open: In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).
 - R51 · Folder sync: Two-device sync with conflicts passes stage 1's round-trip tests (R100).
-- R52 · Record ids and history: Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54).
+- R52 · Record ids and history: Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54). Each entry says which device it came from: on the phone "This phone" or "Windows PC", on Windows "This PC" or "Phone".
 - R53 · No shared database file: After any stage 1 sync test, the sync folder holds no database file.
 - R54 · Conflicting edits: In stage 1's two-device sync test with conflicts (R100), the later edit wins and the overwritten value can be restored from history.
 - R55 · Sync groups: When the two devices edit different fields of one item at the same time, both edits survive. The losing value of a same-field conflict is in history.

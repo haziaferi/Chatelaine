@@ -11,21 +11,29 @@ rule, in the code for anything else.
   photos kept in the sync folder until then; backups hold trashed items; where the trash is reached (Settings or
   Search); restore returns it to its place, or unplaced if the place is gone; "Empty trash" asks first; whether
   "in the trash" is an item state (R30); what a trashed item's prices and list entries show meanwhile (R118). The
-  Item page's delete question says "This can’t be undone." (`docs/design/item.md`, `deleteBody`): its wording
-  changes with the trash, in both languages. Places and tags keep today's delete.
+  Item page's question is decided (`docs/design/item.md` P12, round A); the rest is round B's. Places and tags get no
+  trash; their delete asks for a typed word instead (R152, owner 2026-12-12).
 - **Search over the place path (Onde Guardei).** An item's searchable text could include its place path ("kitchen ›
   drawer 2"), with every query word required. Today search matches names and tags as written (R100 stage 2); the
   design pass decides whether words may match across name, tags and path, and whether accents are folded.
-- **"I moved it" (Onde Guardei).** An explicit move action, with the item's earlier places shown from its history
-  (R52). Fits stage 3's move and bulk move.
-- **Results under place headings; "#12" for box 12 (boxorg).** For the place contents view and Search once places
-  exist.
-- **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
-  code (with R88's labels).
+- **Results under place headings; "#12" for box 12 (boxorg).** The Place page lists what a place holds (round A);
+  Search's results grouped by place are round B's (Search's additions).
+
+Decided in round A (2026-12-12): "I moved it" with earlier places (`docs/design/item.md` P15). Two look-alikes are
+recorded there, not open: "Add photo" and "Add field" beside "Add tag" (same verb, same meaning, as Tags' "Add items…"
+and "Add a kind"), and the delete questions' "Type DELETE to go ahead." beside the Delete button (it has to name the
+word). The item path's links and "Earlier values" are both plain text buttons; the checker tells them apart by
+section (`data-ctx="path"`), not by look, which is accepted for v1. "A container's code opens it" moves to stage 7,
+with the labels.
 
 Decided by the owner on 2026-12-11 (SPEC R31, R41, R52): own-edit history (what is recorded, one entry per save, 50
 per field, not synced); the photo-outdated flag is asked after a saved change, never raised by itself; regions only on
 a place's photo, for v1.
+
+## After v1
+
+- **Bringing existing items into a place** (owner, 2026-12-12). "Add items" and "Move items here" on the Place page,
+  each opening a search picker. v1 does it from Search: select, then bulk move.
 
 ## Stage 4 (recognition and the logging form)
 
@@ -47,8 +55,10 @@ a place's photo, for v1.
 - **Label sheet presets with printer calibration (HomeBox).** Sheet layouts by preset, with an x/y offset the user
   sets once for their printer (R88).
 - **One widget kind per entry, each with its own "stale" flag (solyto).** For the home-screen widget (R87).
+- **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
+  code, printed on R88's labels.
 
-Both are ideas only: their projects are AGPL-3.0, and every source is rewritten (R23) whether or not R24 lists it.
+The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and every source is rewritten (R23) whether or not R24 lists it.
 
 ## Stage 10 (modules)
 

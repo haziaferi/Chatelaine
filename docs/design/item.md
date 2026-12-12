@@ -176,10 +176,69 @@ split picker's count moves between the two split sheets. WCAG 2.2 AA pass: label
 field labels as headings under the title, Keep it focused. Against SPEC: R14, R18, R26, R28, R54, R94, R95 pass as
 drawn, and R152 as it stood before the trash (2026-12-05; the trash comes in stage 3); R96 with W5. Two design reviews (design-critique-plus, phone and Windows); their fixes are in.
 
+## Stage 3: the second pass
+
+**Status:** round A of stage 3, phone and Windows, approved 2026-12-12 (photo source and device names changed by the
+owner, below; "The rest are accepted"). Critiqued before review (design-critique-plus, three passes). Pages
+(`design/stage3/`): phone `item-phone`, `-end`, `-away`, `-unplaced`, `-photo-add`, `-photo-missing`, `-move`,
+`-earlier`, `-fields-add`, `-delete`, `-outdated`; Windows `item-windows` (and `-wide`), `-away`, `-unplaced`,
+`-photo-missing`, `-move`, `-earlier`, `-fields-add`, `-delete`, `-outdated`. They replace the stage 2 pages where both
+exist; everything above stands unless a row here changes it.
+
+| # | Decision | Answer |
+|---|---|---|
+| P9 | Place | a section "Place" under Name: the path, each part a link that opens that place, the last part bold, with "Move…" and "Take out" under it. Taken out (R30): "Taken out · its place: Home › Bathroom › …" as one wrapping line, with Move… and "Put back". Unplaced: "Not placed" and "Place it…". Move uses an arrow right, Take out an arrow leaving, Put back an arrow entering. Replaces `item-state` |
+| P10 | Fields | a "Fields" section after Notes; "Add field" lists only the fields the item does not have yet: "Dates" (Expiry date, Opened on, Months after opening: R97's Inventory presets), then "Ready-made" (Brand, Model, Purchase date), then "New field…" (round B designs it) |
+| P11 | Photos | 64 dp thumbnails under the title, oldest first, then "Add photo". Phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker, since Windows adds photos and never takes them (R21, changed 2026-12-12). A photo not yet arrived from the other device: a dashed tile, a cloud and "On its way". The old two-verb clash ("Take out" beside "Take a photo") is gone with it |
+| P12 | Delete, to the trash | the button keeps its words (`deleteItem`, `deleteItemWindows`); the question: "Delete “Bleach”?" / "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good." Keep it / Delete. Replaces decision 7's body; items get no typed word (places and tags do, `docs/design/place.md` decision 9) |
+| P13 | Earlier values | every recorded group gets the sheet (R52: name, notes, quantity, place, away, tags, field values), with this device's own edits and the values another device's edit replaced. Each names the device it came from by its kind: "This phone, 3 Dec, 14:20", "Windows PC, 2 Dec, 18:40" (on Windows "This PC", "Phone"): the kind, then the day and the time of the edit, the year added when it is not this year; "Another device" while that device's record has not arrived. With Restore. The note: "Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere." Replaces decision 4. The kind comes from a small synced device record (id, kind; a person when households come, R108), owner 2026-12-12 |
+| P14 | The photo question | after a saved change to an item with photos: a card right under the thumbnails, "Do the photos of Bleach still show it?" (one photo: "Does the photo of … still show it?") Still right / It’s outdated, and "“It’s outdated” marks them to retake." As the Place page's decision 10 (R31) |
+| P15 | Moving | "Move…" opens the place picker (the Place page's decision 7) with up to 3 earlier places, newest first, under "Earlier places", above "All places" |
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `item-photos`, `item-photo-N`, `item-photo-N-wait`, `item-photo-N-text` | the thumbnails; item/photo-open; a photo on its way and its words | 64 dp squares, `radius-control`, gap `space-s`; waiting: dashed `colour-edge`, cloud icon, "On its way" type `meta` | same |
+| `item-photo-add` | item/photo-add | outlined, 64 dp high, add-image icon | same; opens the file picker |
+| `photo-add-camera`, `photo-add-gallery` | photo/camera, photo/gallery | rows in Search's sheet | — |
+| `item-place`, `item-place-path`, `item-place-path-N`, `item-place-none`, `place-label`, `place-earlier` | the place line; the path; a path part (place/up); "Not placed"; the section label; its Earlier values (history/open) | as the Place page's path; Earlier values as decision 4's | same |
+| `item-move`, `item-takeout`, `item-putback` | item/move, item/take-out, item/put-back | outlined buttons, height `size-target`, own icons | same |
+| `fields`, `fields-label`, `field-N`, `field-N-row`, `field-N-label`, `field-N-earlier`, `field-add`, `field-add-dates`, `field-add-ready`, `field-pick-N`, `field-new` | Fields and the Add field sheet | rows as the tag rows; the sheet's groups headed type `meta-strong` | same, in Search's panel |
+| `earlier-N-who` | where an earlier value came from | type `meta`, `colour-sub` | same |
+| `outdated`, … | the photo question | the Place page's | same |
+| `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's earlier places | as the picker's rows | same |
+
+| Key | English | Italian |
+|---|---|---|
+| `placeLabel` | Place | Posto |
+| `move` | Move… | Sposta… |
+| `takeOut` | Take out | Porta via |
+| `putBack` | Put back | Rimetti a posto |
+| `takenOutLine` | Taken out · its place: %s | Portato via · il suo posto: %s |
+| `placeIt` | Place it… | Mettilo in un posto… |
+| `fieldsLabel` | Fields | Campi |
+| `addField` | Add field | Aggiungi campo |
+| `fieldGroupDates` | Dates | Date |
+| `fieldGroupReady` | Ready-made | Già pronti |
+| `newField` | New field… | Nuovo campo… |
+| `photoOnItsWay` | On its way | In arrivo |
+| `earlierPlaces` | Earlier places | Posti precedenti |
+| `allPlaces` | All places | Tutti i posti |
+| `earlierWhyOwn` | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `deviceThisPhone`, `deviceThisPc` | This phone / This PC | Questo telefono / Questo PC |
+| `devicePhone`, `devicePc` | Phone / Windows PC | Telefono / PC Windows |
+| `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |
+| `valueFromDevice` | %s, %s | %s, %s |
+| `deleteToTrashBody` | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. |
+
+`addPhoto`, `addPhotoTitle`, `openCamera`, `addFromGallery`, the photo question's strings and the picker's are the Place
+page's (`docs/design/place.md`). `deleteBody` and `earlierWhy` give way to `deleteToTrashBody` and `earlierWhyOwn`;
+`notPlacedLabel` stays, now in the Place section.
+
+Checks: as `docs/design/place.md` (the same run). R30's four states, R31, R52, R97 and R152 (items to the trash) pass as
+drawn.
+
 ## For the refinement pass
 
-- Undo for this device's own edits (a name changed by mistake), beyond R54's replaced values: decided for stage 3
-  (owner 2026-12-05, R52 kept as written; see the design register).
 - The open row's marker and the pane's width at 1920 (W6).
 - Whether the title should be the item's name.
 - A way to discard an unsaved page from Search's notice (today it stays until a save works or the item is deleted).

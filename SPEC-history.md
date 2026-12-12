@@ -494,3 +494,9 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-11 · R31 · changed · the app asks after a saved change; the flag is never raised by itself · owner
 - 2026-12-11 · R41 · changed · the app's own camera; photo files: JPEG, 2048 px, upright, no EXIF; regions on place photos only · owner
 - 2026-12-11 · R52 · changed · own-edit history: what is recorded, one entry per save, 50 per field while the record exists, not synced; Acceptance follows · owner
+- 2026-12-12 · R21 · changed · Windows adds photos from files (never takes them), in the Rule and the Acceptance · owner
+- 2026-12-12 · R41 · changed · photos also come from the phone's gallery and from files on Windows, all stored the same way · owner
+- 2026-12-12 · R52 · changed · each history entry names its device by kind, from a small synced device record · owner
+- 2026-12-12 · R108 · changed · Why: the device record gains a person when households come · owner
+- 2026-12-12 · R152 · changed · places, sites and tags: no trash, the delete asks for a typed word; never deletes items · owner
+- 2026-12-12 · spec · changed · stages table, stage 3 row: gallery and file photos, typed-word deletes, devices named in history · owner

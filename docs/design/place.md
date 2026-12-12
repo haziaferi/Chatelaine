@@ -1,0 +1,123 @@
+# The Place page (R09, R29, R31, R41, R43–R46, R152, R21)
+
+**Status:** v1, provisional (owner, 2026-12-01). Round A of stage 3, phone and Windows, approved 2026-12-12: decision 5
+"default"; the photo source, the typed delete and the bring-in actions changed by the owner (decisions 12, 9, 15
+below); "The rest are accepted". Critiqued before review (design-critique-plus, three passes; 8 fixes in). On the v1
+look (`docs/design/look.md`); no new token.
+
+**Pages** (`design/stage3/`, sample data only): phone `place-phone`, `place-phone-end`, `place-phone-nophoto`,
+`place-phone-photo-add`, `place-phone-move`, `place-phone-delete`, `place-phone-delete-typed`,
+`place-phone-delete-site`, `place-phone-outdated`; Windows `place-windows` (and `-wide`), `-nophoto`, `-move`,
+`-delete`, `-delete-typed`, `-outdated` (in Places' pane).
+
+**Functions:** rename a place; see where it sits and open any place above it; move it (R29); see and open the places and
+items inside; add a place or an item inside it; give it a photo, optional (R41), and mark items on it (R41; the marking screen is round C's);
+tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from a place row, or from an item's path.
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | The title | "Place"; the name is the first field, edited where it is read (the Item page's decision 9) |
+| 2 | Order | Name; "Where it is"; the photo (16:9) or Add photo; Places inside; Items inside; Tags; Notes; Fields; on the phone "Delete place…" at the end under a rule |
+| 3 | Where it is | "In Home › Bathroom", each part a link that opens that place, with "Move place…" under it (the Item page's Place and Move…). A top-level place: "Top level" with Move place…. A site: "A site" and no Move (sites stay at the top) |
+| 4 | The photo | 16:9, so the places and items inside show on the first screen. With none: "Add photo" (decision 12) |
+| 5 | Mark items | a button over the photo's lower-left corner, "Mark items" (owner: "default"). Windows marks items too: R21 leaves the PC everything but taking photos and dictation, so round C (the marking screen) draws it for both layouts and places the Windows button; until then the Windows pane shows none (gap check, 2026-12-12) |
+| 6 | Places inside, Items inside | rows as Places' (name, count) and as Search's results (name, tags, count); "None yet." when empty; "Place here" and "Item here" under each list, adding inside this place |
+| 7 | Moving | "Move place…" opens the picker: a search field "Find a place", "Top level", then the tree, sites first, indented. The place itself reads "This place" and what it holds "It’s inside this place", greyed with the reason, not hidden; its current parent reads "now". "Move here" at the foot |
+| 8 | Deleting a place | "Delete “Cabinet under the sink”?" / "Its 4 items and 1 place, with what they hold, move up to Bathroom. Its photo, tags, notes and fields go. This can’t be undone." A site: "Its 3 items become unplaced; its 1 place stays, with no site above it. …". A part at zero is left out (build) |
+| 9 | Typing the word (owner, 2026-12-12) | the question asks "Type DELETE to go ahead." with a field; "Delete place" stays disabled (a flat `colour-selected` fill, `colour-sub` label, so it does not read as a second Keep it) until the field holds the word. The word follows the app's language (DELETE, ELIMINA); capitals and spaces around it are not checked. Keep it / Delete place. The field has the focus when the question opens (the phone's keyboard comes up with it); Enter confirms only once the word is typed, and Esc or Keep it keeps (gap check, 2026-12-12: the word, not the focus on Keep it, is what stops an accidental delete). No trash for places: deleting one never deletes items (R152) |
+| 10 | The photo question | after a saved change to a place with a photo: a card right under the photo, "Does the photo of Cabinet under the sink still show it?" Still right / It’s outdated, and under them "“It’s outdated” marks it to retake." Blue edge and "i" icon (`colour-info`, never alone). Gone when answered or when you leave (R31) |
+| 11 | Deleted on the other device while open | the page closes and Places says "This place was deleted on another device." for 10 s (the Item page's decision 10; build) |
+| 12 | Add photo (owner, 2026-12-12) | phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker (Windows adds photos, never takes them, R21). Both go through the same shrink (upright, at most 2048 px, no EXIF) |
+| 13 | Windows | the pane beside Places' list; header: the title and ✕, then "Delete…" (the Item pane's W1). Move place… sits in Where it is, as on the phone. Mark items comes with round C (decision 5) |
+| 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2) |
+| 15 | Bringing in an existing item | not in v1: select items in Search and move them together (bulk move, round B). "Add items" and "Move items here" on this page are for after v1 (design register) |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `place-back` | nav/back | `size-target` square | — (`place-close`, ✕, tooltip Esc) |
+| `place-title` | "Place" | type `title` | the pane's title |
+| `name-label`, `place-label`, `children-label`, `items-label`, `tags-label`, `notes-label`, `fields-label` | section labels | type `meta-strong`, `colour-sub` | same |
+| `place-name` | place/name | as `item-name` | same |
+| `place-children`, `place-items`, `field-N-row` | the lists' and a field's containers | — | same |
+| `place-where`, `place-path`, `place-path-N` | where it is; a part of the path (place/up) | path type `meta`, links underlined, height `size-target-min` | same |
+| `place-move` | place/move | outlined button with the arrow-right icon, height `size-target` | same |
+| `place-photo` | the photo | 16:9, `radius-control`, full width less the gutters | same, in the pane |
+| `place-photo-mark` | place/photo-mark | over the photo's lower-left corner, `space-s` in, height `size-target`, fill `colour-bg`, edge `colour-edge` | round C (decision 5) |
+| `place-photo-add` | place/photo-add | outlined button with the add-image icon | same; opens the file picker |
+| `photo-add-camera`, `photo-add-gallery` | photo/camera, photo/gallery (phone) | rows in Search's sheet, height `size-target`, camera and image icons | — |
+| `place-child-<name>`, `place-child-add` | place/open; place/new-place | Places' row; outlined button with plus | same |
+| `place-item-N`, `place-item-add` | item/open; place/new-item | Search's result row; outlined button with plus | same |
+| `place-children-none`, `place-items-none` | "None yet." | type `meta`, `colour-sub` | same |
+| `tag-N`, `tag-add`, `place-notes` | as the Item page's | as the Item page | same |
+| `fields`, `field-N`, `field-N-label`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
+| `outdated`, `outdated-text`, `outdated-keep`, `outdated-raise`, `outdated-hint` | the photo question | card: no fill, edge `size-rule-strong` `colour-info`, info icon `colour-info`; buttons outlined, height `size-target` | same |
+| `move-field`, `move-top`, `move-N`, `move-confirm` | the picker | Search's sheet, tall (`size-target` from the top); rows indented `space-l` per level; Move here the primary | Search's panel, tall |
+| `place-delete` | place/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the header's second row, tooltip Delete |
+| `delete-title`, `delete-body`, `delete-type-label`, `delete-type`, `delete-keep`, `delete-confirm` | the delete question and its typed word | the Item page's dialog; the field as `search-field`, height `size-target`, no autocorrect, capitals on | the Item page's Windows dialog |
+
+## Strings
+
+| Key | English | Italian |
+|---|---|---|
+| `placeTitle` | Place | Posto |
+| `whereItIs` | Where it is | Dove si trova |
+| `placeIn` | In %s | In %s |
+| `topLevel` | Top level | Primo livello |
+| `aSite` | A site | Un luogo |
+| `movePlace` | Move place… | Sposta posto… |
+| `addPhoto` | Add photo | Aggiungi foto |
+| `addPhotoTitle` | Add a photo | Aggiungi una foto |
+| `openCamera` | Open camera | Apri la fotocamera |
+| `addFromGallery` | Add from gallery | Aggiungi dalla galleria |
+| `markItems` | Mark items | Segna oggetti |
+| `placesInside` | Places inside | Posti dentro |
+| `itemsInside` | Items inside | Oggetti dentro |
+| `noneYet` | None yet. | Ancora nessuno. |
+| `placeHere` | Place here | Posto qui |
+| `itemHere` | Item here | Oggetto qui |
+| `moveTitle` | Move “%s” to… | Sposta «%s» in… |
+| `findPlace` | Find a place | Cerca un posto |
+| `thisPlace` | This place | Questo posto |
+| `insideThisPlace` | It’s inside this place | È dentro questo posto |
+| `now` | now | ora |
+| `moveHere` | Move here | Sposta qui |
+| `deletePlace` (phone) | Delete place… | Elimina posto… |
+| `deletePlaceWindows` | Delete… | Elimina… |
+| `deletePlaceTitle` | Delete “%s”? | Eliminare «%s»? |
+| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti e %d posti, con quello che contengono, salgono in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `typeWord` | Type %s to go ahead. | Scrivi %s per procedere. |
+| `deleteWord` | DELETE | ELIMINA |
+| `deletePlaceConfirm` | Delete place | Elimina posto |
+| `photoAskOne` | Does the photo of %s still show it? | La foto di %s lo mostra ancora? |
+| `photoAskMany` | Do the photos of %s still show it? | Le foto di %s lo mostrano ancora? |
+| `stillRight` | Still right | È ancora giusta |
+| `itsOutdated` | It’s outdated | È superata |
+| `outdatedHintOne` | “It’s outdated” marks it to retake. | «È superata» la segna da rifare. |
+| `outdatedHintMany` | “It’s outdated” marks them to retake. | «È superata» le segna da rifare. |
+| `placeDeletedElsewhere` | This place was deleted on another device. | Questo posto è stato eliminato su un altro dispositivo. |
+
+Singular and plural parts of the delete bodies follow `placeCount` (`docs/design/places.md`); a part at zero is left out.
+
+## Checks
+
+```
+Round A pages with the approved stage 2 set, light and dark:
+look-alikes 106 in all, the new ones expected: "Add photo" beside "Add tag" (same verb, same meaning, as "Add field");
+  the typed prompt naming DELETE beside the Delete button (it has to name the word)
+contrast fails 0, phone targets under 40 dp 0, size outliers 5 (all from stage 2)
+```
+
+Layout: phone at 320 and 412 dp, normal and twice the text size; Windows at 1280 and 1920: nothing cut, overlapping or
+covered; the photo question sits under the photo and covers nothing. One Windows reading-order flag (the photo question
+after Search's filter chip) is a false pairing: the question is about the photo. Against SPEC: R09, R29, R31, R41, R152
+(as changed 2026-12-12), R21 (as changed: Windows adds photos from files) pass as drawn.
+
+## For the refinement pass
+
+- "Add items" and "Move items here" on this page (decision 15).
+- Mark items as a strip under the photo instead of over it, if the button hides too much of real photos.
