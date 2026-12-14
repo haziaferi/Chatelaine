@@ -22,13 +22,13 @@ stage 10), the other modules' presets (stage 10), the link field's picker (R44, 
 |---|---|---|
 | 1 | Where Fields and the trash are reached | two rows in Settings, in a section "Items" after Language: "Fields" ("4 of your own · 3 from Inventory") and "Trash" ("4 items · deleted for good after 30 days"), each opening its own screen (`docs/design/settings.md`, decision 16) |
 | 2 | The list | "Your fields", then "Inventory" (the module's presets). Each row: the name, and under it the type and where it goes ("Choice list · on the tag clothes and 2 items", "Text · on 4 items"); a hidden preset reads "Hidden". One outlined "New field", as New place and New item |
-| 3 | Making a field | one sheet (phone) or the pane (Windows): Name; Type, seven rows, which fold once one is picked into "Type · Choice list" with Change; the type's own settings (choices and "Several picks"; a unit; "Full date" or "Month and year"; items or places for a link); then "Where it goes" with "+ Add tag"; and "Add field", the primary. Opened from an item's page ("Add field", then New field…), it reads "On Bleach" and goes on that item. An empty name keeps "Add field" from acting (build, as Places' Add place) |
+| 3 | Making a field | one sheet (phone) or the pane (Windows): Name; Type, seven rows, which fold once one is picked into "Type · Choice list" with Change; the type's own settings (choices and "Several picks"; a unit; "Full date" or "Month and year"; items or places, and "Several picks", for a link, R44); then "Where it goes" with "+ Add tag"; and "Add field", the primary. Opened from an item's or a place's page ("Add field", then New field…), it reads "On Bleach" (or the place's name) and goes on that item or place (R46). Build: an empty name keeps "Add field" from acting (as Places' Add place); a name another field already has (compared as tag names are: case and outer spaces ignored) is refused with "There's already a field called “Colour”.", so the list and "Add field" never show two alike |
 | 4 | The Inventory dates go on single items | expiry date, opened on and months after opening are added to an item from its page ("Add field"), not to every item, as R45 says ("single items"). The list reads "Date · on 12 items" |
 | 5 | A field's page | Name; "Choice list · the type can't be changed"; "Where it goes": its tags, each with ✕ (take it off) and "+ Add tag", then "Added from the item's page" with each item it was added to and its place, each opening that item; the type's settings; then "Delete field…" at the end (phone). On Windows Delete… sits in the pane's header, as on the approved Item pane |
 | 6 | A preset's page | renamed like any field; a section "Shown" with "Hide this field" ("Hidden fields keep their values but are not shown on item pages."); where Delete would be: "Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on." (R45). On a date preset "Shown" sits right under the date's "Shown as": kept for v1 (the critique's wording note) |
-| 7 | Removing a choice in use | each choice shows its count ("on 3 items"); its ✕ asks "Remove “red”?" / "3 items lose it." Keep it / Remove. An unused choice goes at once. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
+| 7 | Removing a choice in use | each choice shows its count ("on 3 items"); its ✕ asks "Remove “red”?" / "3 items lose it." Keep it / Remove. An unused choice goes at once. Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
 | 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its values on 4 items go. This can't be undone." Keep it (focused) / Delete field |
-| 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`) |
+| 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then the pane, then goes back to Settings |
 
 ## Elements
 
@@ -67,7 +67,8 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 | `fieldsCount` | %1$d of your own · %2$d from Inventory (a zero part left out) |
 | `fieldsYours` | Your fields |
 | `fieldsInventory` | Inventory |
-| `fieldWhere` | %1$s · on %2$s ("Text · on 4 items"; "Choice list · on the tag clothes and 2 items"; "1 item") |
+| `fieldWhere` | %1$s · on %2$s ("Text · on 4 items"; "Choice list · on the tag clothes and 2 items"; "1 item"; places as "2 places"; nowhere yet: "Not on anything yet") |
+| `fieldNameTaken` (build) | There's already a field called “%s”. |
 | `fieldHidden` | %s · Hidden |
 | `newField` | New field |
 | `fieldName` | Name |
