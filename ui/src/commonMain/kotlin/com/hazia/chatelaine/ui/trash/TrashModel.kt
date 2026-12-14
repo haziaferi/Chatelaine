@@ -84,9 +84,17 @@ class TrashModel(
 
     private suspend fun read() {
         val at = now()
-        val rows = app.inventory.trash().map { t ->
+        var trash = app.inventory.trash()
+        // An item whose 30 days are over goes for good (R152): purged here as at start and after a sync, so it is
+        // never offered for a restore the data would refuse.
+        if (trash.any { at - it.trashedAt >= TRASH_DAYS * DAY }) {
+            withContext(NonCancellable) { app.inventory.purgeExpiredTrash(at) }
+            trash = app.inventory.trash()
+        }
+        val rows = trash.map { t ->
+            // trashedAt is a clock stamp that can run a little ahead of this device's time: never more than 30 days.
             val left = t.trashedAt + TRASH_DAYS * DAY - at
-            TrashRow(t.item.id, t.item.name, ((left + DAY - 1) / DAY).toInt().coerceAtLeast(0), t.placePath.orEmpty().takeLast(2))
+            TrashRow(t.item.id, t.item.name, ((left + DAY - 1) / DAY).toInt().coerceIn(0, TRASH_DAYS), t.placePath.orEmpty().takeLast(2))
         }
         _state.update { it.copy(loading = false, rows = rows) }
     }

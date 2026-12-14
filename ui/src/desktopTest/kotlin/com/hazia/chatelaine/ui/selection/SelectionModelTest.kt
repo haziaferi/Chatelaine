@@ -557,4 +557,25 @@ class SelectionModelTest {
         delay(300)
         assertNull(model.state.value.photoAsk)
     }
+
+    /** search.md S3: a question still unanswered when a second move ends asks about both moves' items together. */
+    @Test
+    fun anUnansweredPhotoQuestionTakesInTheNextMove() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val box = inv.addPlace("Box")
+        val sponges = inv.addItem("Sponges")
+        val gloves = inv.addItem("Rubber gloves")
+        listOf(sponges, gloves).forEachIndexed { i, id ->
+            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
+        }
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        model.toggle(sponges)
+        model.moveTo(shelf)
+        model.state.await { it.photoAsk != null }
+        model.toggle(gloves)
+        model.moveTo(box)
+        val ask = model.state.await { it.photoAsk?.itemIds?.size == 2 }.photoAsk!!
+        assertEquals(listOf("Rubber gloves", "Sponges"), ask.names)
+    }
 }

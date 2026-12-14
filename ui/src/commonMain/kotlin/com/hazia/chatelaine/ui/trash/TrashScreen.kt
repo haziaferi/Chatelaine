@@ -28,6 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -67,10 +69,11 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * newest first, each with its days left (the warning icon at three or fewer), its place and Restore; "Empty trash…"
  * under the list, which asks first (Keep them focused). After a restore the notice says where the item is, with Open.
  * [wide] is Windows: the list held to `size-content` under the title, and the question a dialog over the window;
- * Esc closes the question first, then goes back (the app's Esc).
+ * Esc closes the question first, then goes back (the app's Esc); Up and Down move between the rows' Restore.
+ * [openItem] is the notice's Open: the Item page, or on Windows Search's pane.
  */
 @Composable
-fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean) {
+fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (String) -> Unit = { nav.open(Route.Item(it)) }) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -99,7 +102,18 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean) {
                         Modifier.testTag("trash-why").padding(horizontal = spaceToken("gutter")).padding(bottom = spaceToken("s")),
                         style = type("meta", p.sub),
                     )
-                    LazyColumn(Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth()) {
+                    val focus = LocalFocusManager.current
+                    LazyColumn(
+                        Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth().onPreviewKeyEvent { e ->
+                            // Decision 6: each row has one control, Restore, so the arrows step row by row.
+                            when {
+                                e.type != KeyEventType.KeyDown -> false
+                                e.key == Key.DirectionDown -> focus.moveFocus(FocusDirection.Next)
+                                e.key == Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous)
+                                else -> false
+                            }
+                        },
+                    ) {
                         itemsIndexed(state.rows, key = { _, row -> row.itemId }) { i, row ->
                             TrashRowView(i, row) { model.launch { restore(row.itemId) } }
                         }
@@ -111,7 +125,7 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean) {
                     )
                 }
             }
-            TrashFoot(state, nav, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            TrashFoot(state, openItem, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
         }
         if (state.asking) EmptyQuestion(state.rows.size, model, wide)
     }
@@ -146,7 +160,7 @@ internal fun rowMeta(s: Strings, row: TrashRow): String =
 
 /** Where the undo bar sits: the notice after a restore, with Open (`restored-text`, `restored-open`), or a failure. */
 @Composable
-private fun TrashFoot(state: TrashState, nav: Navigator, modifier: Modifier) {
+private fun TrashFoot(state: TrashState, openItem: (String) -> Unit, modifier: Modifier) {
     val s = LocalStrings.current
     val back = state.restored
     when {
@@ -157,7 +171,7 @@ private fun TrashFoot(state: TrashState, nav: Navigator, modifier: Modifier) {
                 else -> s.restoredNoPlace(back.name)
             }
             UndoBar(
-                text, { nav.open(Route.Item(back.itemId)) }, modifier,
+                text, { openItem(back.itemId) }, modifier,
                 actionLabel = s.openItem, textTag = "restored-text", actionTag = "restored-open",
             )
         }

@@ -124,4 +124,18 @@ class TrashWindowsTest {
         assertTrue(!exists("trash-empty"))
         assertTrue(runBlocking { f.app.inventory.trash() }.isEmpty())
     }
+
+    /** The notice's Open shows the item in Search's pane: Windows has no Item screen (item.md W1). */
+    @Test
+    fun openAfterARestoreShowsTheItemInSearch() = withSession(::twoTrashed) { f ->
+        onNodeWithTag("settings-trash").performClick()
+        waitFor("trash-restore-1")
+        onNodeWithTag("trash-restore-1").performClick()
+        waitFor("restored-open")
+        onNodeWithTag("restored-open").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value == listOf<Route>(Route.Search) }
+        val bleach = runBlocking { f.app.inventory.items() }.single { it.name == "Bleach" }.id
+        assertEquals(bleach, f.session.search.pane.value.openId)
+        waitFor("item-name")
+    }
 }

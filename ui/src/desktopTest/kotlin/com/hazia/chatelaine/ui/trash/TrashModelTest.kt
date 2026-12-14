@@ -39,6 +39,10 @@ class TrashModelTest {
         val first = fresh.state.await { !it.loading }.rows[0]
         assertEquals(30, first.daysLeft)
         assertFalse(first.soon)
+
+        // A stamp a little ahead of this device's clock still reads 30, never 31.
+        val behind = TrashModel(app, scope, now = { trashed.getValue(pins) - 5_000 })
+        assertEquals(30, behind.state.await { !it.loading }.rows[0].daysLeft)
     }
 
     /** Decision 3: a restore brings it back to its place, says where, and it leaves the list. */
@@ -128,5 +132,17 @@ class TrashModelTest {
         assertTrue(model.state.await { !it.loading }.empty)
         model.askEmpty()
         assertFalse(model.state.value.asking)
+    }
+
+    /** R152: an item whose 30 days are over is gone for good, never offered for a restore the data would refuse. */
+    @Test
+    fun anExpiredItemIsPurgedNotListed() = withApp { app, scope ->
+        val inv = app.inventory
+        val old = inv.addItem("Old rag")
+        inv.trashItem(old)
+        val at = inv.trash().single().trashedAt
+        val model = TrashModel(app, scope, now = { at + 30 * day })
+        assertTrue(model.state.await { !it.loading }.empty)
+        assertNull(inv.getItem(old))
     }
 }

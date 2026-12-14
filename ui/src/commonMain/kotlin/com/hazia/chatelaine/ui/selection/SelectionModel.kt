@@ -268,7 +268,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         inventory.moveItems(ids, placeId)
         val move = BulkMove(placeId, name, before)
         val none = selected.updateAndGet { emptySet() }
-        _state.update { it.copy(selected = none, lastMove = move, photoAsk = null) }
+        _state.update { it.copy(selected = none, lastMove = move) }
         scope.launch {
             delay(undoMillis)
             // Only this move's chance ends; a later action has ended it already.
@@ -340,10 +340,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ended != null) scope.launch { askPhotos(ended) }
     }
 
-    /** Raises the photo question for [move]'s items that have a photo, once its Undo is over. */
+    /**
+     * Raises the photo question for [move]'s items that have a photo, once its Undo is over; one still unanswered from
+     * an earlier move asks about both moves' items together.
+     */
     private suspend fun askPhotos(move: BulkMove) {
         val inventory = app.inventory
-        val withPhotos = inventory.photographed(move.from.keys)
+        val waiting = _state.value.photoAsk?.itemIds.orEmpty()
+        val withPhotos = inventory.photographed(move.from.keys + waiting)
         if (withPhotos.isEmpty()) return
         val items = inventory.items().filter { it.id in withPhotos }.sortedWith(byName { it.name to it.id })
         _state.update { it.copy(photoAsk = PhotoAsk(items.map { i -> i.id }, items.map { i -> i.name })) }

@@ -98,7 +98,7 @@ fun ChatelaineApp(session: AppSession) {
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeTagItems(model) } }
                 }
                 Route.Settings -> SettingsScreen(session.settingsScreen, nav)
-                Route.Trash -> TrashScreen(session.trash, nav, wide = itemOpensInPane)
+                Route.Trash -> TrashScreen(session.trash, nav, wide = itemOpensInPane, openItem = openItem)
                 Route.Places -> PlacesScreen(
                     session.places, nav, PlacePages(session::placePage, session::closePlacePage, photoBytes, openItem),
                 )
