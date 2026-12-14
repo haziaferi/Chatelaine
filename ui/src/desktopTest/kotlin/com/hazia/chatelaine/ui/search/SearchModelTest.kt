@@ -212,4 +212,71 @@ class SearchModelTest {
         val state = model.state.await { it.filters.isEmpty() && it.results.size == 2 }
         assertTrue(state.filters.isEmpty())
     }
+
+    /**
+     * search.md S5: each row's place, the last two parts of its path; the whole path when a word matched a part above
+     * them; "Taken out" for an away item, nothing for an unplaced one.
+     */
+    @Test
+    fun eachResultShowsItsPlace() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val bathroom = inv.addPlace("Bathroom", home)
+        val cabinet = inv.addPlace("Cabinet under the sink", bathroom)
+        val bleach = inv.addItem("Bleach")
+        val sponges = inv.addItem("Sponges")
+        inv.addItem("Pins")
+        inv.moveItems(listOf(bleach, sponges), cabinet)
+        val model = SearchModel(app, scope)
+        val all = model.state.await { !it.loading && it.results.size == 3 }
+        assertEquals(listOf("Bathroom", "Cabinet under the sink"), all.rowPlaces[bleach]?.parts)
+        assertEquals(PlaceLine(), all.rowPlaces[all.results.single { it.name == "Pins" }.id])
+
+        model.setText("home bleach")
+        val full = model.state.await { it.resultsText == "home bleach" }
+        assertEquals(listOf("Bleach"), full.names())
+        assertEquals(listOf("Home", "Bathroom", "Cabinet under the sink"), full.rowPlaces[bleach]?.parts)
+        assertEquals(listOf("home", "bleach"), full.resultWords)
+    }
+
+    /** The matched words, for bold: case and accents ignored, touching matches merged. */
+    @Test
+    fun matchRangesFoldCaseAndAccents() {
+        assertEquals(listOf(0..3), matchRanges("Café au lait", listOf("cafe")))
+        assertEquals(listOf(11..14), matchRanges("Bathroom › Sink", listOf("sink")))
+        assertEquals(listOf(0..5), matchRanges("winter", listOf("win", "ter")))
+        assertTrue(matchRanges("pins", emptyList()).isEmpty())
+    }
+
+    /**
+     * R11's move part at model level (search.md S2): search "winter", select all 12, move them to the shelf in one
+     * action; the summer dress stays, and "cellar" now finds the 12.
+     */
+    @Test
+    fun seasonalSwapMovesTheWinterClothes() = withApp { app, scope ->
+        val inv = app.inventory
+        val wardrobe = inv.addPlace("Wardrobe")
+        val cellar = inv.addPlace("Cellar")
+        val unit = inv.addPlace("Shelving unit", cellar)
+        val shelf = inv.addPlace("Shelf 3", unit)
+        val winter = inv.addTag("winter")
+        val coats = (1..12).map { inv.addItem("winter thing $it") }
+        val dress = inv.addItem("summer dress")
+        inv.tag(coats, winter)
+        inv.moveItems(coats + dress, wardrobe)
+        val model = SearchModel(app, scope)
+        model.state.await { !it.loading && it.results.size == 13 }
+
+        model.setText("winter")
+        val found = model.state.await { it.resultsText == "winter" && it.results.size == 12 }
+        model.selection.selectAll(found.results.map { it.id })
+        model.selection.moveTo(shelf)
+
+        coats.forEach { assertEquals(shelf, inv.getItem(it)?.placeId) }
+        assertEquals(wardrobe, inv.getItem(dress)?.placeId)
+        model.setText("cellar")
+        val moved = model.state.await { it.resultsText == "cellar" }
+        assertEquals(12, moved.results.size)
+        assertEquals(listOf("Cellar", "Shelving unit", "Shelf 3"), moved.rowPlaces[coats[0]]?.parts)
+    }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,6 +127,7 @@ internal fun SettingsContent(
     side: Dp,
     languageWidth: Dp? = null,
     noteTextMax: Dp = Dp.Unspecified,
+    onTrash: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     val now = Clock.System.now().toEpochMilliseconds()
@@ -183,6 +185,34 @@ internal fun SettingsContent(
                 if (languageWidth != null) Modifier.widthIn(max = languageWidth) else Modifier,
             )
         }
+    }
+
+    // Decision 16: "Items", with Trash; Fields joins it with its screen (stage 3, Task 15).
+    Column(section) {
+        Heading(s.itemsHeading, "items-heading")
+        val trash by model.trashCount.collectAsState()
+        NavRow(s.navTrash, trash?.let(s::trashSummary).orEmpty(), "settings-trash", onTrash)
+    }
+}
+
+/** A row that opens a screen (`settings-trash` …): its name, a `meta` line in `colour-sub`, and the chevron. */
+@Composable
+private fun NavRow(name: String, meta: String, stem: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val source = rememberSource()
+    val shape = shapeToken("control")
+    Row(
+        Modifier.testTag(stem).fillMaxWidth().heightIn(min = sizeToken("target")).clip(shape).focusRing(source, shape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .padding(vertical = spaceToken("s")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(name, Modifier.testTag("$stem-name"), style = type("name", p.ink))
+            if (meta.isNotEmpty()) BasicText(meta, Modifier.testTag("$stem-meta"), style = type("meta", p.sub))
+        }
+        Icon(LineIcons.chevron, color = p.sub)
     }
 }
 

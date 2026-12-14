@@ -1,0 +1,132 @@
+package com.hazia.chatelaine.ui.trash
+
+import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.withApp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The trash (docs/design/trash.md, R152), through the model its screen draws. */
+class TrashModelTest {
+
+    private val day = 86_400_000L
+
+    /** Decision 2: newest deleted first; the days left and the last two parts of the place; the warning at 3 or fewer. */
+    @Test
+    fun listsTheTrashNewestFirstWithDaysLeft() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home")
+        val bathroom = inv.addPlace("Bathroom", home)
+        val cabinet = inv.addPlace("Cabinet under the sink", bathroom)
+        val bleach = inv.addItem("Bleach")
+        val pins = inv.addItem("Pins")
+        inv.placeItem(bleach, cabinet)
+        inv.trashItem(bleach)
+        inv.trashItem(pins)
+        val trashed = inv.trash().associate { it.item.id to it.trashedAt }
+
+        val soon = TrashModel(app, scope, now = { trashed.getValue(pins) + 27 * day + 1 })
+        val rows = soon.state.await { !it.loading }.rows
+        assertEquals(listOf("Pins", "Bleach"), rows.map { it.name })
+        assertEquals(listOf("Bathroom", "Cabinet under the sink"), rows[1].place)
+        assertTrue(rows[0].place.isEmpty())
+        assertEquals(3, rows[0].daysLeft)
+        assertTrue(rows[0].soon)
+
+        val fresh = TrashModel(app, scope, now = { trashed.getValue(pins) })
+        val first = fresh.state.await { !it.loading }.rows[0]
+        assertEquals(30, first.daysLeft)
+        assertFalse(first.soon)
+    }
+
+    /** Decision 3: a restore brings it back to its place, says where, and it leaves the list. */
+    @Test
+    fun restoreBringsItBackToItsPlace() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet under the sink")
+        val bleach = inv.addItem("Bleach")
+        inv.placeItem(bleach, cabinet)
+        inv.trashItem(bleach)
+        val model = TrashModel(app, scope)
+        model.state.await { it.rows.size == 1 }
+
+        model.restore(bleach)
+
+        assertEquals(cabinet, inv.getItem(bleach)?.placeId)
+        val state = model.state.await { it.rows.isEmpty() }
+        assertEquals(Restored(bleach, "Bleach", "Cabinet under the sink", placeLost = false), state.restored)
+    }
+
+    /** Decision 3: its place deleted meanwhile, it comes back where that place's items went, or unplaced and said so. */
+    @Test
+    fun restoreAfterItsPlaceWentSaysWhere() = withApp { app, scope ->
+        val inv = app.inventory
+        val drawer = inv.addPlace("Drawer")
+        val bleach = inv.addItem("Bleach")
+        inv.placeItem(bleach, drawer)
+        inv.trashItem(bleach)
+        inv.deletePlace(drawer)
+        val model = TrashModel(app, scope)
+        model.state.await { it.rows.size == 1 }
+
+        model.restore(bleach)
+
+        assertNull(inv.getItem(bleach)?.placeId)
+        val restored = model.state.await { it.restored != null }.restored!!
+        assertNull(restored.place)
+        assertTrue(restored.placeLost)
+    }
+
+    /** Decision 4: Empty trash asks first; Keep them leaves all; Empty trash deletes all for good. */
+    @Test
+    fun emptyingAsksFirst() = withApp { app, scope ->
+        val inv = app.inventory
+        val ids = listOf("Bleach", "Pins", "Sponges").map { inv.addItem(it) }
+        ids.forEach { inv.trashItem(it) }
+        val model = TrashModel(app, scope)
+        model.state.await { it.rows.size == 3 }
+
+        model.askEmpty()
+        assertTrue(model.state.value.asking)
+        model.keep()
+        assertFalse(model.state.value.asking)
+        assertEquals(3, inv.trash().size)
+
+        model.askEmpty()
+        model.empty()
+        assertTrue(inv.trash().isEmpty())
+        ids.forEach { assertNull(inv.getItem(it)) }
+        assertTrue(model.state.await { it.empty }.rows.isEmpty())
+    }
+
+    /** An item restored on another device meanwhile: nothing goes, and the list shows what the trash holds now. */
+    @Test
+    fun emptyingRefusedWhenTheTrashChanged() = withApp { app, scope ->
+        val inv = app.inventory
+        val bleach = inv.addItem("Bleach")
+        val pins = inv.addItem("Pins")
+        inv.trashItem(bleach)
+        inv.trashItem(pins)
+        val model = TrashModel(app, scope)
+        model.state.await { it.rows.size == 2 }
+        model.askEmpty()
+        inv.restoreFromTrash(pins)
+
+        model.empty()
+
+        assertEquals(listOf(bleach), inv.trash().map { it.item.id })
+        assertEquals(listOf("Bleach"), model.state.await { it.rows.size == 1 }.rows.map { it.name })
+        assertFalse(model.state.value.failed)
+    }
+
+    /** Decision 5: nothing in the trash. */
+    @Test
+    fun anEmptyTrash() = withApp { app, scope ->
+        val model = TrashModel(app, scope)
+        assertTrue(model.state.await { !it.loading }.empty)
+        model.askEmpty()
+        assertFalse(model.state.value.asking)
+    }
+}

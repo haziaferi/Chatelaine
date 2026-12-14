@@ -4,9 +4,12 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.Place
 import com.hazia.chatelaine.data.SearchQuery
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.data.foldForSearch
+import com.hazia.chatelaine.data.searchWords
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.selection.SelectionModel
@@ -50,7 +53,56 @@ data class SearchState(
     val resultsText: String = "",
     val backupsWaiting: Boolean = false,
     val tagLabels: Map<String, String> = emptyMap(),
+    val rowPlaces: Map<String, PlaceLine> = emptyMap(),
+    val resultWords: List<String> = emptyList(),
 )
+
+/**
+ * A result's place line (search.md S5): [parts] of its place path to show, the last two, or the whole path when a word
+ * matched a part above them; [away] for "Taken out"; no parts and not away for "Not placed".
+ */
+data class PlaceLine(val parts: List<String> = emptyList(), val away: Boolean = false)
+
+/** [item]'s place line among [places] (by id), for the search [words] (folded, [searchWords]). */
+fun placeLine(item: Item, places: Map<String, Place>, words: List<String>): PlaceLine {
+    if (item.away) return PlaceLine(away = true)
+    val path = ArrayDeque<String>()
+    val seen = mutableSetOf<String>()
+    var at = item.placeId?.let(places::get)
+    while (at != null && seen.add(at.id)) {
+        path.addFirst(at.name)
+        at = at.parentId?.let(places::get)
+    }
+    if (path.size <= 2) return PlaceLine(path.toList())
+    val above = path.dropLast(2).map(::foldForSearch)
+    val full = words.any { w -> above.any { w in it } }
+    return PlaceLine(if (full) path.toList() else path.takeLast(2))
+}
+
+/**
+ * The ranges of [text] that a search word matches, for bold (search.md S4): each occurrence of each of [words]
+ * (folded), merged where they touch. Nothing when folding changed the text's length (a letter folding to two).
+ */
+fun matchRanges(text: String, words: List<String>): List<IntRange> {
+    if (words.isEmpty()) return emptyList()
+    val folded = foldForSearch(text)
+    if (folded.length != text.length) return emptyList()
+    val hits = mutableListOf<IntRange>()
+    for (w in words) {
+        var from = folded.indexOf(w)
+        while (from >= 0) {
+            hits += from until from + w.length
+            from = folded.indexOf(w, from + 1)
+        }
+    }
+    val merged = mutableListOf<IntRange>()
+    for (r in hits.sortedBy { it.first }) {
+        val last = merged.lastOrNull()
+        if (last != null && r.first <= last.last + 1) merged[merged.size - 1] = last.first..maxOf(last.last, r.last)
+        else merged += r
+    }
+    return merged
+}
 
 /**
  * Windows' item pane (search.md decisions 7 and 14): [openId] is the item shown there; [overQuickAdd] while it is
@@ -207,8 +259,13 @@ class SearchModel(
         val backupsWaiting = dueNotice(app.recovery(), dismissedNotices())?.backupsHeld == true
         val filters = pass.filterIds.map(tree::getValue)
         val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
+        val words = searchWords(pass.text)
+        val places = inventory.places().associateBy { it.id }
+        val lines = results.associate { it.id to placeLine(it, places, words) }
         _state.update {
             it.copy(
+                rowPlaces = lines,
+                resultWords = words,
                 filters = filters,
                 tagLabels = labels,
                 results = results,

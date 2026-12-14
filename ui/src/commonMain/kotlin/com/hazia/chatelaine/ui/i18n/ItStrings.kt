@@ -13,7 +13,7 @@ object ItStrings : Strings {
     override val searchTitle = "Cerca"
     override val navTags = "Etichette"
     override val navSettings = "Impostazioni"
-    override val searchPlaceholder = "Trova oggetti o etichette"
+    override val searchPlaceholder = "Trova oggetti, etichette o posti"
     override val newItem = "Nuovo oggetto"
     override fun filterNotPlaced(n: Int) = "Senza posto · $n"
     override val notPlaced = "senza posto"
@@ -41,7 +41,7 @@ object ItStrings : Strings {
     override val emptyItemsTitle = "Ancora nessun oggetto"
     override val emptyItemsBody = "Aggiungi il primo per nome con Nuovo oggetto."
     override fun emptyResultsTitle(text: String) = "Nessun risultato per «$text»"
-    override val emptyResultsBody = "La ricerca guarda nei nomi degli oggetti e delle etichette."
+    override val emptyResultsBody = "La ricerca guarda nei nomi degli oggetti, nelle etichette e nei posti."
     override val clearSearch = "Cancella la ricerca"
     override val emptyUnplacedTitle = "Ogni cosa ha il suo posto"
     override val emptyUnplacedBody = "Qui compaiono i nuovi oggetti senza posto."
@@ -464,4 +464,33 @@ object ItStrings : Strings {
     override fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]} $year, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     override val deleteToTrashBody = "Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre."
+
+    override val moveMany = "Sposta…"
+    override fun moveManyTitle(n: Int) = if (n == 1) "Sposta 1 oggetto in…" else "Sposta $n oggetti in…"
+    override fun movedMany(n: Int, place: String) = if (n == 1) "Spostato 1 oggetto in $place" else "Spostati $n oggetti in $place"
+    override fun photosStillRight(names: List<String>, count: Int): String = when {
+        names.size == 1 -> "Le foto di ${names[0]} lo mostrano ancora?"
+        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} e ${names.last()} li mostrano ancora?"
+        else -> "Le foto dei $count oggetti spostati li mostrano ancora?"
+    }
+    override val retakeThem = "Da rifare"
+    override val colPlace = "Posto"
+    override val navTrash = "Cestino"
+    override fun trashSummary(n: Int) = when (n) {
+        0 -> "Vuoto"
+        1 -> "1 oggetto · eliminato per sempre dopo 30 giorni"
+        else -> "$n oggetti · eliminati per sempre dopo 30 giorni"
+    }
+    override val trashWhy = "Gli oggetti eliminati restano qui 30 giorni, poi se ne vanno per sempre."
+    override fun daysLeft(n: Int) = if (n == 1) "Manca 1 giorno" else "Mancano $n giorni"
+    override fun restoredIn(name: String, place: String) = "$name è di nuovo in $place"
+    override fun restoredUnplaced(name: String) = "$name è tornato, senza posto (il suo posto è stato eliminato)"
+    override fun restoredNoPlace(name: String) = "$name è tornato, senza posto"
+    override val emptyTrashAction = "Svuota il cestino…"
+    override val emptyTrashTitle = "Svuotare il cestino?"
+    override fun emptyTrashBody(n: Int) = (if (n == 1) "1 oggetto e le sue foto vengono eliminati" else "$n oggetti e le loro foto vengono eliminati") +
+        " per sempre. Quanto li hai pagati resta nei tuoi prezzi. Non si può annullare."
+    override val keepThem = "Tienili"
+    override val emptyTrash = "Svuota il cestino"
+    override val trashEmptyTitle = "Il cestino è vuoto"
 }

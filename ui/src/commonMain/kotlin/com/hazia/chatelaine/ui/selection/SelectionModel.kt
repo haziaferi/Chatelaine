@@ -7,8 +7,12 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.place.MoveKind
+import com.hazia.chatelaine.ui.place.MoveRow
+import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.search.tagPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +36,18 @@ import kotlinx.coroutines.withContext
  */
 data class Removal(val tagId: String, val itemIds: List<String>, val tagName: String = "")
 
+/**
+ * The selected items moved to [placeId] together (search.md S2), with where each was before ([from], null for no
+ * place), so Undo can put each back. [placeName] is the place's name as moved to, for the Undo bar.
+ */
+data class BulkMove(val placeId: String, val placeName: String, val from: Map<String, String?>)
+
+/**
+ * The photo question after a bulk move (search.md S3): [itemIds] are the moved items that have a photo, [names] their
+ * names in the same order.
+ */
+data class PhotoAsk(val itemIds: List<String>, val names: List<String>)
+
 /** Decision 6: the Undo bar stays this long after a removal, or until the next action. */
 const val UNDO_MILLIS = 10_000L
 
@@ -45,7 +61,9 @@ const val UNDO_MILLIS = 10_000L
  * them has (a name is refused only among siblings; the matches follow the typing 150 ms late), and none at all while
  * they are null (not read yet, or no picker open); [pickLabels] are the paths, by tag id, of the matches and of the
  * selected items' tags ("sewing › buttons"), as the pickers' rows show them. [writeFailed] while the last tag write failed, for [UNDO_MILLIS] at most, until the next write or a change of
- * the selection; [failures] counts the failed writes, so each one is read out anew.
+ * the selection; [failures] counts the failed writes, so each one is read out anew. [lastMove] is the last bulk move
+ * while its Undo lasts, [photoAsk] the photo question after it; the move picker ([SelectionModel.openMove]) shows
+ * [moveRows] for [moveText], with [movePick] the row picked.
  */
 data class SelectionState(
     val selected: Set<String> = emptySet(),
@@ -57,6 +75,11 @@ data class SelectionState(
     val failures: Int = 0,
     val pickLabels: Map<String, String> = emptyMap(),
     val lastCleared: Set<String>? = null,
+    val lastMove: BulkMove? = null,
+    val photoAsk: PhotoAsk? = null,
+    val moveText: String = "",
+    val moveRows: List<MoveRow> = emptyList(),
+    val movePick: String? = null,
 )
 
 /**
@@ -230,13 +253,101 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (back.isNotEmpty()) inventory.tag(back, removal.tagId)
     }
 
+    /**
+     * Moves every selected item still here to [placeId] in one write (search.md S2) and ends the selection; keeps where
+     * each was for [undoMove], for [UNDO_MILLIS] or until the next action. Then the photo question ([PhotoAsk]) asks
+     * about the moved items that have a photo; none, no question.
+     */
+    suspend fun moveTo(placeId: String) {
+        endUndo()
+        val inventory = app.inventory
+        val ids = present(selected.value)
+        if (ids.isEmpty()) return
+        val before = inventory.items().filter { it.id in ids }.associate { it.id to it.placeId }
+        val name = inventory.getPlace(placeId)?.name.orEmpty()
+        inventory.moveItems(ids, placeId)
+        val move = BulkMove(placeId, name, before)
+        val none = selected.updateAndGet { emptySet() }
+        _state.update { it.copy(selected = none, lastMove = move, photoAsk = null) }
+        scope.launch {
+            delay(undoMillis)
+            // Only this move's chance ends; a later action has ended it already.
+            if (_state.value.lastMove === move) endUndo()
+        }
+    }
+
+    /** The move picker opens: every place as a tree, nothing picked (search.md S2, the Item page's picker). */
+    fun openMove() {
+        _state.update { it.copy(moveText = "", movePick = null) }
+        readMoveRows()
+    }
+
+    fun setMoveText(text: String) {
+        _state.update { it.copy(moveText = text) }
+        readMoveRows()
+    }
+
+    fun pickMove(placeId: String) = _state.update { it.copy(movePick = placeId) }
+
+    /** "Move here": the selected items go to the picked place ([moveTo]). */
+    suspend fun confirmMove() {
+        val pick = _state.value.movePick ?: return
+        _state.update { it.copy(movePick = null, moveText = "") }
+        moveTo(pick)
+    }
+
+    private fun readMoveRows() {
+        scope.launch {
+            val all = try {
+                app.inventory.places().associateBy { it.id }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            _state.update { it.copy(moveRows = placeTree(all, it.moveText) { MoveKind.Target }) }
+        }
+    }
+
+    /** Puts each item of the last move back where it was (no place for one that had none); no photo question then. */
+    suspend fun undoMove() {
+        val move = _state.value.lastMove ?: return
+        _state.update { it.copy(lastMove = null) }
+        val inventory = app.inventory
+        val here = inventory.items().mapTo(HashSet()) { it.id }
+        move.from.filterKeys { it in here }.entries.groupBy({ it.value }, { it.key })
+            .forEach { (placeId, ids) -> inventory.moveItems(ids, placeId) }
+    }
+
+    /** The photo question's answer: "Retake them" ([outdated]) raises the flag on each; either way the question goes. */
+    suspend fun answerPhotos(outdated: Boolean) {
+        val ask = _state.value.photoAsk ?: return
+        _state.update { it.copy(photoAsk = null) }
+        if (!outdated) return
+        val inventory = app.inventory
+        inventory.photographed(ask.itemIds).forEach { inventory.setPhotoOutdated(it, true) }
+    }
+
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()
         val next = selected.updateAndGet(change)
         _state.update { it.copy(selected = next, writeFailed = false) }
     }
 
-    private fun endUndo() = _state.update { it.copy(lastRemoval = null, lastCleared = null) }
+    private fun endUndo() {
+        val ended = _state.value.lastMove
+        _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }
+        if (ended != null) scope.launch { askPhotos(ended) }
+    }
+
+    /** Raises the photo question for [move]'s items that have a photo, once its Undo is over. */
+    private suspend fun askPhotos(move: BulkMove) {
+        val inventory = app.inventory
+        val withPhotos = inventory.photographed(move.from.keys)
+        if (withPhotos.isEmpty()) return
+        val items = inventory.items().filter { it.id in withPhotos }.sortedWith(byName { it.name to it.id })
+        _state.update { it.copy(photoAsk = PhotoAsk(items.map { i -> i.id }, items.map { i -> i.name })) }
+    }
 
     /** The ids of [ids] that are still items; the others leave the selection. */
     private suspend fun present(ids: Set<String>): List<String> {

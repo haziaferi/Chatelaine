@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -20,6 +23,9 @@ import com.hazia.chatelaine.ui.components.EmptyState
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
+import com.hazia.chatelaine.ui.components.PickRow
+import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.place.PhotoQuestion
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
@@ -48,8 +54,8 @@ expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 /* What both layouts share: the record's elements whose look and behaviour are the same on both. */
 
 
-/** The open tag picker: none, "Add tag" or "Remove tag". */
-internal enum class TagPanel { None, Add, Remove }
+/** The open picker: none, "Add tag", "Remove tag" or "Move…" (search.md S2). */
+internal enum class TagPanel { None, Add, Remove, Move }
 
 /** The title and the ways to Tags and Settings (`top-title`, `nav-tags`, `nav-settings`). */
 @Composable
@@ -157,7 +163,8 @@ internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier
 }
 
 /**
- * What sits where Search's undo bar sits, one at a time: the undo bar after a removal; the line after a delete
+ * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move, then its photo question
+ * (search.md S2, S3); the undo bar after a removal; the line after a delete
  * ([notice]; Windows shows it in the empty pane instead, and passes none); an Item page closed unsaved, with Open;
  * else the bar after a failed tag write. The unsaved page and the delete line come before the failed write, which
  * would otherwise hide them for its time.
@@ -169,7 +176,14 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     val s = LocalStrings.current
     val removal = sel.lastRemoval
     val cleared = sel.lastCleared
+    val move = sel.lastMove
+    val ask = sel.photoAsk
     when {
+        move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), { model.selection.write { undoMove() } }, modifier)
+        ask != null -> PhotoQuestion(
+            "", ask.itemIds.size > 1, modifier,
+            question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
+        ) { outdated -> model.selection.write { answerPhotos(outdated) } }
         removal != null -> UndoBar(
             s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
         )
@@ -178,6 +192,43 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
         else -> WriteFailedBar(sel, modifier)
     }
+}
+
+/**
+ * The bulk move's picker (search.md S2), the Item page's place picker for several items: "Find a place", every place
+ * as a tree, sites first, indented `space-l` a level; a row picks; "Move here" moves the selection there.
+ */
+@Composable
+internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, onDone: () -> Unit, focusModifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    val p = LocalPalette.current
+    SearchField(
+        state.moveText, selection::setMoveText, focusModifier, testTag = "move-field", placeholder = s.findPlace,
+        icon = LineIcons.find, label = s.findPlace,
+    )
+    if (state.moveText.isBlank()) {
+        BasicText(
+            s.allPlaces, Modifier.testTag("move-all-heading").padding(top = spaceToken("l"), bottom = spaceToken("xs")).semantics { heading() },
+            style = type("meta-strong", p.sub),
+        )
+    }
+    state.moveRows.forEachIndexed { i, row ->
+        val picked = state.movePick == row.place.id
+        PickRow(
+            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { selection.pickMove(row.place.id) },
+            testTag = "move-$i",
+            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
+        )
+    }
+    ActionButton(
+        s.moveHere,
+        {
+            onDone()
+            selection.write { confirmMove() }
+        },
+        testTag = "move-confirm", kind = ButtonKind.Primary, enabled = state.movePick != null,
+        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
+    )
 }
 
 /** Tells [selection] whether one of its pickers (Add, Remove) is [open] while this shows; closed again when it goes. */

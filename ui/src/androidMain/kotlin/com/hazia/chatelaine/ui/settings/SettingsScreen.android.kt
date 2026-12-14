@@ -40,6 +40,7 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -68,7 +69,7 @@ internal actual fun SettingsLayout(model: SettingsModel, nav: Navigator) {
                 )
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                SettingsContent(model, state, side = spaceToken("gutter"))
+                SettingsContent(model, state, side = spaceToken("gutter"), onTrash = { nav.open(Route.Trash) })
             }
         }
         if (state.askingStartBackups) StartBackupsDialog(model, state)

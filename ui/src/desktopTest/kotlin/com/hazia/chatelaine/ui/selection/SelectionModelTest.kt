@@ -2,6 +2,8 @@ package com.hazia.chatelaine.ui.selection
 
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -489,5 +491,70 @@ class SelectionModelTest {
         model.clearWithUndo()
         model.state.await { it.lastCleared == null }
         assertTrue(model.state.value.selected.isEmpty())
+    }
+
+    /** search.md S2, R11's move part: the selected items go to one place in one action; Undo puts each back. */
+    @Test
+    fun moveSelectedItemsAndUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val wardrobe = inv.addPlace("Wardrobe")
+        val shelf = inv.addPlace("Shelf 3")
+        val coat = inv.addItem("winter coat")
+        val scarf = inv.addItem("wool scarf")
+        val loose = inv.addItem("gloves")
+        inv.moveItems(listOf(coat, scarf), wardrobe)
+        val model = SelectionModel(app, scope, undoMillis = 2_000)
+        listOf(coat, scarf, loose).forEach(model::toggle)
+
+        model.moveTo(shelf)
+
+        listOf(coat, scarf, loose).forEach { assertEquals(shelf, inv.getItem(it)?.placeId) }
+        val moved = model.state.value
+        assertTrue(moved.selected.isEmpty())
+        assertEquals("Shelf 3", moved.lastMove?.placeName)
+        model.undoMove()
+        assertEquals(wardrobe, inv.getItem(coat)?.placeId)
+        assertEquals(wardrobe, inv.getItem(scarf)?.placeId)
+        assertNull(inv.getItem(loose)?.placeId)
+        assertNull(model.state.value.lastMove)
+    }
+
+    /** search.md S3: once Undo's time is over, one question about the moved items with photos; "Retake them" flags them. */
+    @Test
+    fun thePhotoQuestionAfterABulkMove() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        val sponges = inv.addItem("Sponges")
+        val remover = inv.addItem("Scale remover")
+        val gloves = inv.addItem("Rubber gloves")
+        listOf(sponges, remover).forEachIndexed { i, id ->
+            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (7 + i)).toByte() }) })
+        }
+        val model = SelectionModel(app, scope, undoMillis = 300)
+        listOf(sponges, remover, gloves).forEach(model::toggle)
+        model.moveTo(cabinet)
+        assertNull(model.state.value.photoAsk)
+
+        val ask = model.state.await { it.photoAsk != null }.photoAsk!!
+        assertEquals(listOf("Scale remover", "Sponges"), ask.names)
+        model.answerPhotos(outdated = true)
+        assertTrue(inv.getItem(sponges)!!.photoOutdated)
+        assertTrue(inv.getItem(remover)!!.photoOutdated)
+        assertFalse(inv.getItem(gloves)!!.photoOutdated)
+        assertNull(model.state.value.photoAsk)
+    }
+
+    /** No photo among the moved items, no question; an undone move asks nothing. */
+    @Test
+    fun noPhotoQuestionWithoutPhotosOrAfterUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val pins = inv.addItem("pins")
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        model.toggle(pins)
+        model.moveTo(shelf)
+        model.state.await { it.lastMove == null }
+        delay(300)
+        assertNull(model.state.value.photoAsk)
     }
 }

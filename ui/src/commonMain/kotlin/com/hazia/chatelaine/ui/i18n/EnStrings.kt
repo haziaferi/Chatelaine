@@ -13,7 +13,7 @@ object EnStrings : Strings {
     override val searchTitle = "Search"
     override val navTags = "Tags"
     override val navSettings = "Settings"
-    override val searchPlaceholder = "Find items or tags"
+    override val searchPlaceholder = "Find items, tags or places"
     override val newItem = "New item"
     override fun filterNotPlaced(n: Int) = "Not placed · $n"
     override val notPlaced = "not placed"
@@ -41,7 +41,7 @@ object EnStrings : Strings {
     override val emptyItemsTitle = "No items yet"
     override val emptyItemsBody = "Add your first one by name with New item."
     override fun emptyResultsTitle(text: String) = "Nothing matches “$text”"
-    override val emptyResultsBody = "Search looks in item names and tag names."
+    override val emptyResultsBody = "Search looks in item names, tags and places."
     override val clearSearch = "Clear search"
     override val emptyUnplacedTitle = "Everything has a place"
     override val emptyUnplacedBody = "New items without a place show up here."
@@ -427,4 +427,33 @@ object EnStrings : Strings {
     override fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]} $year, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     override val deleteToTrashBody = "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good."
+
+    override val moveMany = "Move…"
+    override fun moveManyTitle(n: Int) = if (n == 1) "Move 1 item to…" else "Move $n items to…"
+    override fun movedMany(n: Int, place: String) = if (n == 1) "Moved 1 item to $place" else "Moved $n items to $place"
+    override fun photosStillRight(names: List<String>, count: Int): String = when {
+        names.size == 1 -> "Do the photos of ${names[0]} still show it?"
+        names.size in 2..3 -> "Do the photos of ${names.dropLast(1).joinToString(", ")} and ${names.last()} still show them?"
+        else -> "Do the photos of $count moved items still show them?"
+    }
+    override val retakeThem = "Retake them"
+    override val colPlace = "Place"
+    override val navTrash = "Trash"
+    override fun trashSummary(n: Int) = when (n) {
+        0 -> "Empty"
+        1 -> "1 item · deleted for good after 30 days"
+        else -> "$n items · deleted for good after 30 days"
+    }
+    override val trashWhy = "Deleted items stay here for 30 days, then go for good."
+    override fun daysLeft(n: Int) = if (n == 1) "1 day left" else "$n days left"
+    override fun restoredIn(name: String, place: String) = "$name is back in $place"
+    override fun restoredUnplaced(name: String) = "$name is back, not placed (its place was deleted)"
+    override fun restoredNoPlace(name: String) = "$name is back, not placed"
+    override val emptyTrashAction = "Empty trash…"
+    override val emptyTrashTitle = "Empty the trash?"
+    override fun emptyTrashBody(n: Int) = (if (n == 1) "1 item and its photos are" else "$n items and their photos are") +
+        " deleted for good. What you paid for them stays in your prices. This can’t be undone."
+    override val keepThem = "Keep them"
+    override val emptyTrash = "Empty trash"
+    override val trashEmptyTitle = "The trash is empty"
 }

@@ -314,21 +314,29 @@ private fun PlacePhoto(hash: String, present: Boolean, description: String, phot
 /**
  * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
  * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
- * outdated does. [onAnswer] hears true for It's outdated.
+ * outdated does. [onAnswer] hears true for It's outdated. Search's question after a bulk move (search.md S3) passes its
+ * own [question] and [raiseLabel] ("Retake them"), with no hint line.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PhotoQuestion(name: String, many: Boolean, onAnswer: (outdated: Boolean) -> Unit) {
+internal fun PhotoQuestion(
+    name: String,
+    many: Boolean,
+    modifier: Modifier = Modifier,
+    question: String? = null,
+    raiseLabel: String? = null,
+    onAnswer: (outdated: Boolean) -> Unit,
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
     Column(
-        Modifier.testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
+        modifier.testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
             .border(sizeToken("rule-strong"), p.info, shape).padding(spaceToken("m")),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+            BasicText(question ?: s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
@@ -336,9 +344,9 @@ internal fun PhotoQuestion(name: String, many: Boolean, onAnswer: (outdated: Boo
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
             ActionButton(s.stillRight, { onAnswer(false) }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
-            ActionButton(s.itsOutdated, { onAnswer(true) }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
+            ActionButton(raiseLabel ?: s.itsOutdated, { onAnswer(true) }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
         }
-        BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
+        if (question == null) BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
     }
 }
 

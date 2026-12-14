@@ -255,7 +255,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val trashed = items.trashed()
         val listed = trashed.toItems()
         return trashed.zip(listed) { e, item ->
-            TrashedItem(item, requireNotNull(e.trashedAt), item.placeId?.let { path(it) })
+            val at = requireNotNull(e.trashedAt)
+            // Its place changed while it waited, to none: only a place deleted meanwhile does that.
+            TrashedItem(item, at, item.placeId?.let { path(it) }, placeLost = item.placeId == null && e.placeHlc > at)
         }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
     }
 
@@ -611,23 +613,34 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     // ---- search and tag edits ----
 
     /**
-     * The items [query] matches (R81), by name, case ignored. Names are compared here, not in SQL, so a letter's
-     * accent is kept. A suggested tag does not count, for the text or for a filter. Reads items, tags and links in
-     * a fixed number of queries.
+     * The items [query] matches (R81; stage 3, `docs/design/search.md` S4), by name. Each word of the text must match
+     * the item's name, a tag it carries or one above it, or a place on its place path (an away item's home), case and
+     * accents ignored ([foldForSearch]). A suggested tag does not count, for the text or for a filter. Reads items,
+     * tags, places and links in a fixed number of queries.
      */
     suspend fun search(query: SearchQuery): List<Item> {
-        val text = query.text.trim()
-        val allTags = tags.allTags()
-        val children = allTags.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
-        val byText = if (text.isEmpty()) emptySet() else
-            allTags.filter { it.name.contains(text, ignoreCase = true) }.flatMapTo(mutableSetOf()) { subTree(it.id, children) }
-        val byFilter = query.tagIds.associateWith { subTree(it, children) }
-        val wanted = (byText + byFilter.values.flatten()).toList()
+        val words = searchWords(query.text)
+        val allTags = tags.allTags().toTags()
+        val tagChildren = allTags.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
+        val foldedTags = allTags.map { it.id to foldForSearch(it.name) }
+        val tagHits = words.associateWith { w ->
+            foldedTags.filter { w in it.second }.flatMapTo(mutableSetOf()) { subTree(it.first, tagChildren) }
+        }
+        val allPlaces = if (words.isEmpty()) emptyList() else places()
+        val placeChildren = allPlaces.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
+        val placeHits = words.associateWith { w ->
+            allPlaces.filter { w in foldForSearch(it.name) }.flatMapTo(mutableSetOf()) { subTree(it.id, placeChildren) }
+        }
+        val byFilter = query.tagIds.associateWith { subTree(it, tagChildren) }
+        val wanted = (tagHits.values.flatten() + byFilter.values.flatten()).distinct()
         val tagsOfItem = readChunked(wanted) { links.linksOfTags(it) }.filter { !it.suggested }
             .groupBy({ it.itemId }, { it.tagId }).mapValues { it.value.toSet() }
         return items.allItems().live().toItems().filter { item ->
             val carried = tagsOfItem[item.id].orEmpty()
-            (text.isEmpty() || item.name.contains(text, ignoreCase = true) || carried.any { it in byText }) &&
+            val name = if (words.isEmpty()) "" else foldForSearch(item.name)
+            words.all { w ->
+                w in name || carried.any { it in tagHits.getValue(w) } || item.placeId in placeHits.getValue(w)
+            } &&
                 byFilter.values.all { tree -> carried.any { it in tree } } &&
                 (!query.unplacedOnly || (item.placeId == null && !item.away))
         }.sortedByName({ it.name }, { it.id })

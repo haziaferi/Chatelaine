@@ -58,7 +58,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * the field and New item, the matching tags just above the field while typing, and the selection toolbar under them
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then clears a narrowed search (text, tag
- * filters, Not placed), then leaves. "Add tag" and "Remove tag" open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
+ * filters, Not placed), then leaves. Each row shows its place under the tags (search.md S5). "Move…" opens the place
+ * picker as a sheet and leaves the Undo bar, then the photo question (S2, S3). "Add tag" and "Remove tag" open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
  * (the model keeps both, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
  * the failure bar in its place. New item starts a new [quickAdd] visit on Quick add's own screen.
  */
@@ -81,7 +82,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     LaunchedEffect(selecting) { if (!selecting) picker = TagPanel.None }
     // The Add sheet's field takes the focus, so the keyboard comes up with it.
     LaunchedEffect(panel) { if (panel == TagPanel.Add) fieldFocus.requestFocus() }
-    PickerOpen(selection, panel != TagPanel.None)
+    PickerOpen(selection, panel == TagPanel.Add || panel == TagPanel.Remove)
 
     // A narrowed search (Tags' "Show its items" leaves one) comes back whole before back leaves the app.
     SystemBack(enabled = panel != TagPanel.None || selecting || state.narrowed()) {
@@ -125,6 +126,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                                 selected = id in sel.selected,
                                 onToggle = { selection.toggle(id) },
                                 onLongPress = { if (id !in sel.selected) selection.toggle(id) },
+                                place = state.rowPlaces[id],
+                                words = state.resultWords,
+                                placeTag = "result-$i-place",
                             )
                         }
                     }
@@ -182,14 +186,20 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
             SelectionToolbar(
                 count = count,
+                // search.md S1: Move…, Add tag, Remove tag, three equal outlined buttons.
                 actions = listOf(
-                    ToolbarAction("tag-remove", s.tagRemove, destructive = false) { picker = TagPanel.Remove },
+                    ToolbarAction("search-move", s.moveMany, destructive = false) {
+                        selection.openMove()
+                        picker = TagPanel.Move
+                    },
                     ToolbarAction("tag-add", s.tagAdd, destructive = false) {
                         pickText = ""
                         selection.setPickText("")
                         picker = TagPanel.Add
                     },
+                    ToolbarAction("tag-remove", s.tagRemove, destructive = false) { picker = TagPanel.Remove },
                 ),
+                outlined = true,
                 onSelectAll = { selection.selectAll(state.results.map { it.id }) },
                 onClear = selection::clear,
                 resultCount = state.results.size,
@@ -221,6 +231,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     tagNames = sel.tagNames,
                     labels = sel.pickLabels,
                 )
+            }
+            TagPanel.Move -> Sheet(s.moveManyTitle(count), { picker = TagPanel.None }) {
+                BulkMoveBody(selection, sel, onDone = { picker = TagPanel.None })
             }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
                 TagPicker(

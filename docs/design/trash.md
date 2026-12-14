@@ -55,6 +55,10 @@ Italian follows when the screen is built (Task 14), reviewed with its walk.
 | `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. |
 | `keepThem`, `emptyTrash` | Keep them · Empty trash |
 | `trashEmptyTitle` | The trash is empty |
+| `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
+
+Italian with the build (Task 14): Cestino · Mancano %d giorni · Ripristina · %s è di nuovo in %s · Svuota il cestino… ·
+Svuotare il cestino? · Tienili · Il cestino è vuoto.
 
 ## Checks
 

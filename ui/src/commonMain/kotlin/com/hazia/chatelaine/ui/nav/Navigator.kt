@@ -18,6 +18,8 @@ sealed interface Route {
     data object Places : Route
     /** One place's page, on the phone (docs/design/place.md); Windows shows it in Places' pane. */
     data class Place(val id: String) : Route
+    /** The trash, from Settings (docs/design/trash.md). */
+    data object Trash : Route
 }
 
 /** A back stack of [Route]s; the last one is on screen. R84: until the homepage exists, it starts on Search. */

@@ -28,7 +28,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
  * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z"). With no [onUndo], the bar is a line in the same
- * place with nothing to take back (the Item page's "Deleted “Pins”").
+ * place with nothing to take back (the Item page's "Deleted “Pins”"). [actionLabel] names another button in Undo's
+ * place (the trash's "Open"), with its own [textTag] and [actionTag].
  */
 @Composable
 fun UndoBar(
@@ -36,6 +37,9 @@ fun UndoBar(
     onUndo: (() -> Unit)?,
     modifier: Modifier = Modifier,
     undoTip: String? = null,
+    actionLabel: String? = null,
+    textTag: String = "undo-text",
+    actionTag: String = "undo",
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
@@ -53,8 +57,8 @@ fun UndoBar(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text, Modifier.testTag("undo-text").weight(1f), style = type("meta", p.ink))
-        if (onUndo != null) Tip(undoTip) { BarAction(LocalStrings.current.undo, onUndo, "undo") }
+        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
+        if (onUndo != null) Tip(undoTip) { BarAction(actionLabel ?: LocalStrings.current.undo, onUndo, actionTag) }
     }
 }
 

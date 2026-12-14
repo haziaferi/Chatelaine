@@ -435,6 +435,27 @@ interface Strings {
     fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int): String
     /** The delete question's body: to the trash (P12, R152). */
     val deleteToTrashBody: String
+
+    // Stage 3, round B: Search's additions (search.md S1-S6) and the trash (trash.md).
+    val moveMany: String
+    fun moveManyTitle(n: Int): String
+    fun movedMany(n: Int, place: String): String
+    fun photosStillRight(names: List<String>, count: Int): String
+    val retakeThem: String
+    val colPlace: String
+    val navTrash: String
+    fun trashSummary(n: Int): String
+    val trashWhy: String
+    fun daysLeft(n: Int): String
+    fun restoredIn(name: String, place: String): String
+    fun restoredUnplaced(name: String): String
+    fun restoredNoPlace(name: String): String
+    val emptyTrashAction: String
+    val emptyTrashTitle: String
+    fun emptyTrashBody(n: Int): String
+    val keepThem: String
+    val emptyTrash: String
+    val trashEmptyTitle: String
 }
 
 /**

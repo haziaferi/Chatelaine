@@ -107,6 +107,23 @@ class TrashTest {
         assertEquals(chest, inventory.getItem(pins)?.placeId)
     }
 
+    /** trash.md decision 3: the trash tells an item whose place was deleted meanwhile from one that never had one. */
+    @Test
+    fun theTrashKnowsAPlaceDeletedMeanwhile() = run {
+        val drawer = inventory.addPlace("drawer")
+        val pins = inventory.addItem("pins")
+        val loose = inventory.addItem("loose button")
+        inventory.moveItems(listOf(pins), drawer)
+        inventory.trashItem(pins)
+        inventory.trashItem(loose)
+        assertTrue(inventory.trash().none { it.placeLost })
+
+        inventory.deletePlace(drawer)
+
+        val lost = inventory.trash().associate { it.item.id to it.placeLost }
+        assertEquals(mapOf(pins to true, loose to false), lost)
+    }
+
     /** An item directly in a deleted site, or in a place deleted where it was not known, comes back unplaced. */
     @Test
     fun restoreToAGonePlaceIsUnplaced() = run {
