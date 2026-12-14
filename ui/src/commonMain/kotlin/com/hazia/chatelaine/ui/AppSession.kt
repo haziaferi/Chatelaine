@@ -4,6 +4,7 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
 import com.hazia.chatelaine.data.sync.SyncFolder
+import com.hazia.chatelaine.ui.camera.CameraModel
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.stringsFor
 import com.hazia.chatelaine.ui.tags.TagItemsModel
@@ -16,6 +17,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.places.PlacesModel
+import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.fields.FieldsModel
 import com.hazia.chatelaine.ui.trash.TrashModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
@@ -98,6 +100,28 @@ class AppSession(
     /** The Fields screen's model (docs/design/fields.md). */
     val fields = FieldsModel(app, scope, undoMillis = undoMillis)
 
+    /** Every new photo's way in (R41): the platform's picker or a camera shot, through the platform's shrink. */
+    val photoIntake: PhotoIntake by lazy { PhotoIntake(app.photos, files) }
+
+    private val cameraModel = MutableStateFlow<CameraModel?>(null)
+
+    /**
+     * The camera's model for [route] (camera.md decision 2): the open one when it is that route's, so turning the phone
+     * keeps the shot not yet used; else a new one (its flash off), the older one closed. [closeCamera] ends it when its
+     * route leaves the stack.
+     */
+    fun camera(route: Route.Camera): CameraModel {
+        cameraModel.value?.let { if (it.route == route) return it }
+        val made = CameraModel(app, route, photoIntake, scope)
+        cameraModel.getAndUpdate { made }?.close()
+        return made
+    }
+
+    /** Ends [model]'s camera, if it is still the open one. */
+    fun closeCamera(model: CameraModel) {
+        if (cameraModel.compareAndSet(model, null)) model.close()
+    }
+
     private val placePageModel = MutableStateFlow<PlaceModel?>(null)
 
     /**
@@ -107,7 +131,7 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }) { gone ->
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)
@@ -321,7 +345,7 @@ class AppSession(
         if (itemOpensInPane) search.showInPane(itemId, focusName = true) else nav.open(Route.Item(itemId))
     }
 
-    private fun newPage(itemId: String) = ItemModel(app, itemId, scope, undoMillis) { gone -> itemGone(itemId, gone) }
+    private fun newPage(itemId: String) = ItemModel(app, itemId, scope, undoMillis, photoIntake) { gone -> itemGone(itemId, gone) }
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {

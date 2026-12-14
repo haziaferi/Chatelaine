@@ -21,7 +21,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import com.hazia.chatelaine.ui.camera.CameraScreen
 import com.hazia.chatelaine.ui.item.ItemScreen
+import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.PlaceScreen
 import com.hazia.chatelaine.ui.place.photoReader
@@ -60,7 +62,9 @@ fun ChatelaineApp(session: AppSession) {
         session.fields.startNew(on)
         nav.open(Route.Fields)
     }
-    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(LocalNewField provides newField) {
+    // The phone's camera (camera.md); Windows has none (R21), so its pages offer the file picker instead.
+    val openCamera: ((Route.Camera) -> Unit)? = if (itemOpensInPane) null else { route -> nav.open(route) }
+    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(LocalNewField provides newField, LocalOpenCamera provides openCamera) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
         Box(
             Modifier
@@ -127,6 +131,12 @@ fun ChatelaineApp(session: AppSession) {
                     PlaceScreen(model, photoBytes, { nav.open(Route.Place(it)) }, openItem) { nav.back() }
                     // The page ends when its route leaves the stack (not for a rotation), its drafts saved first.
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closePlacePage(model) } }
+                }
+                is Route.Camera -> {
+                    val model = session.camera(top)
+                    CameraScreen(model) { if (nav.stack.value.lastOrNull() == top) nav.back() }
+                    // The camera ends when its route leaves the stack (not for a rotation, which keeps the shot).
+                    DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeCamera(model) } }
                 }
             }
         }
