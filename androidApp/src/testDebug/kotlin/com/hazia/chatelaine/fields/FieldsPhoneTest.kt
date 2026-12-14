@@ -127,6 +127,38 @@ class FieldsPhoneTest {
         compose.waitUntil(timeoutMillis = 5_000) { runBlocking { session.app.fields.allDefs() }.any { it.hidden } }
     }
 
+    /** R45: "months after opening" shows its unit and offers no other. */
+    @Test
+    fun aPresetsUnitIsFixed() {
+        openFields()
+        waitFor("field-row-1")
+        node("field-row-1").performClick()
+        waitText("field-unit-fixed", "months")
+        assertFalse(exists("field-unit-0"))
+    }
+
+    /** Back answers the delete question as Keep it; leaving the screen and coming back starts at the list. */
+    @Test
+    fun backKeepsThenLeaving() {
+        val (_, brand) = brandOnShirt()
+        openFields()
+        waitFor("field-row-0")
+        node("field-row-0").performClick()
+        waitFor("field-delete")
+        node("field-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        back()
+        waitGone("delete-dialog")
+        assertTrue(exists("field-delete"))
+        assertTrue(runBlocking { session.app.fields.getDef(brand) } != null)
+
+        compose.runOnUiThread { session.nav.back() }
+        waitGone("fields-screen")
+        node("settings-fields").performScrollTo().performClick()
+        waitText("fields-title", "Fields")
+        assertNull(session.fields.state.value.openId)
+    }
+
     /** Decision 4: "New field…" on the Item page's Add field; added, it is on the item and the page is back. */
     @Test
     fun newFieldFromTheItemPage() {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.tags.GroupHeading
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -73,6 +75,9 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 @Composable
 fun FieldsScreen(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
     FieldsLayout(model, nav, openOwner)
+    // Left (its route off the stack, not a rotation): nothing stays open, so the next visit starts at the list and a
+    // new field begun from an item's page can't send a later one back there.
+    DisposableEffect(model) { onDispose { if (Route.Fields !in nav.stack.value) model.launch { leave() } } }
 }
 
 @Composable
@@ -346,7 +351,13 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
             if (!page.fixedChoices) NewChoice(model)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         }
-        FieldType.NUMBER -> UnitChips(def.unit) { model.launch { setUnit(it) } }
+        // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
+        FieldType.NUMBER -> if (page.preset) {
+            Caption(s.unitLabel, "field-unit-label")
+            Note(def.unit ?: s.unitNone, "field-unit-fixed")
+        } else {
+            UnitChips(def.unit) { model.launch { setUnit(it) } }
+        }
         FieldType.DATE -> if (!page.preset) DateForm(def.monthYear) { model.launch { setMonthYear(it) } }
         FieldType.LINK -> CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         else -> {}
@@ -386,16 +397,18 @@ private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, i: Int, removab
     val s = LocalStrings.current
     var text by remember(choice.id, choice.name) { mutableStateOf(choice.name) }
     var focused by remember { mutableStateOf(false) }
+    // A refused name (empty, or a choice the field already has) goes back to the one it keeps.
+    val rename = { model.launch { if (!renameChoice(choice.id, text)) text = choice.name } }
     Row(Modifier.testTag("field-choice-$i-row").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SearchField(
             text, { text = it },
             Modifier.weight(1f).onFocusChanged {
-                if (focused && !it.isFocused) model.launch { renameChoice(choice.id, text) }
+                if (focused && !it.isFocused) rename()
                 focused = it.isFocused
             },
             testTag = "field-choice-$i", placeholder = "", icon = null, label = s.choiceName(i + 1),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { model.launch { renameChoice(choice.id, text) } }),
+            keyboardActions = KeyboardActions(onDone = { rename() }),
         )
         BasicText(
             s.choiceCount(choice.count), Modifier.testTag("field-choice-$i-count").padding(horizontal = spaceToken("s")),

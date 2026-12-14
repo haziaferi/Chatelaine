@@ -315,16 +315,35 @@ class FieldsModel(
         }
     }
 
-    suspend fun renameChoice(optionId: String, name: String) {
-        val page = _state.value.page ?: return
-        if (name.isBlank() || page.choices.any { it.id == optionId && it.name == name.trim() }) return
-        write { app.fields.renameOption(page.def.id, optionId, name) }
+    /**
+     * Renames a choice; false when it is refused (empty, or a name another choice of the field has, case and outer
+     * spaces aside: decision 7), so its row can show the name it keeps.
+     */
+    suspend fun renameChoice(optionId: String, name: String): Boolean {
+        val page = _state.value.page ?: return false
+        val trimmed = name.trim()
+        if (page.choices.any { it.id == optionId && it.name == trimmed }) return true
+        if (trimmed.isEmpty() || choiceTaken(page, trimmed, optionId)) return false
+        return write { app.fields.renameOption(page.def.id, optionId, trimmed) }
     }
 
+    /** Adds a choice; a name the field already has adds nothing (decision 7). */
     suspend fun addChoice(name: String) {
         val page = _state.value.page ?: return
-        if (name.isBlank() || page.fixedChoices) return
-        write { app.fields.addOption(page.def.id, name) }
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || page.fixedChoices || choiceTaken(page, trimmed, null)) return
+        write { app.fields.addOption(page.def.id, trimmed) }
+    }
+
+    private fun choiceTaken(page: FieldPage, name: String, exceptId: String?) =
+        page.choices.any { it.id != exceptId && it.name.trim().equals(name, ignoreCase = true) }
+
+    /** The screen left (its route off the stack): what was being typed is saved, and nothing stays open for next time. */
+    suspend fun leave() {
+        commitName()
+        _state.update {
+            it.copy(openId = null, page = null, draft = null, tagPicking = false, tagText = "", removing = null, deleting = false)
+        }
     }
 
     /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */

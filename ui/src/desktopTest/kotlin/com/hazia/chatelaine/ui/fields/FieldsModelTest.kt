@@ -201,4 +201,40 @@ class FieldsModelTest {
         model.state.await { it.page?.tags?.isEmpty() == true }
         assertTrue(app.fields.getDef(brand) != null)
     }
+
+    /** Decision 7: a choice named as another of the field's (case aside) is refused quietly, not as a failure. */
+    @Test
+    fun aChoiceNameIsTakenOnce() = withApp { app, scope ->
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val bottom = model.state.await { it.page?.choices?.size == 2 }.page!!.choices.first { it.name == "Bottom" }
+
+        assertFalse(model.renameChoice(bottom.id, " top "))
+        model.addChoice("TOP")
+        assertTrue(model.renameChoice(bottom.id, "Middle"))
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Top", "Middle") }
+        assertFalse(model.state.value.failed)
+        assertEquals(listOf("Top", "Middle"), app.fields.options(shelf).map { it.name })
+    }
+
+    /** Leaving the screen saves the name being typed and keeps nothing open for the next visit. */
+    @Test
+    fun leavingClosesWhatWasOpen() = withApp { app, scope ->
+        val rice = app.inventory.addItem("Rice")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(brand)
+        model.state.await { it.page != null }
+        model.setName("Maker")
+        model.leave()
+        assertEquals("Maker", app.fields.getDef(brand)!!.name)
+        assertNull(model.state.value.openId)
+
+        model.startNew(FieldOn.Item(rice, "Rice"))
+        model.leave()
+        assertNull(model.state.value.draft)
+    }
 }

@@ -115,6 +115,11 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 FieldTagPicker(model, state, "sheet-field", Modifier.focusRequester(focus))
             }
         }
+        // Back answers a question first, as Keep it (composed last, so it is the one back reaches).
+        SystemBack(enabled = state.removing != null || state.deleting) {
+            model.keepChoice()
+            model.keep()
+        }
         FieldQuestions(model, state, wide = false)
     }
 }
