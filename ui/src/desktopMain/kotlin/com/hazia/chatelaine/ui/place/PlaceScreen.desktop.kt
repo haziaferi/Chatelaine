@@ -93,7 +93,7 @@ internal actual fun PlacePageLayout(
             .focusRequester(root).focusable(),
     ) {
         PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, { fieldFocused = it })
-        PlaceOverlays(model, frame)
+        PlaceOverlays(model, frame, photoBytes)
     }
 }
 
@@ -116,6 +116,13 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
     if (e.type != KeyEventType.KeyDown) return false
     val st = model.state.value
     return when {
+        // The photo full size (camera.md decision 4): Esc closes its question, then it; Delete asks.
+        st.deletingPhoto != null -> if (e.key == Key.Escape) { model.cancelDeletePhoto(); true } else false
+        st.viewingPhoto -> when {
+            e.key == Key.Escape -> { model.closePhoto(); true }
+            e.key == Key.Delete && e.plain() -> { model.save { askDeletePhoto() }; true }
+            else -> false
+        }
         st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
         st.sheet != null -> if (e.key == Key.Escape) { model.closeSheet(); true } else false
         // As the Item pane (its W2): Esc first puts back the field being edited. A field saves when it loses the focus,
@@ -185,9 +192,12 @@ internal fun PlacePane(
     }
 }
 
-/** The pane's panel, under the control that opened it, and the delete question over the window. */
+/**
+ * The pane's panel, under the control that opened it, and over the window the delete question and the photo full size
+ * (camera.md decision 4: inset `space-gutter` × 2, as large as fits; a click on the backdrop closes it).
+ */
 @Composable
-internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame) {
+internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame, photoBytes: (String) -> ByteArray?) {
     val state by model.state.collectAsState()
     val s = LocalStrings.current
     val sheet = state.sheet
@@ -214,6 +224,19 @@ internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame) {
         }
     }
     if (state.deleting != null) DeleteDialog(model, state)
+    if (state.viewingPhoto && state.photo != null) {
+        val p = LocalPalette.current
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })
+        val shape = shapeToken("control")
+        PlacePhotoView(
+            model, state, photoBytes, wide = true,
+            Modifier.matchParentSize().padding(spaceToken("gutter") * 2).testTag("photo-dialog")
+                .semantics { paneTitle = state.place?.name.orEmpty() }.clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
+                .pointerInput(Unit) { detectTapGestures { } }.focusRequester(focus).focusable(),
+        )
+    }
 }
 
 /**
@@ -249,6 +272,7 @@ private fun anchorOf(sheet: PlaceSheet): String = when (sheet) {
     PlaceSheet.AddField -> "field-add"
     PlaceSheet.NewPlace -> "place-child-add"
     PlaceSheet.NewItem -> "place-item-add"
+    PlaceSheet.AddPhoto -> "place-photo-add"
 }
 
 /** The delete question over a scrim that covers the window (the Item page's W4): `size-panel-wide`, centred, 30 % down. */

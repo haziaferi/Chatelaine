@@ -27,6 +27,9 @@ import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
+import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.PhotoDelete
+import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.tagNamed
 import kotlin.concurrent.Volatile
@@ -109,6 +112,9 @@ sealed interface PlaceSheet {
 
     /** "Item here": a name for a new item in this place. */
     data object NewItem : PlaceSheet
+
+    /** The phone's "Add a photo" (decision 12): Open camera, Add from gallery; the new photo replaces the one there. */
+    data object AddPhoto : PlaceSheet
 }
 
 /**
@@ -120,6 +126,9 @@ sealed interface PlaceSheet {
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
  * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them.
+ *
+ * The photo view (camera.md decision 4): [viewingPhoto] while the photo shows full size, [deletingPhoto] while its
+ * delete question shows. [photoNotice] while a photo could not be added, [photoNotices] counting them.
  */
 data class PlacePageState(
     val loading: Boolean = true,
@@ -154,6 +163,10 @@ data class PlacePageState(
     val deletedHere: Boolean = false,
     val failed: Boolean = false,
     val failures: Int = 0,
+    val viewingPhoto: Boolean = false,
+    val deletingPhoto: PhotoDelete? = null,
+    val photoNotice: PhotoAdded? = null,
+    val photoNotices: Int = 0,
 ) {
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
@@ -165,13 +178,14 @@ data class PlacePageState(
  * draft over a synced value, which goes to history when the draft is saved (as the Item page's fields).
  *
  * [onGone] is called once, when the place is deleted, here ([PlacePageState.deletedHere]) or on another device. [close]
- * ends the page's reads.
+ * ends the page's reads. [intake] adds photos (none: an add fails).
  */
 class PlaceModel(
     private val app: AppData,
     val placeId: String,
     private val scope: CoroutineScope,
     private val strings: () -> Strings = { EnStrings },
+    private val intake: PhotoIntake? = null,
     private val onGone: (PlacePageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -246,6 +260,8 @@ class PlaceModel(
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
                 photo = photo,
                 askPhoto = s.askPhoto && photo != null,
+                viewingPhoto = s.viewingPhoto && photo != null,
+                deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
                 moveRows = if (s.sheet == PlaceSheet.Move) moveRows(place, all, s.moveText) else s.moveRows,
                 moveTop = if (place.parentId == null) MoveKind.Now else MoveKind.Target,
             )
@@ -271,7 +287,7 @@ class PlaceModel(
             if (s.gone) return
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false,
-                nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false,
+                nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false, viewingPhoto = false, deletingPhoto = null,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -560,6 +576,60 @@ class PlaceModel(
     suspend fun answerPhoto(outdated: Boolean) {
         _state.update { it.copy(askPhoto = false) }
         if (outdated) write { app.inventory.setPhotoOutdated(placeId, true) }
+    }
+
+    // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
+
+    /**
+     * Add photo or Replace… from the platform's picker (the phone's gallery, a file on Windows, R21): a place keeps one
+     * photo, so the new one replaces the one there. A file that is not a picture, or an add that failed, shows its notice.
+     */
+    suspend fun addPhotoFromPicker(): PhotoAdded {
+        closeSheet()
+        val result = intake?.fromPicker(null, placeId, _state.value.photo?.id) ?: PhotoAdded.Failed
+        _state.update {
+            when (result) {
+                PhotoAdded.Added, PhotoAdded.NothingPicked -> it.copy(photoNotice = null)
+                else -> it.copy(photoNotice = result, photoNotices = it.photoNotices + 1)
+            }
+        }
+        return result
+    }
+
+    /** Still right on the outdated line: the mark goes without a new photo (R31). */
+    suspend fun clearOutdated() {
+        write { app.inventory.setPhotoOutdated(placeId, false) }
+    }
+
+    /** The photo full size. */
+    fun openPhoto() = _state.update { if (it.photo == null || it.gone) it else it.copy(viewingPhoto = true, sheet = null, askPhoto = false) }
+
+    fun closePhoto() = _state.update { it.copy(viewingPhoto = false, deletingPhoto = null) }
+
+    /** Delete photo…: asks first, with the marks that would go with it. */
+    suspend fun askDeletePhoto() {
+        val s = _state.value
+        val photo = s.photo?.takeIf { s.viewingPhoto } ?: return
+        val marks = try {
+            withContext(NonCancellable) { app.inventory.regionCount(photo.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
+        _state.update { if (!it.viewingPhoto) it else it.copy(deletingPhoto = PhotoDelete(photo.id, s.place?.name.orEmpty(), marks)) }
+    }
+
+    fun cancelDeletePhoto() = _state.update { it.copy(deletingPhoto = null) }
+
+    /** Delete photo: the photo goes with its marks (the items stay); the view closes. */
+    suspend fun confirmDeletePhoto(): Boolean {
+        var asked: PhotoDelete? = null
+        _state.update { asked = it.deletingPhoto; it.copy(deletingPhoto = null) }
+        val photo = asked ?: return false
+        if (!write { app.photos.remove(photo.photoId) }) return false
+        _state.update { if (it.photo?.id == photo.photoId) it.copy(photo = null, viewingPhoto = false, askPhoto = false) else it }
+        return true
     }
 
     // ---- Delete (decisions 8 and 9, R152) ----

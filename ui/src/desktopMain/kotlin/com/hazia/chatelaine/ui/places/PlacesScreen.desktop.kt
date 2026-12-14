@@ -104,7 +104,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             return true
         }
         if (page != null && placeKey(e, page, fieldFocused) { model.open(null) }) return true
-        if (page?.state?.value?.let { it.sheet != null || it.deleting != null } == true) return false
+        if (page?.state?.value?.let { it.sheet != null || it.deleting != null || it.viewingPhoto } == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
                 model.openNew()
@@ -198,7 +198,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             }
         }
 
-        if (page != null) PlaceOverlays(page, frame)
+        if (page != null) PlaceOverlays(page, frame, pages.photoBytes)
     }
 }
 

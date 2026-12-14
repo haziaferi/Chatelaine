@@ -48,6 +48,13 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.photo.AddPhotoBody
+import com.hazia.chatelaine.ui.photo.LocalOpenCamera
+import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoPicture
+import com.hazia.chatelaine.ui.photo.PhotoViewFrame
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 
 /**
  * The phone layout (docs/design/item.md): the back arrow and "Item" at the top, then the fields, each under its label
@@ -64,8 +71,14 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
     val focus = remember { FieldFocus() }
     val sheet = state.sheet
 
-    SystemBack(enabled = sheet != null || state.confirmingDelete) {
-        if (state.confirmingDelete) model.cancelDelete() else model.closeSheet()
+    val openCamera = LocalOpenCamera.current
+    SystemBack(enabled = sheet != null || state.confirmingDelete || state.viewing != null) {
+        when {
+            state.deletingPhoto != null -> model.cancelDeletePhoto()
+            state.viewing != null -> model.closePhoto()
+            state.confirmingDelete -> model.cancelDelete()
+            else -> model.closeSheet()
+        }
     }
     // Deleted here or elsewhere: back to Search, which says so (decisions 7 and 10).
     LaunchedEffect(state.gone) {
@@ -128,11 +141,66 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                     is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, model::closeSheet)
                     ItemSheet.Move -> MoveBody(model, state, Modifier)
                     ItemSheet.AddField -> AddFieldBody(model, state, Modifier)
+                    is ItemSheet.AddPhoto -> AddPhotoBody(
+                        onCamera = {
+                            model.closeSheet()
+                            openCamera?.invoke(Route.Camera(model.itemId, null, sheet.replacing))
+                        },
+                        onGallery = { model.save { addPhotoFromPicker(sheet.replacing) } },
+                    )
                 }
             }
         }
 
         if (state.confirmingDelete && state.item != null) DeleteDialog(model, name)
+
+        val viewing = state.viewing
+        if (viewing != null && state.item != null) ItemPhotoView(model, state, viewing)
+    }
+}
+
+/**
+ * An item's photos full size (camera.md decision 4), over the whole screen: they swipe, titled "Bleach · 1 of 2" (one
+ * photo: its name). Back closes it; "New photo" on the outdated line replaces the photo shown.
+ */
+@Composable
+private fun ItemPhotoView(model: ItemModel, state: ItemPageState, viewing: Int) {
+    val s = LocalStrings.current
+    val photos = state.photos
+    val item = state.item ?: return
+    val pager = rememberPagerState(initialPage = viewing) { photos.size }
+    LaunchedEffect(pager.currentPage) { model.showPhoto(pager.currentPage) }
+    LaunchedEffect(viewing) { if (pager.currentPage != viewing && viewing < photos.size) pager.scrollToPage(viewing) }
+    val shown = photos.getOrNull(pager.currentPage) ?: return
+    val title = if (photos.size > 1) s.photoCount(item.name, pager.currentPage + 1, photos.size) else item.name
+    PhotoViewFrame(
+        title = title,
+        wide = false,
+        onClose = model::closePhoto,
+        onDelete = { model.save { askDeletePhoto() } },
+        deleting = state.deletingPhoto,
+        onKeep = model::cancelDeletePhoto,
+        onConfirmDelete = { model.save { confirmDeletePhoto() } },
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } },
+        flag = if (!item.photoOutdated) null else {
+            {
+                OutdatedLine(
+                    "photo-flag", s.photoOutdatedLine(many = false), s.newPhoto, LineIcons.camera,
+                    onNew = {
+                        model.closePhoto()
+                        model.openSheet(ItemSheet.AddPhoto(replacing = shown.id))
+                    },
+                    onClear = { model.save { clearOutdated() } },
+                )
+            }
+        },
+    ) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            val photo = photos.getOrNull(page)
+            if (photo != null) {
+                PhotoPicture(photo.hash, photo.present, s.photoOf(item.name), model::photoBytes, Modifier.fillMaxSize())
+            }
+        }
     }
 }
 

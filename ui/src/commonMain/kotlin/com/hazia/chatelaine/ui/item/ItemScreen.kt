@@ -75,6 +75,9 @@ import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
 import com.hazia.chatelaine.ui.place.shown
+import com.hazia.chatelaine.ui.photo.LocalOpenCamera
+import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.thisDeviceKind
 import kotlinx.coroutines.Dispatchers
@@ -321,14 +324,30 @@ internal fun ItemSections(
         }
     }
 
-    // The photos (P11), oldest first; the question under them after a saved change (P14). Add photo comes with its
-    // sources (Task 17).
-    if (state.photos.isNotEmpty()) {
-        Column(section) {
-            PhotoStrip(model, state.photos, item.name)
-            if (state.askPhoto) {
-                PhotoQuestion(item.name, many = state.photos.size > 1) { outdated -> model.save { answerPhoto(outdated) } }
-            }
+    // The photos (P11), oldest first, then Add photo; the outdated line under them (camera.md decision 5); the question
+    // after a saved change (P14).
+    val openCamera = LocalOpenCamera.current
+    // Phone: the Add a photo sheet; Windows: the file picker at once (R21).
+    val addPhoto: () -> Unit = {
+        if (openCamera != null) model.openSheet(ItemSheet.AddPhoto()) else model.save { addPhotoFromPicker() }
+    }
+    Column(section) {
+        PhotoStrip(model, state.photos, item.name, addPhoto, anchor("item-photo-add"))
+        PhotoNotice(state.photoNotice, state.photoNotices, Modifier.padding(top = spaceToken("s")))
+        if (item.photoOutdated && state.photos.isNotEmpty()) {
+            val many = state.photos.size > 1
+            OutdatedLine(
+                "item-flag",
+                if (openCamera != null) s.photoOutdatedLine(many) else s.photoOutdatedAddDesk(many),
+                if (openCamera != null) s.newPhoto else s.addPhotoFile,
+                if (openCamera != null) LineIcons.camera else LineIcons.imageAdd,
+                onNew = addPhoto,
+                onClear = { model.save { clearOutdated() } },
+                modifier = Modifier.padding(top = spaceToken("s")),
+            )
+        }
+        if (state.askPhoto) {
+            PhotoQuestion(item.name, many = state.photos.size > 1) { outdated -> model.save { answerPhoto(outdated) } }
         }
     }
 
@@ -493,11 +512,12 @@ internal fun earlierPrefix(group: ItemGroup) = when (group) {
 
 /**
  * The thumbnails (P11, `item-photos`): 64 dp squares, `radius-control`, `space-s` apart, oldest first, cropped to fill.
- * A photo whose file has not arrived from the other device is a dashed tile with a cloud, "On its way" under it.
+ * A photo whose file has not arrived from the other device is a dashed tile with a cloud, "On its way" under it. A
+ * thumbnail opens the photo full size (camera.md decision 4). "Add photo" (`item-photo-add`) follows, even with none.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String) {
+private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, onAdd: () -> Unit, addModifier: Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
@@ -527,14 +547,20 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String) {
                 val image by produceState<ImageBitmap?>(null, photo.hash) {
                     value = withContext(Dispatchers.Default) { model.photoBytes(photo.hash)?.let(::decodePhoto) }
                 }
+                val source = remember { MutableInteractionSource() }
                 Box(
-                    Modifier.testTag("item-photo-$i").size(side).clip(shape).background(p.selected)
+                    Modifier.testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape).background(p.selected)
+                        .clickable(interactionSource = source, indication = null, role = Role.Button) { model.openPhoto(i) }
                         .semantics { contentDescription = s.photoOf(name) },
                 ) {
                     image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
                 }
             }
         }
+        ActionButton(
+            s.addPhoto, onAdd, testTag = "item-photo-add", kind = ButtonKind.Secondary, icon = LineIcons.imageAdd,
+            modifier = addModifier.heightIn(min = side),
+        )
     }
 }
 
@@ -651,6 +677,7 @@ internal fun sheetTitle(s: Strings, sheet: ItemSheet, name: String): String = wh
     ItemSheet.Move -> s.movePlaceTitle(name)
     ItemSheet.AddField -> s.addField
     is ItemSheet.FieldEarlier -> s.earlierValues
+    is ItemSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /**

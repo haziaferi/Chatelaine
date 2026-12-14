@@ -584,8 +584,9 @@ class ItemWindowsTest {
         onNodeWithTag("item-move").performScrollTo().assertTextContains("Place it…", substring = true).performClick()
         waitFor("move-1")
         onNodeWithTag("pop-title").assertTextEquals("Move “Pins” to…")
-        onNodeWithTag("move-1").performClick()
-        onNodeWithTag("move-confirm").performClick()
+        onNodeWithTag("move-1").performScrollTo().performClick()
+        // Add photo moved Place it down: the panel opens lower and its rows scroll inside it.
+        onNodeWithTag("move-confirm").performScrollTo().performClick()
         waitGone("item-panel")
         waitText("item-place-path-1", "Sewing box")
         onNodeWithTag("item-move").assertTextContains("Move…", substring = true)

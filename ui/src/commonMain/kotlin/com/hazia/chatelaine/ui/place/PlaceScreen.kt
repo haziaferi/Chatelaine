@@ -74,6 +74,14 @@ import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.photo.AddPhotoBody
+import com.hazia.chatelaine.ui.photo.LocalOpenCamera
+import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoNotice
+import com.hazia.chatelaine.ui.photo.PhotoPicture
+import com.hazia.chatelaine.ui.photo.PhotoViewFrame
+import androidx.compose.foundation.layout.fillMaxSize
 import com.hazia.chatelaine.ui.places.PlaceListRow
 import com.hazia.chatelaine.ui.places.placeRowTag
 import com.hazia.chatelaine.ui.search.tagPath
@@ -184,12 +192,35 @@ internal fun PlaceSections(
         }
     }
 
-    // The photo (decisions 4 and 10): 16:9; the question under it after a change. Add photo comes with its sources.
-    state.photo?.let { photo ->
-        Column(sectionPad) {
-            PlacePhoto(photo.hash, photo.present, s.photoOf(place.name), photoBytes)
-            if (state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
+    // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the Add a photo
+    // sheet; Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
+    val openCamera = LocalOpenCamera.current
+    val newPhoto: () -> Unit = {
+        if (openCamera != null) model.openSheet(PlaceSheet.AddPhoto) else model.save { addPhotoFromPicker() }
+    }
+    Column(sectionPad) {
+        val photo = state.photo
+        if (photo != null) {
+            PlacePhoto(photo.hash, photo.present, s.photoOf(place.name), photoBytes, model::openPhoto)
+        } else {
+            ActionButton(
+                s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary,
+                modifier = anchor("place-photo-add"), icon = LineIcons.imageAdd,
+            )
         }
+        PhotoNotice(state.photoNotice, state.photoNotices, Modifier.padding(top = spaceToken("s")))
+        if (photo != null && place.photoOutdated) {
+            OutdatedLine(
+                "place-flag",
+                if (openCamera != null) s.photoOutdatedLine(many = false) else s.photoOutdatedLineDesk,
+                if (openCamera != null) s.newPhoto else s.replacePhoto,
+                if (openCamera != null) LineIcons.camera else null,
+                onNew = newPhoto,
+                onClear = { model.save { clearOutdated() } },
+                modifier = anchor("place-flag").padding(top = spaceToken("s")),
+            )
+        }
+        if (photo != null && state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
     }
 
     // Places inside, Items inside (decision 6): each list's container holds its label, rows and Here button.
@@ -290,17 +321,22 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
     }
 }
 
-/** The place's photo (`place-photo`): 16:9, `radius-control`, cropped to fill; "On its way" while its file is not here. */
+/**
+ * The place's photo (`place-photo`): 16:9, `radius-control`, cropped to fill; "On its way" while its file is not here.
+ * A tap opens it full size ([onOpen], camera.md decision 4).
+ */
 @Composable
-private fun PlacePhoto(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?) {
+private fun PlacePhoto(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?, onOpen: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
     val image by produceState<ImageBitmap?>(null, hash, present) {
         value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
     }
+    val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(p.selected)
+        Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).focusRing(source, shape).background(p.selected)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpen)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -457,6 +493,7 @@ internal fun placeSheetTitle(s: Strings, sheet: PlaceSheet, name: String): Strin
     PlaceSheet.AddField -> s.addField
     PlaceSheet.NewPlace -> s.placeHere
     PlaceSheet.NewItem -> s.itemHere
+    PlaceSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /** What the sheet or panel holds for [sheet]; [focus] goes on what takes the focus as it opens. */
@@ -467,6 +504,17 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
         PlaceSheet.AddTag -> TagBody(model, state, focus, fieldTestTag)
         PlaceSheet.AddField -> FieldBody(model, state, focus)
         PlaceSheet.NewPlace, PlaceSheet.NewItem -> NameBody(model, state, focus)
+        // The phone's (decision 12): the camera or the gallery, the new photo replacing the one there.
+        PlaceSheet.AddPhoto -> {
+            val openCamera = LocalOpenCamera.current
+            AddPhotoBody(
+                onCamera = {
+                    model.closeSheet()
+                    openCamera?.invoke(Route.Camera(null, model.placeId, state.photo?.id))
+                },
+                onGallery = { model.save { addPhotoFromPicker() } },
+            )
+        }
     }
 }
 
@@ -621,6 +669,49 @@ internal fun PlaceFootBar(state: PlacePageState, modifier: Modifier) {
         androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
         }
+    }
+}
+
+/**
+ * The place's photo full size (camera.md decision 4), titled with the place's name: the outdated line's New photo
+ * (phone: the Add a photo sheet) or Replace… ([wide], Windows: a file) replaces it. [modifier] places it: the whole
+ * screen on the phone, a dialog over the window on Windows.
+ */
+@Composable
+internal fun PlacePhotoView(model: PlaceModel, state: PlacePageState, photoBytes: (String) -> ByteArray?, wide: Boolean, modifier: Modifier) {
+    val place = state.place ?: return
+    val photo = state.photo ?: return
+    val s = LocalStrings.current
+    PhotoViewFrame(
+        title = place.name,
+        wide = wide,
+        onClose = model::closePhoto,
+        onDelete = { model.save { askDeletePhoto() } },
+        deleting = state.deletingPhoto,
+        onKeep = model::cancelDeletePhoto,
+        onConfirmDelete = { model.save { confirmDeletePhoto() } },
+        modifier = modifier,
+        flag = if (!place.photoOutdated) null else {
+            {
+                OutdatedLine(
+                    "photo-flag",
+                    if (wide) s.photoOutdatedLineDesk else s.photoOutdatedLine(many = false),
+                    if (wide) s.replacePhoto else s.newPhoto,
+                    if (wide) null else LineIcons.camera,
+                    onNew = {
+                        if (wide) {
+                            model.save { addPhotoFromPicker() }
+                        } else {
+                            model.closePhoto()
+                            model.openSheet(PlaceSheet.AddPhoto)
+                        }
+                    },
+                    onClear = { model.save { clearOutdated() } },
+                )
+            }
+        },
+    ) {
+        PhotoPicture(photo.hash, photo.present, s.photoOf(place.name), photoBytes, Modifier.fillMaxSize())
     }
 }
 

@@ -71,6 +71,9 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoPicture
+import com.hazia.chatelaine.ui.photo.PhotoViewFrame
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -257,6 +260,8 @@ internal fun ItemPane(
                 is ItemSheet.FieldEarlier -> anchors["field-earlier-${sheet.defId}"]
                 ItemSheet.Move -> anchors["item-move"]
                 ItemSheet.AddField -> anchors["field-add"]
+                // Windows has no Add a photo sheet (R21): Add photo opens the file picker at once.
+                is ItemSheet.AddPhoto -> anchors["item-photo-add"]
             } ?: Rect.Zero
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
@@ -291,6 +296,7 @@ internal fun ItemPane(
                         }
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
                         ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
+                        is ItemSheet.AddPhoto -> Box(Modifier.focusRequester(panelFocus).focusable())
                     }
                 }
             }
@@ -343,6 +349,74 @@ internal fun ItemDeleteDialog(model: ItemModel) {
                     delete()
                 }
             }
+        }
+    }
+}
+
+/**
+ * The photo view's keys on Windows (camera.md decision 4): Esc closes its delete question, then the view; ← and →
+ * go through the item's photos; Delete asks to delete the photo shown. False for any other key, and when no photo
+ * is open.
+ */
+internal fun itemPhotoKey(e: KeyEvent, model: ItemModel): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false
+    val st = model.state.value
+    val at = st.viewing ?: return false
+    if (st.deletingPhoto != null) {
+        if (e.key != Key.Escape) return false
+        model.cancelDeletePhoto()
+        return true
+    }
+    return when {
+        e.key == Key.Escape -> { model.closePhoto(); true }
+        e.key == Key.DirectionLeft && e.plain() -> { model.showPhoto(at - 1); true }
+        e.key == Key.DirectionRight && e.plain() -> { model.showPhoto(at + 1); true }
+        e.key == Key.Delete && e.plain() -> { model.save { askDeletePhoto() } ; true }
+        else -> false
+    }
+}
+
+/**
+ * An item's photo full size on Windows (camera.md decision 4): over the window, inset `space-gutter` × 2, as large as
+ * fits; "Bleach · 1 of 2" with ← → (one photo: its name). The outdated line's "Replace…" replaces the photo shown
+ * from a file (decision 5). A click on the backdrop closes it.
+ */
+@Composable
+internal fun ItemPhotoDialog(model: ItemModel) {
+    val state by model.state.collectAsState()
+    val viewing = state.viewing ?: return
+    val item = state.item ?: return
+    val photo = state.photos.getOrNull(viewing) ?: return
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val title = if (state.photos.size > 1) s.photoCount(item.name, viewing + 1, state.photos.size) else item.name
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })
+        val shape = shapeToken("control")
+        PhotoViewFrame(
+            title = title,
+            wide = true,
+            onClose = model::closePhoto,
+            onDelete = { model.save { askDeletePhoto() } },
+            deleting = state.deletingPhoto,
+            onKeep = model::cancelDeletePhoto,
+            onConfirmDelete = { model.save { confirmDeletePhoto() } },
+            modifier = Modifier.fillMaxSize().padding(spaceToken("gutter") * 2).testTag("photo-dialog")
+                .semantics { paneTitle = title }.clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
+                .pointerInput(Unit) { detectTapGestures { } }.focusRequester(focus).focusable(),
+            flag = if (!item.photoOutdated) null else {
+                {
+                    OutdatedLine(
+                        "photo-flag", s.photoOutdatedLineDesk, s.replacePhoto, null,
+                        onNew = { model.save { addPhotoFromPicker(replacing = photo.id) } },
+                        onClear = { model.save { clearOutdated() } },
+                    )
+                }
+            },
+        ) {
+            PhotoPicture(photo.hash, photo.present, s.photoOf(item.name), model::photoBytes, Modifier.fillMaxSize())
         }
     }
 }
