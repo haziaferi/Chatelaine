@@ -32,7 +32,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | 12 | Add photo (owner, 2026-12-12) | phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker (Windows adds photos, never takes them, R21). Both go through the same shrink (upright, at most 2048 px, no EXIF) |
 | 13 | Windows | the pane beside Places' list; header: the title and ✕, then "Delete…" (the Item pane's W1). Move place… sits in Where it is, as on the phone. Mark items comes with round C (decision 5) |
 | 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2) |
-| 15 | Bringing in an existing item | not in v1: select items in Search and move them together (bulk move, round B). "Add items" and "Move items here" on this page are for after v1 (design register) |
+| 15 | Bringing in an existing item | not in v1: select items in Search and move them together (bulk move, `docs/design/search.md` S2). "Add items" and "Move items here" on this page are for after v1 (design register) |
 
 ## Elements
 

@@ -6,27 +6,22 @@ rule, in the code for anything else.
 
 ## Stage 3 (places, photos and fields)
 
-- **The trash (R152, owner 2026-12-05).** Built item delete is permanent today; it becomes a move to the trash for 30
-  days. Open for its design: how a trashed item and its 30 days sync (a stamp, so any device purges at day 30); its
-  photos kept in the sync folder until then; backups hold trashed items; where the trash is reached (Settings or
-  Search); restore returns it to its place, or unplaced if the place is gone; "Empty trash" asks first; whether
-  "in the trash" is an item state (R30); what a trashed item's prices and list entries show meanwhile (R118). The
-  Item page's question is decided (`docs/design/item.md` P12, round A); the rest is round B's. Places and tags get no
-  trash; their delete asks for a typed word instead (R152, owner 2026-12-12).
-- **Search over the place path (Onde Guardei).** An item's searchable text could include its place path ("kitchen ›
-  drawer 2"), with every query word required. Today search matches names and tags as written (R100 stage 2); the
-  design pass decides whether words may match across name, tags and path, and whether accents are folded.
-- **Results under place headings; "#12" for box 12 (boxorg).** The Place page lists what a place holds (round A);
-  Search's results grouped by place are round B's (Search's additions).
 - **Where "outdated" shows (R31, PR 61 gap check).** "It’s outdated" raises the item's or place's flag, but no page
   draws it yet: the thumbnails look the same afterwards. Round A names `item/photo-open` on a thumbnail, but no photo
   view is drawn, so a tap does nothing today. Both belong with the camera's round (Task 17).
 - **A field value that does not read as its type (P10, PR 61 gap check).** "lots" typed into a number field, or a
   date that is not one, is put back without a word, on the Item and Place pages alike. Whether it says why (as a
-  blank name does) is round B's, with Fields.
+  blank name does) was left for round B, which did not draw it: still open, for round C or the refinement pass.
 - **Placed, its place not here yet (PR 61 gap check).** An item whose place has not arrived from the other device
   reads "Not placed" with "Place it…" until it does. Whether to say "Its place is on its way" instead is for the
   refinement pass.
+
+Decided in round B (2026-12-14, the owner's defaults): the trash (`docs/design/trash.md`: reached from Settings,
+restore whole to its place or where its place's items went, empty asks first, no typed word); search over the place
+path, every word anywhere in name, tags or path, case and accents ignored (`docs/design/search.md`, S4); fields
+(`docs/design/fields.md`). Results stay one flat list: headings by place move to the refinement pass. Look-alikes
+recorded, not open: the toolbar's three equal buttons; an open field's name in its row and its Name field (as the
+Item page's); a query word matching the open item's path; the unit chip "months" beside "Months after opening".
 
 Decided in round A (2026-12-12): "I moved it" with earlier places (`docs/design/item.md` P15). Two look-alikes are
 recorded there, not open: "Add photo" and "Add field" beside "Add tag" (same verb, same meaning, as Tags' "Add items…"
@@ -78,6 +73,8 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
   "×3"), as a v1 fix. For Pantry and Shopping the count is the point of the row: give it its own column at the row's end
   (Windows) or its own slot (phone), with units ("2 kg", "3 cans"), a "running low" level shown against it, and
   possibly − / + on the row for quick changes. Decide with the modules' data (units, levels), so the row is drawn once.
+- **A trashed item's lists (R118, R152).** What its shopping-list and store-list entries show while it waits in the
+  trash (`docs/design/trash.md`).
 - **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
   date, beside R109's label reading.
 
@@ -108,6 +105,8 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
 Stage 2's open questions, moved here when its gate closes; each screen's own list is in its design record ("For the
 refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md`).
 
+- **Results under place headings (boxorg).** Search shows one flat list with the place on each row (round B, S5);
+  grouping results by place stays an idea for later.
 - **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
   field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,

@@ -500,3 +500,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-12 · R108 · changed · Why: the device record gains a person when households come · owner
 - 2026-12-12 · R152 · changed · places, sites and tags: no trash, the delete asks for a typed word; never deletes items · owner
 - 2026-12-12 · spec · changed · stages table, stage 3 row: gallery and file photos, typed-word deletes, devices named in history · owner
+- 2026-12-14 · R152 · changed · Evidence: item deletes reach the trash; the trash's design recorded, the trash screen still to be built · owner
+- 2026-12-14 · spec · changed · stages table, stage 3 row: search matches name, tags and place path, case and accents ignored, the place on each result · owner
