@@ -69,6 +69,8 @@ import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.fields.FieldOn
+import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
@@ -543,6 +545,17 @@ private fun FieldBody(model: PlaceModel, state: PlacePageState, focus: FocusRequ
         PickRow(
             LineIcons.kind, def.name, { model.save { addField(def.id) } }, testTag = "field-pick-$i",
             modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
+        )
+    }
+    LocalNewField.current?.let { newField ->
+        PickRow(
+            LineIcons.plus, LocalStrings.current.newFieldMore,
+            {
+                model.closeSheet()
+                newField(FieldOn.Place(model.placeId, state.place?.name.orEmpty()))
+            },
+            testTag = "field-new-more",
+            modifier = if (state.addable.isEmpty()) Modifier.focusRequester(focus) else Modifier,
         )
     }
 }

@@ -44,6 +44,9 @@ class MigrationTest {
             val devices = Devices(open.database, writes)
             runBlocking { devices.register("d", DeviceKind.PC) }
             assertEquals(mapOf("d" to DeviceKind.PC), runBlocking { devices.kinds() }, "version 5's devices work")
+            val fields = Fields(open.database, writes)
+            val bought = runBlocking { fields.define("bought", FieldType.DATE, monthYear = true) }
+            assertEquals(true, runBlocking { fields.getDef(bought) }?.monthYear, "version 6's date form works")
         } finally {
             open.database.close()
         }

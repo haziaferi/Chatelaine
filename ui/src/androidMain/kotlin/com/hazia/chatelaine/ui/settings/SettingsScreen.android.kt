@@ -69,7 +69,7 @@ internal actual fun SettingsLayout(model: SettingsModel, nav: Navigator) {
                 )
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                SettingsContent(model, state, side = spaceToken("gutter"), onTrash = { nav.open(Route.Trash) })
+                SettingsContent(model, state, side = spaceToken("gutter"), onTrash = { nav.open(Route.Trash) }, onFields = { nav.open(Route.Fields) })
             }
         }
         if (state.askingStartBackups) StartBackupsDialog(model, state)

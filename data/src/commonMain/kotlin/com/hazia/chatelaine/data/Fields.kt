@@ -24,16 +24,19 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
     // ---- definitions ----
 
     /**
-     * A new field. [unit] is the number's usual unit, [multi] lets a choice list or a link take several, and [options]
-     * are the first choices of a choice list; each gets an id that stays when it is renamed (R44, R122).
+     * A new field. [unit] is the number's usual unit, [multi] lets a choice list or a link take several, [monthYear]
+     * shows a date as month and year, and [options] are the first choices of a choice list; each gets an id that stays
+     * when it is renamed (R44, R122). A name another field has, case and outer spaces aside, throws [FieldNameTaken].
      */
+    @Suppress("LongParameterList")
     suspend fun define(
         name: String,
         type: FieldType,
         unit: String? = null,
         multi: Boolean = false,
         options: List<String> = emptyList(),
-    ): String = create(Ids.new(), name, type, unit, multi, options, null)
+        monthYear: Boolean = false,
+    ): String = create(Ids.new(), name, type, unit, multi, options, null, monthYear)
 
     /**
      * The field R45's [preset] describes, with its choices, not yet attached anywhere: turning its module on does
@@ -56,12 +59,14 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         multi: Boolean,
         options: List<String>,
         preset: PresetDef?,
+        monthYear: Boolean = false,
     ): String {
         val trimmed = name.trim()
         val unitName = unit?.trim()
         val choices = options.map { it.trim() }
         require(trimmed.isNotEmpty()) { "a field needs a name" }
         require(unitName == null || (type == FieldType.NUMBER && unitName.isNotEmpty())) { "only a number has a unit" }
+        require(!monthYear || type == FieldType.DATE) { "only a date is shown as month and year" }
         require(!multi || type == FieldType.CHOICE || type == FieldType.LINK) {
             "only a choice list or a link takes several"
         }
@@ -72,6 +77,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         var fresh = true
         writes.write({
             fresh = preset == null || defs.def(id) == null
+            if (preset == null) requireFreeName(trimmed, null)
             mapOf(
                 FIELD_DEF to if (fresh) listOf(id) else emptyList(),
                 FIELD_OPTION to if (fresh) optionIds else emptyList(),
@@ -82,7 +88,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             val row = Row(FIELD_DEF, id, mapOf(
                 NAME to Group(s, mapOf("name" to trimmed)),
                 TYPE to Group(s, mapOf("type" to type.name)),
-                UNIT to Group(s, mapOf("unit" to unitName)),
+                UNIT to Group(s, unitValues(unitName, monthYear)),
                 MULTI to Group(s, mapOf("multi" to multi)),
                 PRESET to Group(s, mapOf("module" to preset?.module, "key" to preset?.key)),
                 HIDDEN to Group(s, mapOf("hidden" to false)),
@@ -117,13 +123,79 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         return fieldOptions.optionsOf(defId).map { it.toOption() }
     }
 
+    /** Renames a field; a name another field has, case and outer spaces aside, throws [FieldNameTaken]. */
     suspend fun rename(defId: String, name: String) {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "a field needs a name" }
-        writes.edit(FIELD_DEF, defId, NAME, { requireNotNull(defs.def(defId)) { "no field $defId" } }) {
+        writes.edit(FIELD_DEF, defId, NAME, {
+            requireNotNull(defs.def(defId)) { "no field $defId" }
+            requireFreeName(trimmed, defId)
+        }) {
             mapOf("name" to trimmed)
         }
     }
+
+    /** The field, other than [exceptId], already called [name], case aside; null when the name is free. */
+    suspend fun named(name: String, exceptId: String? = null): FieldDef? =
+        defs.allDefs().firstOrNull { it.id != exceptId && it.name.trim().equals(name.trim(), ignoreCase = true) }
+            ?.toFieldDef()
+
+    private suspend fun requireFreeName(name: String, exceptId: String?) {
+        named(name, exceptId)?.let { throw FieldNameTaken(it.name) }
+    }
+
+    /** A number's usual unit, or none (R44). */
+    suspend fun setUnit(defId: String, unit: String?) {
+        val unitName = unit?.trim()?.takeIf { it.isNotEmpty() }
+        setTypeSettings(defId, FieldType.NUMBER) { unitValues(unitName, false) }
+    }
+
+    /** A date shown as month and year, or as a full date (fields.md decision 3). */
+    suspend fun setMonthYear(defId: String, monthYear: Boolean) =
+        setTypeSettings(defId, FieldType.DATE) { unitValues(null, monthYear) }
+
+    private suspend fun setTypeSettings(defId: String, type: FieldType, values: () -> Map<String, Any?>) =
+        writes.write({
+            val def = requireNotNull(defs.def(defId)) { "no field $defId" }
+            require(def.type == type.name) { "${def.name} is not a ${type.name} field" }
+            mapOf(FIELD_DEF to listOf(defId))
+        }) { store, _ ->
+            val row = requireNotNull(store.row(defId)) { "no field $defId" }
+            // The group is set whole: "monthYear" comes and goes, which an edit of known keys cannot do.
+            store.put(row.copy(groups = row.groups + (UNIT to Group(writes.clock.tick(), values()))))
+        }
+
+    /**
+     * Whether a choice list or a link takes several picks (R44). A value holding several when it goes back to one
+     * stays stored as it is.
+     */
+    suspend fun setMulti(defId: String, multi: Boolean) =
+        writes.edit(FIELD_DEF, defId, MULTI, {
+            val def = requireNotNull(defs.def(defId)) { "no field $defId" }
+            require(!multi || def.type == FieldType.CHOICE.name || def.type == FieldType.LINK.name) {
+                "only a choice list or a link takes several"
+            }
+        }) {
+            mapOf("multi" to multi)
+        }
+
+    /**
+     * Deletes a field with its choices, where it goes and its values, for good (fields.md decision 8). A module's
+     * preset is kept while its module is on (R45): in this version, always.
+     */
+    suspend fun delete(defId: String) =
+        writes.write({
+            val def = requireNotNull(defs.def(defId)) { "no field $defId" }
+            require(def.presetModule == null) { "${def.name} comes with a module and is kept while it is on" }
+            mapOf(
+                FIELD_DEF to listOf(defId),
+                FIELD_OPTION to fieldOptions.optionsOf(defId).map { it.id },
+                FIELD_ATTACH to attaches.attachesOfDef(defId).map { it.id },
+                FIELD_VALUE to values.valuesOfDef(defId).map { it.id },
+            )
+        }) { store, ids ->
+            ids.values.flatten().forEach { writes.merger.purge(store, it) }
+        }
 
     /** A hidden field is not offered on items, and keeps its values (R45). */
     suspend fun setHidden(defId: String, hidden: Boolean) =
@@ -206,6 +278,42 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         attach(defId, "place:$placeId", { requireNotNull(places.place(placeId)) { "no place $placeId" } }) {
             it.copy(placeId = placeId)
         }
+
+    /** Takes [defId] off [tagId] (fields.md decision 5); the values its items hold stay stored. */
+    suspend fun detachFromTag(defId: String, tagId: String) = detach(attachId(defId, "tag:$tagId"))
+
+    /** Takes [defId] off this one item; its value stays stored. */
+    suspend fun detachFromItem(defId: String, itemId: String) = detach(attachId(defId, "item:$itemId"))
+
+    /** Takes [defId] off this one place; its value stays stored. */
+    suspend fun detachFromPlace(defId: String, placeId: String) = detach(attachId(defId, "place:$placeId"))
+
+    // The id is the pair's, so attaching again makes the same row and lifts the purge (createDerived).
+    private suspend fun detach(id: String) =
+        writes.write(mapOf(FIELD_ATTACH to listOf(id))) { store ->
+            if (store.row(id) != null) writes.merger.purge(store, id)
+        }
+
+    /** Where [defId] goes (R46): the tags, single items and single places it is attached to. */
+    suspend fun targets(defId: String): FieldTargets {
+        val all = attaches.attachesOfDef(defId)
+        return FieldTargets(
+            tagIds = all.mapNotNull { it.tagId },
+            itemIds = all.mapNotNull { it.itemId },
+            placeIds = all.mapNotNull { it.placeId },
+            everyItem = all.any { it.everyItem },
+        )
+    }
+
+    /** How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). */
+    suspend fun valueCount(defId: String): Int = values.valuesOfDef(defId).size
+
+    /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
+    suspend fun choiceCounts(defId: String): Map<String, Int> =
+        values.valuesOfDef(defId)
+            .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }
+            .flatMap { it.optionIds }
+            .groupingBy { it }.eachCount()
 
     private suspend fun attach(defId: String, target: String, exists: suspend () -> Unit, aim: (Target) -> Target) {
         val id = attachId(defId, target)

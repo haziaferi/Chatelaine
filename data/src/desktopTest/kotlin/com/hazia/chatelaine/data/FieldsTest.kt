@@ -35,13 +35,15 @@ class FieldsTest {
         val place = inventory.addPlace("shelf")
         val other = inventory.addItem("lid")
         for (owner in listOf(item, place)) {
-            val text = fields.define("note", FieldType.TEXT)
-            val number = fields.define("weight", FieldType.NUMBER, unit = "kg")
-            val date = fields.define("bought", FieldType.DATE)
-            val choice = fields.define("colour", FieldType.CHOICE, multi = true, options = listOf("red", "blue"))
-            val check = fields.define("fragile", FieldType.CHECKBOX)
-            val link = fields.define("pairs with", FieldType.LINK, multi = true)
-            val web = fields.define("manual", FieldType.WEB_LINK)
+            // Each field once by name: the place's set is named apart from the item's.
+            val of = if (owner == item) "" else " (place)"
+            val text = fields.define("note$of", FieldType.TEXT)
+            val number = fields.define("weight$of", FieldType.NUMBER, unit = "kg")
+            val date = fields.define("bought$of", FieldType.DATE)
+            val choice = fields.define("colour$of", FieldType.CHOICE, multi = true, options = listOf("red", "blue"))
+            val check = fields.define("fragile$of", FieldType.CHECKBOX)
+            val link = fields.define("pairs with$of", FieldType.LINK, multi = true)
+            val web = fields.define("manual$of", FieldType.WEB_LINK)
 
             val inputs = mapOf(
                 text to FieldInput.Text("blue lid"),
@@ -443,5 +445,90 @@ class FieldsTest {
         val extra = fields.addOption(season, "monsoon")
         fields.removeOption(season, extra)
         assertEquals(listOf("spring", "summer", "autumn", "winter"), fields.options(season).map { it.name })
+    }
+
+    /** fields.md decision 3: no two fields alike by name, case and outer spaces aside, made or renamed. */
+    @Test
+    fun aNameIsTakenOnce() = run {
+        fields.ensureInventoryPresets()
+        val brand = fields.define("Brand", FieldType.TEXT)
+        assertEquals("Brand", assertFailsWith<FieldNameTaken> { fields.define("  brand ", FieldType.TEXT) }.taken)
+        assertFailsWith<FieldNameTaken> { fields.define("Expiry date", FieldType.DATE) }
+        val maker = fields.define("Maker", FieldType.TEXT)
+        assertFailsWith<FieldNameTaken> { fields.rename(maker, "BRAND") }
+        fields.rename(brand, "brand")
+        assertEquals("brand", fields.getDef(brand)?.name)
+        assertEquals(maker, fields.named("maker ")?.id)
+    }
+
+    /** fields.md decisions 3 and 5: a date's form and a number's unit are set when made and changed later. */
+    @Test
+    fun theTypeSettingsChange() = run<Unit> {
+        val bought = fields.define("bought", FieldType.DATE, monthYear = true)
+        assertTrue(fields.getDef(bought)!!.monthYear)
+        fields.setMonthYear(bought, false)
+        assertFalse(fields.getDef(bought)!!.monthYear)
+        assertFailsWith<IllegalArgumentException> { fields.define("note", FieldType.TEXT, monthYear = true) }
+
+        val weight = fields.define("weight", FieldType.NUMBER)
+        fields.setUnit(weight, "kg")
+        assertEquals("kg", fields.getDef(weight)?.unit)
+        fields.setUnit(weight, " ")
+        assertNull(fields.getDef(weight)?.unit)
+        assertFailsWith<IllegalArgumentException> { fields.setUnit(bought, "kg") }
+
+        val colour = fields.define("colour", FieldType.CHOICE, options = listOf("red"))
+        fields.setMulti(colour, true)
+        assertTrue(fields.getDef(colour)!!.multi)
+        assertFailsWith<IllegalArgumentException> { fields.setMulti(weight, true) }
+    }
+
+    /** fields.md decisions 5 and 7: where a field goes, taken off and put back; each choice's count. */
+    @Test
+    fun whereAFieldGoesAndItsCounts() = run {
+        val clothes = inventory.addTag("clothes")
+        val hat = inventory.addItem("hat")
+        val scarf = inventory.addItem("scarf")
+        val box = inventory.addPlace("box")
+        val colour = fields.define("colour", FieldType.CHOICE, multi = true, options = listOf("red", "blue"))
+        val (red, blue) = fields.options(colour).map { it.id }
+        fields.attachToTag(colour, clothes)
+        fields.attachToItem(colour, hat)
+        fields.attachToItem(colour, scarf)
+        fields.attachToPlace(colour, box)
+        assertEquals(FieldTargets(listOf(clothes), listOf(hat, scarf).sorted(), listOf(box), false),
+            fields.targets(colour).let { it.copy(itemIds = it.itemIds.sorted()) })
+        fields.set(hat, colour, FieldInput.Choice(listOf(red, blue)))
+        fields.set(scarf, colour, FieldInput.Choice(listOf(red)))
+        assertEquals(mapOf(red to 2, blue to 1), fields.choiceCounts(colour))
+        assertEquals(2, fields.valueCount(colour))
+
+        fields.detachFromTag(colour, clothes)
+        fields.detachFromItem(colour, scarf)
+        fields.detachFromPlace(colour, box)
+        assertEquals(FieldTargets(emptyList(), listOf(hat), emptyList(), false), fields.targets(colour))
+        assertEquals(FieldInput.Choice(listOf(red)), fields.get(scarf, colour), "its value stays stored")
+
+        fields.attachToItem(colour, scarf)
+        assertTrue(fields.fieldsFor(scarf).any { it.id == colour }, "put back after it was taken off")
+    }
+
+    /** fields.md decision 8: a field goes with its choices, places and values; a module's preset is kept (R45). */
+    @Test
+    fun aFieldIsDeletedWhole() = run<Unit> {
+        fields.ensureInventoryPresets()
+        val hat = inventory.addItem("hat")
+        val colour = fields.define("colour", FieldType.CHOICE, options = listOf("red"))
+        fields.attachToItem(colour, hat)
+        fields.set(hat, colour, FieldInput.Choice(fields.options(colour).map { it.id }))
+
+        fields.delete(colour)
+
+        assertNull(fields.getDef(colour))
+        assertTrue(fields.fieldsFor(hat).isEmpty())
+        assertNull(fields.get(hat, colour))
+        fields.define("colour", FieldType.TEXT)
+        val expiry = fields.allDefs().single { it.presetKey == "expiry_date" }
+        assertFailsWith<IllegalArgumentException> { fields.delete(expiry.id) }
     }
 }

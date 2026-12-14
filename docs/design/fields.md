@@ -93,6 +93,21 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 | `remove`, `keepIt` | Remove · Keep it |
 | `deleteFieldAction` | Delete field… |
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its values on %d items go. This can't be undone. · Delete field |
+| `newFieldMore` (build) | New field… (the last row of an item's or a place's Add field) |
+| `pickField` (build, Windows) | Pick a field to see it here. (the pane while no field is open) |
+
+Italian with the build (Task 15): Campi · I tuoi campi · Inventario · Nuovo campo · Tipo · %s · il tipo non si può
+cambiare · Elenco di scelte · Mostrata come · Mese e anno · Dove va · Nascondi questo campo · Elimina campo… ·
+Eliminare il campo “%s”? The units stay as written (g, kg, ml, l …): they read the same in both languages.
+
+Build notes (Task 15):
+- Units are picked from the eight of R44 as chips; "Other…" (a typed unit) is left to the refinement pass, since no
+  field of v1 needs one.
+- The two questions and the trash's Empty share one component (`QuestionDialog`), so they look and behave alike.
+- A field's name is unique, case ignored: a new field or a rename to a name another field has is refused and said
+  under the name.
+- On Windows the screen takes the keys again whenever the pane's own field goes, so Esc and Ctrl+N keep working after
+  the new field closes or is added.
 
 ## Checks
 

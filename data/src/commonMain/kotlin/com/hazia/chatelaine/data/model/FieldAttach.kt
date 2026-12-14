@@ -62,6 +62,9 @@ internal interface FieldAttachDao {
     @Query("SELECT * FROM field_attach WHERE every_item ORDER BY id")
     suspend fun attachesToEveryItem(): List<FieldAttachEntity>
 
+    @Query("SELECT * FROM field_attach WHERE def_id = :defId ORDER BY id")
+    suspend fun attachesOfDef(defId: String): List<FieldAttachEntity>
+
     /** Removes the attachments to an item, place or tag that was purged: those ids have no foreign key, nothing cascades. */
     @Query(
         "DELETE FROM field_attach WHERE item_id IN (SELECT id FROM purge_registry) " +

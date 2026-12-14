@@ -806,6 +806,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | link to an item or place | one or several, set per field |
 | web link | an address that opens in the browser when tapped |
 
+**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
+
 **Acceptance:** A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 
 **Since:** 2026-11-24 · owner · agreed rewording
@@ -835,6 +837,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Shopping | category | choice list, one pick, from the user's category list; shown only while the savings export is on (R125) | every item and wish while Shopping is on |
 | Shopping | may need a bag | checkbox (R146) | single items and wishes, added when one is created, edited or bulk-edited |
 
+**Evidence:** Inventory's three presets are listed under "Inventory" on the Fields screen, renamed and hidden there, and offer no delete: `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. The other modules' presets come with their modules.
+
 **Acceptance:** With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
 
 **Not:** Pantry's fields on a "food" tag: soap, cleaning products and other consumables that are not food run out too. Wardrobe's fields on a "clothes" tag: shoes, bags and accessories are worn too. The bag mark on every item and wish: no one takes a produce bag for soap. Serial number and warranty presets: insurance records are out of scope in v1 (R103).
@@ -844,6 +848,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 ### D-R46 · Where a field attaches
 
 **Rule:** A field can be attached to a tag, so every item or wish carrying that tag or one of its sub-tags gets the field ("wearable" → size), or added to a single item or wish. A module preset can also go on every item and wish while its module is on (R45).
+
+**Evidence:** The Fields screen puts a field on tags and takes it off them, and "New field…" on an item's or a place's Add field makes one on that item or place only: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14.
 
 **Acceptance:** A field attached to a tag appears on every item that carries the tag or one of its sub-tags, including items tagged later. A field added to one item appears only on that item. A preset for every item and wish appears on each while its module is on, and on none while it is off.
 

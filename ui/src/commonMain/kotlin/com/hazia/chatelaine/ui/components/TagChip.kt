@@ -22,7 +22,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * A picked tag filter (`filter-tag`): its name and an ✕, on `colour-selected` inside a `size-rule-strong` ink edge,
- * `size-target-min` tall. A tap drops the filter.
+ * `size-target-min` tall. A tap drops the filter; [removeLabel] is what a reader hears for it (a field's tag: "Take
+ * it off clothes").
  */
 @Composable
 fun TagChip(
@@ -30,9 +31,10 @@ fun TagChip(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = "filter-tag",
+    removeLabel: String = LocalStrings.current.removeFilter(label),
 ) {
     val p = LocalPalette.current
-    val remove = LocalStrings.current.removeFilter(label)
+    val remove = removeLabel
     val shape = shapeToken("chip")
     val source = rememberSource()
     Row(

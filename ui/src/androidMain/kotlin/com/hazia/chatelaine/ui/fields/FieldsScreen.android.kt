@@ -1,0 +1,120 @@
+package com.hazia.chatelaine.ui.fields
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.SystemBack
+import com.hazia.chatelaine.ui.components.ActionButton
+import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.IconButton
+import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.Sheet
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.topRule
+import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.fieldName
+import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.theme.LocalPalette
+
+/**
+ * The phone layout (docs/design/fields.md): "Fields" with back, the two sections, and New field in the dock at the
+ * foot (as Places'). A row opens the field's page in place of the list, back returning to it; New field is Search's
+ * bottom sheet, and so is "+ Add tag"'s picker. Opened from an item's or a place's page, the new field's sheet shows
+ * at once, and Add field or its close goes back to that page.
+ */
+@Composable
+internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
+    val state by model.state.collectAsState()
+    val p = LocalPalette.current
+    val s = LocalStrings.current
+    val page = state.page
+    val draft = state.draft
+    // A new field begun on an item's page belongs to it: finished or closed, the person is back there.
+    val fromPage = draft?.on != null
+    val closeNew = { model.closeNew(); if (fromPage) nav.back() }
+    SystemBack(enabled = state.tagPicking) { model.closeTagPicker() }
+    SystemBack(enabled = !state.tagPicking && draft != null) { closeNew() }
+    SystemBack(enabled = draft == null && state.openId != null && !state.tagPicking) {
+        model.launch { commitName() }
+        model.open(null)
+    }
+
+    Box(Modifier.testTag("fields-screen").fillMaxSize().background(p.bg)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
+                    .padding(start = spaceToken("s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(LineIcons.back, s.back, {
+                    if (state.openId != null) {
+                        model.launch { commitName() }
+                        model.open(null)
+                    } else {
+                        nav.back()
+                    }
+                }, testTag = "fields-back")
+                val title = page?.let { fieldName(it.def.name) } ?: s.navFields
+                BasicText(title, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
+                    .padding(bottom = spaceToken("l")),
+            ) {
+                if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true)
+                else if (state.openId == null) FieldsList(state, model::open)
+            }
+            FieldsFoot(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            if (state.openId == null) {
+                Row(
+                    Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
+                        .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    ActionButton(s.newField, { model.startNew() }, testTag = "field-new", kind = ButtonKind.Secondary, icon = LineIcons.plus)
+                }
+            }
+        }
+
+        if (draft != null) {
+            val focus = remember { FocusRequester() }
+            Sheet(s.newField, closeNew, titleTag = "field-new-title") {
+                NewFieldBody(model, draft, focus) { id -> if (fromPage) nav.back() else model.open(id) }
+            }
+        }
+        if (state.tagPicking) {
+            val focus = remember { FocusRequester() }
+            Sheet(s.tagAdd, model::closeTagPicker) {
+                FieldTagPicker(model, state, "sheet-field", Modifier.focusRequester(focus))
+            }
+        }
+        FieldQuestions(model, state, wide = false)
+    }
+}

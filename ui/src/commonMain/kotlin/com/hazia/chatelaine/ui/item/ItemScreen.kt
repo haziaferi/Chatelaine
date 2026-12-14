@@ -97,6 +97,8 @@ import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
+import com.hazia.chatelaine.ui.fields.FieldOn
+import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -957,6 +959,19 @@ internal fun AddFieldBody(model: ItemModel, state: ItemPageState, focusModifier:
     }
     group(s.fieldGroupDates, "field-add-dates", state.addDates)
     group(s.fieldGroupReady, "field-add-ready", state.addReady)
+    val newField = LocalNewField.current
+    val item = state.item
+    if (newField != null && item != null) {
+        PickRow(
+            LineIcons.plus, s.newFieldMore,
+            {
+                model.closeSheet()
+                newField(FieldOn.Item(item.id, item.name))
+            },
+            testTag = "field-new-more",
+            modifier = if (n == 0) focusModifier else Modifier,
+        )
+    }
 }
 
 /**

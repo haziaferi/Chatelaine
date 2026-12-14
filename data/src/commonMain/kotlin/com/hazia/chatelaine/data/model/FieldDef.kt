@@ -54,6 +54,8 @@ internal data class FieldDefEntity(
     val hidden: Boolean,
     @ColumnInfo(name = "hidden_hlc") val hiddenHlc: Long,
     @ColumnInfo(name = "hidden_device") val hiddenDevice: String,
+    /** A date shown as month and year only (fields.md decision 3); kept in the unit group, which holds a type's settings. */
+    @ColumnInfo(name = "month_year", defaultValue = "0") val monthYear: Boolean = false,
 )
 
 @Dao
@@ -83,11 +85,15 @@ internal fun fieldDefTable(dao: FieldDefDao) =
 internal fun FieldDefEntity.toRow() = Row(FIELD_DEF, id, mapOf(
     NAME to Group(Stamp(nameHlc, nameDevice), mapOf("name" to name)),
     TYPE to Group(Stamp(typeHlc, typeDevice), mapOf("type" to type)),
-    UNIT to Group(Stamp(unitHlc, unitDevice), mapOf("unit" to unit)),
+    UNIT to Group(Stamp(unitHlc, unitDevice), unitValues(unit, monthYear)),
     MULTI to Group(Stamp(multiHlc, multiDevice), mapOf("multi" to multi)),
     PRESET to Group(Stamp(presetHlc, presetDevice), mapOf("module" to presetModule, "key" to presetKey)),
     HIDDEN to Group(Stamp(hiddenHlc, hiddenDevice), mapOf("hidden" to hidden)),
 ))
+
+// "monthYear" only when set: a field from before the date form reads and writes as it always did.
+internal fun unitValues(unit: String?, monthYear: Boolean): Map<String, Any?> =
+    if (monthYear) mapOf("unit" to unit, "monthYear" to true) else mapOf("unit" to unit)
 
 /** Throws when [this] is not a field definition this version can read, such as one of an unknown type. */
 internal fun Row.toFieldDefEntity(): FieldDefEntity {
@@ -120,6 +126,7 @@ internal fun Row.toFieldDefEntity(): FieldDefEntity {
         hidden = hidden.values["hidden"] as Boolean,
         hiddenHlc = hidden.stamp.hlc,
         hiddenDevice = hidden.stamp.device,
+        monthYear = unit.values["monthYear"] as Boolean? ?: false,
     )
 }
 
@@ -133,7 +140,20 @@ data class FieldDef(
     val presetModule: String?,
     val presetKey: String?,
     val hidden: Boolean,
+    /** A date field shown as month and year, not a full date. */
+    val monthYear: Boolean = false,
 )
 
 internal fun FieldDefEntity.toFieldDef() =
-    FieldDef(id, name, FieldType.valueOf(type), unit, multi, presetModule, presetKey, hidden)
+    FieldDef(id, name, FieldType.valueOf(type), unit, multi, presetModule, presetKey, hidden, monthYear)
+
+/** Where a field goes (R46): the tags, single items and single places it is attached to, or every item. */
+data class FieldTargets(
+    val tagIds: List<String>,
+    val itemIds: List<String>,
+    val placeIds: List<String>,
+    val everyItem: Boolean,
+)
+
+/** A field was refused a name another field already has ([taken], as that field spells it). */
+class FieldNameTaken(val taken: String) : IllegalArgumentException("there's already a field called $taken")

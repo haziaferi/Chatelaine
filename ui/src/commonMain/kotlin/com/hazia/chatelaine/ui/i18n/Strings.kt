@@ -456,6 +456,51 @@ interface Strings {
     val keepThem: String
     val emptyTrash: String
     val trashEmptyTitle: String
+
+    // Stage 3, round B: the Fields screen (fields.md).
+    val navFields: String
+    fun fieldsCount(own: Int, presets: Int): String
+    val fieldsYours: String
+    val fieldsInventory: String
+    fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String
+    fun fieldNameTaken(name: String): String
+    fun fieldHidden(type: String): String
+    val newField: String
+    val newFieldMore: String
+    val fieldNameLabel: String
+    val fieldTypeLabel: String
+    /** The seven types of R44, in the data's order: text, number, date, choice list, checkbox, link, web link. */
+    val fieldTypes: List<String>
+    fun fieldTypeFolded(type: String): String
+    val change: String
+    fun fieldTypeFixed(type: String): String
+    val choicesLabel: String
+    val addChoice: String
+    val severalPicks: String
+    fun choiceCount(n: Int): String
+    fun choiceName(n: Int): String
+    val unitLabel: String
+    val unitNone: String
+    val shownAs: String
+    val fullDate: String
+    val monthYear: String
+    val whereItGoes: String
+    val notOnTagYet: String
+    val addedFromItemPage: String
+    fun takeOffTag(name: String): String
+    fun onItem(name: String): String
+    val shownHeading: String
+    val hideField: String
+    val hideFieldWhy: String
+    fun presetOnSingleItems(n: Int): String
+    val presetKept: String
+    fun removeChoiceTitle(name: String): String
+    fun removeChoiceBody(n: Int): String
+    val deleteFieldAction: String
+    fun deleteFieldTitle(name: String): String
+    fun deleteFieldBody(n: Int): String
+    val deleteField: String
+    val pickField: String
 }
 
 /**
