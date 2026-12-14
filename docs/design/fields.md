@@ -1,0 +1,113 @@
+# Fields (R43–R46, R97)
+
+**Status:** v1, provisional (owner, 2026-12-01: layout picks are quick fixes, refined afterwards). Round B of stage 3,
+phone and Windows, approved 2026-12-14 ("use the defaults for v1"). Critiqued before review (design-critique-plus,
+three independent passes), then checked for colour, type and layout (visual-craft, color-optimization-core,
+typography-spacing-core). On the v1 look (`docs/design/look.md`, `design/stage2/tokens.css`); no new token.
+
+**Pages** (`design/stage3/`, sample data only): phone `fields-phone-settings`, `fields-phone`, `fields-phone-new-type`,
+`fields-phone-new`, `fields-phone-new-number`, `fields-phone-new-date`, `fields-phone-new-item`, `fields-phone-field`,
+`fields-phone-choice-remove`, `fields-phone-preset`, `fields-phone-delete`; Windows `fields-windows-settings`,
+`fields-windows` (and `-wide`), `fields-windows-new-type`, `fields-windows-new`, `fields-windows-new-number`,
+`fields-windows-preset`, `fields-windows-delete`.
+
+**Functions:** see every field, the user's own and the Inventory presets, with its type and where it goes; make a field
+of each R44 type and put it on a tag or a single item (or a place, from its page); rename a field, edit its choices,
+put it on more tags or take it off; hide a preset; delete a field. Reached from Settings. Not drawn: wishes (R117,
+stage 10), the other modules' presets (stage 10), the link field's picker (R44, read as text until it exists).
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | Where Fields and the trash are reached | two rows in Settings, in a section "Items" after Language: "Fields" ("4 of your own · 3 from Inventory") and "Trash" ("4 items · deleted for good after 30 days"), each opening its own screen (`docs/design/settings.md`, decision 16) |
+| 2 | The list | "Your fields", then "Inventory" (the module's presets). Each row: the name, and under it the type and where it goes ("Choice list · on the tag clothes and 2 items", "Text · on 4 items"); a hidden preset reads "Hidden". One outlined "New field", as New place and New item |
+| 3 | Making a field | one sheet (phone) or the pane (Windows): Name; Type, seven rows, which fold once one is picked into "Type · Choice list" with Change; the type's own settings (choices and "Several picks"; a unit; "Full date" or "Month and year"; items or places for a link); then "Where it goes" with "+ Add tag"; and "Add field", the primary. Opened from an item's page ("Add field", then New field…), it reads "On Bleach" and goes on that item. An empty name keeps "Add field" from acting (build, as Places' Add place) |
+| 4 | The Inventory dates go on single items | expiry date, opened on and months after opening are added to an item from its page ("Add field"), not to every item, as R45 says ("single items"). The list reads "Date · on 12 items" |
+| 5 | A field's page | Name; "Choice list · the type can't be changed"; "Where it goes": its tags, each with ✕ (take it off) and "+ Add tag", then "Added from the item's page" with each item it was added to and its place, each opening that item; the type's settings; then "Delete field…" at the end (phone). On Windows Delete… sits in the pane's header, as on the approved Item pane |
+| 6 | A preset's page | renamed like any field; a section "Shown" with "Hide this field" ("Hidden fields keep their values but are not shown on item pages."); where Delete would be: "Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on." (R45). On a date preset "Shown" sits right under the date's "Shown as": kept for v1 (the critique's wording note) |
+| 7 | Removing a choice in use | each choice shows its count ("on 3 items"); its ✕ asks "Remove “red”?" / "3 items lose it." Keep it / Remove. An unused choice goes at once. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
+| 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its values on 4 items go. This can't be undone." Keep it (focused) / Delete field |
+| 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`) |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `settings-fields`, `settings-trash` (`-name`, `-meta`) | nav/fields, nav/trash: Settings rows | row height `size-target`, name type `name`, meta type `meta` `colour-sub`, chevron | same |
+| `items-heading` | Settings' section "Items" | as `language-heading` | same |
+| `fields-title`, `fields-back` | the title "Fields"; nav/back | type `title`; `size-target` square | same, back to Settings |
+| `fields-yours-heading`, `fields-inventory-heading` | the two sections | type `meta-strong`, `colour-sub` | same |
+| `field-row-N` (`-meta`) | fields/open | Places' row: name type `name`, meta type `meta` `colour-sub`, chevron | same; the open row marked as Search's open result |
+| `field-new` | fields/new | outlined button, height `size-target`, plus icon | same, in the top bar's right end |
+| `field-new-title`, `field-new-close`, `field-on-item` | the new field's sheet, its close, "On Bleach" | Search's sheet; `field-on-item` type `meta` `colour-sub` | the pane, its header |
+| `field-name` (`-label`) | field/name | as `search-field` | same |
+| `field-type-N`, `field-type`, `field-type-change` | field/type: the seven rows, then the folded line with Change | pick rows height `size-target`; the folded line type `body`, Change a text button | same |
+| `field-choice-N` (`-row`, `-count`, `-remove`), `field-choice-add` | field/choice, field/choice-remove, field/choice-add | a text field per choice, its count type `meta` `colour-sub`, ✕ `size-target` square in `colour-sub` | same |
+| `field-multi` | field/multi: "Several picks" (off: one pick) | a check row, height `size-target` | same |
+| `field-single` | the single items a field was added to: "Added from the item's page" (a field), "Added to single items, from their page. On 12 items now." (a preset) | type `meta` `colour-sub`, as a section's caption | same |
+| `field-unit-N` (`-label`) | field/unit | chips, at least `size-target` high and wide, wrapping; the picked one pressed | same |
+| `field-date-0`, `field-date-1` (`-label`) | field/date-form: Full date, Month and year | pick rows | same |
+| `field-tags`, `field-tag-N` (`-remove`), `field-tag-add`, `field-tags-none` | field/tag-add, field/tag-remove | the Item page's tag chips with ✕; "+ Add tag" its outlined add button, as the Item page's; "Not on any tag yet." type `meta` `colour-sub` | same |
+| `field-item-N` | field/open-item | row: name type `name`, place type `meta` `colour-sub` | same |
+| `field-hide`, `field-hide-why`, `field-shown-label` | field/hide | a check row, height `size-target`; the line type `meta` `colour-sub` | same |
+| `field-keep-why` | why a preset can't be deleted | type `meta` `colour-sub` | same |
+| `field-add-confirm` | field/add-new, the primary | Search's primary (fill `colour-accent`) | same |
+| `field-delete` | field/delete | the Item page's delete button, at the page's end | in the pane's header, as the Item pane's Delete… |
+| `choice-remove-*`, `delete-*` | the two questions | the Item page's question; the confirm filled, Keep it focused | same |
+
+## Strings
+
+Italian follows when the screen is built (Task 15), reviewed with its walk.
+
+| Key | English |
+|---|---|
+| `itemsHeading` (Settings) | Items |
+| `navFields`, `fieldsTitle` | Fields |
+| `fieldsCount` | %1$d of your own · %2$d from Inventory (a zero part left out) |
+| `fieldsYours` | Your fields |
+| `fieldsInventory` | Inventory |
+| `fieldWhere` | %1$s · on %2$s ("Text · on 4 items"; "Choice list · on the tag clothes and 2 items"; "1 item") |
+| `fieldHidden` | %s · Hidden |
+| `newField` | New field |
+| `fieldName` | Name |
+| `fieldType` | Type |
+| `fieldTypes` | Text · Number · Date · Choice list · Checkbox · Link to an item or place · Web link |
+| `fieldTypeFolded` | Type · %s |
+| `change` | Change |
+| `fieldTypeFixed` | %s · the type can't be changed |
+| `choices`, `addChoice`, `severalPicks` | Choices · Add choice · Several picks |
+| `choiceCount` | on %d items / on 1 item |
+| `unit`, `unitNone`, `unitOther` | Unit · none · Other… (units as R44: g, kg, ml, l, pieces, packs, cm, months) |
+| `shownAs`, `fullDate`, `monthYear` | Shown as · Full date · Month and year |
+| `whereItGoes`, `addTag`, `notOnTagYet` | Where it goes · Add tag · Not on any tag yet. |
+| `addedFromItemPage` | Added from the item's page |
+| `takeOffTag` (a11y) | Take it off %s |
+| `onItem` | On %s |
+| `addField` | Add field |
+| `shown`, `hideField`, `hideFieldWhy` | Shown · Hide this field · Hidden fields keep their values but are not shown on item pages. |
+| `presetOnSingleItems` | Added to single items, from their page. On %d items now. |
+| `presetKept` | Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on. |
+| `removeChoiceTitle`, `removeChoiceBody` | Remove “%s”? · %d items lose it. |
+| `remove`, `keepIt` | Remove · Keep it |
+| `deleteFieldAction` | Delete field… |
+| `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its values on %d items go. This can't be undone. · Delete field |
+
+## Checks
+
+```
+Round B pages (design/stage3/fields-*), light and dark:
+contrast fails 0, phone targets under 40 dp 0, size outliers 0; look-alikes 10 (the checker's "name" rule pairing
+the Name field with row titles: a false alarm, tools/borrowed_axes.py)
+```
+
+Layout (`ck layout`, phone and Windows): its one real finding, the "Type" heading as near the Name field as the list
+it heads, is fixed; the warnings left are known patterns (the keyboard lifting Add field, ✕ for clear or close, chips
+as wide as their word, the 48 dp Change). Every text colour reaches 7:1 in both themes; type on the three sizes, spacing on the 4 dp
+grid. Against SPEC: R44 (each type and its settings), R45 (single items, rename, hide, the kept preset), R46 (a tag
+or an item) pass as drawn.
+
+## For the refinement pass
+
+- "Shown" right under a date's "Shown as" (decision 6): the other wording was "On item pages".
+- A field value that does not read as its type (`docs/design-register.md`, Stage 3).

@@ -35,6 +35,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 13 | Devices sharing one backup folder (round 3) | each backup is named with the device's tag, `chatelaine-backup-YYYY-MM-DD-<tag>.zip` (6 lowercase base-36 characters, made once per install, kept in the settings outside the database so a recovery keeps it); a device keeps its own last 7 and untagged older ones, never another device's; the restore picker takes any backup zip |
 | 14 | A failed backup (round 3) | said at once (`backupFailed`), then tried again 3 times after 15, 30 and 60 minutes; after that Windows retries at each hourly check, the phone at its next daily run |
 | 15 | A restore refused by the clock (round 3) | its own message, `restoreClockBehind` |
+| 16 | Fields and the trash (stage 3, round B, approved 2026-12-14) | a section "Items" after Language, with two rows: "Fields" ("4 of your own · 3 from Inventory") and "Trash" ("4 items · deleted for good after 30 days"), each opening its screen (`docs/design/fields.md`, `docs/design/trash.md`). Pages `design/stage3/fields-phone-settings`, `fields-windows-settings` |
 
 ### Windows
 
@@ -73,6 +74,8 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `sync-pick`, `sync-change`, `backup-pick`, `backup-change` | folder/pick: "Pick a folder", "Change folder" | outlined button with the folder icon | same |
 | `sync-clear`, `backup-clear` | folder/clear: "Stop syncing", "Stop backups" | ghost | same |
 | `language-N` | language/pick, a check on the current one | pick rows | same, `size-panel` wide |
+| `items-heading` | the section "Items" (decision 16) | as `language-heading` | same |
+| `settings-fields`, `settings-trash` (`-name`, `-meta`) | nav/fields, nav/trash | a row, height `size-target` at least: name type `name`, meta type `meta` `colour-sub`, chevron | same |
 
 `folder/pick` and `folder/clear` are one purpose in each section, told apart by the section, as a row's controls are
 (R96).
@@ -128,7 +131,9 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `keepWaiting` | Keep waiting | Continua ad aspettare |
 | `startBackups` | Start backups | Avvia i backup |
 
-`back` and the key Esc are the Item page's.
+`back` and the key Esc are the Item page's. The section "Items" (decision 16) takes its keys from
+`docs/design/fields.md` (`itemsHeading`, `navFields`, `fieldsCount`) and `docs/design/trash.md` (`navTrash`,
+`trashSummary`).
 
 ## States
 

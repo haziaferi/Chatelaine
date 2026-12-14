@@ -11,7 +11,8 @@ Windows layout approved 2026-11-30. Both on the v1 look (`docs/design/look.md`, 
 **Stage 2 functions** (purpose map, R100): search items by name or tag, with sub-tags (R81); see items not yet placed
 (the unplaced inbox); add or remove tags on several items at once (R05). Also: the way to Quick add, Tags and Settings;
 each row opens its Item page; the empty states; a one-line pointer to Settings while backups wait for a recovery (`docs/design/settings.md`, decision 9).
-Not drawn: house or floor filter, moving several items, bulk field edits, expiring soon.
+Not drawn: house or floor filter, bulk field edits, expiring soon. Moving several items, matching the place path and
+the place on each result came in stage 3 (below, "Stage 3 additions").
 
 ## Decisions (owner, 2026-11-30: "If there are no contradictions and it suits real world case scenarios, use default")
 
@@ -52,7 +53,7 @@ Not drawn: house or floor filter, moving several items, bulk field edits, expiri
 | `select-all` | select/all | height `size-target`, type `meta`, edge `colour-rule` | same, tooltip Ctrl+A |
 | `select-clear` | select/none (✕) | `size-target` square | same, tooltip Esc |
 | `tag-remove` | tag/remove (opens the list) | height `size-target`, type `action`, edge `colour-edge` | same |
-| `tag-add` | tag/add, the primary | height `size-target`, type `action`, fill `colour-accent`, label `colour-on-accent` | same, at least `size-primary-min` wide |
+| `tag-add` | tag/add (stage 3: outlined, the toolbar's three buttons equal; Stage 3 additions, decision S1) | height `size-target`, type `action`, edge `colour-edge` | same |
 | `suggest-tag-N` | search/pick-tag | height `size-target`, type `body`, count `meta` | in a panel under the field, `size-panel-wide` |
 | `suggest-panel` | Windows: the type-ahead's panel under the field | — | `size-panel-wide`, edge `colour-edge`, radius `radius-control` |
 | `sheet-title`, `sheet-close` | the sheet's title, sheet/close | type `title`; ✕ `size-target` | a panel under "Add tag", `size-panel` (`pop-title`, `pop-close`) |
@@ -76,7 +77,7 @@ filters' place above the list, so the list does not move. The sheet's dimming la
 ## The selection toolbar, one component
 
 Hidden when nothing is selected. With N selected: the count, "Select all M" (all results), clear, and an action slot.
-In stage 2 the slot holds "Remove tag" and "Add tag". "Add tag" opens a tag picker: type-ahead over `matchingTags`,
+In stage 2 the slot holds "Remove tag" and "Add tag"; stage 3 puts "Move…" first (decision S1). "Add tag" opens a tag picker: type-ahead over `matchingTags`,
 each tag with how many of the selected items carry it, and "Add «text» as a new tag". "Remove tag" lists `tagCounts`
 of the selected items as "on 2 of 3". One pick applies to all selected items in one action (R05). The slot's
 contract, for stage 4's photo proposals (accept, delete):
@@ -136,7 +137,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `searchTitle` | Search | Cerca |
 | `navTags` | Tags | Etichette |
 | `navSettings` | Settings | Impostazioni |
-| `searchPlaceholder` | Find items or tags | Trova oggetti o etichette |
+| `searchPlaceholder` (stage 3: "Find items, tags or places"; Italian with Task 14) | Find items or tags | Trova oggetti o etichette |
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
@@ -164,7 +165,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `emptyItemsTitle` | No items yet | Ancora nessun oggetto |
 | `emptyItemsBody` | Add your first one by name with New item. | Aggiungi il primo per nome con Nuovo oggetto. |
 | `emptyResultsTitle` | Nothing matches “%s” | Nessun risultato per «%s» |
-| `emptyResultsBody` | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
+| `emptyResultsBody` (stage 3: "Search looks in item names, tags and places."; Italian with Task 14) | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
 | `clearSearch` | Clear search | Cancella la ricerca |
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
@@ -174,6 +175,39 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
 | `keyEscape` (Windows tooltip) | Esc | Esc || `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
+
+## Stage 3 additions (round B, approved 2026-12-14)
+
+Phone and Windows, approved with the defaults ("use the defaults for v1"); critiqued before review (three independent
+passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample data only): phone `search3-phone`,
+`-selected`, `-move`, `-moved`, `-outdated`, `-place-match`, `-place-match-full`, `-no-match`; Windows
+`search3-windows` (and `-wide`), `-selected`, `-move`, `-moved`, `-outdated`, `-place-match`, `-no-match`.
+
+| # | Decision | Answer |
+|---|---|---|
+| S1 | The selection toolbar | Move…, Add tag and Remove tag, three equal outlined buttons in that order (stage 2 had Add tag filled). The slot's actions are `ToolbarAction`s as before |
+| S2 | Moving several items | Move… opens the place picker (the Item page's, with "All places", without earlier places), titled "Move 3 items to…", "Move here" at its foot; then the undo bar "Moved 3 items to Cabinet under the sink · Undo" (10 s, as a tag removal). On Windows the open item's pane closes while items are selected, and the picker opens in its place, so the Place column stays in view and one Move… shows |
+| S3 | The photo question after a bulk move | one question for the whole move, shown once Undo's time is over: "Do the photos of Scale remover and Sponges still show them?" (names up to 3, else "of 4 moved items") / Still right · Retake them. "Retake them" raises the outdated flag on each (R31). Build: asked only about moved items that have a photo, and not at all when none has |
+| S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, tags or places" |
+| S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Not placed", "Taken out". One flat list in stage 2's order, no headings by place |
+| S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in item names, tags and places." with Clear search |
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `search-move` | item/move-many, "Move…" | the toolbar's outlined button, height `size-target`, type `action` | same |
+| `result-N-place` | the place on a row | type `meta`, `colour-sub`, under the tags line | the Place column, type `meta` |
+| `move-title`, `move-close`, `move-field`, `move-all-heading`, `move-N`, `move-confirm` | the picker: title, close, find a place, "All places", place rows, item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
+| `undo-text`, `undo` | "Moved 3 items to …", edit/undo | stage 2's undo bar | same |
+| `outdated-text`, `outdated-keep`, `outdated-raise` | the photo question; photo/keep, photo/outdated | the Item page's photo question (outlined buttons) | same |
+
+| Key | English (Italian with Task 14) |
+|---|---|
+| `moveMany` | Move… |
+| `moveManyTitle` | Move %d items to… |
+| `movedMany` | Moved %1$d items to %2$s |
+| `photosStillRight` | Do the photos of %s still show them? (2: "A and B"; 3: "A, B and C"; more: "of %d moved items") |
+| `stillRight`, `retakeThem` | Still right · Retake them |
+| `colPlace` (Windows) | Place |
 
 The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
 `itemSaveFailedNamed`, `itemSaveFailedMore`, `openItem`; `docs/design/item.md`), as does the line after a delete
