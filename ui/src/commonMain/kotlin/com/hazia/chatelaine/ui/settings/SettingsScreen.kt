@@ -128,6 +128,7 @@ internal fun SettingsContent(
     languageWidth: Dp? = null,
     noteTextMax: Dp = Dp.Unspecified,
     onTrash: () -> Unit = {},
+    onFields: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     val now = Clock.System.now().toEpochMilliseconds()
@@ -187,9 +188,11 @@ internal fun SettingsContent(
         }
     }
 
-    // Decision 16: "Items", with Trash; Fields joins it with its screen (stage 3, Task 15).
+    // Decision 16: "Items", with Fields above Trash.
     Column(section) {
         Heading(s.itemsHeading, "items-heading")
+        val fields by model.fieldsCount.collectAsState()
+        NavRow(s.navFields, fields?.let { s.fieldsCount(it.first, it.second) }.orEmpty(), "settings-fields", onFields)
         val trash by model.trashCount.collectAsState()
         NavRow(s.navTrash, trash?.let(s::trashSummary).orEmpty(), "settings-trash", onTrash)
     }

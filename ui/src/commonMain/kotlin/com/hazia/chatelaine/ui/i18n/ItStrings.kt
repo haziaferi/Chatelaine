@@ -493,4 +493,61 @@ object ItStrings : Strings {
     override val keepThem = "Tienili"
     override val emptyTrash = "Svuota il cestino"
     override val trashEmptyTitle = "Il cestino è vuoto"
+
+    override val navFields = "Campi"
+    override fun fieldsCount(own: Int, presets: Int) = listOfNotNull(
+        if (own > 0) "$own tuoi" else null,
+        if (presets > 0) "$presets da Inventario" else null,
+    ).joinToString(" · ").ifEmpty { "Ancora nessuno" }
+    override val fieldsYours = "I tuoi campi"
+    override val fieldsInventory = "Inventario"
+    override fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String {
+        val parts = buildList {
+            if (tags.size == 1) add("l’etichetta ${tags[0]}") else if (tags.isNotEmpty()) add("le etichette ${tags.joinToString(", ")}")
+            if (items > 0) add(if (items == 1) "1 oggetto" else "$items oggetti")
+            if (places > 0) add(if (places == 1) "1 posto" else "$places posti")
+        }
+        if (parts.isEmpty()) return "$type · Non ancora su niente"
+        val joined = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " e " + parts.last()
+        return "$type · su $joined"
+    }
+    override fun fieldNameTaken(name: String) = "C’è già un campo chiamato “$name”."
+    override fun fieldHidden(type: String) = "$type · Nascosto"
+    override val newField = "Nuovo campo"
+    override val newFieldMore = "Nuovo campo…"
+    override val fieldNameLabel = "Nome"
+    override val fieldTypeLabel = "Tipo"
+    override val fieldTypes = listOf("Testo", "Numero", "Data", "Elenco di scelte", "Casella", "Collegamento a un oggetto o posto", "Link web")
+    override fun fieldTypeFolded(type: String) = "Tipo · $type"
+    override val change = "Cambia"
+    override fun fieldTypeFixed(type: String) = "$type · il tipo non si può cambiare"
+    override val choicesLabel = "Scelte"
+    override val addChoice = "Aggiungi scelta"
+    override val severalPicks = "Più scelte"
+    override fun choiceCount(n: Int) = if (n == 1) "su 1 oggetto" else "su $n oggetti"
+    override fun choiceName(n: Int) = "Scelta $n"
+    override val unitLabel = "Unità"
+    override val unitNone = "nessuna"
+    override val shownAs = "Mostrata come"
+    override val fullDate = "Data completa"
+    override val monthYear = "Mese e anno"
+    override val whereItGoes = "Dove va"
+    override val notOnTagYet = "Non è ancora su nessuna etichetta."
+    override val addedFromItemPage = "Aggiunto dalla pagina dell’oggetto"
+    override fun takeOffTag(name: String) = "Toglilo da $name"
+    override fun onItem(name: String) = "Su $name"
+    override val shownHeading = "Mostrato"
+    override val hideField = "Nascondi questo campo"
+    override val hideFieldWhy = "I campi nascosti tengono i loro valori ma non si vedono nelle pagine degli oggetti."
+    override fun presetOnSingleItems(n: Int) =
+        "Aggiunto a singoli oggetti, dalla loro pagina. " + if (n == 1) "Ora su 1 oggetto." else "Ora su $n oggetti."
+    override val presetKept = "La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo."
+    override fun removeChoiceTitle(name: String) = "Togliere “$name”?"
+    override fun removeChoiceBody(n: Int) = if (n == 1) "1 oggetto la perde." else "$n oggetti la perdono."
+    override val deleteFieldAction = "Elimina campo…"
+    override fun deleteFieldTitle(name: String) = "Eliminare il campo “$name”?"
+    override fun deleteFieldBody(n: Int) =
+        (if (n == 1) "Il suo valore su 1 oggetto se ne va." else "I suoi valori su $n oggetti se ne vanno.") + " Non si può annullare."
+    override val deleteField = "Elimina campo"
+    override val pickField = "Scegli un campo per vederlo qui."
 }

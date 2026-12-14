@@ -1,0 +1,240 @@
+package com.hazia.chatelaine.ui.fields
+
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.withApp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Fields screen (docs/design/fields.md, R43–R46), through the model it draws. */
+class FieldsModelTest {
+
+    /** Decision 2: your own fields, then the Inventory presets; each row says what it is and where it goes. */
+    @Test
+    fun listsYoursThenInventory() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val inv = app.inventory
+        val clothes = inv.addTag("clothes")
+        val shirt = inv.addItem("Shirt")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        app.fields.attachToTag(brand, clothes)
+        app.fields.attachToItem(brand, shirt)
+
+        val model = FieldsModel(app, scope)
+        val state = model.state.await { !it.loading && it.yours.isNotEmpty() }
+        assertEquals(listOf("Brand"), state.yours.map { it.def.name })
+        assertEquals(listOf("clothes"), state.yours[0].tags)
+        assertEquals(1, state.yours[0].items)
+        assertEquals(3, state.inventory.size)
+        assertTrue(state.inventory.all { it.def.presetModule == Presets.INVENTORY })
+    }
+
+    /** Decision 3 and R43: a field of each type, made on a tag, on an item, on a place, with its settings. */
+    @Test
+    fun aNewFieldOfEachKindGoesWhereItWasMade() = withApp { app, scope ->
+        val inv = app.inventory
+        val pantry = inv.addTag("pantry")
+        val rice = inv.addItem("Rice")
+        val drawer = inv.addPlace("Drawer")
+        val model = FieldsModel(app, scope)
+        model.state.await { !it.loading }
+
+        // A choice list on a tag, several picks, blanks and repeats dropped.
+        model.startNew()
+        model.setDraftName("Shelf")
+        model.pickType(FieldType.CHOICE)
+        model.setDraftChoice(0, "Top")
+        model.addDraftChoice()
+        model.setDraftChoice(1, " top ")
+        model.addDraftChoice()
+        model.setDraftChoice(2, "Bottom")
+        model.addDraftChoice()
+        model.setDraftMulti(true)
+        model.pickTag(inv.tags().first { it.id == pantry })
+        val shelf = model.addField()!!
+        assertNull(model.state.value.draft)
+        val shelfDef = app.fields.getDef(shelf)!!
+        assertTrue(shelfDef.multi)
+        assertEquals(listOf("Top", "Bottom"), app.fields.options(shelf).map { it.name })
+        assertEquals(setOf(pantry), app.fields.targets(shelf).tagIds.toSet())
+
+        // A number with its unit, on an item it was opened from.
+        model.startNew(FieldOn.Item(rice, "Rice"))
+        model.setDraftName("Weight")
+        model.pickType(FieldType.NUMBER)
+        model.setDraftUnit("kg")
+        val weight = model.addField()!!
+        assertEquals("kg", app.fields.getDef(weight)!!.unit)
+        assertEquals(listOf(rice), app.fields.targets(weight).itemIds)
+
+        // A date shown as month and year, on a place.
+        model.startNew(FieldOn.Place(drawer, "Drawer"))
+        model.setDraftName("Checked")
+        model.pickType(FieldType.DATE)
+        model.setDraftMonthYear(true)
+        val checked = model.addField()!!
+        assertTrue(app.fields.getDef(checked)!!.monthYear)
+        assertEquals(listOf(drawer), app.fields.targets(checked).placeIds)
+
+        // The other four types are made plainly.
+        for ((i, t) in listOf(FieldType.TEXT, FieldType.CHECKBOX, FieldType.LINK, FieldType.WEB_LINK).withIndex()) {
+            model.startNew()
+            model.setDraftName("Kind $i")
+            model.pickType(t)
+            val id = model.addField()!!
+            assertEquals(t, app.fields.getDef(id)!!.type)
+        }
+        val state = model.state.await { it.yours.size == 7 }
+        assertEquals("Shelf", state.yours.first { it.def.id == shelf }.def.name)
+    }
+
+    /** Decision 3: Add field does nothing until a name and a type; a name another field has is refused and said. */
+    @Test
+    fun addNeedsANameAndATypeAndAFreeName() = withApp { app, scope ->
+        app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.startNew()
+        assertNull(model.addField())
+        model.setDraftName("brand")
+        assertNull(model.addField())
+        model.pickType(FieldType.TEXT)
+        assertNull(model.addField())
+        assertEquals("Brand", model.state.value.draft?.nameTaken)
+        model.setDraftName("Maker")
+        assertNull(model.state.value.draft?.nameTaken)
+        assertTrue(model.addField() != null)
+    }
+
+    /** Decision 6 and R45: a preset is renamed and hidden but not deleted; its fixed choices are renamed only. */
+    @Test
+    fun aPresetIsRenamedAndHiddenNotDeleted() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val model = FieldsModel(app, scope)
+        val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
+        model.open(expiry.id)
+        model.state.await { it.page?.def?.id == expiry.id }
+        assertTrue(model.state.value.page!!.preset)
+
+        model.setName("Best before")
+        model.commitName()
+        model.setHidden(true)
+        val state = model.state.await { it.page?.def?.name == "Best before" && it.page?.def?.hidden == true }
+        assertTrue(state.inventory.first { it.def.id == expiry.id }.def.hidden)
+
+        model.askDelete()
+        assertFalse(model.state.value.deleting)
+        assertTrue(app.fields.getDef(expiry.id) != null)
+    }
+
+    /** Decision 7: an unused choice goes at once; one in use asks, says how many hold it, and Keep it keeps it. */
+    @Test
+    fun aChoiceInUseAsksBeforeItGoes() = withApp { app, scope ->
+        val inv = app.inventory
+        val rice = inv.addItem("Rice")
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        val top = app.fields.options(shelf).first { it.name == "Top" }.id
+        app.fields.attachToItem(shelf, rice)
+        app.fields.set(rice, shelf, FieldInput.Choice(listOf(top)))
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val page = model.state.await { it.page?.choices?.size == 2 }.page!!
+        assertEquals(1, page.choices.first { it.name == "Top" }.count)
+
+        model.askRemoveChoice(page.choices.first { it.name == "Bottom" })
+        model.state.await { it.page?.choices?.size == 1 }
+
+        val inUse = model.state.value.page!!.choices.single()
+        model.askRemoveChoice(inUse)
+        assertEquals(inUse, model.state.value.removing)
+        model.keepChoice()
+        assertNull(model.state.value.removing)
+        model.askRemoveChoice(inUse)
+        model.confirmRemoveChoice()
+        model.state.await { it.page?.choices?.isEmpty() == true }
+    }
+
+    /** Decision 8: Delete field asks, says how many values go, and takes it whole; the page closes. */
+    @Test
+    fun deleteTakesTheFieldWhole() = withApp { app, scope ->
+        val inv = app.inventory
+        val shirt = inv.addItem("Shirt")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        app.fields.attachToItem(brand, shirt)
+        app.fields.set(shirt, brand, FieldInput.Text("Acme"))
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(brand)
+        assertEquals(1, model.state.await { it.page != null }.page!!.valueCount)
+
+        model.askDelete()
+        assertTrue(model.state.value.deleting)
+        model.keep()
+        assertFalse(model.state.value.deleting)
+        model.askDelete()
+        model.delete()
+
+        val state = model.state.await { it.yours.isEmpty() }
+        assertNull(state.openId)
+        assertNull(app.fields.getDef(brand))
+        assertNull(app.fields.get(shirt, brand))
+    }
+
+    /** Decision 5: a tag's ✕ takes the field off it; the field and its values on single items stay. */
+    @Test
+    fun takingATagOffKeepsTheField() = withApp { app, scope ->
+        val inv = app.inventory
+        val clothes = inv.addTag("clothes")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        app.fields.attachToTag(brand, clothes)
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(brand)
+        model.state.await { it.page?.tags?.size == 1 }
+        model.takeOffTag(clothes)
+        model.state.await { it.page?.tags?.isEmpty() == true }
+        assertTrue(app.fields.getDef(brand) != null)
+    }
+
+    /** Decision 7: a choice named as another of the field's (case aside) is refused quietly, not as a failure. */
+    @Test
+    fun aChoiceNameIsTakenOnce() = withApp { app, scope ->
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val bottom = model.state.await { it.page?.choices?.size == 2 }.page!!.choices.first { it.name == "Bottom" }
+
+        assertFalse(model.renameChoice(bottom.id, " top "))
+        model.addChoice("TOP")
+        assertTrue(model.renameChoice(bottom.id, "Middle"))
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Top", "Middle") }
+        assertFalse(model.state.value.failed)
+        assertEquals(listOf("Top", "Middle"), app.fields.options(shelf).map { it.name })
+    }
+
+    /** Leaving the screen saves the name being typed and keeps nothing open for the next visit. */
+    @Test
+    fun leavingClosesWhatWasOpen() = withApp { app, scope ->
+        val rice = app.inventory.addItem("Rice")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(brand)
+        model.state.await { it.page != null }
+        model.setName("Maker")
+        model.leave()
+        assertEquals("Maker", app.fields.getDef(brand)!!.name)
+        assertNull(model.state.value.openId)
+
+        model.startNew(FieldOn.Item(rice, "Rice"))
+        model.leave()
+        assertNull(model.state.value.draft)
+    }
+}

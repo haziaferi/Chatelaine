@@ -1,11 +1,15 @@
 package com.hazia.chatelaine.ui
 
+import com.hazia.chatelaine.ui.fields.FieldOn
+import com.hazia.chatelaine.ui.fields.FieldsScreen
+import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.trash.TrashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,7 +55,12 @@ fun ChatelaineApp(session: AppSession) {
             nav.open(Route.Item(id))
         }
     }
-    ChatelaineTheme(language, isSystemInDarkTheme()) {
+    // "New field…" on an item's or a place's Add field: the Fields screen's new field for it (fields.md decision 4).
+    val newField: (FieldOn) -> Unit = { on ->
+        session.fields.startNew(on)
+        nav.open(Route.Fields)
+    }
+    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(LocalNewField provides newField) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
         Box(
             Modifier
@@ -99,6 +108,17 @@ fun ChatelaineApp(session: AppSession) {
                 }
                 Route.Settings -> SettingsScreen(session.settingsScreen, nav)
                 Route.Trash -> TrashScreen(session.trash, nav, wide = itemOpensInPane, openItem = openItem)
+                Route.Fields -> FieldsScreen(session.fields, nav) { id, isPlace ->
+                    when {
+                        !isPlace -> openItem(id)
+                        // Windows shows a place in Places' pane (places.md decision 6).
+                        itemOpensInPane -> {
+                            session.places.open(id)
+                            nav.open(Route.Places)
+                        }
+                        else -> nav.open(Route.Place(id))
+                    }
+                }
                 Route.Places -> PlacesScreen(
                     session.places, nav, PlacePages(session::placePage, session::closePlacePage, photoBytes, openItem),
                 )
@@ -110,5 +130,5 @@ fun ChatelaineApp(session: AppSession) {
                 }
             }
         }
-    }
+    } }
 }

@@ -52,6 +52,7 @@ import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PLACE_PATH_SEPARATOR
+import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.shapeToken
@@ -181,60 +182,12 @@ private fun TrashFoot(state: TrashState, openItem: (String) -> Unit, modifier: M
     }
 }
 
-/**
- * "Empty the trash?" (decision 4): what goes for good, Keep them (outlined, focused, so Enter keeps) and Empty trash
- * (filled). Over a scrim, a third of the way down; on Windows `size-panel-wide` wide, the buttons at the right. Esc
- * keeps them.
- */
+/** "Empty the trash?" (decision 4): what goes for good, Keep them (focused) and Empty trash; Esc keeps them. */
 @Composable
 private fun EmptyQuestion(n: Int, model: TrashModel, wide: Boolean) {
-    val p = LocalPalette.current
     val s = LocalStrings.current
-    val keep = remember { FocusRequester() }
-    LaunchedEffect(Unit) { keep.requestFocus() }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
-                model.keep()
-                true
-            } else {
-                false
-            }
-        },
-    ) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("empty-trash-dialog")
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = maxHeight * 0.3f)
-                .then(if (wide) Modifier.width(sizeToken("panel-wide")) else Modifier.fillMaxWidth())
-                .semantics { paneTitle = s.emptyTrashTitle }
-                .background(p.bg, shape)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            BasicText(s.emptyTrashTitle, Modifier.testTag("empty-trash-title").semantics { heading() }, style = type("title", p.ink))
-            BasicText(s.emptyTrashBody(n), Modifier.testTag("empty-trash-body").padding(top = spaceToken("s")), style = type("body", p.ink))
-            Row(
-                Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                horizontalArrangement = if (wide) Arrangement.spacedBy(spaceToken("s"), Alignment.End) else Arrangement.spacedBy(spaceToken("s")),
-            ) {
-                val button = if (wide) Modifier.widthIn(min = DIALOG_BUTTON) else Modifier.weight(1f)
-                ActionButton(
-                    s.keepThem, model::keep, testTag = "empty-trash-keep", kind = ButtonKind.Secondary,
-                    modifier = button.focusRequester(keep),
-                )
-                ActionButton(
-                    s.emptyTrash, { model.launch { empty() } }, testTag = "empty-trash-confirm", kind = ButtonKind.Primary,
-                    modifier = button,
-                )
-            }
-        }
-    }
+    QuestionDialog(
+        "empty-trash", s.emptyTrashTitle, s.emptyTrashBody(n), s.keepThem, s.emptyTrash,
+        model::keep, { model.launch { empty() } }, wide,
+    )
 }
-
-/** The dialog buttons' least width on Windows, as the Item page's delete question. */
-private val DIALOG_BUTTON = 120.dp

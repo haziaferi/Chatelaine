@@ -16,6 +16,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.places.PlacesModel
+import com.hazia.chatelaine.ui.fields.FieldsModel
 import com.hazia.chatelaine.ui.trash.TrashModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
@@ -93,6 +94,9 @@ class AppSession(
 
     /** The trash's model (docs/design/trash.md). */
     val trash = TrashModel(app, scope, undoMillis = undoMillis)
+
+    /** The Fields screen's model (docs/design/fields.md). */
+    val fields = FieldsModel(app, scope, undoMillis = undoMillis)
 
     private val placePageModel = MutableStateFlow<PlaceModel?>(null)
 

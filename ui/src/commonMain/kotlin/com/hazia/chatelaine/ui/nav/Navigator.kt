@@ -20,6 +20,8 @@ sealed interface Route {
     data class Place(val id: String) : Route
     /** The trash, from Settings (docs/design/trash.md). */
     data object Trash : Route
+    /** The fields, from Settings (docs/design/fields.md); on Windows with the open field in its pane. */
+    data object Fields : Route
 }
 
 /** A back stack of [Route]s; the last one is on screen. R84: until the homepage exists, it starts on Search. */

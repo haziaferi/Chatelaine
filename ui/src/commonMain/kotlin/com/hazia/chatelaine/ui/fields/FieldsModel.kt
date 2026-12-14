@@ -1,0 +1,482 @@
+package com.hazia.chatelaine.ui.fields
+
+import com.hazia.chatelaine.data.FIELD_ATTACH
+import com.hazia.chatelaine.data.FIELD_DEF
+import com.hazia.chatelaine.data.FIELD_OPTION
+import com.hazia.chatelaine.data.FIELD_VALUE
+import com.hazia.chatelaine.data.FieldDef
+import com.hazia.chatelaine.data.FieldNameTaken
+import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.ITEM
+import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.data.TAG
+import com.hazia.chatelaine.data.Tag
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.byName
+import com.hazia.chatelaine.data.foldForSearch
+import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The units R44 offers a number, as chips (fields.md, `field-unit-N`). */
+val FIELD_UNITS = listOf("g", "kg", "ml", "l", "pieces", "packs", "cm", "months")
+
+/** A row of the list (fields.md decision 2): the field, the names of its tags, and how many single items and places. */
+data class FieldRow(val def: FieldDef, val tags: List<String>, val items: Int, val places: Int)
+
+/** What a new field opened from an item's or a place's page goes on (R46): "On Bleach". */
+sealed interface FieldOn {
+    val id: String
+    val name: String
+
+    data class Item(override val id: String, override val name: String) : FieldOn
+    data class Place(override val id: String, override val name: String) : FieldOn
+}
+
+/**
+ * The new field's form (decision 3): its name, its [type] (null until one is picked), the type's settings, the tags it
+ * goes on, and [on], the item or place it was opened from. [nameTaken] holds the other field's name after a refusal.
+ */
+data class FieldDraft(
+    val name: String = "",
+    val type: FieldType? = null,
+    val choices: List<String> = listOf(""),
+    val multi: Boolean = false,
+    val unit: String? = null,
+    val monthYear: Boolean = false,
+    val tags: List<Tag> = emptyList(),
+    val on: FieldOn? = null,
+    val nameTaken: String? = null,
+)
+
+/** A choice on a field's page with how many items have it picked (decision 7). */
+data class ChoiceRow(val id: String, val name: String, val count: Int)
+
+/** A single item or place the field was added to, from its page, with its place's name (decision 5). */
+data class SingleOwner(val id: String, val name: String, val place: String?, val isPlace: Boolean)
+
+/**
+ * A field's page (decisions 5 and 6): the field, the name being edited ([name], refused as [nameTaken]), its choices
+ * ([fixedChoices]: renamed only, R45), its tags, the single items and places it was added to, and how many hold a
+ * value ([valueCount], what a delete takes).
+ */
+data class FieldPage(
+    val def: FieldDef,
+    val name: String,
+    val nameTaken: String? = null,
+    val choices: List<ChoiceRow> = emptyList(),
+    val fixedChoices: Boolean = false,
+    val tags: List<Tag> = emptyList(),
+    val singles: List<SingleOwner> = emptyList(),
+    val valueCount: Int = 0,
+) {
+    val preset: Boolean get() = def.presetModule != null
+}
+
+/**
+ * What the Fields screen shows (docs/design/fields.md). [yours] and [inventory] are the list's two sections. [openId]
+ * is the field open (Windows' pane, the phone's page) with its [page]; [draft] while a new field is being made.
+ * [tagPicking] while "+ Add tag" is open, filtered by [tagText] to [tagMatches], each labelled by its path in
+ * [tagLabels]; [topTagNames] are the top-level tags' names, so a new tag is offered only under a name that is free.
+ * [removing] while the question about a choice in use shows, [deleting] while the delete question shows.
+ */
+data class FieldsState(
+    val loading: Boolean = true,
+    val yours: List<FieldRow> = emptyList(),
+    val inventory: List<FieldRow> = emptyList(),
+    val openId: String? = null,
+    val page: FieldPage? = null,
+    val draft: FieldDraft? = null,
+    val tagPicking: Boolean = false,
+    val tagText: String = "",
+    val tagMatches: List<Tag> = emptyList(),
+    val tagLabels: Map<String, String> = emptyMap(),
+    val topTagNames: List<String>? = null,
+    val removing: ChoiceRow? = null,
+    val deleting: Boolean = false,
+    val failed: Boolean = false,
+    val failures: Int = 0,
+) {
+    val own: Int get() = yours.size
+    val presets: Int get() = inventory.size
+}
+
+/**
+ * The Fields screen (R43–R46). The list and the open field are read again after every change to fields, tags, items
+ * or places, here or on another device; a read that fails leaves the last state.
+ */
+class FieldsModel(
+    private val app: AppData,
+    private val scope: CoroutineScope,
+    private val undoMillis: Long = UNDO_MILLIS,
+) {
+    private val _state = MutableStateFlow(FieldsState())
+    val state: StateFlow<FieldsState> = _state.asStateFlow()
+
+    private var tags: Map<String, Tag> = emptyMap()
+
+    init {
+        scope.launch {
+            app.changes(FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, TAG, ITEM, PLACE_TABLE).collectLatest {
+                try {
+                    read()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The last good state stays; the next change reads again.
+                }
+            }
+        }
+    }
+
+    private suspend fun read() {
+        val fields = app.fields
+        tags = app.inventory.tags().associateBy { it.id }
+        val rows = fields.allDefs().map { def ->
+            val t = fields.targets(def.id)
+            FieldRow(def, t.tagIds.mapNotNull { tags[it]?.let { tag -> tagPath(tag, tags) } }.sorted(), t.itemIds.size, t.placeIds.size)
+        }
+        val (presets, own) = rows.partition { it.def.presetModule != null }
+        _state.update {
+            it.copy(
+                loading = false,
+                yours = own,
+                inventory = presets.filter { r -> r.def.presetModule == Presets.INVENTORY },
+            )
+        }
+        _state.value.openId?.let { readPage(it) }
+        if (_state.value.tagPicking) readTags()
+    }
+
+    private suspend fun readPage(defId: String) {
+        val fields = app.fields
+        val inventory = app.inventory
+        val def = fields.getDef(defId)
+        if (def == null) {
+            _state.update { if (it.openId == defId) it.copy(openId = null, page = null, deleting = false, removing = null) else it }
+            return
+        }
+        val counts = if (def.type == FieldType.CHOICE) fields.choiceCounts(defId) else emptyMap()
+        val choices = if (def.type == FieldType.CHOICE) {
+            fields.options(defId).map { ChoiceRow(it.id, it.name, counts[it.id] ?: 0) }
+        } else {
+            emptyList()
+        }
+        val t = fields.targets(defId)
+        val items = t.itemIds.mapNotNull { id ->
+            inventory.getItem(id)?.let { item ->
+                SingleOwner(id, item.name, item.placeId?.let { p -> inventory.getPlace(p)?.name }, isPlace = false)
+            }
+        }
+        val places = t.placeIds.mapNotNull { id ->
+            inventory.getPlace(id)?.let { place ->
+                SingleOwner(id, place.name, place.parentId?.let { p -> inventory.getPlace(p)?.name }, isPlace = true)
+            }
+        }
+        val fixed = Presets.of(def.presetModule, def.presetKey)?.fixedChoices == true
+        _state.update { st ->
+            if (st.openId != defId) return@update st
+            val old = st.page
+            st.copy(
+                page = FieldPage(
+                    def = def,
+                    // A name being typed stays as typed; a rename from elsewhere shows while nothing is typed here.
+                    name = if (old != null && old.def.id == defId && old.name.trim() != old.def.name) old.name else def.name,
+                    nameTaken = old?.takeIf { it.def.id == defId }?.nameTaken,
+                    choices = choices,
+                    fixedChoices = fixed,
+                    tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
+                    singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
+                    valueCount = fields.valueCount(defId),
+                ),
+            )
+        }
+    }
+
+    // ---- opening a field (decisions 5, 6, 9) ----
+
+    /** Opens [defId] (the phone's page, Windows' pane); null closes it. A new field's form closes. */
+    fun open(defId: String?) {
+        _state.update {
+            it.copy(openId = defId, page = null, draft = null, tagPicking = false, removing = null, deleting = false)
+        }
+        if (defId != null) scope.launch { guarded { readPage(defId) } }
+    }
+
+    // ---- a new field (decision 3) ----
+
+    /** Opens the new field's form; [on] is the item or place it was opened from (R46). */
+    fun startNew(on: FieldOn? = null) =
+        _state.update {
+            it.copy(openId = null, page = null, draft = FieldDraft(on = on), tagPicking = false, removing = null, deleting = false)
+        }
+
+    fun closeNew() = _state.update { it.copy(draft = null, tagPicking = false) }
+
+    private fun editDraft(change: (FieldDraft) -> FieldDraft) = _state.update { st -> st.draft?.let { st.copy(draft = change(it)) } ?: st }
+
+    fun setDraftName(text: String) = editDraft { it.copy(name = text, nameTaken = null) }
+
+    /** Picks the type; its settings start empty. Null ("Change") unfolds the seven rows again. */
+    fun pickType(type: FieldType?) =
+        editDraft { it.copy(type = type, choices = listOf(""), multi = false, unit = null, monthYear = false) }
+
+    fun setDraftChoice(index: Int, text: String) =
+        editDraft { d -> d.copy(choices = d.choices.mapIndexed { i, c -> if (i == index) text else c }) }
+
+    fun addDraftChoice() = editDraft { it.copy(choices = it.choices + "") }
+
+    fun removeDraftChoice(index: Int) =
+        editDraft { d -> d.copy(choices = d.choices.filterIndexed { i, _ -> i != index }.ifEmpty { listOf("") }) }
+
+    fun setDraftMulti(on: Boolean) = editDraft { it.copy(multi = on) }
+
+    fun setDraftUnit(unit: String?) = editDraft { it.copy(unit = unit) }
+
+    fun setDraftMonthYear(on: Boolean) = editDraft { it.copy(monthYear = on) }
+
+    /**
+     * Add field: makes it, puts it on its tags and on the item or place it was opened from, and returns its id. Does
+     * nothing (null) while the name is empty or no type is picked; a name another field has is refused, and said.
+     */
+    suspend fun addField(): String? {
+        val d = _state.value.draft ?: return null
+        val name = d.name.trim()
+        val type = d.type ?: return null
+        if (name.isEmpty()) return null
+        val choices = d.choices.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        val id = try {
+            withContext(NonCancellable) {
+                val fields = app.fields
+                val id = fields.define(
+                    name, type,
+                    unit = d.unit.takeIf { type == FieldType.NUMBER },
+                    multi = d.multi && (type == FieldType.CHOICE || type == FieldType.LINK),
+                    options = if (type == FieldType.CHOICE) choices else emptyList(),
+                    monthYear = d.monthYear && type == FieldType.DATE,
+                )
+                d.tags.forEach { fields.attachToTag(id, it.id) }
+                when (val on = d.on) {
+                    is FieldOn.Item -> fields.attachToItem(id, on.id)
+                    is FieldOn.Place -> fields.attachToPlace(id, on.id)
+                    null -> {}
+                }
+                id
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FieldNameTaken) {
+            editDraft { it.copy(nameTaken = e.taken) }
+            return null
+        } catch (_: Exception) {
+            failed()
+            return null
+        }
+        _state.update { it.copy(draft = null, tagPicking = false, failed = false) }
+        return id
+    }
+
+    // ---- a field's page (decisions 5–8) ----
+
+    private fun editPage(change: (FieldPage) -> FieldPage) = _state.update { st -> st.page?.let { st.copy(page = change(it)) } ?: st }
+
+    fun setName(text: String) = editPage { it.copy(name = text, nameTaken = null) }
+
+    /** Saves the name being typed; an empty one goes back to the field's name, a taken one is refused and said. */
+    suspend fun commitName() {
+        val page = _state.value.page ?: return
+        val name = page.name.trim()
+        if (name.isEmpty()) {
+            editPage { it.copy(name = it.def.name, nameTaken = null) }
+            return
+        }
+        if (name == page.def.name) return
+        try {
+            withContext(NonCancellable) { app.fields.rename(page.def.id, name) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FieldNameTaken) {
+            editPage { it.copy(nameTaken = e.taken) }
+        } catch (_: Exception) {
+            failed()
+        }
+    }
+
+    /**
+     * Renames a choice; false when it is refused (empty, or a name another choice of the field has, case and outer
+     * spaces aside: decision 7), so its row can show the name it keeps.
+     */
+    suspend fun renameChoice(optionId: String, name: String): Boolean {
+        val page = _state.value.page ?: return false
+        val trimmed = name.trim()
+        if (page.choices.any { it.id == optionId && it.name == trimmed }) return true
+        if (trimmed.isEmpty() || choiceTaken(page, trimmed, optionId)) return false
+        return write { app.fields.renameOption(page.def.id, optionId, trimmed) }
+    }
+
+    /** Adds a choice; a name the field already has adds nothing (decision 7). */
+    suspend fun addChoice(name: String) {
+        val page = _state.value.page ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || page.fixedChoices || choiceTaken(page, trimmed, null)) return
+        write { app.fields.addOption(page.def.id, trimmed) }
+    }
+
+    private fun choiceTaken(page: FieldPage, name: String, exceptId: String?) =
+        page.choices.any { it.id != exceptId && it.name.trim().equals(name, ignoreCase = true) }
+
+    /** The screen left (its route off the stack): what was being typed is saved, and nothing stays open for next time. */
+    suspend fun leave() {
+        commitName()
+        _state.update {
+            it.copy(openId = null, page = null, draft = null, tagPicking = false, tagText = "", removing = null, deleting = false)
+        }
+    }
+
+    /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */
+    suspend fun askRemoveChoice(choice: ChoiceRow) {
+        if (choice.count == 0) removeChoice(choice) else _state.update { it.copy(removing = choice) }
+    }
+
+    fun keepChoice() = _state.update { it.copy(removing = null) }
+
+    suspend fun confirmRemoveChoice() {
+        val choice = _state.value.removing ?: return
+        _state.update { it.copy(removing = null) }
+        removeChoice(choice)
+    }
+
+    private suspend fun removeChoice(choice: ChoiceRow) {
+        val page = _state.value.page ?: return
+        write { app.fields.removeOption(page.def.id, choice.id) }
+    }
+
+    suspend fun setMulti(on: Boolean) = page { write { app.fields.setMulti(it, on) } }
+
+    suspend fun setUnit(unit: String?) = page { write { app.fields.setUnit(it, unit) } }
+
+    suspend fun setMonthYear(on: Boolean) = page { write { app.fields.setMonthYear(it, on) } }
+
+    suspend fun setHidden(hidden: Boolean) = page { write { app.fields.setHidden(it, hidden) } }
+
+    suspend fun takeOffTag(tagId: String) = page { write { app.fields.detachFromTag(it, tagId) } }
+
+    fun askDelete() = _state.update { st -> if (st.page?.preset == false) st.copy(deleting = true) else st }
+
+    fun keep() = _state.update { it.copy(deleting = false) }
+
+    /** Delete field: it goes with its values, for good (decision 8); the page closes. */
+    suspend fun delete() {
+        val page = _state.value.page ?: return
+        _state.update { it.copy(deleting = false) }
+        if (write { app.fields.delete(page.def.id) }) {
+            _state.update { if (it.openId == page.def.id) it.copy(openId = null, page = null) else it }
+        }
+    }
+
+    private suspend fun page(block: suspend (String) -> Unit) {
+        _state.value.page?.def?.id?.let { block(it) }
+    }
+
+    // ---- + Add tag, on the new field's form and the field's page ----
+
+    fun openTagPicker() {
+        _state.update { it.copy(tagPicking = true, tagText = "") }
+        scope.launch { guarded { readTags() } }
+    }
+
+    fun closeTagPicker() = _state.update { it.copy(tagPicking = false, tagText = "") }
+
+    fun setTagText(text: String) {
+        _state.update { it.copy(tagText = text) }
+        scope.launch { guarded { readTags() } }
+    }
+
+    private suspend fun readTags() {
+        if (tags.isEmpty()) tags = app.inventory.tags().associateBy { it.id }
+        val st = _state.value
+        val taken = (st.draft?.tags ?: st.page?.tags).orEmpty().map { it.id }.toSet()
+        val words = searchWords(st.tagText)
+        val labels = tags.values.associate { it.id to tagPath(it, tags) }
+        val matches = tags.values
+            .filter { it.id !in taken }
+            .filter { tag -> foldForSearch(labels.getValue(tag.id)).let { path -> words.all { it in path } } }
+            .sortedWith(byName { labels.getValue(it.id) to it.id })
+        _state.update {
+            it.copy(
+                tagMatches = matches,
+                tagLabels = labels,
+                topTagNames = tags.values.filter { t -> t.parentId == null }.map { t -> t.name },
+            )
+        }
+    }
+
+    /** Puts the field on [tag]: on the new field's form, or saved at once on a field's page. The picker closes. */
+    suspend fun pickTag(tag: Tag) {
+        closeTagPicker()
+        val st = _state.value
+        when {
+            st.draft != null -> editDraft { d -> if (d.tags.any { it.id == tag.id }) d else d.copy(tags = d.tags + tag) }
+            st.page != null -> write { app.fields.attachToTag(st.page.def.id, tag.id) }
+        }
+    }
+
+    /** "Add as a new tag": a top-level tag named [name], then as [pickTag]. */
+    suspend fun newTag(name: String) {
+        var made: Tag? = null
+        if (!write { made = app.inventory.getTag(app.inventory.addTag(name.trim())) }) return
+        tags = emptyMap()
+        made?.let { pickTag(it) }
+    }
+
+    fun takeOffDraftTag(tagId: String) = editDraft { d -> d.copy(tags = d.tags.filter { it.id != tagId }) }
+
+    // ---- writes ----
+
+    /** Runs [block] (a write the screen asked for) in the session's scope. */
+    fun launch(block: suspend FieldsModel.() -> Unit) {
+        scope.launch { block() }
+    }
+
+    private suspend fun write(block: suspend () -> Unit): Boolean =
+        try {
+            withContext(NonCancellable) { block() }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed()
+            false
+        }
+
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The last good state stays.
+        }
+    }
+
+    private fun failed() {
+        val mine = _state.updateAndGet { it.copy(failed = true, failures = it.failures + 1) }.failures
+        scope.launch {
+            delay(undoMillis)
+            _state.update { if (it.failures == mine) it.copy(failed = false) else it }
+        }
+    }
+}

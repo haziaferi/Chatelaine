@@ -456,4 +456,61 @@ object EnStrings : Strings {
     override val keepThem = "Keep them"
     override val emptyTrash = "Empty trash"
     override val trashEmptyTitle = "The trash is empty"
+
+    override val navFields = "Fields"
+    override fun fieldsCount(own: Int, presets: Int) = listOfNotNull(
+        if (own > 0) "$own of your own" else null,
+        if (presets > 0) "$presets from Inventory" else null,
+    ).joinToString(" · ").ifEmpty { "None yet" }
+    override val fieldsYours = "Your fields"
+    override val fieldsInventory = "Inventory"
+    override fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String {
+        val parts = buildList {
+            if (tags.size == 1) add("the tag ${tags[0]}") else if (tags.isNotEmpty()) add("the tags ${tags.joinToString(", ")}")
+            if (items > 0) add(if (items == 1) "1 item" else "$items items")
+            if (places > 0) add(if (places == 1) "1 place" else "$places places")
+        }
+        if (parts.isEmpty()) return "$type · Not on anything yet"
+        val joined = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+        return "$type · on $joined"
+    }
+    override fun fieldNameTaken(name: String) = "There’s already a field called “$name”."
+    override fun fieldHidden(type: String) = "$type · Hidden"
+    override val newField = "New field"
+    override val newFieldMore = "New field…"
+    override val fieldNameLabel = "Name"
+    override val fieldTypeLabel = "Type"
+    override val fieldTypes = listOf("Text", "Number", "Date", "Choice list", "Checkbox", "Link to an item or place", "Web link")
+    override fun fieldTypeFolded(type: String) = "Type · $type"
+    override val change = "Change"
+    override fun fieldTypeFixed(type: String) = "$type · the type can’t be changed"
+    override val choicesLabel = "Choices"
+    override val addChoice = "Add choice"
+    override val severalPicks = "Several picks"
+    override fun choiceCount(n: Int) = if (n == 1) "on 1 item" else "on $n items"
+    override fun choiceName(n: Int) = "Choice $n"
+    override val unitLabel = "Unit"
+    override val unitNone = "none"
+    override val shownAs = "Shown as"
+    override val fullDate = "Full date"
+    override val monthYear = "Month and year"
+    override val whereItGoes = "Where it goes"
+    override val notOnTagYet = "Not on any tag yet."
+    override val addedFromItemPage = "Added from the item’s page"
+    override fun takeOffTag(name: String) = "Take it off $name"
+    override fun onItem(name: String) = "On $name"
+    override val shownHeading = "Shown"
+    override val hideField = "Hide this field"
+    override val hideFieldWhy = "Hidden fields keep their values but are not shown on item pages."
+    override fun presetOnSingleItems(n: Int) =
+        "Added to single items, from their page. " + if (n == 1) "On 1 item now." else "On $n items now."
+    override val presetKept = "Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on."
+    override fun removeChoiceTitle(name: String) = "Remove “$name”?"
+    override fun removeChoiceBody(n: Int) = if (n == 1) "1 item loses it." else "$n items lose it."
+    override val deleteFieldAction = "Delete field…"
+    override fun deleteFieldTitle(name: String) = "Delete the field “$name”?"
+    override fun deleteFieldBody(n: Int) =
+        (if (n == 1) "Its value on 1 item goes." else "Its values on $n items go.") + " This can’t be undone."
+    override val deleteField = "Delete field"
+    override val pickField = "Pick a field to see it here."
 }

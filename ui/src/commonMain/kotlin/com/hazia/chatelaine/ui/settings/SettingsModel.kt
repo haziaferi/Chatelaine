@@ -1,6 +1,8 @@
 package com.hazia.chatelaine.ui.settings
 
+import com.hazia.chatelaine.data.FIELD_DEF
 import com.hazia.chatelaine.data.ITEM
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.RecoveryState
 import com.hazia.chatelaine.data.app.Settings
@@ -136,7 +138,24 @@ class SettingsModel(
     /** How many items the trash holds, for the row "Trash" (decision 16); null until read. */
     val trashCount: StateFlow<Int?> = _trashCount
 
+    private val _fieldsCount = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** How many fields there are, your own and the Inventory presets, for the row "Fields"; null until read. */
+    val fieldsCount: StateFlow<Pair<Int, Int>?> = _fieldsCount
+
     init {
+        scope.launch {
+            app.changes(FIELD_DEF).collectLatest {
+                try {
+                    val defs = app.fields.allDefs()
+                    _fieldsCount.value = defs.count { it.presetModule == null } to defs.count { it.presetModule == Presets.INVENTORY }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The last count stays; the next change reads again.
+                }
+            }
+        }
         scope.launch {
             app.changes(OWN_LOG_TABLE).collect { readRecovery() }
         }

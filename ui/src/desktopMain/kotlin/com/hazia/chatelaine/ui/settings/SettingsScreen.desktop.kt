@@ -106,6 +106,7 @@ internal actual fun SettingsLayout(model: SettingsModel, nav: Navigator) {
                         model, state, side = 0.dp,
                         languageWidth = sizeToken("panel"), noteTextMax = sizeToken("panel-wide"),
                         onTrash = { nav.open(Route.Trash) },
+                        onFields = { nav.open(Route.Fields) },
                     )
                 }
             }
