@@ -88,7 +88,71 @@ class SearchTest {
         val perche = inventory.addItem("perché")
         assertEquals(listOf(scale), ids(SearchQuery("  SCALE ")))
         assertEquals(listOf(perche), ids(SearchQuery("PERCHÉ")))
-        assertEquals(emptyList(), ids(SearchQuery("perche")))
+        // Stage 3 (search.md S4): accents are ignored too.
+        assertEquals(listOf(perche), ids(SearchQuery("perche")))
+    }
+
+    /** search.md S4: "cafe" finds "Café", and an accented word finds the plain name. */
+    @Test
+    fun accentsAreIgnored() = run {
+        val cafe = inventory.addItem("Café beans")
+        val tag = inventory.addTag("perché no")
+        val plain = inventory.addItem("plain")
+        inventory.tag(listOf(plain), tag)
+        assertEquals(listOf(cafe), ids(SearchQuery("cafe")))
+        assertEquals(listOf(cafe), ids(SearchQuery("CAFÉ")))
+        assertEquals(listOf(plain), ids(SearchQuery("perche")))
+    }
+
+    /** search.md S4: every word must match, each in the name, a tag or the place path. */
+    @Test
+    fun everyWordMustMatchSomewhere() = run {
+        val winter = inventory.addTag("winter")
+        val scarf = inventory.addItem("wool scarf")
+        val socks = inventory.addItem("wool socks")
+        inventory.tag(listOf(scarf), winter)
+        assertEquals(listOf(scarf), ids(SearchQuery("wool winter")))
+        assertEquals(setOf(scarf, socks), ids(SearchQuery("  wool  ")).toSet())
+        assertEquals(emptyList(), ids(SearchQuery("wool summer")))
+    }
+
+    /** Plan, Task 14: words match the place path, any part of it, as well as the name and tags. */
+    @Test
+    fun placePathWordsMatch() = run {
+        val home = inventory.addPlace("Home", isSite = true)
+        val bathroom = inventory.addPlace("Bathroom", home)
+        val cabinet = inventory.addPlace("Cabinet under the sink", bathroom)
+        val kitchen = inventory.addPlace("Kitchen", home)
+        val bleach = inventory.addItem("Bleach")
+        val other = inventory.addItem("bleach spray")
+        inventory.moveItems(listOf(bleach), cabinet)
+        inventory.moveItems(listOf(other), kitchen)
+        assertEquals(listOf(bleach), ids(SearchQuery("bathroom bleach")))
+        assertEquals(setOf(bleach, other), ids(SearchQuery("home bleach")).toSet())
+        assertEquals(listOf(bleach), ids(SearchQuery("sink")))
+        assertEquals(emptyList(), ids(SearchQuery("garage bleach")))
+    }
+
+    /** R11's move part (Task 14): twelve winter clothes found by their tag and moved in one selection. */
+    @Test
+    fun seasonalSwapMovesTheWinterClothes() = run {
+        val wardrobe = inventory.addPlace("Wardrobe")
+        val cellar = inventory.addPlace("Cellar")
+        val unit = inventory.addPlace("Shelving unit", cellar)
+        val shelf = inventory.addPlace("Shelf 3", unit)
+        val winter = inventory.addTag("winter")
+        val clothes = List(12) { inventory.addItem("winter thing $it") }
+        val summer = inventory.addItem("summer dress")
+        inventory.tag(clothes, winter)
+        inventory.moveItems(clothes + summer, wardrobe)
+
+        val found = ids(SearchQuery(tagIds = setOf(winter)))
+        assertEquals(clothes.toSet(), found.toSet())
+        inventory.moveItems(found, shelf)
+
+        clothes.forEach { assertEquals(shelf, inventory.getItem(it)?.placeId) }
+        assertEquals(wardrobe, inventory.getItem(summer)?.placeId)
+        assertEquals(12, ids(SearchQuery("cellar")).size)
     }
 
     /** R81: a parent tag's name finds the items of its sub-tags. */

@@ -26,7 +26,8 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
  * The selection toolbar: hidden (it draws nothing) while [count] is 0. With [count] selected: the count (`sel-count`),
  * "Select all M" over the [resultCount] results (`select-all`), clear (`select-clear`) and the [actions]. The last
  * action that is not destructive is the primary, in the accent; the others, destructive ones included, are secondary
- * (design register, "Sheet and toolbar rules").
+ * (design register, "Sheet and toolbar rules"). [outlined] draws every action outlined, none primary (Search's three
+ * equal buttons, search.md S1).
  *
  * On the phone it sits under the list with the actions on a row of their own, below a `size-rule-strong` ink rule;
  * [wide] (Windows) is one row above the list over the same rule, the primary at least `size-primary-min` wide, and
@@ -43,11 +44,12 @@ fun SelectionToolbar(
     wide: Boolean = false,
     selectAllTip: String? = null,
     clearTip: String? = null,
+    outlined: Boolean = false,
 ) {
     if (count <= 0) return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val primary = actions.lastOrNull { !it.destructive }
+    val primary = if (outlined) null else actions.lastOrNull { !it.destructive }
     val rule = sizeToken("rule-strong")
 
     val selection: @Composable RowScope.() -> Unit = {

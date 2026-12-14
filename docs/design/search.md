@@ -209,6 +209,10 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | `stillRight`, `retakeThem` | Still right · Retake them |
 | `colPlace` (Windows) | Place |
 
+Build (Task 14): on Windows, selecting closes the item that was open; a click, Enter or the arrows on a row while
+selecting still show that row's item (decision 11), as an explicit open. Italian with the build: Sposta… · Sposta %d
+oggetti in… · Spostati %d oggetti in %s · Le foto di … li mostrano ancora? · È ancora giusta · Da rifare · Posto.
+
 The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
 `itemSaveFailedNamed`, `itemSaveFailedMore`, `openItem`; `docs/design/item.md`), as does the line after a delete
 (`deletedItem`, `deletedElsewhere`).

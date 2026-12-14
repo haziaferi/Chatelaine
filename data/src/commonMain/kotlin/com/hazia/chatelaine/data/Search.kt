@@ -1,7 +1,8 @@
 package com.hazia.chatelaine.data
 
 /**
- * What the search screen asks for. [text] is trimmed; blank means no text condition. Every id in [tagIds] must be
+ * What the search screen asks for. [text] is split into words ([searchWords]); each word must match the item's name, one
+ * of its tags (or a tag above it) or a place on its place path, case and accents ignored; blank means no text condition. Every id in [tagIds] must be
  * matched, by the tag itself or by one of its sub-tags. [unplacedOnly] keeps the items that have no place and are not away.
  */
 data class SearchQuery(
@@ -14,8 +15,9 @@ data class SearchQuery(
 data class TagCount(val tag: Tag, val items: Int)
 
 /**
- * Whether two item names are the same as Search reads them: the same case folding as its text match (accented
- * letters too), outer spaces ignored. "pins " and "Pins" are; "perché" and "perche" are not.
+ * Whether two item names are the same, as Quick add's same-name note reads them: case folded (accented letters too),
+ * outer spaces ignored, accents kept. "pins " and "Pins" are; "perché" and "perche" are not, though Search's text
+ * match ([foldForSearch]) finds both.
  */
 fun sameItemName(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
 
@@ -92,6 +94,18 @@ private const val PLAIN = "aaaaaaceeeeiiiinooooouuuuyy"
 /** A lower-case letter with a common Latin accent as its plain letter ("è" as "e"); any other character as it is. */
 private fun plainLetter(c: Char): Char =
     if (c < ACCENTED[0]) c else ACCENTED.indexOf(c).let { if (it < 0) c else PLAIN[it] }
+
+/** [text] as Search matches it: lower case, a common accented letter as its plain letter ("Café" as "cafe"). */
+fun foldForSearch(text: String): String {
+    val lowered = text.lowercase()
+    val out = StringBuilder(lowered.length)
+    for (c in lowered) out.append(plainLetter(c))
+    return out.toString()
+}
+
+/** The words of a search's text, each folded as [foldForSearch] folds it; none for blank text. */
+fun searchWords(text: String): List<String> =
+    foldForSearch(text).split(' ', '\t', '\n').filter { it.isNotEmpty() }.distinct()
 
 /** [compareNames] as a comparator, for names themselves. */
 fun nameOrder(): Comparator<String> = Comparator(::compareNames)

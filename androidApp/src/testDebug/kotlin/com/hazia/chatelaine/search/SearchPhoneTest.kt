@@ -149,9 +149,11 @@ class SearchPhoneTest {
         }
         // Shown "≈3" and "×12"; a reader gets the count in words (the shown form: ComponentsTest).
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodes(hasText("sewing · about 3 · not placed")).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("sewing · about 3")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasText("12 · not placed")).assertExists()
+        compose.onNode(hasText("12")).assertExists()
+        // search.md S5: "Not placed" is the row's place line now, not part of the tags line.
+        assertTrue(compose.onAllNodes(hasText("Not placed"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -299,7 +301,7 @@ class SearchPhoneTest {
         node("result-count").assertTextEquals("6 oggetti")
         val pins = (0..5).first { node("row-$it").has("Pins") }
         node("row-$pins").assertTextContains("sewing", substring = true)
-        node("row-$pins").assertTextContains("senza posto", substring = true)
+        node("row-$pins").assertTextContains("Senza posto", substring = true)
     }
 
     /**
@@ -405,6 +407,27 @@ class SearchPhoneTest {
         waitGone("undo-text")
         compose.waitUntil(timeoutMillis = 5_000) {
             runBlocking { session.app.inventory.tagsOfItems(picked).values.all { tags -> tags.any { it.name == "sewing" } } }
+        }
+    }
+
+    /** search.md S1, S2: Move… opens the place picker as a sheet; Move here moves the selection and leaves the undo bar. */
+    @Test
+    fun moveSeveralItemsFromTheToolbar() {
+        sewingSet()
+        runBlocking { session.app.inventory.addPlace("Sewing box") }
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        node("row-1").performClick()
+        waitFor("search-move")
+        node("search-move").performClick()
+        waitFor("move-0")
+        node("sheet-title").assertTextEquals("Move 2 items to…")
+        node("move-0").performClick()
+        node("move-confirm").performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextContains("Moved 2 items to Sewing box", substring = true)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Sewing box"), useUnmergedTree = true).fetchSemanticsNodes().size >= 2
         }
     }
 }

@@ -163,8 +163,11 @@ data class Item(
 
 internal fun ItemEntity.toItem() = Item(id, name, notes, quantityCount, quantityApprox, placeId, away, photoOutdated)
 
-/** An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none. */
-data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?)
+/**
+ * An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none.
+ * [placeLost]: it has no place because its place was deleted while it was in the trash (trash.md decision 3).
+ */
+data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false)
 
 /** Emptying the trash was refused: what it holds changed since it was shown ([now] is what it holds now). */
 class TrashChanged(val now: Set<String>) : IllegalStateException("the trash changed since it was shown")

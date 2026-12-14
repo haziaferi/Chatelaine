@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.settings
 
+import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.RecoveryState
 import com.hazia.chatelaine.data.app.Settings
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -129,9 +131,25 @@ class SettingsModel(
         derive(s, status, r, l)
     }.stateIn(scope, SharingStarted.Eagerly, derive(settings.settings.value, sync.status.value, null, Local()))
 
+    private val _trashCount = MutableStateFlow<Int?>(null)
+
+    /** How many items the trash holds, for the row "Trash" (decision 16); null until read. */
+    val trashCount: StateFlow<Int?> = _trashCount
+
     init {
         scope.launch {
             app.changes(OWN_LOG_TABLE).collect { readRecovery() }
+        }
+        scope.launch {
+            app.changes(ITEM).collectLatest {
+                try {
+                    _trashCount.value = app.inventory.trash().size
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The last count stays; the next change reads again.
+                }
+            }
         }
     }
 

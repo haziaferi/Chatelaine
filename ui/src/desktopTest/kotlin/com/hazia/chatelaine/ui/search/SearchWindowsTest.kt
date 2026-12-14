@@ -246,7 +246,9 @@ class SearchWindowsTest {
         onNodeWithTag("select-all").isTarget()
         onNodeWithTag("select-clear").isSquareTarget()
         onNodeWithTag("tag-remove").isTarget()
-        onNodeWithTag("tag-add").isTarget().assertWidthIsAtLeast(tokens.getValue("primary-min"))
+        // search.md S1: Move…, Add tag, Remove tag, three equal outlined buttons.
+        onNodeWithTag("search-move").isTarget()
+        onNodeWithTag("tag-add").isTarget()
         onNodeWithTag("tag-add").performClick()
         waitFor("pop-field")
         onNodeWithTag("tag-panel").assertWidthIsEqualTo(tokens.getValue("panel"))
@@ -260,11 +262,11 @@ class SearchWindowsTest {
     @Test
     fun languageSwitchesWithoutRestart() = withSession { f ->
         waitFor("search-field")
-        onNodeWithText("Find items or tags", useUnmergedTree = true).assertExists()
+        onNodeWithText("Find items, tags or places", useUnmergedTree = true).assertExists()
         runBlocking { f.session.settings.update { it.copy(language = "it") } }
         // The record's Italian text, at once and without a restart.
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasText("Trova oggetti o etichette"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasText("Trova oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag("top-title").assertTextEquals("Cerca")
     }
@@ -766,5 +768,38 @@ class SearchWindowsTest {
         onNodeWithTag("settings-back").assert(hasContentDescription("Back to Search"))
         onNodeWithTag("settings-back").performClick()
         waitFor("search-field")
+    }
+
+    /**
+     * search.md S2, S5: selecting closes the open item's pane; Move… opens the picker in its place; Move here moves the
+     * selection, shows each row's place in the Place column and leaves the undo bar.
+     */
+    @Test
+    fun moveSeveralItemsFromThePane() = withSession({ app ->
+        sewingSet(app)
+        app.inventory.addPlace("Sewing box")
+    }) { f ->
+        waitRows(6)
+        onNodeWithTag("row-2").performClick()
+        waitFor("item-name")
+        modifiedClick("row-0", Key.CtrlLeft)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        waitGone("item-name")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-title")
+        onNodeWithTag("move-title").assertTextEquals("Move 2 items to…")
+        waitFor("move-0")
+        onNodeWithTag("move-0").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextContains("Moved 2 items to Sewing box", substring = true)
+        val box = runBlocking { f.app.inventory.places() }.single().id
+        val ids = f.session.search.state.value.results.take(2).map { it.id }
+        ids.forEach { id -> assertEquals(box, runBlocking { f.app.inventory.getItem(id) }?.placeId) }
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodes(hasTestTag("result-0-place") and hasText("Sewing box"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(onAllNodes(hasText("Place"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

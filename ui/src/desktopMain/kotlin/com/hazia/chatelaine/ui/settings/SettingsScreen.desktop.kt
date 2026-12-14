@@ -49,6 +49,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -104,6 +105,7 @@ internal actual fun SettingsLayout(model: SettingsModel, nav: Navigator) {
                         // The column has the gutter; the sections add none.
                         model, state, side = 0.dp,
                         languageWidth = sizeToken("panel"), noteTextMax = sizeToken("panel-wide"),
+                        onTrash = { nav.open(Route.Trash) },
                     )
                 }
             }
