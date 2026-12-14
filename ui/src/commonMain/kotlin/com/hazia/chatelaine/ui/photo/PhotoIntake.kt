@@ -9,6 +9,9 @@ import kotlinx.coroutines.CancellationException
 /** What became of adding a photo. */
 enum class PhotoAdded { Added, NothingPicked, NotAPicture, Failed }
 
+/** The photo view's delete question (camera.md decision 4): the photo, its [owner]'s name and how many [marks] go with it. */
+data class PhotoDelete(val photoId: String, val owner: String, val marks: Int)
+
 /**
  * Adds a photo to an item or a place (R41): from the platform's picker (the phone's gallery, a file on Windows) or from
  * a camera shot, always through the platform's shrink, so every photo is stored alike. A new photo lowers its owner's

@@ -550,4 +550,36 @@ object ItStrings : Strings {
         (if (n == 1) "Il suo valore su 1 oggetto se ne va." else "I suoi valori su $n oggetti se ne vanno.") + " Non si può annullare."
     override val deleteField = "Elimina campo"
     override val pickField = "Scegli un campo per vederlo qui."
+
+    override val flashOff = "Flash spento"
+    override val flashOn = "Flash acceso"
+    override val gallery = "Galleria"
+    override val retake = "Rifai"
+    override val usePhoto = "Usa la foto"
+    override val closeCamera = "Chiudi la fotocamera"
+    override val takePhoto = "Scatta la foto"
+    override val cameraOffTitle = "La fotocamera è disattivata per Chatelaine"
+    override val cameraOffBody =
+        "Per scattare foto qui, consenti l’uso della fotocamera nelle impostazioni del telefono. Puoi comunque aggiungere una foto dalla galleria."
+    override val openSettings = "Apri le impostazioni"
+    override fun photoCount(name: String, n: Int, of: Int) = "$name · $n di $of"
+    override val deletePhotoAction = "Elimina foto…"
+    override val deletePhotoTitle = "Eliminare questa foto?"
+    override fun deletePhotoBody(owner: String, marks: Int) = when (marks) {
+        0 -> "Sparisce da $owner per sempre. Non si può annullare."
+        1 -> "Sparisce da $owner per sempre, con il suo segno. L’oggetto resta. Non si può annullare."
+        else -> "Sparisce da $owner per sempre, con i suoi $marks segni. Gli oggetti restano. Non si può annullare."
+    }
+    override val deletePhoto = "Elimina foto"
+    override fun photoOutdatedLine(many: Boolean) =
+        if (many) "Foto segnate come superate. Scattane una nuova quando puoi."
+        else "Foto segnata come superata. Scattane una nuova quando puoi."
+    override val photoOutdatedLineDesk = "Foto segnata come superata. Sostituiscila con un file quando puoi."
+    override fun photoOutdatedAddDesk(many: Boolean) =
+        (if (many) "Foto segnate come superate." else "Foto segnata come superata.") + " Aggiungine una nuova da un file quando puoi."
+    override val newPhoto = "Nuova foto"
+    override val replacePhoto = "Sostituisci…"
+    override val addPhotoFile = "Aggiungi una foto…"
+    override val photoNotAPicture = "Quel file non è un’immagine: non è stato aggiunto niente."
+    override val photoAddFailed = "Non è stato possibile aggiungere la foto. Riprova."
 }

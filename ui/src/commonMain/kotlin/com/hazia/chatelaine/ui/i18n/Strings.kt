@@ -501,6 +501,39 @@ interface Strings {
     fun deleteFieldBody(n: Int): String
     val deleteField: String
     val pickField: String
+
+    // ---- The camera and a photo opened (docs/design/camera.md) ----
+
+    val flashOff: String
+    val flashOn: String
+    val gallery: String
+    val retake: String
+    val usePhoto: String
+    /** Accessibility: the camera's ✕ and its shutter. */
+    val closeCamera: String
+    val takePhoto: String
+    val cameraOffTitle: String
+    val cameraOffBody: String
+    val openSettings: String
+    /** The photo view's title: "Bleach · 1 of 2". */
+    fun photoCount(name: String, n: Int, of: Int): String
+    val deletePhotoAction: String
+    val deletePhotoTitle: String
+    /** What deleting the photo does: from [owner], with its [marks] (none: the clause and the items' line left out). */
+    fun deletePhotoBody(owner: String, marks: Int): String
+    val deletePhoto: String
+    /** The outdated line (decision 5) on the phone: one photo or several. */
+    fun photoOutdatedLine(many: Boolean): String
+    /** Windows' line where a new photo replaces the one marked (a place, the photo view). */
+    val photoOutdatedLineDesk: String
+    /** Windows' line where a new photo is added beside the others (an item's page). */
+    fun photoOutdatedAddDesk(many: Boolean): String
+    val newPhoto: String
+    val replacePhoto: String
+    val addPhotoFile: String
+    /** A photo that could not be added: the file is not a picture, or it failed. */
+    val photoNotAPicture: String
+    val photoAddFailed: String
 }
 
 /**

@@ -513,4 +513,35 @@ object EnStrings : Strings {
         (if (n == 1) "Its value on 1 item goes." else "Its values on $n items go.") + " This can’t be undone."
     override val deleteField = "Delete field"
     override val pickField = "Pick a field to see it here."
+
+    override val flashOff = "Flash off"
+    override val flashOn = "Flash on"
+    override val gallery = "Gallery"
+    override val retake = "Retake"
+    override val usePhoto = "Use photo"
+    override val closeCamera = "Close the camera"
+    override val takePhoto = "Take the photo"
+    override val cameraOffTitle = "The camera is off for Chatelaine"
+    override val cameraOffBody =
+        "To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery."
+    override val openSettings = "Open settings"
+    override fun photoCount(name: String, n: Int, of: Int) = "$name · $n of $of"
+    override val deletePhotoAction = "Delete photo…"
+    override val deletePhotoTitle = "Delete this photo?"
+    override fun deletePhotoBody(owner: String, marks: Int) = when (marks) {
+        0 -> "It goes from $owner for good. This can’t be undone."
+        1 -> "It goes from $owner for good, with its mark. The item stays. This can’t be undone."
+        else -> "It goes from $owner for good, with its $marks marks. The items stay. This can’t be undone."
+    }
+    override val deletePhoto = "Delete photo"
+    override fun photoOutdatedLine(many: Boolean) =
+        if (many) "Photos marked outdated. Take a new one when you can." else "Photo marked outdated. Take a new one when you can."
+    override val photoOutdatedLineDesk = "Photo marked outdated. Replace it from a file when you can."
+    override fun photoOutdatedAddDesk(many: Boolean) =
+        (if (many) "Photos marked outdated." else "Photo marked outdated.") + " Add a new one from a file when you can."
+    override val newPhoto = "New photo"
+    override val replacePhoto = "Replace…"
+    override val addPhotoFile = "Add a photo…"
+    override val photoNotAPicture = "That file isn’t a picture, so nothing was added."
+    override val photoAddFailed = "Couldn’t add the photo. Try again."
 }

@@ -1209,6 +1209,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             ?.itemId
             ?.takeIf { id -> items.item(id)?.let { it.trashedAt == null } == true }
 
+    /** How many regions [photoId] has: its marks, which go with it ([removePhoto]; camera.md decision 4). */
+    suspend fun regionCount(photoId: String): Int = regions.regionsOfPhoto(photoId).size
+
     // ---- helpers ----
 
     private class LinkCopy(val item: String, val tag: String, val suggested: Boolean)

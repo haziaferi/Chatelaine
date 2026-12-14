@@ -74,6 +74,20 @@ class PhotoTest {
         assertNull(inventory.itemAt("no-such-photo", 0.15, 0.15))
     }
 
+    /** camera.md decision 4: the delete question counts a photo's marks; deleting it takes them. */
+    @Test
+    fun regionCountCountsThePhotosMarks() = run {
+        val place = inventory.addPlace("shelf")
+        val item = inventory.addItem("lamp")
+        val photo = inventory.addPhoto(null, place, hash)
+        assertEquals(0, inventory.regionCount(photo))
+        inventory.addRegion(photo, 0.1, 0.1, 0.2, 0.2, item)
+        inventory.addRegion(photo, 0.5, 0.5, 0.2, 0.2, item)
+        assertEquals(2, inventory.regionCount(photo))
+        inventory.removePhoto(photo)
+        assertEquals(0, inventory.regionCount(photo))
+    }
+
     @Test
     fun overlappingRegionsGiveTheSmallest() = run {
         val place = inventory.addPlace("shelf")

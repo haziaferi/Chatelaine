@@ -87,6 +87,14 @@ object LineIcons {
     val folder = LineIcon(listOf("M2.5 5.5h5l1.5 2h8.5v8h-15z"))
     val info = LineIcon(listOf(circle(10f, 10f, 7.5f), "M10 9v5M10 6v.5"))
 
+    /** The camera's and the photo sources' (docs/design/camera.md, item.md P11), from their approved pages. */
+    val camera = LineIcon(listOf("M3 6.5h3l1.5-2h5L14 6.5h3v9.5H3z", circle(10f, 11f, 3f)))
+    val image = LineIcon(listOf(rect(3f, 4f, 14f, 12f, 1f), circle(7.5f, 8.5f, 1.5f), "M3 14l4-4 3 3 2-2 5 5"))
+    val imageAdd = LineIcon(listOf("M11 4H3v12h12V9", "M3 13l3.5-3.5 3 3 1.5-1.5 4 4", "M15.5 2v5M13 4.5h5"))
+    val flash = LineIcon(listOf("M11 2.5L5 11h4.5L8.5 17.5 15 9h-4.5z"))
+    val flashOff = LineIcon(listOf("M11 2.5L5 11h4.5L8.5 17.5 15 9h-4.5z", "M3 3l14 14"))
+    val retake = LineIcon(listOf("M4 10a6 6 0 1 0 2-4.5", "M4 3.5v3h3"))
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 
