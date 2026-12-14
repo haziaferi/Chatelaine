@@ -88,6 +88,9 @@ class CameraModel(
     /** The shutter's shot, as the camera wrote it: the still to review (decision 2). */
     fun shot(bytes: ByteArray) = _state.update { if (it.view == CameraView.Live) it.copy(view = CameraView.Review(bytes), failed = null) else it }
 
+    /** The shutter's picture could not be written: the viewfinder stays, with the failure shown. */
+    fun shotFailed() = _state.update { it.copy(failed = PhotoAdded.Failed, failures = it.failures + 1) }
+
     /** Retake: back to the viewfinder; the shot goes. */
     fun retake() = _state.update { if (it.view is CameraView.Review) it.copy(view = CameraView.Live, failed = null) else it }
 

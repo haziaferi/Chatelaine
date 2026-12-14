@@ -63,6 +63,20 @@ class CameraModelTest {
         assertIs<CameraView.Review>(again.state.value.view)
     }
 
+    /** A shutter whose picture could not be written keeps the viewfinder and says so. */
+    @Test
+    fun aFailedShotStaysLiveAndSaysSo() = withSession { f ->
+        val bleach = f.app.inventory.addItem("Bleach")
+        val camera = f.session.camera(Route.Camera(bleach, null))
+        camera.allowed()
+        camera.shotFailed()
+        val state = camera.state.value
+        assertSame(CameraView.Live, state.view)
+        kotlin.test.assertEquals(com.hazia.chatelaine.ui.photo.PhotoAdded.Failed, state.failed)
+        camera.shot(shot(5))
+        kotlin.test.assertNull(camera.state.value.failed, "a good shot clears it")
+    }
+
     /** Decision 2, R31: Use photo stores the shot through the shrink, beside the others, and lowers the outdated mark. */
     @Test
     fun useStoresThroughTheShrinkAndLowersTheFlag() = withSession { f ->

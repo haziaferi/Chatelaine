@@ -10,6 +10,8 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.provider.Settings
+import android.view.OrientationEventListener
+import android.view.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -127,6 +129,23 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
     // Made only once the camera is allowed and live: nothing of CameraX starts before.
     val captures = remember(model) { lazy { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() } }
     val live = state.allowed && state.view == CameraView.Live
+    // The shot's rotation follows how the phone is held, not the screen: with auto-rotate off, a photo taken sideways
+    // would otherwise be stored sideways (CameraX's own advice: an orientation listener sets the target rotation).
+    DisposableEffect(context, captures) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN || !captures.isInitialized()) return
+                captures.value.targetRotation = when (degrees) {
+                    in 45 until 135 -> Surface.ROTATION_270
+                    in 135 until 225 -> Surface.ROTATION_180
+                    in 225 until 315 -> Surface.ROTATION_90
+                    else -> Surface.ROTATION_0
+                }
+            }
+        }
+        listener.enable()
+        onDispose { listener.disable() }
+    }
     LaunchedEffect(live, state.flash) {
         if (live) captures.value.flashMode = if (state.flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
     }
@@ -149,6 +168,7 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
 
                 override fun onError(exception: ImageCaptureException) {
                     file.delete()
+                    model.shotFailed()
                 }
             },
         )
