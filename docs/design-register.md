@@ -6,15 +6,17 @@ rule, in the code for anything else.
 
 ## Stage 3 (places, photos and fields)
 
-- **Where "outdated" shows (R31, PR 61 gap check).** "It’s outdated" raises the item's or place's flag, but no page
-  draws it yet: the thumbnails look the same afterwards. Round A names `item/photo-open` on a thumbnail, but no photo
-  view is drawn, so a tap does nothing today. Both belong with the camera's round (Task 17).
 - **A field value that does not read as its type (P10, PR 61 gap check).** "lots" typed into a number field, or a
   date that is not one, is put back without a word, on the Item and Place pages alike. Whether it says why (as a
-  blank name does) was left for round B, which did not draw it: still open, for round C or the refinement pass.
+  blank name does) was drawn in neither round B nor round C: for the refinement pass.
 - **Placed, its place not here yet (PR 61 gap check).** An item whose place has not arrived from the other device
   reads "Not placed" with "Place it…" until it does. Whether to say "Its place is on its way" instead is for the
   refinement pass.
+
+Decided in round C (2026-12-14, the owner's defaults): the camera, a photo opened full size and marking items on a
+place's photo (`docs/design/camera.md`). Where "outdated" shows: a line under the photo with "New photo" and "Still
+right" (decision 5); a thumbnail opens the photo full size (decision 4). Mark items moved under the photo on the
+phone and into the command row on Windows (decision 7).
 
 Decided in round B (2026-12-14, the owner's defaults): the trash (`docs/design/trash.md`: reached from Settings,
 restore whole to its place or where its place's items went, empty asks first, no typed word); search over the place
