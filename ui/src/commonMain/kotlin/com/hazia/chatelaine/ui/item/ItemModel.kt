@@ -27,6 +27,9 @@ import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.parse
 import com.hazia.chatelaine.ui.place.placeTree
+import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.PhotoDelete
+import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
@@ -81,6 +84,9 @@ sealed interface ItemSheet {
 
     /** The earlier values of the field [defId] (P13). */
     data class FieldEarlier(val defId: String) : ItemSheet
+
+    /** The phone's "Add a photo" (P11): Open camera, Add from gallery; the new photo replaces [replacing] when given. */
+    data class AddPhoto(val replacing: String? = null) : ItemSheet
 }
 
 /** Where the item is (R30): no place yet, in its place, or taken out of it. Lent comes with lending (R105). */
@@ -110,6 +116,9 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
  * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
  * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
  * have arrived, [deviceId] this one.
+ *
+ * The photo view (camera.md decision 4): [viewing] the photo open full size, by its place in [photos]; [deletingPhoto]
+ * while its delete question shows. [photoNotice] while a photo could not be added, [photoNotices] counting them.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -147,6 +156,10 @@ data class ItemPageState(
     val tagTree: Map<String, Tag> = emptyMap(),
     val devices: Map<String, DeviceKind> = emptyMap(),
     val deviceId: String = "",
+    val viewing: Int? = null,
+    val deletingPhoto: PhotoDelete? = null,
+    val photoNotice: PhotoAdded? = null,
+    val photoNotices: Int = 0,
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -204,13 +217,15 @@ const val EARLIER_PLACES = 3
  * Saves and deletes run in [scope], the session's, so they outlive the page ([save]). A write that fails keeps the draft
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
  * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
- * timers. [onGone] is called once, when the item is deleted, here or elsewhere.
+ * timers. [onGone] is called once, when the item is deleted, here or elsewhere. [intake] adds photos (none: an add
+ * fails).
  */
 class ItemModel(
     private val app: AppData,
     val itemId: String,
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
+    private val intake: PhotoIntake? = null,
     private val onGone: (ItemPageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -296,6 +311,9 @@ class ItemModel(
                 addReady = addable.filter { it.presetModule != Presets.INVENTORY },
                 photos = photos,
                 askPhoto = s.askPhoto && photos.isNotEmpty(),
+                // The view stays on a photo there is; the last one gone, it closes.
+                viewing = s.viewing?.let { v -> if (photos.isEmpty()) null else v.coerceAtMost(photos.lastIndex) },
+                deletingPhoto = s.deletingPhoto?.takeIf { d -> photos.any { it.id == d.photoId } },
                 places = places,
                 tagTree = tree,
                 devices = devices,
@@ -325,7 +343,7 @@ class ItemModel(
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
-                fieldDrafts = emptyMap(),
+                fieldDrafts = emptyMap(), viewing = null, deletingPhoto = null,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -738,6 +756,75 @@ class ItemModel(
     suspend fun answerPhoto(outdated: Boolean) {
         _state.update { it.copy(askPhoto = false) }
         if (outdated) write(ItemFailure.Action) { app.inventory.setPhotoOutdated(itemId, true) }
+    }
+
+    /**
+     * Add photo from the platform's picker (P11; on Windows a file, R21): the photo is added beside the others, or
+     * replaces [replacing] (the photo view's, camera.md decision 5). A file that is not a picture, or an add that
+     * failed, shows its notice.
+     */
+    suspend fun addPhotoFromPicker(replacing: String? = null): PhotoAdded {
+        closeSheet()
+        val result = intake?.fromPicker(itemId, null, replacing) ?: PhotoAdded.Failed
+        notePhoto(result)
+        return result
+    }
+
+    /** The notice for [result]: none for a photo added or nothing picked. */
+    private fun notePhoto(result: PhotoAdded) = _state.update {
+        when (result) {
+            PhotoAdded.Added, PhotoAdded.NothingPicked -> it.copy(photoNotice = null)
+            else -> it.copy(photoNotice = result, photoNotices = it.photoNotices + 1)
+        }
+    }
+
+    /** Still right on the outdated line (camera.md decision 5): the mark goes without a new photo (R31). */
+    suspend fun clearOutdated() {
+        write(ItemFailure.Action) { app.inventory.setPhotoOutdated(itemId, false) }
+    }
+
+    // ---- The photo view (camera.md decision 4) ----
+
+    /** Opens the photo at [index] full size. */
+    fun openPhoto(index: Int) = _state.update {
+        if (it.gone || index !in it.photos.indices) it else it.copy(viewing = index, sheet = null, askPhoto = false)
+    }
+
+    /** The photo view's swipe (phone) or ← → (Windows): the photo at [index], within the item's photos. */
+    fun showPhoto(index: Int) = _state.update {
+        if (it.viewing == null || it.photos.isEmpty()) it else it.copy(viewing = index.coerceIn(0, it.photos.lastIndex))
+    }
+
+    fun closePhoto() = _state.update { it.copy(viewing = null, deletingPhoto = null) }
+
+    /** Delete photo…: asks first, with the marks that would go with it. */
+    suspend fun askDeletePhoto() {
+        val s = _state.value
+        val photo = s.viewing?.let { s.photos.getOrNull(it) } ?: return
+        val marks = try {
+            withContext(NonCancellable) { app.inventory.regionCount(photo.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
+        _state.update { if (it.viewing == null) it else it.copy(deletingPhoto = PhotoDelete(photo.id, s.item?.name.orEmpty(), marks)) }
+    }
+
+    /** Keep it: the question goes. */
+    fun cancelDeletePhoto() = _state.update { it.copy(deletingPhoto = null) }
+
+    /** Delete photo: the photo goes, with its marks; the view shows the next one, or closes after the last. */
+    suspend fun confirmDeletePhoto(): Boolean {
+        var asked: PhotoDelete? = null
+        _state.update { asked = it.deletingPhoto; it.copy(deletingPhoto = null) }
+        val photo = asked ?: return false
+        if (!write(ItemFailure.Action) { app.photos.remove(photo.photoId) }) return false
+        _state.update { s ->
+            val left = s.photos.filter { it.id != photo.photoId }
+            s.copy(photos = left, viewing = s.viewing?.let { v -> if (left.isEmpty()) null else v.coerceAtMost(left.lastIndex) })
+        }
+        return true
     }
 
     // ---- Earlier values (P13, R52, R54) ----

@@ -87,6 +87,8 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
 import com.hazia.chatelaine.ui.item.ItemDeleteDialog
+import com.hazia.chatelaine.ui.item.ItemPhotoDialog
+import com.hazia.chatelaine.ui.item.itemPhotoKey
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.item.ItemPane
 import com.hazia.chatelaine.ui.item.ItemSheet
@@ -264,6 +266,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             item.cancelDelete()
             rootFocus.requestFocus()
             return true
+        }
+        // The photo view takes the keys while it is open (camera.md decision 4): Esc, ← →, Delete.
+        if (item != null && itemNow?.viewing != null) {
+            val handled = itemPhotoKey(e, item)
+            if (handled && item.state.value.viewing == null) rootFocus.requestFocus()
+            return handled
         }
         if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
             openQuick()
@@ -611,6 +619,8 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 
         // The open item's delete question, over the whole window (W4).
         if (itemModel != null && !quickShown && itemState?.confirmingDelete == true) ItemDeleteDialog(itemModel)
+        // The open item's photo full size, over the whole window (camera.md decision 4).
+        if (itemModel != null && !quickShown && !itemHidden && itemState?.viewing != null) ItemPhotoDialog(itemModel)
 
         if (panel == TagPanel.Add || panel == TagPanel.Remove) {
             // A click outside the panel closes it.

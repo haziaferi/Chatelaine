@@ -22,6 +22,12 @@ sealed interface Route {
     data object Trash : Route
     /** The fields, from Settings (docs/design/fields.md); on Windows with the open field in its pane. */
     data object Fields : Route
+
+    /**
+     * The phone's camera (docs/design/camera.md), for a photo of the item [ownerItemId] or the place [ownerPlaceId]
+     * (one of them); the new photo replaces [replacing] when given (a place's one photo). Windows never opens it (R21).
+     */
+    data class Camera(val ownerItemId: String?, val ownerPlaceId: String?, val replacing: String? = null) : Route
 }
 
 /** A back stack of [Route]s; the last one is on screen. R84: until the homepage exists, it starts on Search. */

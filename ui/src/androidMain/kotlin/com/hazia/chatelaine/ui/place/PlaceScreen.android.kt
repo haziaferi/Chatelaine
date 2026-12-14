@@ -64,12 +64,14 @@ internal actual fun PlacePageLayout(
 
     fun back() {
         when {
+            state.deletingPhoto != null -> model.cancelDeletePhoto()
+            state.viewingPhoto -> model.closePhoto()
             state.deleting != null -> model.cancelDelete()
             sheet != null -> model.closeSheet()
             else -> onClose()
         }
     }
-    SystemBack(enabled = state.deleting != null || sheet != null) { back() }
+    SystemBack(enabled = state.deleting != null || sheet != null || state.viewingPhoto) { back() }
 
     Box(Modifier.testTag("place-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -106,6 +108,11 @@ internal actual fun PlacePageLayout(
         }
 
         if (state.deleting != null) DeleteDialog(model, state)
+
+        // The photo full size, over the whole screen (camera.md decision 4).
+        if (state.viewingPhoto) {
+            PlacePhotoView(model, state, photoBytes, wide = false, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+        }
     }
 }
 

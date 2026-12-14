@@ -29,6 +29,11 @@ kotlin {
         androidMain.dependencies {
             // The phone's back (BackHandler).
             implementation(libs.androidx.activity.compose)
+            // The phone's camera (camera.md): CameraX, no Google services (R16).
+            implementation(libs.androidx.camera.core)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
         }
         getByName("desktopTest").dependencies {
             implementation(kotlin("test"))

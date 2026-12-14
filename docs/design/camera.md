@@ -45,7 +45,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
 | `photo-region-N` | item/open on a named frame | frame: 2 dp white edge, 1 dp black inside and out, `radius-box`; name dark on white, type `meta-strong` | same |
 | `photo-delete`, `photo-delete-*` | photo/delete and its question | the delete text button; the Item page's question | same |
-| `photo-flag`, `place-flag` (`-text`, `-new`, `-clear`) | the outdated line; photo/camera or photo/file; photo/clear-outdated | `size-rule-strong` left edge in `colour-info`, info icon, type `meta`; two outlined buttons | same, "Replace…" |
+| `photo-flag` (the full view), `item-flag`, `place-flag` (`-text`, `-new`, `-clear`) | the outdated line; photo/camera or photo/file; photo/clear-outdated | `size-rule-strong` left edge in `colour-info`, info icon, type `meta`; two outlined buttons | same, "Replace…" |
 | `place-region-N` | item/open on the Place page's photo | frame as above, no name | same |
 | `place-photo-mark` | place/photo-mark | outlined wide button under the photo | in the pane's command row |
 | `regions-title`, `regions-back`, `regions-hint`, `regions-photo` | the marking screen | type `title`; hint type `meta` `colour-sub` | same, title "Mark items · Cabinet under the sink" |
@@ -71,6 +71,7 @@ Italian follows when the screens are built (Tasks 17, 18), reviewed with their w
 | `deletePhotoAction`, `deletePhotoTitle`, `deletePhotoBody`, `deletePhoto` | Delete photo… · Delete this photo? · It goes from %1$s for good, with its %2$d marks. The items stay. This can’t be undone. (no marks: the clause left out) · Delete photo |
 | `photoOutdatedLine`, `photosOutdatedLine` | Photo marked outdated. Take a new one when you can. · Photos marked outdated. Take a new one when you can. |
 | `photoOutdatedLineDesk` | Photo marked outdated. Replace it from a file when you can. |
+| `photoOutdatedAddDesk` | Photo(s) marked outdated. Add a new one from a file when you can. (the Windows Item page, whose button adds) |
 | `newPhoto`, `replacePhoto`, `addPhotoFile` | New photo · Replace… · Add a photo… |
 | `keepIt` | Keep it (the Item page's key, in the delete question) |
 | `stillRight` | Still right (the Place page's key) |
@@ -125,3 +126,8 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - The photo view (`item/photo-open`), Delete photo… and the outdated line with Still right come with the camera's
   build (Task 17); marking, its picker and the Place page's frames with Task 18.
 - Android's own photo picker only, never the Play services backport (R16).
+- Replacing a place's photo that has marks asks first, as deleting it does: "Replace this photo? Its 3 marks go with
+  it; mark the items again on the new one." Replace photo / Keep it (Task 18, when marks can be made). Until then a
+  replaced photo has none to lose.
+- The camera's shot follows how the phone is held (an orientation listener sets the capture's rotation), so a photo
+  taken sideways with auto-rotate off is stored the right way up.
