@@ -1,0 +1,114 @@
+# The camera, a photo opened, and marking items on a photo (R41)
+
+**Status:** v1, provisional (owner, 2026-12-01: layout picks are quick fixes, refined afterwards). Round C of stage 3,
+approved 2026-12-14 ("use the defaults for v1"): the camera on the phone only (R21: Windows adds photos from files,
+never takes them); the photo view and marking on the phone and on Windows. Critiqued before review
+(design-critique-plus, three independent passes), then checked for colour, type and layout. On the v1 look
+(`docs/design/look.md`, `design/stage2/tokens.css`); no new token.
+
+**Pages** (`design/stage3/`, sample data only): phone `camera-phone`, `camera-phone-review`, `camera-phone-denied`,
+`photo-phone`, `photo-phone-delete`, `place-phone-marks`, `regions-phone`, `regions-phone-pick`, `regions-phone-new`,
+`regions-phone-selected`; Windows `photo-windows`, `place-windows-marks`, `regions-windows` (and `-wide`),
+`regions-windows-pick`, `regions-windows-selected`.
+
+**Functions:** take a photo of an item or a place with the app's own camera (decisions of 2026-12-11: one camera,
+CameraX); open a photo full size, delete it, see and clear its outdated mark (R31); mark items on a place's photo of a
+settled area and open an item from its mark (R41, R29's settled-area path). The data layer is built: photos (Task 8),
+the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest frame under a tap wins).
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| 1 | The camera | full screen, dark in both themes. ✕ and "Photo of Bleach" at the top; the shutter centred at the bottom; "Flash off" on its left (off each time it opens; a tap turns it on); "Gallery" on its right (Android's own picker). No zoom, no front camera in v1 |
+| 2 | After the shot | the still with "Retake" (left) and "Use photo" (where the shutter was). Use photo shrinks it (upright, at most 2048 px, no EXIF), saves it and goes back to the item or place, which shows it; an outdated mark clears (R31). Turning the phone keeps the shot not yet used. The camera does not stay open for another shot (stage 4) |
+| 3 | The camera not allowed | Android asks first; once refused, the camera opens on "The camera is off for Chatelaine" / "To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery." with "Open settings" (the app's page in Android's settings) and "Add from gallery", at the bottom near the thumb. Never a crash |
+| 4 | Opening a photo | a thumbnail (item) or the place's photo, tapped outside its frames, opens it full size, dark in both themes. An item's photos swipe (phone) or go with ← → (Windows), titled "Bleach · 1 of 2". "Delete photo…" asks "Delete this photo?" / "It goes from Cabinet under the sink for good, with its 3 marks. The items stay. This can’t be undone." Keep it (focused) / Delete photo; no typed word. Windows: over the window, as large as fits; Esc closes, Delete asks |
+| 5 | How "outdated" shows | a line under the photo(s), on the page and in the full view, with an info edge and icon (`colour-info`, never alone): "Photo marked outdated. Take a new one when you can." with "New photo" and "Still right" (takes the mark off without a new photo; the photo question's own answer). Windows: "Replace it from a file when you can." with "Replace…" |
+| 6 | Marks on the Place page | thin frames without names over the 16:9 photo (the 4:3 photo cropped through its middle); a tap inside one opens its item, anywhere else the photo full size (which names them) |
+| 7 | Where Mark items sits | phone: an outlined button under the photo (over its corner, as round A had it, it hides a mark); Windows: in the pane's command row, before Delete…, in view without scrolling. Replaces `place.md` decision 5's place for it |
+| 8 | The marking screen | "Mark items": a one-line hint, the whole photo (not cropped), its frames with names, then "Marked (3)": each row opens its item, ✕ removes the mark with Undo ("Mark on Bleach removed · Undo"); "Not marked yet: Rubber gloves." names the place's items with no mark. A tap on a frame selects it (4 dp edge, a light fill, handles; its row lit) with a bar: the name, Open, Remove mark. A mark saves when its item is picked; Back leaves |
+| 9 | Picking the item | opens when the finger or mouse lets go of a new frame. Phone: a half sheet under the photo (no scrim over it), so the frame stays in view; Windows: in the side panel. "Which item is this?": "Find an item", then "In this place", unmarked first, a marked one reading "marked once" (an item can have several marks); "Other items" from the search: marking one moves it here, with Undo. A name no item has offers "New item “Drain cleaner”" / "Made here, in Cabinet under the sink"; "Make and mark it" makes it in this place and marks it (R29's settled-area path). "Mark it" at the foot |
+| 10 | Marking on Windows | in the window's main area: the photo as large as fits, a `size-panel` side panel (hint, Marked list, the selected bar at its foot). Drag with the mouse; click selects, double-click opens; Delete removes the selected mark; Esc drops a frame being drawn, then closes the picker, then leaves |
+| 11 | Words | as the Strings table |
+
+## Elements
+
+| Test tag | Purpose | Phone token | Windows token |
+|---|---|---|---|
+| `camera-close`, `camera-title` | camera/close; whose photo | `size-target` square; type `title` | — |
+| `camera-view` | the viewfinder | fills the space between bar and foot, dark | — |
+| `camera-flash`, `camera-gallery` | camera/flash; photo/gallery | plain text buttons with icon, `size-target` high, type `action` | — |
+| `camera-shutter` | camera/shoot (primary) | 72 dp ring, `colour-ink` | — |
+| `camera-still`, `camera-retake`, `camera-keep` | the shot; camera/retake; camera/keep ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
+| `camera-denied-title`, `-body`, `-settings`, `-gallery` | the refused camera | type `title`/`body`; Open settings filled, Add from gallery outlined, full width | — |
+| `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
+| `photo-region-N` | item/open on a named frame | frame: 2 dp white edge, 1 dp black inside and out, `radius-box`; name dark on white, type `meta-strong` | same |
+| `photo-delete`, `photo-delete-*` | photo/delete and its question | the delete text button; the Item page's question | same |
+| `photo-flag`, `place-flag` (`-text`, `-new`, `-clear`) | the outdated line; photo/camera or photo/file; photo/clear-outdated | `size-rule-strong` left edge in `colour-info`, info icon, type `meta`; two outlined buttons | same, "Replace…" |
+| `place-region-N` | item/open on the Place page's photo | frame as above, no name | same |
+| `place-photo-mark` | place/photo-mark | outlined wide button under the photo | in the pane's command row |
+| `regions-title`, `regions-back`, `regions-hint`, `regions-photo` | the marking screen | type `title`; hint type `meta` `colour-sub` | same, title "Mark items · Cabinet under the sink" |
+| `region-N` (`-name`), new frame | region/select | as `photo-region-N`; selected 4 dp edge with handles; a new frame dashed with handles | same |
+| `marked`, `marked-N`, `marked-N-remove`, `marked-unmarked` | the Marked list; item/open; region/remove | Places' rows; ✕ `size-target` square | same |
+| `region-selected` (`-name`), `region-open`, `region-remove` | the selected bar | `colour-surface` bar at the screen's foot; Open outlined, Remove mark plain | at the side panel's foot |
+| `region-removed-text`, `region-undo` | the undo bar | Search's undo bar | same |
+| `sheet-title`, `region-find`, `region-item-N`, `region-new`, `region-confirm` | the picker | a half sheet (52 % of the screen); Search's pick rows; Mark it filled at the foot | in the side panel |
+
+## Strings
+
+Italian follows when the screens are built (Tasks 17, 18), reviewed with their walk.
+
+| Key | English |
+|---|---|
+| `photoOf` | Photo of %s |
+| `flashOff`, `flashOn` | Flash off · Flash on |
+| `gallery` | Gallery |
+| `retake`, `usePhoto` | Retake · Use photo |
+| `cameraOffTitle`, `cameraOffBody` | The camera is off for Chatelaine · To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
+| `openSettings` | Open settings |
+| `photoCount` | %1$s · %2$d of %3$d |
+| `deletePhotoAction`, `deletePhotoTitle`, `deletePhotoBody`, `deletePhoto` | Delete photo… · Delete this photo? · It goes from %1$s for good, with its %2$d marks. The items stay. This can’t be undone. (no marks: the clause left out) · Delete photo |
+| `photoOutdatedLine`, `photosOutdatedLine` | Photo marked outdated. Take a new one when you can. · Photos marked outdated. Take a new one when you can. |
+| `photoOutdatedLineDesk` | Photo marked outdated. Replace it from a file when you can. |
+| `newPhoto`, `replacePhoto` | New photo · Replace… |
+| `stillRight` | Still right (the Place page's key) |
+| `markItems`, `markItemsOf` | Mark items · Mark items · %s |
+| `markHint`, `markHintDesk` | Drag a frame around a thing, then pick its item. Tap a frame to select it. · Drag a frame around a thing, then pick its item. Click a frame to select it, double-click to open its item; Delete removes the selected mark. |
+| `markedCount`, `notMarkedYet` | Marked (%d) · Not marked yet: %s. |
+| `whichItem`, `findAnItem` | Which item is this? · Find an item |
+| `inThisPlace`, `otherItems`, `otherItemsHint` | In this place · Other items · Type to find one from another place. Marking it here moves it here, with Undo. |
+| `markedOnce`, `markedTimes` | marked once · marked %d times |
+| `noItemCalled`, `newItemNamed`, `madeHere` | No item called “%s” · New item “%s” · Made here, in %s |
+| `markIt`, `makeAndMarkIt` | Mark it · Make and mark it |
+| `removeMark`, `markRemoved` | Remove mark · Mark on %s removed |
+| `movedHere` | Moved %s here |
+
+## Checks
+
+```
+Round C pages (design/stage3/camera-*, photo-*, place-*-marks, regions-*), light and dark:
+contrast fails 0, phone targets under 40 dp 0
+look-alikes: camera/flash beside photo/gallery (a camera's usual pair either side of the shutter);
+the pane's Delete… behind the photo viewer's backdrop
+size outliers: the frames (sized by what they stand for) and the shutter
+```
+
+Frames and their names are the same in both themes (white edge with black inside and out; names #1a1a1a on #fafafa,
+16.9:1), readable on any photo. Names on a photo keep their size at large text (`data-text-scale="fixed"`: pinned to
+the thing they name); the Marked list carries them at full size. Heading levels follow the approved pages (h1 title,
+h3 section labels). Fixed after the critique: frames under the picture (a tap missed them); names broken mid-word in
+the Windows list; the phone picker hiding the frame being named; a selected frame drawn like the others; the selected
+bar breaking at large text; "Keep" (save) beside the delete question's "Keep it" (cancel), and its 100 dp jump from
+the shutter; no gallery from the live camera; the viewfinder cutting the scene; "Clear" read as clearing the photo;
+Mark items at the window's bottom edge on Windows; the item to mark sorted among marked ones.
+
+Against SPEC: R21 (no camera on Windows; Replace… opens the file picker), R31 (a new photo clears the mark; asked,
+never raised by itself), R41 (camera, gallery and file, one shrink; regions on a place's photo open their item) and
+R29's settled-area path ("Make and mark it") pass as drawn.
+
+## For the refinement pass
+
+- The camera kept open between shots, and frames drawn on the live view (stage 4's register entries).
+- Pinch to zoom the photo while marking, for small things on a deep shelf.
+- Moving or resizing an existing frame (v1: remove the mark and draw it again).
