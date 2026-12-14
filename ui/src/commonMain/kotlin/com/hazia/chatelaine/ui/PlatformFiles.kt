@@ -34,6 +34,15 @@ interface PlatformFiles {
     /** The system's file picker for a backup (`.zip`); null when nothing was picked. */
     suspend fun pickBackupZip(): PickedFile?
 
+    /** The system's picker for a photo (R41): the phone's gallery, a picture file on Windows; null when none was picked. */
+    suspend fun pickPhoto(): PickedFile? = null
+
+    /**
+     * [source] made into the photo file the app keeps (R41): upright, at most 2048 px on its longest side, a JPEG with
+     * no EXIF. Throws IllegalArgumentException when it is not a picture.
+     */
+    suspend fun shrinkPhoto(source: ByteSource): ByteArray = throw UnsupportedOperationException("no photo shrink here")
+
     /** The folder [ref] names. Throws when it cannot be opened (gone, or its permission withdrawn). */
     fun folder(ref: String): SyncFolder
 

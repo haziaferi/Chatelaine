@@ -2,6 +2,9 @@ package com.hazia.chatelaine
 
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.asByteInput
+import com.hazia.chatelaine.data.io.asInputStream
+import com.hazia.chatelaine.photo.DesktopJpegShrink
+import java.io.ByteArrayOutputStream
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.FolderClash
@@ -41,6 +44,23 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
             source.open().close()
             PickedFile(file.name, source)
         }
+    }
+
+    override suspend fun pickPhoto(): PickedFile? {
+        val file = withContext(Dispatchers.Swing) {
+            val chooser = JFileChooser().apply {
+                fileSelectionMode = JFileChooser.FILES_ONLY
+                fileFilter = FileNameExtensionFilter("JPEG, PNG", "jpg", "jpeg", "png")
+            }
+            if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+        } ?: return null
+        return PickedFile(file.name, ByteSource { file.inputStream().asByteInput() })
+    }
+
+    override suspend fun shrinkPhoto(source: ByteSource): ByteArray = withContext(Dispatchers.IO) {
+        ByteArrayOutputStream().also { out ->
+            source.open().asInputStream().use { DesktopJpegShrink.shrink(it, out) }
+        }.toByteArray()
     }
 
     /** The folder on [ref]'s path; one that is not there (a drive gone, a folder moved) throws. */

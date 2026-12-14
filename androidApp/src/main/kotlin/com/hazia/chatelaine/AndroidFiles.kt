@@ -7,11 +7,15 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.asByteInput
+import com.hazia.chatelaine.data.io.asInputStream
+import com.hazia.chatelaine.photo.JpegShrink
+import java.io.ByteArrayOutputStream
 import com.hazia.chatelaine.data.sync.SafSyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.ui.FolderClash
@@ -40,6 +44,8 @@ class AndroidFiles(context: Context) : PlatformFiles {
     @Volatile private var zipLauncher: ActivityResultLauncher<Array<String>>? = null
     private val folderResult = AtomicReference<CompletableDeferred<Uri?>?>(null)
     private val zipResult = AtomicReference<CompletableDeferred<Uri?>?>(null)
+    @Volatile private var photoLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
+    private val photoResult = AtomicReference<CompletableDeferred<Uri?>?>(null)
 
     /** Registers the pickers with [activity]; call it in the activity's `onCreate`, before it starts. */
     fun attach(activity: ComponentActivity) {
@@ -49,16 +55,24 @@ class AndroidFiles(context: Context) : PlatformFiles {
         val zips = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             zipResult.getAndSet(null)?.complete(uri)
         }
+        // Android's own photo picker (ACTION_PICK_IMAGES, or the document picker where it is missing); never the
+        // Play services backport, which only a manifest entry would bring in (R16).
+        val photos = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            photoResult.getAndSet(null)?.complete(uri)
+        }
         folderLauncher = folders
         zipLauncher = zips
+        photoLauncher = photos
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
                 if (folderLauncher === folders) folderLauncher = null
                 if (zipLauncher === zips) zipLauncher = null
+                if (photoLauncher === photos) photoLauncher = null
                 // Left for good, not rotated: a pick still open ends with nothing picked.
                 if (activity.isFinishing) {
                     folderResult.getAndSet(null)?.complete(null)
                     zipResult.getAndSet(null)?.complete(null)
+                    photoResult.getAndSet(null)?.complete(null)
                 }
             }
         })
@@ -84,6 +98,24 @@ class AndroidFiles(context: Context) : PlatformFiles {
             // Opened once now, so a file that cannot be read is said to be so before the restore begins.
             source.open().close()
             PickedFile(nameOf(uri) ?: uri.lastPathSegment.orEmpty(), source)
+        }
+    }
+
+    override suspend fun pickPhoto(): PickedFile? {
+        replacement?.let { return it.pickPhoto() }
+        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        val uri = launch(photoResult) { photoLauncher?.launch(request) != null } ?: return null
+        val source = ByteSource {
+            (context.contentResolver.openInputStream(uri) ?: throw IOException("can't read $uri")).asByteInput()
+        }
+        return PickedFile(nameOf(uri) ?: uri.lastPathSegment.orEmpty(), source)
+    }
+
+    override suspend fun shrinkPhoto(source: ByteSource): ByteArray {
+        replacement?.let { return it.shrinkPhoto(source) }
+        return withContext(Dispatchers.Default) {
+            ByteArrayOutputStream().also { out -> source.open().asInputStream().use { JpegShrink.shrink(it, out) } }
+                .toByteArray()
         }
     }
 
