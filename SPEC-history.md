@@ -503,3 +503,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-14 · R152 · changed · Evidence: item deletes reach the trash; the trash's design recorded, the trash screen still to be built · owner
 - 2026-12-14 · spec · changed · stages table, stage 3 row: search matches name, tags and place path, case and accents ignored, the place on each result · owner
 - 2026-12-14 · R152 · changed · Evidence: the trash screen built and tested (list, restore, empty) · owner
+- 2026-12-14 · R31 · changed · “Still right” on the flag's line also clears it (design round C, decision 5) · owner

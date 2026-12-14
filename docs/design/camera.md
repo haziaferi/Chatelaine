@@ -24,7 +24,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | 2 | After the shot | the still with "Retake" (left) and "Use photo" (where the shutter was). Use photo shrinks it (upright, at most 2048 px, no EXIF), saves it and goes back to the item or place, which shows it; an outdated mark clears (R31). Turning the phone keeps the shot not yet used. The camera does not stay open for another shot (stage 4) |
 | 3 | The camera not allowed | Android asks first; once refused, the camera opens on "The camera is off for Chatelaine" / "To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery." with "Open settings" (the app's page in Android's settings) and "Add from gallery", at the bottom near the thumb. Never a crash |
 | 4 | Opening a photo | a thumbnail (item) or the place's photo, tapped outside its frames, opens it full size, dark in both themes. An item's photos swipe (phone) or go with ← → (Windows), titled "Bleach · 1 of 2". "Delete photo…" asks "Delete this photo?" / "It goes from Cabinet under the sink for good, with its 3 marks. The items stay. This can’t be undone." Keep it (focused) / Delete photo; no typed word. Windows: over the window, as large as fits; Esc closes, Delete asks |
-| 5 | How "outdated" shows | a line under the photo(s), on the page and in the full view, with an info edge and icon (`colour-info`, never alone): "Photo marked outdated. Take a new one when you can." with "New photo" and "Still right" (takes the mark off without a new photo; the photo question's own answer). Windows: "Replace it from a file when you can." with "Replace…" |
+| 5 | How "outdated" shows | a line under the photo(s), on the page and in the full view, with an info edge and icon (`colour-info`, never alone): "Photo marked outdated. Take a new one when you can." with "New photo" and "Still right" (takes the mark off without a new photo; the photo question's own answer). Windows: "Replace it from a file when you can." with "Replace…". On a place (one photo) New photo and Replace… replace its photo; on an item (several) they add one (Windows: "Add a photo…", the file picker), and in the full view they replace the photo shown. Either way the flag clears (R31) |
 | 6 | Marks on the Place page | thin frames without names over the 16:9 photo (the 4:3 photo cropped through its middle); a tap inside one opens its item, anywhere else the photo full size (which names them) |
 | 7 | Where Mark items sits | phone: an outlined button under the photo (over its corner, as round A had it, it hides a mark); Windows: in the pane's command row, before Delete…, in view without scrolling. Replaces `place.md` decision 5's place for it |
 | 8 | The marking screen | "Mark items": a one-line hint, the whole photo (not cropped), its frames with names, then "Marked (3)": each row opens its item, ✕ removes the mark with Undo ("Mark on Bleach removed · Undo"); "Not marked yet: Rubber gloves." names the place's items with no mark. A tap on a frame selects it (4 dp edge, a light fill, handles; its row lit) with a bar: the name, Open, Remove mark. A mark saves when its item is picked; Back leaves |
@@ -40,7 +40,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `camera-view` | the viewfinder | fills the space between bar and foot, dark | — |
 | `camera-flash`, `camera-gallery` | camera/flash; photo/gallery | plain text buttons with icon, `size-target` high, type `action` | — |
 | `camera-shutter` | camera/shoot (primary) | 72 dp ring, `colour-ink` | — |
-| `camera-still`, `camera-retake`, `camera-keep` | the shot; camera/retake; camera/keep ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
+| `camera-still`, `camera-retake`, `camera-use` | the shot; camera/retake; camera/use ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
 | `camera-denied-title`, `-body`, `-settings`, `-gallery` | the refused camera | type `title`/`body`; Open settings filled, Add from gallery outlined, full width | — |
 | `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
 | `photo-region-N` | item/open on a named frame | frame: 2 dp white edge, 1 dp black inside and out, `radius-box`; name dark on white, type `meta-strong` | same |
@@ -71,7 +71,8 @@ Italian follows when the screens are built (Tasks 17, 18), reviewed with their w
 | `deletePhotoAction`, `deletePhotoTitle`, `deletePhotoBody`, `deletePhoto` | Delete photo… · Delete this photo? · It goes from %1$s for good, with its %2$d marks. The items stay. This can’t be undone. (no marks: the clause left out) · Delete photo |
 | `photoOutdatedLine`, `photosOutdatedLine` | Photo marked outdated. Take a new one when you can. · Photos marked outdated. Take a new one when you can. |
 | `photoOutdatedLineDesk` | Photo marked outdated. Replace it from a file when you can. |
-| `newPhoto`, `replacePhoto` | New photo · Replace… |
+| `newPhoto`, `replacePhoto`, `addPhotoFile` | New photo · Replace… · Add a photo… |
+| `keepIt` | Keep it (the Item page's key, in the delete question) |
 | `stillRight` | Still right (the Place page's key) |
 | `markItems`, `markItemsOf` | Mark items · Mark items · %s |
 | `markHint`, `markHintDesk` | Drag a frame around a thing, then pick its item. Tap a frame to select it. · Drag a frame around a thing, then pick its item. Click a frame to select it, double-click to open its item; Delete removes the selected mark. |
@@ -112,3 +113,15 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - The camera kept open between shots, and frames drawn on the live view (stage 4's register entries).
 - Pinch to zoom the photo while marking, for small things on a deep shelf.
 - Moving or resizing an existing frame (v1: remove the mark and draw it again).
+- Drawing a frame from the keyboard on Windows (v1: the mouse draws; Tab, Enter and Delete reach the frames and the
+  list once drawn).
+
+## For the build
+
+- Removing a mark needs `Inventory.removeRegion(regionId)` and its undo a re-add with the same box; neither exists
+  yet (Task 18). Deleting a photo already takes its regions with it (`removePhoto`).
+- "Marked once" counts an item's regions on this photo; marking an item from another place moves it (`moveItem`)
+  and its Undo moves it back; "Make and mark it" makes the item in this place, then adds the region, as one step.
+- The photo view (`item/photo-open`), Delete photo… and the outdated line with Still right come with the camera's
+  build (Task 17); marking, its picker and the Place page's frames with Task 18.
+- Android's own photo picker only, never the Play services backport (R16).

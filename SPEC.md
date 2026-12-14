@@ -655,13 +655,13 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 ### D-R31 · Photo outdated flag
 
-**Rule:** A "photo outdated" flag, separate from an item's state, marks a photo that does not show its item or its place's contents as they are. Only the user raises it: after a saved change to an item, or to a place's contents, that has a photo, the app asks whether the photo still shows it, and an answer that it is outdated raises the flag. A new photo clears it.
+**Rule:** A "photo outdated" flag, separate from an item's state, marks a photo that does not show its item or its place's contents as they are. Only the user raises it: after a saved change to an item, or to a place's contents, that has a photo, the app asks whether the photo still shows it, and an answer that it is outdated raises the flag. A new photo clears it, and so does the user's “Still right” on the flag's line, without a new photo.
 
 **Why:** A later edit may only be catching the record up with what the photo already shows ("ask the user after saved changes, they might just be adjusting what's in the photo in a later edit").
 
-**Acceptance:** After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo clears it.
+**Acceptance:** After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo, or “Still right” on the flag's line, clears it.
 
-**Since:** 2026-12-11 · owner · own words
+**Since:** 2026-12-14 · owner · approved default
 
 ### D-R32 · Place tree
 
@@ -2225,7 +2225,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R28 · Identical things: R06 passes with the three headphones saved as one item with a count of three.
 - R29 · Order of an item's facts: Each of the three paths (name only; photo first, then name; placed in a settled area) ends in a saved item.
 - R30 · Item states: An item can go unplaced, then placed, then in use / away, then placed again, and its state shows on its screen.
-- R31 · Photo outdated flag: After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo clears it.
+- R31 · Photo outdated flag: After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo, or “Still right” on the flag's line, clears it.
 - R32 · Place tree: R10 passes, with its map running from drawer partitions up to several houses.
 - R111 · Items and places: A drawer cannot be saved as an item, an item cannot hold other items, and an item saved inside a box is listed under that box as a place.
 - R33 · Place details: A place takes tags, notes, a photo and a map position, and its size sets how it is drawn on the map.
