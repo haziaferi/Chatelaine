@@ -1246,24 +1246,45 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }) { store, _ -> writes.merger.purge(store, regionId) }
     }
 
-    /** The marks on [photoId] whose item is here and not in the trash, as [itemAt] reads them (R41). */
-    suspend fun regions(photoId: String): List<Region> {
-        val all = regions.regionsOfPhoto(photoId)
-        val live = readChunked(all.map { it.itemId }.distinct()) { items.items(it) }
-            .filter { it.trashedAt == null }.mapTo(HashSet()) { it.id }
-        return all.filter { it.itemId in live }.map { Region(it.id, it.photoId, it.x, it.y, it.w, it.h, it.itemId) }
-    }
+    /** The marks on [photoId] that count ([liveRegions]), as [itemAt] reads them (R41). */
+    suspend fun regions(photoId: String): List<Region> =
+        liveRegions(photoId).map { Region(it.id, it.photoId, it.x, it.y, it.w, it.h, it.itemId) }
 
-    /** The item of the smallest region of [photoId] that holds the point, or null (regions may overlap, R41). */
+    /** The item of the smallest mark of [photoId] that counts and holds the point, or null (marks may overlap, R41). */
     suspend fun itemAt(photoId: String, x: Double, y: Double): String? =
-        regions.regionsOfPhoto(photoId)
+        liveRegions(photoId)
             .filter { x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h }
             .minWithOrNull(compareBy({ it.w * it.h }, { it.id }))
             ?.itemId
-            ?.takeIf { id -> items.item(id)?.let { it.trashedAt == null } == true }
 
-    /** How many regions [photoId] has: its marks, which go with it ([removePhoto]; camera.md decision 4). */
-    suspend fun regionCount(photoId: String): Int = regions.regionsOfPhoto(photoId).size
+    /** How many marks [photoId] shows: the ones its delete question names (camera.md decision 4). */
+    suspend fun regionCount(photoId: String): Int = liveRegions(photoId).size
+
+    /**
+     * The marks of [photoId] that count: their item is not in the trash and, on a place's photo, is still in that place
+     * or a place inside it. A mark of an item moved elsewhere is kept, unseen, and counts again when the item comes
+     * back: a move deletes nothing.
+     */
+    private suspend fun liveRegions(photoId: String): List<PhotoRegionEntity> {
+        val all = regions.regionsOfPhoto(photoId)
+        if (all.isEmpty()) return all
+        val home = photos.photo(photoId)?.placeId
+        val inside = HashMap<String?, Boolean>()
+        suspend fun isInside(placeId: String?): Boolean = inside.getOrPut(placeId) {
+            val seen = HashSet<String>()
+            var at = placeId
+            while (at != null && seen.add(at)) {
+                if (at == home) return@getOrPut true
+                at = places.place(at)?.parentId
+            }
+            false
+        }
+        val live = HashSet<String>()
+        readChunked(all.map { it.itemId }.distinct()) { items.items(it) }.forEach { item ->
+            if (item.trashedAt == null && (home == null || isInside(item.placeId))) live += item.id
+        }
+        return all.filter { it.itemId in live }
+    }
 
     // ---- helpers ----
 

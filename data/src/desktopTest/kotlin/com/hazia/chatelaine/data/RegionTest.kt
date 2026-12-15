@@ -106,4 +106,44 @@ class RegionTest {
         assertTrue(inventory.items().isEmpty())
         assertTrue(inventory.regions(photo).isEmpty())
     }
+
+    /** A trashed item's smaller mark does not hide the larger mark around it: the tap opens the item still here. */
+    @Test
+    fun aTrashedInnerMarkLetsTheOuterOneOpen() = run {
+        val place = inventory.addPlace("Cabinet")
+        val box = inventory.addItem("Box of cloths", place)
+        val sponge = inventory.addItem("Sponge", place)
+        val photo = inventory.addPhoto(null, place, hash)
+        inventory.addRegion(photo, 0.1, 0.1, 0.6, 0.6, box)
+        inventory.addRegion(photo, 0.2, 0.2, 0.1, 0.1, sponge)
+        assertEquals(sponge, inventory.itemAt(photo, 0.25, 0.25))
+
+        inventory.trashItem(sponge)
+
+        assertEquals(box, inventory.itemAt(photo, 0.25, 0.25))
+    }
+
+    /**
+     * A mark counts while its item is in the photo's place or a place inside it; moved elsewhere, it is not shown and
+     * opens nothing, and it shows again when the item comes back (nothing is deleted by a move).
+     */
+    @Test
+    fun aMarkOfAnItemMovedAwayIsNotShown() = run {
+        val place = inventory.addPlace("Cabinet")
+        val shelf = inventory.addPlace("Top shelf", place)
+        val kitchen = inventory.addPlace("Kitchen")
+        val bleach = inventory.addItem("Bleach", shelf)
+        val photo = inventory.addPhoto(null, place, hash)
+        inventory.addRegion(photo, 0.1, 0.2, 0.3, 0.4, bleach)
+        assertEquals(bleach, inventory.itemAt(photo, 0.2, 0.3), "an item in a place inside it counts")
+
+        inventory.moveItems(listOf(bleach), kitchen)
+        assertTrue(inventory.regions(photo).isEmpty())
+        assertNull(inventory.itemAt(photo, 0.2, 0.3))
+        assertEquals(0, inventory.regionCount(photo))
+
+        inventory.moveItems(listOf(bleach), place)
+        assertEquals(bleach, inventory.regions(photo).single().itemId)
+        assertEquals(bleach, inventory.itemAt(photo, 0.2, 0.3))
+    }
 }
