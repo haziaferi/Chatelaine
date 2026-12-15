@@ -26,6 +26,7 @@ import com.hazia.chatelaine.ui.item.ItemScreen
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.PlaceScreen
+import com.hazia.chatelaine.ui.place.RegionsScreen
 import com.hazia.chatelaine.ui.place.photoReader
 import com.hazia.chatelaine.ui.places.PlacePages
 import com.hazia.chatelaine.ui.places.PlacesScreen
@@ -124,13 +125,20 @@ fun ChatelaineApp(session: AppSession) {
                     }
                 }
                 Route.Places -> PlacesScreen(
-                    session.places, nav, PlacePages(session::placePage, session::closePlacePage, photoBytes, openItem),
+                    session.places, nav,
+                    PlacePages(session::placePage, session::closePlacePage, photoBytes, openItem) { nav.open(Route.Regions(it)) },
                 )
                 is Route.Place -> {
                     val model = session.placePage(top.id)
-                    PlaceScreen(model, photoBytes, { nav.open(Route.Place(it)) }, openItem) { nav.back() }
+                    PlaceScreen(model, photoBytes, { nav.open(Route.Place(it)) }, openItem, { nav.open(Route.Regions(top.id)) }) { nav.back() }
                     // The page ends when its route leaves the stack (not for a rotation), its drafts saved first.
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closePlacePage(model) } }
+                }
+                is Route.Regions -> {
+                    val model = session.regions(top.placeId)
+                    RegionsScreen(model, photoBytes, openItem) { if (nav.stack.value.lastOrNull() == top) nav.back() }
+                    // The screen ends when its route leaves the stack (not for a rotation).
+                    DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeRegions(model) } }
                 }
                 is Route.Camera -> {
                     val model = session.camera(top)

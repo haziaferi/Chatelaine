@@ -1,9 +1,19 @@
 package com.hazia.chatelaine.ui.place
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import com.hazia.chatelaine.ui.components.QuestionDialog
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,9 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -63,7 +70,6 @@ import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.TypedWordField
 import com.hazia.chatelaine.ui.components.bottomRule
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
@@ -79,15 +85,12 @@ import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
-import com.hazia.chatelaine.ui.photo.PhotoPicture
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
 import androidx.compose.foundation.layout.fillMaxSize
 import com.hazia.chatelaine.ui.places.PlaceListRow
 import com.hazia.chatelaine.ui.places.placeRowTag
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
@@ -96,7 +99,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * A place's page on the phone (`Route.Place`). [onOpenPlace] opens another place's page (the path, a place inside),
- * [onOpenItem] an item, [onClose] goes back. [photoBytes] reads a stored picture.
+ * [onOpenItem] an item, [onMarkItems] the marking screen (camera.md decision 7), [onClose] goes back. [photoBytes]
+ * reads a stored picture.
  */
 @Composable
 fun PlaceScreen(
@@ -104,8 +108,9 @@ fun PlaceScreen(
     photoBytes: (String) -> ByteArray?,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (String) -> Unit,
+    onMarkItems: () -> Unit = {},
     onClose: () -> Unit,
-) = PlacePageLayout(model, photoBytes, onOpenPlace, onOpenItem, onClose)
+) = PlacePageLayout(model, photoBytes, onOpenPlace, onOpenItem, onMarkItems, onClose)
 
 /** The page's layout on this platform: the phone's screen in `androidMain`; on Windows, Places' pane. */
 @Composable
@@ -114,6 +119,7 @@ internal expect fun PlacePageLayout(
     photoBytes: (String) -> ByteArray?,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (String) -> Unit,
+    onMarkItems: () -> Unit,
     onClose: () -> Unit,
 )
 
@@ -123,7 +129,8 @@ private val sectionPad @Composable get() = Modifier.fillMaxWidth().padding(start
 /**
  * The page's sections in the record's order (decision 2): Name, Where it is, the photo, Places inside, Items inside,
  * Tags, Notes, Fields. [onOpenPlace] opens a place of the path or inside; [onOpenItem] an item inside. [anchor] lets
- * Windows place a panel under the control that opened it. [photoBytes] reads a stored picture.
+ * Windows place a panel under the control that opened it. [photoBytes] reads a stored picture. [onMarkItems], the
+ * phone's, puts Mark items under the photo (camera.md decision 7; Windows has it in the pane's command row).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -135,6 +142,7 @@ internal fun PlaceSections(
     onOpenItem: (String) -> Unit,
     nameModifier: Modifier = Modifier,
     anchor: (String) -> Modifier = { Modifier },
+    onMarkItems: (() -> Unit)? = null,
 ) {
     val place = state.place ?: return
     val p = LocalPalette.current
@@ -195,13 +203,14 @@ internal fun PlaceSections(
     // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the Add a photo
     // sheet; Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
     val openCamera = LocalOpenCamera.current
+    // Replacing a photo with marks asks first (camera.md "For the build").
     val newPhoto: () -> Unit = {
-        if (openCamera != null) model.openSheet(PlaceSheet.AddPhoto) else model.save { addPhotoFromPicker() }
+        model.save { newPhoto(if (openCamera != null) NewPhotoVia.Sheet else NewPhotoVia.Picker) }
     }
     Column(sectionPad) {
         val photo = state.photo
         if (photo != null) {
-            PlacePhoto(photo.hash, photo.present, s.photoOf(place.name), photoBytes, model::openPhoto)
+            PlacePhoto(model, photo.hash, photo.present, s.photoOf(place.name), state.marks, photoBytes, onOpenItem)
         } else {
             ActionButton(
                 s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary,
@@ -221,6 +230,12 @@ internal fun PlaceSections(
             )
         }
         if (photo != null && state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
+        if (photo != null && onMarkItems != null) {
+            ActionButton(
+                s.markItems, onMarkItems, testTag = "place-photo-mark", kind = ButtonKind.Secondary,
+                modifier = Modifier.fillMaxWidth().padding(top = spaceToken("s")), icon = LineIcons.box,
+            )
+        }
     }
 
     // Places inside, Items inside (decision 6): each list's container holds its label, rows and Here button.
@@ -322,31 +337,41 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
 }
 
 /**
- * The place's photo (`place-photo`): 16:9, `radius-control`, cropped to fill; "On its way" while its file is not here.
- * A tap opens it full size ([onOpen], camera.md decision 4).
+ * The place's photo (`place-photo`): 16:9, `radius-control`, cropped to fill through its middle; "On its way" while its
+ * file is not here. Its [marks] are thin frames without names (`place-region-N`, camera.md decision 6): a tap inside
+ * one opens its item (the smallest there, R41), anywhere else the photo full size (decision 4).
  */
 @Composable
-private fun PlacePhoto(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?, onOpen: () -> Unit) {
+private fun PlacePhoto(
+    model: PlaceModel,
+    hash: String,
+    present: Boolean,
+    description: String,
+    marks: List<Mark>,
+    photoBytes: (String) -> ByteArray?,
+    onOpenItem: (String) -> Unit,
+) {
     val p = LocalPalette.current
-    val s = LocalStrings.current
     val shape = shapeToken("control")
-    val image by produceState<ImageBitmap?>(null, hash, present) {
-        value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
-    }
+    val image = rememberPicture(hash, present, photoBytes)
+    val window = cropWindow(aspectOf(image), 16f / 9f)
+    val ui = rememberCoroutineScope()
     val source = remember { MutableInteractionSource() }
-    Box(
-        Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).focusRing(source, shape).background(p.selected)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onOpen)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        val shown = image
-        if (shown != null) {
-            Image(shown, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        } else if (!present) {
-            BasicText(s.photoOnItsWay, style = type("meta", p.sub))
-        }
-    }
+    val frames = marks.mapIndexed { i, m -> PhotoFrame(m.box, "place-region-$i", m.name, onClick = { onOpenItem(m.itemId) }) }
+    FramedPicture(
+        image, present, window, frames, crop = true,
+        modifier = Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).focusRing(source, shape)
+            .background(p.selected)
+            .focusable(interactionSource = source)
+            .onKeyEvent { e ->
+                val enter = e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar
+                if (e.type == KeyEventType.KeyUp && enter) { model.openPhoto(); true } else false
+            }
+            .semantics { contentDescription = description; role = Role.Button; onClick { model.openPhoto(); true } }
+            .photoTaps(window, onTap = { x, y ->
+                ui.launch { model.itemAt(x, y)?.let(onOpenItem) ?: model.openPhoto() }
+            }),
+    )
 }
 
 /**
@@ -678,10 +703,18 @@ internal fun PlaceFootBar(state: PlacePageState, modifier: Modifier) {
  * screen on the phone, a dialog over the window on Windows.
  */
 @Composable
-internal fun PlacePhotoView(model: PlaceModel, state: PlacePageState, photoBytes: (String) -> ByteArray?, wide: Boolean, modifier: Modifier) {
+internal fun PlacePhotoView(
+    model: PlaceModel,
+    state: PlacePageState,
+    photoBytes: (String) -> ByteArray?,
+    wide: Boolean,
+    modifier: Modifier,
+    onOpenItem: (String) -> Unit,
+) {
     val place = state.place ?: return
     val photo = state.photo ?: return
     val s = LocalStrings.current
+    val newPhoto: () -> Unit = { model.save { newPhoto(if (wide) NewPhotoVia.Picker else NewPhotoVia.Sheet) } }
     PhotoViewFrame(
         title = place.name,
         wide = wide,
@@ -698,21 +731,45 @@ internal fun PlacePhotoView(model: PlaceModel, state: PlacePageState, photoBytes
                     if (wide) s.photoOutdatedLineDesk else s.photoOutdatedLine(many = false),
                     if (wide) s.replacePhoto else s.newPhoto,
                     if (wide) null else LineIcons.camera,
-                    onNew = {
-                        if (wide) {
-                            model.save { addPhotoFromPicker() }
-                        } else {
-                            model.closePhoto()
-                            model.openSheet(PlaceSheet.AddPhoto)
-                        }
-                    },
+                    onNew = newPhoto,
                     onClear = { model.save { clearOutdated() } },
                 )
             }
         },
     ) {
-        PhotoPicture(photo.hash, photo.present, s.photoOf(place.name), photoBytes, Modifier.fillMaxSize())
+        // The whole photo with its frames named (photo-region-N); a tap inside one opens its item (decision 6).
+        val image = rememberPicture(photo.hash, photo.present, photoBytes)
+        val whole = FrameBox(0.0, 0.0, 1.0, 1.0)
+        val frames = state.marks.mapIndexed { i, m ->
+            PhotoFrame(m.box, "photo-region-$i", m.name, name = m.name, onClick = { onOpenItem(m.itemId) })
+        }
+        FittedPhoto(aspectOf(image)) { fit ->
+            FramedPicture(
+                image, photo.present, whole, frames,
+                modifier = fit.semantics { contentDescription = s.photoOf(place.name) }.photoTaps(whole, onTap = { x, y ->
+                    state.marks.filter { it.box.holds(x, y) }.minWithOrNull(compareBy({ it.box.area }, { it.regionId }))
+                        ?.let { onOpenItem(it.itemId) }
+                }),
+            )
+        }
     }
+}
+
+/** The question before replacing a photo that has marks (camera.md "For the build"): Keep it focused, Replace photo. */
+@Composable
+internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
+    val asked = state.replacing ?: return
+    val s = LocalStrings.current
+    QuestionDialog(
+        stem = "replace",
+        title = s.replacePhotoTitle,
+        body = s.replacePhotoBody(asked.marks),
+        keepLabel = s.keepIt,
+        confirmLabel = s.replacePhotoConfirm,
+        onKeep = model::keepPhoto,
+        onConfirm = { model.save { confirmReplace() } },
+        wide = wide,
+    )
 }
 
 /** A stored picture's bytes (what [PlaceSections] shows); null while its file is not here. */

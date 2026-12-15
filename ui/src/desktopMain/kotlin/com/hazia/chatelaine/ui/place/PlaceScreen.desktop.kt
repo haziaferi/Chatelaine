@@ -81,6 +81,7 @@ internal actual fun PlacePageLayout(
     photoBytes: (String) -> ByteArray?,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (String) -> Unit,
+    onMarkItems: () -> Unit,
     onClose: () -> Unit,
 ) {
     val frame = rememberPaneFrame()
@@ -92,8 +93,8 @@ internal actual fun PlacePageLayout(
             .onPreviewKeyEvent { placeKey(it, model, fieldFocused, onClose) }
             .focusRequester(root).focusable(),
     ) {
-        PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, { fieldFocused = it })
-        PlaceOverlays(model, frame, photoBytes)
+        PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, { fieldFocused = it }, onMarkItems = onMarkItems)
+        PlaceOverlays(model, frame, photoBytes, onOpenItem)
     }
 }
 
@@ -116,6 +117,8 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
     if (e.type != KeyEventType.KeyDown) return false
     val st = model.state.value
     return when {
+        // Replacing a photo with marks asks first: Esc keeps it.
+        st.replacing != null -> if (e.key == Key.Escape) { model.keepPhoto(); true } else false
         // The photo full size (camera.md decision 4): Esc closes its question, then it; Delete asks.
         st.deletingPhoto != null -> if (e.key == Key.Escape) { model.cancelDeletePhoto(); true } else false
         st.viewingPhoto -> when {
@@ -141,7 +144,8 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
 
 /**
  * The place's pane (`size-pane`, decision 13): "Place" and ✕ (Esc), "Delete…" (Delete) in the header's second row, then
- * the page's sections. [onFieldFocus] hears whether a field of the page has the focus, for the Delete key.
+ * the page's sections. [onFieldFocus] hears whether a field of the page has the focus, for the Delete key. With a photo,
+ * "Mark items" ([onMarkItems]) sits in that row before Delete… (camera.md decision 7).
  */
 @Composable
 internal fun PlacePane(
@@ -153,6 +157,7 @@ internal fun PlacePane(
     frame: PaneFrame,
     onFieldFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onMarkItems: () -> Unit = {},
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -175,7 +180,11 @@ internal fun PlacePane(
                 Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "place-close") }
             }
             if (state.place != null) {
-                Row(Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"))) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs")),
+                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                ) {
+                    if (state.photo != null) TextButton(s.markItems, LineIcons.box, onMarkItems, testTag = "place-photo-mark")
                     Tip(s.keyDelete) {
                         TextButton(s.deletePlaceWindows, LineIcons.bin, { model.launch { requestDelete() } }, testTag = "place-delete", strong = true)
                     }
@@ -197,7 +206,12 @@ internal fun PlacePane(
  * (camera.md decision 4: inset `space-gutter` × 2, as large as fits; a click on the backdrop closes it).
  */
 @Composable
-internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame, photoBytes: (String) -> ByteArray?) {
+internal fun BoxScope.PlaceOverlays(
+    model: PlaceModel,
+    frame: PaneFrame,
+    photoBytes: (String) -> ByteArray?,
+    onOpenItem: (String) -> Unit,
+) {
     val state by model.state.collectAsState()
     val s = LocalStrings.current
     val sheet = state.sheet
@@ -235,8 +249,10 @@ internal fun BoxScope.PlaceOverlays(model: PlaceModel, frame: PaneFrame, photoBy
             Modifier.matchParentSize().padding(spaceToken("gutter") * 2).testTag("photo-dialog")
                 .semantics { paneTitle = state.place?.name.orEmpty() }.clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
                 .pointerInput(Unit) { detectTapGestures { } }.focusRequester(focus).focusable(),
+            onOpenItem,
         )
     }
+    PlaceReplaceQuestion(model, state, wide = true)
 }
 
 /**
