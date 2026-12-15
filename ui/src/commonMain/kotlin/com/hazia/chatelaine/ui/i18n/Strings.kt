@@ -534,6 +534,40 @@ interface Strings {
     /** A photo that could not be added: the file is not a picture, or it failed. */
     val photoNotAPicture: String
     val photoAddFailed: String
+
+    // ---- Marking items on a place's photo (docs/design/camera.md decisions 6–11) ----
+
+    /** Windows' title of the marking screen: "Mark items · Cabinet under the sink". */
+    fun markItemsOf(name: String): String
+    val markHint: String
+    val markHintDesk: String
+    fun markedCount(n: Int): String
+    /** The place's items with no mark: [names] joined. */
+    fun notMarkedYet(names: String): String
+    val whichItem: String
+    val findAnItem: String
+    val inThisPlace: String
+    val otherItems: String
+    val otherItemsHint: String
+    /** How often an item is marked on this photo: "marked once", "marked 2 times". */
+    fun markedTimes(n: Int): String
+    fun noItemCalled(name: String): String
+    fun newItemNamed(name: String): String
+    fun madeHere(place: String): String
+    val markIt: String
+    val makeAndMarkIt: String
+    val removeMark: String
+    /** Accessibility: a Marked row's ✕. */
+    fun removeMarkOn(name: String): String
+    fun markRemoved(name: String): String
+    fun movedHere(name: String): String
+    /** Accessibility: the frame being drawn, and the marking screen's back arrow. */
+    val newFrame: String
+    val backToPlace: String
+    /** Replacing a place's photo that has marks asks first (camera.md "For the build"). */
+    val replacePhotoTitle: String
+    fun replacePhotoBody(marks: Int): String
+    val replacePhotoConfirm: String
 }
 
 /**

@@ -26,6 +26,17 @@ private const val EDGE = 1e-9
 internal fun regionFits(x: Double, y: Double, w: Double, h: Double): Boolean =
     x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1 + EDGE && y + h <= 1 + EDGE
 
+/** A mark on a photo as the app reads it (R41): its area as fractions of the photo, and the item it points to. */
+data class Region(
+    val id: String,
+    val photoId: String,
+    val x: Double,
+    val y: Double,
+    val w: Double,
+    val h: Double,
+    val itemId: String,
+)
+
 /**
  * A marked area of a photo that points to the item it shows (R41): [x], [y], [w] and [h] are fractions of the
  * photo's width and height, the area's left and top edge and its size. The two groups are edited apart, so

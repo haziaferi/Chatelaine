@@ -16,6 +16,7 @@ import com.hazia.chatelaine.ui.item.UnsavedItem
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.PlaceModel
+import com.hazia.chatelaine.ui.place.RegionsModel
 import com.hazia.chatelaine.ui.places.PlacesModel
 import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.fields.FieldsModel
@@ -144,6 +145,24 @@ class AppSession(
     /** Saves [model]'s drafts and ends it, if it is still the open Place page. */
     fun closePlacePage(model: PlaceModel) {
         if (placePageModel.compareAndSet(model, null)) scope.launch { model.finish(); model.close() }
+    }
+
+    private val regionsPage = MutableStateFlow<RegionsModel?>(null)
+
+    /**
+     * The marking screen's model for [placeId] (camera.md decisions 8–10): the open one when it is that place's (a
+     * rotation keeps the frame being named), else a new one, the older one closed.
+     */
+    fun regions(placeId: String): RegionsModel {
+        regionsPage.value?.let { if (it.placeId == placeId) return it }
+        val made = RegionsModel(app, placeId, scope, undoMillis)
+        regionsPage.getAndUpdate { made }?.close()
+        return made
+    }
+
+    /** Ends [model]'s marking screen, if it is still the open one. */
+    fun closeRegions(model: RegionsModel) {
+        if (regionsPage.compareAndSet(model, null)) model.close()
     }
 
     private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)

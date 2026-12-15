@@ -28,6 +28,9 @@ sealed interface Route {
      * (one of them); the new photo replaces [replacing] when given (a place's one photo). Windows never opens it (R21).
      */
     data class Camera(val ownerItemId: String?, val ownerPlaceId: String?, val replacing: String? = null) : Route
+
+    /** Marking items on [placeId]'s photo (docs/design/camera.md decisions 8–10): a screen on the phone, the window's main area on Windows. */
+    data class Regions(val placeId: String) : Route
 }
 
 /** A back stack of [Route]s; the last one is on screen. R84: until the homepage exists, it starts on Search. */
@@ -42,10 +45,10 @@ class Navigator(start: Route = Route.Search) {
         _stack.update { if (it.last() == route) it else it + route }
     }
 
-    /** Takes the pages of [placeId] out of the stack (the place was deleted); the root stays. */
+    /** Takes the pages of [placeId], and its marking screen, out of the stack (the place was deleted); the root stays. */
     fun closePlace(placeId: String) {
         _stack.update { stack ->
-            val kept = stack.filterIndexed { i, r -> i == 0 || r != Route.Place(placeId) }
+            val kept = stack.filterIndexed { i, r -> i == 0 || (r != Route.Place(placeId) && r != Route.Regions(placeId)) }
             // Two pages of one place that end up side by side read as one.
             kept.filterIndexed { i, r -> i == 0 || r != kept[i - 1] }
         }

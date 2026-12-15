@@ -1201,16 +1201,90 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
-    /** The item of the smallest region of [photoId] that holds the point, or null (regions may overlap, R41). */
+    /**
+     * Makes the item [name] in [placeId] and marks it on [photoId] in one write (camera.md decision 9, "Make and mark
+     * it": R29's settled-area path), so the item is never left without its mark or the mark without its item. The new
+     * item's id and the region's.
+     */
+    suspend fun addItemWithRegion(
+        name: String,
+        placeId: String,
+        photoId: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+    ): Pair<String, String> {
+        require(name.isNotBlank()) { "an item needs a name" }
+        require(regionFits(x, y, w, h)) { "a region lies inside the photo: x=$x y=$y w=$w h=$h" }
+        val itemId = Ids.new()
+        val regionId = Ids.new()
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            requireNotNull(photos.photo(photoId)) { "no photo $photoId" }
+            mapOf(ITEM to listOf(itemId), PHOTO_REGION to listOf(regionId))
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            val row = itemRow(itemId, s, name)
+            writes.merger.created(store, row.copy(groups = row.groups + (PLACE to Group(s, mapOf("placeId" to placeId)))))
+            writes.merger.created(store, Row(PHOTO_REGION, regionId, mapOf(
+                AREA to Group(s, mapOf("photoId" to photoId, "x" to x, "y" to y, "w" to w, "h" to h)),
+                TARGET to Group(s, mapOf("itemId" to itemId)),
+            )))
+        }
+        return itemId to regionId
+    }
+
+    /**
+     * Removes the mark [regionId] (camera.md decision 8): purged, so a device that still holds it drops it too. Its
+     * Undo marks the same area again with [addRegion] (a new id: a purged one never comes back).
+     */
+    suspend fun removeRegion(regionId: String) {
+        writes.write({
+            requireNotNull(regions.regions(listOf(regionId)).singleOrNull()) { "no region $regionId" }
+            mapOf(PHOTO_REGION to listOf(regionId))
+        }) { store, _ -> writes.merger.purge(store, regionId) }
+    }
+
+    /** The marks on [photoId] that count ([liveRegions]), as [itemAt] reads them (R41). */
+    suspend fun regions(photoId: String): List<Region> =
+        liveRegions(photoId).map { Region(it.id, it.photoId, it.x, it.y, it.w, it.h, it.itemId) }
+
+    /** The item of the smallest mark of [photoId] that counts and holds the point, or null (marks may overlap, R41). */
     suspend fun itemAt(photoId: String, x: Double, y: Double): String? =
-        regions.regionsOfPhoto(photoId)
+        liveRegions(photoId)
             .filter { x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h }
             .minWithOrNull(compareBy({ it.w * it.h }, { it.id }))
             ?.itemId
-            ?.takeIf { id -> items.item(id)?.let { it.trashedAt == null } == true }
 
-    /** How many regions [photoId] has: its marks, which go with it ([removePhoto]; camera.md decision 4). */
-    suspend fun regionCount(photoId: String): Int = regions.regionsOfPhoto(photoId).size
+    /** How many marks [photoId] shows: the ones its delete question names (camera.md decision 4). */
+    suspend fun regionCount(photoId: String): Int = liveRegions(photoId).size
+
+    /**
+     * The marks of [photoId] that count: their item is not in the trash and, on a place's photo, is still in that place
+     * or a place inside it. A mark of an item moved elsewhere is kept, unseen, and counts again when the item comes
+     * back: a move deletes nothing.
+     */
+    private suspend fun liveRegions(photoId: String): List<PhotoRegionEntity> {
+        val all = regions.regionsOfPhoto(photoId)
+        if (all.isEmpty()) return all
+        val home = photos.photo(photoId)?.placeId
+        val inside = HashMap<String?, Boolean>()
+        suspend fun isInside(placeId: String?): Boolean = inside.getOrPut(placeId) {
+            val seen = HashSet<String>()
+            var at = placeId
+            while (at != null && seen.add(at)) {
+                if (at == home) return@getOrPut true
+                at = places.place(at)?.parentId
+            }
+            false
+        }
+        val live = HashSet<String>()
+        readChunked(all.map { it.itemId }.distinct()) { items.items(it) }.forEach { item ->
+            if (item.trashedAt == null && (home == null || isInside(item.placeId))) live += item.id
+        }
+        return all.filter { it.itemId in live }
+    }
 
     // ---- helpers ----
 

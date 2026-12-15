@@ -65,13 +65,14 @@ internal expect fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
 /**
  * What the Places screen needs from the session for a place's page: its model ([open]), the end of it ([close]), a
  * stored picture's bytes ([photoBytes]), and how an item opens ([openItem]: the Item page on the phone, Search's pane
- * on Windows).
+ * on Windows), and how its marking screen opens ([openRegions], camera.md decision 10).
  */
 class PlacePages(
     val open: (String) -> PlaceModel,
     val close: (PlaceModel) -> Unit,
     val photoBytes: (String) -> ByteArray?,
     val openItem: (String) -> Unit,
+    val openRegions: (String) -> Unit = {},
 )
 
 /** A row's test tag: `place-row-` and the name in lower case, its spaces as dashes (`place-row-home`). */

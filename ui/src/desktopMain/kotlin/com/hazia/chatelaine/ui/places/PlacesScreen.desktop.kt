@@ -104,7 +104,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             return true
         }
         if (page != null && placeKey(e, page, fieldFocused) { model.open(null) }) return true
-        if (page?.state?.value?.let { it.sheet != null || it.deleting != null || it.viewingPhoto } == true) return false
+        if (page?.state?.value?.let { it.sheet != null || it.deleting != null || it.viewingPhoto || it.replacing != null } == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
                 model.openNew()
@@ -171,7 +171,10 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
                 }
                 if (page != null) {
                     key(page) {
-                        PlacePane(page, pages.photoBytes, model::open, pages.openItem, { model.open(null) }, frame, { fieldFocused = it })
+                        PlacePane(
+                            page, pages.photoBytes, model::open, pages.openItem, { model.open(null) }, frame, { fieldFocused = it },
+                            onMarkItems = { pages.openRegions(page.placeId) },
+                        )
                     }
                 } else if (!state.empty) {
                     EmptyPane()
@@ -198,7 +201,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             }
         }
 
-        if (page != null) PlaceOverlays(page, frame, pages.photoBytes)
+        if (page != null) PlaceOverlays(page, frame, pages.photoBytes, pages.openItem)
     }
 }
 

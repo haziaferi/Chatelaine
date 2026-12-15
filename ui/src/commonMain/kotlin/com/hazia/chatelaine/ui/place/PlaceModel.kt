@@ -11,6 +11,7 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.PHOTO
+import com.hazia.chatelaine.data.PHOTO_REGION
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.PLACE_TAG
 import com.hazia.chatelaine.data.PhotoRef
@@ -117,6 +118,12 @@ sealed interface PlaceSheet {
     data object AddPhoto : PlaceSheet
 }
 
+/** How a new photo of the place comes: the phone's Add a photo sheet, or the platform's picker (Windows' file). */
+enum class NewPhotoVia { Sheet, Picker }
+
+/** The question before a photo with marks is replaced (camera.md "For the build"): its [marks], and the way on. */
+data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
+
 /**
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
@@ -129,6 +136,9 @@ sealed interface PlaceSheet {
  *
  * The photo view (camera.md decision 4): [viewingPhoto] while the photo shows full size, [deletingPhoto] while its
  * delete question shows. [photoNotice] while a photo could not be added, [photoNotices] counting them.
+ *
+ * Marks (camera.md decision 6): [marks] the photo's, drawn over it; [replacing] while the question before replacing a
+ * photo with marks shows.
  */
 data class PlacePageState(
     val loading: Boolean = true,
@@ -167,6 +177,8 @@ data class PlacePageState(
     val deletingPhoto: PhotoDelete? = null,
     val photoNotice: PhotoAdded? = null,
     val photoNotices: Int = 0,
+    val marks: List<Mark> = emptyList(),
+    val replacing: PhotoReplace? = null,
 ) {
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
@@ -202,7 +214,7 @@ class PlaceModel(
 
     init {
         own.launch {
-            app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_ATTACH, FIELD_VALUE, PHOTO).collectLatest {
+            app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_ATTACH, FIELD_VALUE, PHOTO, PHOTO_REGION).collectLatest {
                 try {
                     read()
                 } catch (e: CancellationException) {
@@ -241,6 +253,9 @@ class PlaceModel(
         val on = fields.mapTo(HashSet()) { it.id }
         val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
         val photo = app.photos.of(placeId).lastOrNull()
+        val marks = photo?.let { inventory.regions(it.id) }.orEmpty().mapNotNull { r ->
+            inventory.getItem(r.itemId)?.let { Mark(r.id, r.itemId, it.name, FrameBox(r.x, r.y, r.w, r.h)) }
+        }
         _state.update { s ->
             if (s.gone) return@update s
             s.copy(
@@ -259,6 +274,7 @@ class PlaceModel(
                 draftNotes = if (s.notesEdit.dirty) s.draftNotes else place.notes,
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
                 photo = photo,
+                marks = marks,
                 askPhoto = s.askPhoto && photo != null,
                 viewingPhoto = s.viewingPhoto && photo != null,
                 deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
@@ -288,6 +304,7 @@ class PlaceModel(
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false, viewingPhoto = false, deletingPhoto = null,
+                replacing = null,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -594,6 +611,61 @@ class PlaceModel(
             }
         }
         return result
+    }
+
+    /**
+     * A new photo for the place ([via] the phone's sheet or the platform's picker). Replacing a photo that has marks
+     * asks first (camera.md "For the build": its marks go with it); else it goes straight on.
+     */
+    suspend fun newPhoto(via: NewPhotoVia) {
+        val photo = _state.value.photo
+        val marks = if (photo == null) 0 else try {
+            withContext(NonCancellable) { app.inventory.regionCount(photo.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
+        if (marks > 0) {
+            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks, via), sheet = null, askPhoto = false) }
+        } else {
+            goOn(via)
+        }
+    }
+
+    /** Replace photo: the question goes, and the new photo comes the way asked. */
+    suspend fun confirmReplace() {
+        var asked: PhotoReplace? = null
+        _state.update { asked = it.replacing; it.copy(replacing = null) }
+        asked?.let { goOn(it.via) }
+    }
+
+    /** Keep it: the question goes, the photo and its marks stay. */
+    fun keepPhoto() = _state.update { it.copy(replacing = null) }
+
+    private suspend fun goOn(via: NewPhotoVia) {
+        when (via) {
+            NewPhotoVia.Sheet -> {
+                closePhoto()
+                openSheet(PlaceSheet.AddPhoto)
+            }
+            NewPhotoVia.Picker -> addPhotoFromPicker()
+        }
+    }
+
+    /**
+     * A tap on the page's photo at ([x], [y]), fractions of the whole photo (decision 6): the item of the smallest mark
+     * there (R41), or null, where the photo opens full size.
+     */
+    suspend fun itemAt(x: Double, y: Double): String? {
+        val photo = _state.value.photo ?: return null
+        return try {
+            withContext(NonCancellable) { app.inventory.itemAt(photo.id, x, y) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Still right on the outdated line: the mark goes without a new photo (R31). */

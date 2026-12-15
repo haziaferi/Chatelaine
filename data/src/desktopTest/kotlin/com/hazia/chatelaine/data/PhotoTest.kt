@@ -63,7 +63,7 @@ class PhotoTest {
     @Test
     fun regionOpensItsItem() = run {
         val place = inventory.addPlace("shelf")
-        val item = inventory.addItem("lamp")
+        val item = inventory.addItem("lamp", place)
         val photo = inventory.addPhoto(null, place, hash)
         inventory.addRegion(photo, 0.1, 0.1, 0.2, 0.2, item)
 
@@ -78,7 +78,7 @@ class PhotoTest {
     @Test
     fun regionCountCountsThePhotosMarks() = run {
         val place = inventory.addPlace("shelf")
-        val item = inventory.addItem("lamp")
+        val item = inventory.addItem("lamp", place)
         val photo = inventory.addPhoto(null, place, hash)
         assertEquals(0, inventory.regionCount(photo))
         inventory.addRegion(photo, 0.1, 0.1, 0.2, 0.2, item)
@@ -91,8 +91,8 @@ class PhotoTest {
     @Test
     fun overlappingRegionsGiveTheSmallest() = run {
         val place = inventory.addPlace("shelf")
-        val big = inventory.addItem("box")
-        val small = inventory.addItem("key")
+        val big = inventory.addItem("box", place)
+        val small = inventory.addItem("key", place)
         val photo = inventory.addPhoto(null, place, hash)
         inventory.addRegion(photo, 0.0, 0.0, 0.8, 0.8, big)
         inventory.addRegion(photo, 0.2, 0.2, 0.1, 0.1, small)
@@ -220,8 +220,8 @@ class PhotoTest {
     @Test
     fun deletingItemDeletesItsPhotos() = run {
         val place = inventory.addPlace("shelf")
-        val lamp = inventory.addItem("lamp")
-        val other = inventory.addItem("vase")
+        val lamp = inventory.addItem("lamp", place)
+        val other = inventory.addItem("vase", place)
         val own = inventory.addPhoto(lamp, null, hash)
         val ownRegion = inventory.addRegion(own, 0.1, 0.1, 0.2, 0.2, other)
         val kept = inventory.addPhoto(other, null, hash)

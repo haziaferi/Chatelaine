@@ -55,6 +55,7 @@ internal actual fun PlacePageLayout(
     photoBytes: (String) -> ByteArray?,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (String) -> Unit,
+    onMarkItems: () -> Unit,
     onClose: () -> Unit,
 ) {
     val state by model.state.collectAsState()
@@ -64,6 +65,7 @@ internal actual fun PlacePageLayout(
 
     fun back() {
         when {
+            state.replacing != null -> model.keepPhoto()
             state.deletingPhoto != null -> model.cancelDeletePhoto()
             state.viewingPhoto -> model.closePhoto()
             state.deleting != null -> model.cancelDelete()
@@ -71,7 +73,7 @@ internal actual fun PlacePageLayout(
             else -> onClose()
         }
     }
-    SystemBack(enabled = state.deleting != null || sheet != null || state.viewingPhoto) { back() }
+    SystemBack(enabled = state.deleting != null || sheet != null || state.viewingPhoto || state.replacing != null) { back() }
 
     Box(Modifier.testTag("place-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -85,7 +87,7 @@ internal actual fun PlacePageLayout(
                 BasicText(s.placeTitle, Modifier.testTag("place-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem)
+                PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, onMarkItems = onMarkItems)
                 if (state.place != null) {
                     Box(
                         Modifier.fillMaxWidth()
@@ -111,8 +113,10 @@ internal actual fun PlacePageLayout(
 
         // The photo full size, over the whole screen (camera.md decision 4).
         if (state.viewingPhoto) {
-            PlacePhotoView(model, state, photoBytes, wide = false, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+            PlacePhotoView(model, state, photoBytes, wide = false, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }, onOpenItem)
         }
+
+        PlaceReplaceQuestion(model, state, wide = false)
     }
 }
 
