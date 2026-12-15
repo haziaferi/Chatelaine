@@ -131,3 +131,13 @@ R29's settled-area path ("Make and mark it") pass as drawn.
   replaced photo has none to lose.
 - The camera's shot follows how the phone is held (an orientation listener sets the capture's rotation), so a photo
   taken sideways with auto-rotate off is stored the right way up.
+
+## As built (Task 18)
+
+- Undo after marking an item from another place moves it back and removes the new mark too.
+- The replace question is asked before the Add a photo sheet or picker opens, not at Use photo.
+- On Windows, marking is a full-window screen (back arrow and Esc return to Places with the place open), not drawn
+  inside Places' main area.
+- Picker rows show the name only; "New item “…”" is offered whenever no item has exactly the typed name.
+- Mark items uses the box icon (the set has no frame icon); on the phone the marking photo is held to 420 dp at most,
+  so it stays above the half sheet.
