@@ -487,6 +487,28 @@ class FolderSyncTest {
         assertNull(b.rows(table)[childId], "B: $table")
     }
 
+    /** camera.md decision 8: a mark removed on one device goes on the other, and stays gone. */
+    @Test
+    fun aRemovedRegionGoesOnEveryDevice() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val owner = a.create("shelf item")
+        val target = a.create("lamp")
+        val photo = runBlocking { a.inventory.addPhoto(owner, null, hash) }
+        val region = runBlocking { a.inventory.addRegion(photo, 0.1, 0.1, 0.5, 0.5, target) }
+        w.meet(a, b)
+        b.import()
+        assertNotNull(b.rows(PHOTO_REGION)[region])
+
+        runBlocking { a.inventory.removeRegion(region) }
+        w.settle(listOf(a, b))
+
+        assertNull(a.rows(PHOTO_REGION)[region])
+        assertNull(b.rows(PHOTO_REGION)[region])
+        assertNull(runBlocking { b.inventory.itemAt(photo, 0.2, 0.2) })
+    }
+
     private fun World.Device.purgeRow(table: String, id: String) =
         runBlocking { writes.write(mapOf(table to listOf(id))) { writes.merger.purge(it, id) } }
 

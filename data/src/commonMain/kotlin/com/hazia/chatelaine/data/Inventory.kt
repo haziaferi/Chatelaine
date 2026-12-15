@@ -1201,6 +1201,59 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return id
     }
 
+    /**
+     * Makes the item [name] in [placeId] and marks it on [photoId] in one write (camera.md decision 9, "Make and mark
+     * it": R29's settled-area path), so the item is never left without its mark or the mark without its item. The new
+     * item's id and the region's.
+     */
+    suspend fun addItemWithRegion(
+        name: String,
+        placeId: String,
+        photoId: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+    ): Pair<String, String> {
+        require(name.isNotBlank()) { "an item needs a name" }
+        require(regionFits(x, y, w, h)) { "a region lies inside the photo: x=$x y=$y w=$w h=$h" }
+        val itemId = Ids.new()
+        val regionId = Ids.new()
+        writes.write({
+            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            requireNotNull(photos.photo(photoId)) { "no photo $photoId" }
+            mapOf(ITEM to listOf(itemId), PHOTO_REGION to listOf(regionId))
+        }) { store, _ ->
+            val s = writes.clock.tick()
+            val row = itemRow(itemId, s, name)
+            writes.merger.created(store, row.copy(groups = row.groups + (PLACE to Group(s, mapOf("placeId" to placeId)))))
+            writes.merger.created(store, Row(PHOTO_REGION, regionId, mapOf(
+                AREA to Group(s, mapOf("photoId" to photoId, "x" to x, "y" to y, "w" to w, "h" to h)),
+                TARGET to Group(s, mapOf("itemId" to itemId)),
+            )))
+        }
+        return itemId to regionId
+    }
+
+    /**
+     * Removes the mark [regionId] (camera.md decision 8): purged, so a device that still holds it drops it too. Its
+     * Undo marks the same area again with [addRegion] (a new id: a purged one never comes back).
+     */
+    suspend fun removeRegion(regionId: String) {
+        writes.write({
+            requireNotNull(regions.regions(listOf(regionId)).singleOrNull()) { "no region $regionId" }
+            mapOf(PHOTO_REGION to listOf(regionId))
+        }) { store, _ -> writes.merger.purge(store, regionId) }
+    }
+
+    /** The marks on [photoId] whose item is here and not in the trash, as [itemAt] reads them (R41). */
+    suspend fun regions(photoId: String): List<Region> {
+        val all = regions.regionsOfPhoto(photoId)
+        val live = readChunked(all.map { it.itemId }.distinct()) { items.items(it) }
+            .filter { it.trashedAt == null }.mapTo(HashSet()) { it.id }
+        return all.filter { it.itemId in live }.map { Region(it.id, it.photoId, it.x, it.y, it.w, it.h, it.itemId) }
+    }
+
     /** The item of the smallest region of [photoId] that holds the point, or null (regions may overlap, R41). */
     suspend fun itemAt(photoId: String, x: Double, y: Double): String? =
         regions.regionsOfPhoto(photoId)
