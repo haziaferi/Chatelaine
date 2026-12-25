@@ -129,7 +129,10 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
 
         val name = state.item?.name.orEmpty()
         if (sheet != null && state.item != null) {
-            Sheet(sheetTitle(s, sheet, name), model::closeSheet) {
+            Sheet(
+                sheetTitle(s, sheet, name), model::closeSheet,
+                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
+            ) {
                 when (sheet) {
                     ItemSheet.Split -> SplitBody(model, state, onDone = model::closeSheet)
                     ItemSheet.AddTag -> {

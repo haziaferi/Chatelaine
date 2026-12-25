@@ -139,7 +139,7 @@ internal fun QuickAddPane(
                 Modifier.testTag("quick-title").weight(1f).semantics { heading() },
                 style = type("title", p.ink),
             )
-            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "quick-close") }
+            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { if (model.closeAsked()) onClose() }, testTag = "quick-close") }
         }
         Row(inset.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spaceToken("s"))) {
             SearchField(

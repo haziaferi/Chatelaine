@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.data.foldForSearch
+import com.hazia.chatelaine.data.searchWords
 
 /** A tag's row (`tag-row-N`): the [items] that carry the tag itself and its direct [subTags], for "4 items · 2 sub-tags". */
 data class TagRow(val tag: Tag, val items: Int, val subTags: Int)
@@ -647,10 +649,10 @@ class TagsModel(
                 else -> null
             }
             moveTop = MoveTarget(null, str.tagTopLevel, reason(null))
-            val needle = x.moveText.trim()
+            val words = searchWords(x.moveText)
             moveTargets = snap.tags.filter { it.id !in own }
                 .map { MoveTarget(it.id, tagPath(it, snap.tree), reason(it.id)) }
-                .filter { needle.isEmpty() || it.path.contains(needle, ignoreCase = true) }
+                .filter { t -> foldForSearch(t.path).let { path -> words.all { it in path } } }
                 .sortedWith { a, b -> compareNames(a.path, b.path).let { c -> if (c != 0) c else a.id.orEmpty().compareTo(b.id.orEmpty()) } }
         }
 

@@ -132,7 +132,7 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake) { gone ->
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)

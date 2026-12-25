@@ -42,7 +42,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
 | W1 | Layout | one column at `size-content`, left-aligned under the title, the page scrolling; the language list at `size-panel` so its check sits near its label | conventions (a settings page); the critique |
-| W2 | Folders | Pick a folder and Change folder open the system's folder picker (not drawn); Restore a backup… its file picker for a `.zip` | Windows conventions |
+| W2 | Folders | Pick a folder and Change folder open the system's folder picker (not drawn); Restore a backup… its file picker for a `.zip`, opened in the backup folder when one is set (2026-12-25) | Windows conventions |
 | W3 | Keys | Esc closes the question first, then goes back to Search; Tab order follows the page; Enter on a focused button | Search's and Tags' W5 |
 | W4 | The question | the Item page's Windows dialog, Keep waiting focused | the Item page (approved) |
 | W5 | Anything to change | none | owner |

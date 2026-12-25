@@ -1085,4 +1085,20 @@ class TagsModelTest {
             m.state.await { it.question != null }.question!!.body,
         )
     }
+
+    /** The move picker ignores accents, as Search does. */
+    @Test
+    fun theMovePickerIgnoresAccents() = withApp { app, scope ->
+        val beans = app.inventory.addTag("grani")
+        app.inventory.addTag("caffè")
+        app.inventory.addTag("cleaning")
+        val m = model(app, scope)
+        m.state.await { st -> st.groups.sumOf { it.tags.size } == 3 }
+        m.open(beans)
+        m.state.await { it.open != null }
+        m.openSheet(TagsSheet.Move)
+        m.state.await { it.moveTargets.size == 2 }
+        m.setMoveText("caffe")
+        assertEquals(listOf("caffè"), m.state.await { it.moveTargets.size == 1 }.moveTargets.map { it.path })
+    }
 }

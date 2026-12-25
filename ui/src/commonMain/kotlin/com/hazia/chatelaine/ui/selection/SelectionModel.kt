@@ -306,7 +306,11 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
             } catch (_: Exception) {
                 return@launch
             }
-            _state.update { it.copy(moveRows = placeTree(all, it.moveText) { MoveKind.Target }) }
+            _state.update {
+                val rows = placeTree(all, it.moveText) { MoveKind.Target }
+                // As the Item page's picker: a pick no longer listed is no pick.
+                it.copy(moveRows = rows, movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } })
+            }
         }
     }
 
@@ -318,6 +322,19 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val move = _state.value.lastMove ?: return
         _state.update { it.copy(lastMove = null) }
         app.inventory.moveBack(move.from)
+    }
+
+    /** Whether the undo bar offers something of the selection's: a move, a removal or a clear. */
+    val canUndo: Boolean get() = _state.value.let { it.lastMove != null || it.lastRemoval != null || it.lastCleared != null }
+
+    /** The undo bar's Undo, whichever of them it shows (Windows: Ctrl+Z too). */
+    fun undoShown() {
+        val s = _state.value
+        when {
+            s.lastMove != null -> write { undoMove() }
+            s.lastRemoval != null -> write { undoRemoval() }
+            s.lastCleared != null -> undoClear()
+        }
     }
 
     /** The photo question's answer: "Retake them" ([outdated]) raises the flag on each; either way the question goes. */

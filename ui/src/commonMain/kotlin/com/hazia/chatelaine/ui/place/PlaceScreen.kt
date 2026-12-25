@@ -86,11 +86,13 @@ import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
-import androidx.compose.foundation.layout.fillMaxSize
 import com.hazia.chatelaine.ui.places.PlaceListRow
 import com.hazia.chatelaine.ui.places.placeRowTag
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.itemOpensInPane
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
@@ -311,7 +313,8 @@ internal fun PlaceSections(
                 onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
             )
         }
-        if (state.addable.isNotEmpty()) {
+        // With nothing left to add too: the sheet still offers "New field…".
+        if (state.addable.isNotEmpty() || LocalNewField.current != null) {
             ActionButton(
                 s.addField, { model.openSheet(PlaceSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
                 modifier = anchor("field-add").padding(top = spaceToken("s")), icon = LineIcons.plus,
@@ -548,13 +551,14 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 /**
  * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, indented `space-l` a
  * level. The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
- * Move here (the primary) moves there.
+ * Move here, in the picker's foot ([placeSheetFoot]), moves there. The field takes the focus on Windows only: on the
+ * phone it would bring the keyboard up over the places, as on the Item page's picker and Search's.
  */
 @Composable
 private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
     val p = LocalPalette.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
     SearchField(
         state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
         icon = LineIcons.find, label = s.findPlace,
@@ -571,20 +575,12 @@ private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
         modifier = Modifier.padding(top = spaceToken("s")).then(if (pickedTop) Modifier.background(p.selected) else Modifier),
         count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target,
     )
-    state.moveRows.forEachIndexed { i, row ->
-        val picked = state.movePicked && state.movePick == row.place.id
-        PickRow(
-            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { model.pickMove(row.place.id) },
-            testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
-            count = reason(row.kind), enabled = row.kind == MoveKind.Target,
-        )
-    }
-    ActionButton(
-        s.moveHere, { model.save { confirmMove() } }, testTag = "move-confirm", kind = ButtonKind.Primary, enabled = state.movePicked,
-        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-    )
+    PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
 }
+
+/** The foot of the sheet or panel [sheet], which stays in view: Move here for the move picker, nothing for the others. */
+internal fun placeSheetFoot(model: PlaceModel, state: PlacePageState, sheet: PlaceSheet): (@Composable () -> Unit)? =
+    if (sheet != PlaceSheet.Move) null else ({ MoveConfirm(enabled = state.movePicked) { model.save { confirmMove() } } })
 
 /** Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. */
 @Composable
@@ -593,9 +589,10 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
     LaunchedEffect(Unit) { focus.requestFocus() }
     val on = state.tags.mapTo(HashSet()) { it.id }
     val tree = state.allTags.associateBy { it.id }
-    val needle = text.trim()
-    val matches = state.allTags.filter { it.id !in on && (needle.isEmpty() || it.name.contains(needle, ignoreCase = true)) }
+    val words = searchWords(text)
+    val matches = state.allTags.filter { it.id !in on }
         .map { it to tagPath(it, tree) }
+        .filter { (tag, path) -> foundByPath(words, tag.name, path) }
         .sortedWith { a, b -> com.hazia.chatelaine.data.compareNames(a.second, b.second) }
     TagPicker(
         mode = TagPickerMode.Add,
@@ -689,13 +686,18 @@ internal fun PlaceDeleteQuestion(
     )
 }
 
-/** The page's foot: a write that failed shows the Item page's line, a new one for each failure. */
+/**
+ * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag taken
+ * off can be put back. [undoTip] is Undo's Windows tooltip.
+ */
 @Composable
-internal fun PlaceFootBar(state: PlacePageState, modifier: Modifier) {
-    if (state.failed) {
-        androidx.compose.runtime.key(state.failures) {
+internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {
+    val undo = state.undo
+    when {
+        state.failed -> androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
         }
+        undo != null -> UndoBar(LocalStrings.current.tagRemovedOne(undo.label), { model.save { undo() } }, modifier, undoTip = undoTip)
     }
 }
 

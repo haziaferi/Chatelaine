@@ -284,6 +284,7 @@ internal fun ItemPane(
                     .pointerInput(Unit) { detectTapGestures { } },
                 width = panelWidth,
                 closeTip = s.keyEscape,
+                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
             ) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     when (sheet) {

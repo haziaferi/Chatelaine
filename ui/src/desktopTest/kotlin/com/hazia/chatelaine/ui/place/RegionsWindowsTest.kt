@@ -272,4 +272,21 @@ class RegionsWindowsTest {
         onNodeWithTag("replace-confirm").assertTextContains("Replace photo", substring = true).performClick()
         waitUntil(timeoutMillis = 5_000) { f.files.picks == 1 }
     }
+
+    /** Ctrl+Z takes back what the marking screen's undo bar shows, as on every other undo bar. */
+    @Test
+    fun ctrlZUndoesTheMarkRemoved() = withSession(cabinet(marked = true)) { f ->
+        openMarking()
+        waitFor("marked-0")
+        onNodeWithTag("marked-0-remove").performClick()
+        waitText("region-removed-text", "Mark on Bleach removed")
+        waitGone("marked-0")
+        onNodeWithTag("regions-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("marked-0")
+        assertEquals(1, runBlocking { f.app.inventory.regions(f.photo) }.size)
+    }
 }

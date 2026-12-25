@@ -99,6 +99,8 @@ import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import androidx.compose.ui.unit.max
 import kotlin.math.roundToInt
+import com.hazia.chatelaine.ui.components.PickerFoot
+import androidx.compose.ui.input.key.isAltPressed
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
 private class PressModifiers {
@@ -123,7 +125,13 @@ private class PressModifiers {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages) {
+actual fun SearchScreen(
+    model: SearchModel,
+    nav: Navigator,
+    quickAdd: QuickAddVisits,
+    items: ItemPages,
+    openPlace: (String) -> Unit,
+) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val quick by quickAdd.quickAddOpen.collectAsState()
@@ -347,6 +355,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 selection.selectAll(results.map { it.id })
                 true
             }
+            // Takes back what the undo bar shows. Inside a text field, the field's own undo takes Ctrl+Z.
+            e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && e.key == Key.Z && !fieldFocused && !itemFocused &&
+                selection.canUndo -> {
+                selection.undoShown()
+                true
+            }
             inTypeAhead && e.key == Key.DirectionDown -> {
                 suggestFocus[minOf(suggestFocused + 1, suggestions.lastIndex)].requestFocus()
                 true
@@ -546,14 +560,15 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     SearchFootBar(
                         model, items, null,
                         Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        undoTip = s.keyUndo,
                     )
                 }
 
                 val visit = quick
                 if (panel == TagPanel.Move) {
                     // The picker in the pane's place, so the Place column stays in view (search.md S2).
-                    MovePane(count, ::closePanel) {
-                        BulkMoveBody(selection, sel, onDone = ::closePanel, focusModifier = Modifier.focusRequester(popFieldFocus))
+                    MovePane(count, ::closePanel, foot = { BulkMoveFoot(selection, sel, onDone = ::closePanel) }) {
+                        BulkMoveBody(selection, sel, focusModifier = Modifier.focusRequester(popFieldFocus))
                     }
                 } else if (itemHidden && !quickShown) {
                     // The open item's pane is closed while selecting (S2); it comes back with the selection gone.
@@ -571,7 +586,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         key(itemModel) {
                             ItemPane(
                                 itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
-                                focus = itemFields, onOpenPlace = { nav.open(Route.Place(it)) },
+                                focus = itemFields, onOpenPlace = openPlace,
                             )
                         }
                     }
@@ -738,10 +753,10 @@ private fun EmptyPane(notice: SearchNotice?) {
 
 /**
  * The bulk move's picker in the item pane's place (search.md S2): the title "Move 3 items to…" (`move-title`), ✕
- * (`move-close`, Esc) and the picker under them, scrolling inside the pane.
+ * (`move-close`, Esc) and the picker under them, scrolling inside the pane over its [foot], which stays in view.
  */
 @Composable
-private fun MovePane(count: Int, onClose: () -> Unit, body: @Composable () -> Unit) {
+private fun MovePane(count: Int, onClose: () -> Unit, foot: @Composable () -> Unit, body: @Composable () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Column(
@@ -750,12 +765,14 @@ private fun MovePane(count: Int, onClose: () -> Unit, body: @Composable () -> Un
             .width(sizeToken("pane"))
             .fillMaxHeight()
             .startBar(sizeToken("rule"), p.rule)
-            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+            .padding(top = spaceToken("s")),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val sides = Modifier.padding(horizontal = spaceToken("gutter"))
+        Row(sides, verticalAlignment = Alignment.CenterVertically) {
             BasicText(s.moveManyTitle(count), Modifier.testTag("move-title").weight(1f), style = type("title", p.ink))
             Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "move-close") }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).then(sides).padding(bottom = spaceToken("s"))) { body() }
+        PickerFoot(foot)
     }
 }

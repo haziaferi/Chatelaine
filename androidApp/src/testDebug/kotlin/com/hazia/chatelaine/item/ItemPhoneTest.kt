@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.item
 
+import androidx.compose.ui.test.assertIsDisplayed
 import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -434,5 +435,31 @@ class ItemPhoneTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    /** P15's page: Move here stays at the sheet's foot, under the places that scroll, however many there are. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() {
+        sewingSet()
+        runBlocking { for (n in 1..40) session.app.inventory.addPlace("Place %02d".format(n)) }
+        openPins()
+        node("item-move").performScrollTo().performClick()
+        waitFor("move-0")
+        node("move-confirm").assertIsDisplayed()
+        node("move-39").performScrollTo().performClick()
+        node("move-confirm").assertIsDisplayed().performClick()
+        waitFor("item-place-path-0")
+        node("item-place-path-0").assertTextEquals("Place 40")
+    }
+
+    /** P10: Add field stays, with nothing left to add: its sheet still has "New field…". */
+    @Test
+    fun addFieldStaysWithNothingLeftToAdd() {
+        val id = sewingSet()
+        runBlocking { session.app.fields.allDefs().forEach { session.app.fields.attachToItem(it.id, id) } }
+        openPins()
+        node("field-add").performScrollTo().performClick()
+        waitFor("field-new-more")
+        assertTrue(!exists("field-pick-0"))
     }
 }

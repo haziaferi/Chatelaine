@@ -667,12 +667,15 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun withSharedName(itemIds: Collection<String>): Set<String> =
         if (itemIds.isEmpty()) emptySet() else withSharedName(items(), itemIds)
 
-    /** Tags whose name contains [text], ignoring case; those starting with it first, then by name. Nothing for blank [text]. */
+    /**
+     * Tags whose name contains [text], case and accents ignored as [search] ignores them ([foldForSearch]); those
+     * starting with it first, then by name. Nothing for blank [text].
+     */
     suspend fun matchingTags(text: String, limit: Int = 8): List<Tag> {
-        val needle = text.trim()
+        val needle = foldForSearch(text.trim())
         if (needle.isEmpty()) return emptyList()
-        return tags.allTags().toTags().filter { it.name.contains(needle, ignoreCase = true) }
-            .sortedWith(compareBy<Tag> { !it.name.startsWith(needle, ignoreCase = true) }.then(byName { it.name to it.id }))
+        return tags.allTags().toTags().filter { needle in foldForSearch(it.name) }
+            .sortedWith(compareBy<Tag> { !foldForSearch(it.name).startsWith(needle) }.then(byName { it.name to it.id }))
             .take(limit)
     }
 

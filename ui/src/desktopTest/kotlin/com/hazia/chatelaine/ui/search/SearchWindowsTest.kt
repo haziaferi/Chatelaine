@@ -3,6 +3,8 @@ package com.hazia.chatelaine.ui.search
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -826,5 +828,58 @@ class SearchWindowsTest {
         f.failing.failing = false
         waitGone("search-failed-text")
         waitFor("outdated-text")
+    }
+
+    /** search.md S2: in the pane too, Move here stays at the foot, under the places that scroll. */
+    @Test
+    fun bulkMoveHereStaysInViewWithManyPlaces() = withSession(seed = { app ->
+        sewingSet(app)
+        for (n in 1..40) app.inventory.addPlace("Place %02d".format(n))
+    }) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsDisplayed()
+        onNodeWithTag("move-39").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextContains("Place 40", substring = true)
+    }
+
+    /** Ctrl+Z takes back what the undo bar shows, as on the Item, Tags and Quick add bars: a bulk move, then a removal. */
+    @Test
+    fun ctrlZUndoesTheSelectionsBar() = withSession(seed = { app ->
+        sewingSet(app)
+        app.inventory.addPlace("Sewing box")
+    }) { f ->
+        fun placed() = runBlocking { f.app.inventory.items() }.count { it.placeId != null }
+        fun ComposeUiTest.ctrlZ() = keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-0").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitFor("undo-text")
+        assertEquals(2, placed())
+        ctrlZ()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { placed() == 0 }
+
+        // Esc clears a selection with the same bar.
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
+        keys { pressKey(Key.Escape) }
+        waitFor("undo-text")
+        ctrlZ()
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
     }
 }

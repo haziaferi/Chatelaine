@@ -33,8 +33,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * closes the sheet), a page-coloured sheet under a `size-rule-strong` ink rule, its [title] (`sheet-title`) and a
  * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
  * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
- * screen above it; a [content] taller than the room left scrolls under the title. [titleTag] names the title for a
- * sheet whose record gives it a tag of its own (Tags' `rename-title`).
+ * screen above it; a [content] taller than the room left scrolls under the title, over a [foot] that stays in view.
+ * [titleTag] names the title for a sheet whose record gives it a tag of its own (Tags' `rename-title`).
  */
 @Composable
 fun Sheet(
@@ -42,6 +42,7 @@ fun Sheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     titleTag: String = "sheet-title",
+    foot: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -80,6 +81,16 @@ fun Sheet(
                     .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"), bottom = spaceToken("s")),
                 content = content,
             )
+            if (foot != null) PickerFoot(foot)
         }
     }
+}
+
+/** The foot of a picker, under what scrolls: a `colour-rule` rule over the picker's one button. */
+@Composable
+internal fun PickerFoot(content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().topRule(sizeToken("rule"), LocalPalette.current.rule)
+            .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("l")),
+    ) { content() }
 }

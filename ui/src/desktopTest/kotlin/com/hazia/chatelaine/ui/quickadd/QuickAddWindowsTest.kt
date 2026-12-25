@@ -807,4 +807,18 @@ class QuickAddWindowsTest {
         onNodeWithTag("quick-add").performClick()
         waitFor("added-0")
     }
+
+    /** Decision 3: a typed name is not lost by one press of ✕: it is added, with its Undo; the next ✕ ends the visit. */
+    @Test
+    fun closeKeepsATypedName() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        onNodeWithTag("quick-close").performClick()
+        waitFor("added-0")
+        onNodeWithTag("undo-text").assertTextEquals("Added “Thimble”")
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+        onNodeWithTag("quick-close").performClick()
+        waitGone("quick-field")
+        assertNull(f.session.quickAddOpen.value)
+    }
 }

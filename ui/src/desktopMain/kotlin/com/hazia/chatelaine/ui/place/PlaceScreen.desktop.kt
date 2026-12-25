@@ -111,8 +111,8 @@ internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
 
 /**
  * The place's keys (decision 14): Esc closes the delete question, then a panel, then puts back the name, notes or typed
- * field being edited, then closes the pane ([onClose]); Delete asks to delete the place when no field of the page has
- * the focus ([fieldFocused]).
+ * field being edited, then closes the pane ([onClose]); Delete asks to delete the place, and Ctrl+Z takes back what the
+ * undo bar shows, when no field of the page has the focus ([fieldFocused]).
  */
 internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onClose: () -> Unit): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
@@ -135,6 +135,11 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
         e.key == Key.Escape && fieldFocused && st.notesEdit.dirty -> { model.revertNotes(); true }
         e.key == Key.Escape && fieldFocused && st.fieldDrafts.isNotEmpty() -> { model.revertFields(); true }
         e.key == Key.Escape -> { onClose(); true }
+        // Inside a text field, the field's own undo takes Ctrl+Z.
+        e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && !fieldFocused && st.undo != null -> {
+            model.save { undo() }
+            true
+        }
         e.key == Key.Delete && e.plain() && !fieldFocused && st.place != null -> {
             model.launch { requestDelete() }
             true
@@ -198,7 +203,7 @@ internal fun PlacePane(
         ) {
             PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored)
         }
-        PlaceFootBar(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+        PlaceFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
     }
 }
 
@@ -232,6 +237,7 @@ internal fun BoxScope.PlaceOverlays(
             width = sizeToken("panel"),
             closeTip = s.keyEscape,
             titleTag = "pop-title",
+            foot = placeSheetFoot(model, state, sheet),
         ) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")

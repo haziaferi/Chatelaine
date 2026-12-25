@@ -514,4 +514,97 @@ class PlaceModelTest {
         assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
         m.close()
     }
+
+    /** As the Item page's picker: a pick what is typed has taken off the list is dropped; Top level always shows, and stays. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val shelf = inv.addPlace("Shelf", home)
+        val cellar = inv.addPlace("Cellar", home)
+        val garage = inv.addPlace("Garage", home)
+        val m = PlaceModel(app, shelf, scope)
+        m.state.await { !it.loading }
+        m.openMove()
+        m.state.await { it.moveRows.size == 4 }
+        m.pickMove(cellar)
+        m.setMoveText("gar")
+        val s = m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }
+        assertFalse(s.movePicked)
+        assertFalse(m.confirmMove())
+        assertEquals(home, inv.getPlace(shelf)?.parentId)
+
+        m.pickMove(null)
+        m.setMoveText("cell")
+        assertTrue(m.state.await { s2 -> s2.moveRows.map { it.place.id } == listOf(cellar) }.movePicked)
+        m.close()
+    }
+
+    /** place.md's `tag-N` is the Item page's: a tag taken off offers Undo, which puts it back. */
+    @Test
+    fun aTagTakenOffOffersUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Hall")
+        val coats = inv.addTag("coats")
+        inv.tagPlace(id, coats)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(coats)
+        val s = m.state.await { it.tags.isEmpty() }
+        assertEquals("coats", s.undo?.label)
+        m.undo()
+        val back = m.state.await { it.tags.size == 1 }
+        assertNull(back.undo)
+        assertEquals(listOf(coats), inv.tagsOfPlace(id).map { it.id })
+        m.close()
+    }
+
+    /** The Undo goes after its time, and with the next tag put on (one bar, for the last thing done). */
+    @Test
+    fun theTagUndoEnds() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Hall")
+        val coats = inv.addTag("coats")
+        val shoes = inv.addTag("shoes")
+        inv.tagPlace(id, coats)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(coats)
+        assertNotNull(m.state.value.undo)
+        m.addTag(shoes)
+        assertNull(m.state.value.undo)
+        m.close()
+
+        val quick = PlaceModel(app, id, scope, undoMillis = 50)
+        quick.state.await { it.tags.size == 1 }
+        quick.removeTag(shoes)
+        quick.state.await { it.tags.isEmpty() && it.undo == null }
+        quick.close()
+    }
+
+    /** Decision 10: the question goes when it is answered or the page is left, not when something is opened over the page. */
+    @Test
+    fun thePhotoQuestionWaitsWhileAnotherThingIsOpen() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        m.openSheet(PlaceSheet.Move)
+        m.closeSheet()
+        assertTrue(m.state.value.askPhoto)
+        m.openPhoto()
+        m.closePhoto()
+        assertTrue(m.state.value.askPhoto)
+        m.requestDelete()
+        assertTrue(m.state.value.deleting != null)
+        m.cancelDelete()
+        assertTrue(m.state.value.askPhoto)
+        // A new photo is its own answer.
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 5).toByte() }) })
+        m.state.await { !it.askPhoto }
+        m.close()
+    }
 }

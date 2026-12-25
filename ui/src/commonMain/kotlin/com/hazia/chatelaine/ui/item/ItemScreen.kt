@@ -112,6 +112,9 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import com.hazia.chatelaine.ui.place.PlaceRows
+import com.hazia.chatelaine.ui.place.MoveConfirm
+import com.hazia.chatelaine.ui.place.placePath
 
 /**
  * The Item page (docs/design/item.md). The phone's layout is a screen of its own, in `androidMain`; Windows' lives in
@@ -489,7 +492,8 @@ internal fun ItemSections(
                 }
             }
         }
-        if (state.canAddField) {
+        // With nothing left to add too: the sheet still offers "New field…".
+        if (state.canAddField || LocalNewField.current != null) {
             ActionButton(
                 s.addField, { model.openSheet(ItemSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
                 modifier = anchor("field-add").fillMaxWidth().padding(top = spaceToken("l")), icon = LineIcons.plus, contentStart = true,
@@ -843,18 +847,6 @@ internal fun lostText(s: Strings, state: ItemPageState, lost: EarlierValue): Str
     }
 }
 
-/** The names of [placeId] and the places above it, top first, joined as a path ("Home › Bathroom"). */
-private fun placePath(placeId: String, places: Map<String, com.hazia.chatelaine.data.Place>): String {
-    val names = ArrayDeque<String>()
-    val seen = HashSet<String>()
-    var at = places[placeId]
-    while (at != null && seen.add(at.id)) {
-        names.addFirst(at.name)
-        at = at.parentId?.let { places[it] }
-    }
-    return names.joinToString(" › ")
-}
-
 /**
  * Where and when an earlier value was written (P13): this device ("This phone", "This PC"), another by its record's
  * kind ("Phone", "Windows PC"), or "Another device" while its record has not arrived; then the day and time.
@@ -921,7 +913,8 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
 
 /**
  * The place picker (P15, R29): "Find a place", up to three earlier places (`move-earlier-N`), then every place as a
- * tree, sites first, indented `space-l` a level, the current place reading "now". A row picks; Move here moves there.
+ * tree, sites first, indented `space-l` a level, the current place reading "now". A row picks; Move here, in the
+ * picker's foot ([MoveFoot]), moves there.
  */
 @Composable
 internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Modifier) {
@@ -947,21 +940,13 @@ internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Mod
         }
         heading(s.allPlaces, "move-all-heading")
     }
-    state.moveRows.forEachIndexed { i, row ->
-        val picked = state.movePick == row.place.id
-        PickRow(
-            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { model.pickMove(row.place.id) },
-            testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
-            count = if (row.kind == MoveKind.Now) s.now else null, enabled = row.kind != MoveKind.Now,
-        )
-    }
-    ActionButton(
-        s.moveHere, { model.save { confirmMove() } }, testTag = "move-confirm", kind = ButtonKind.Primary,
-        enabled = state.movePick != null,
-        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-    )
+    PlaceRows(state.moveRows, state.movePick, model::pickMove) { if (it == MoveKind.Now) s.now else null }
 }
+
+/** The place picker's foot: Move here, once a row is picked. */
+@Composable
+internal fun MoveFoot(model: ItemModel, state: ItemPageState) =
+    MoveConfirm(enabled = state.movePick != null) { model.save { confirmMove() } }
 
 /** Add field (P10): the fields the item does not have, Dates (the Inventory presets) and Ready-made, by name. */
 @Composable

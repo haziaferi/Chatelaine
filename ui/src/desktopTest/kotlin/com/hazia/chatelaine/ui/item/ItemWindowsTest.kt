@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -585,8 +587,8 @@ class ItemWindowsTest {
         waitFor("move-1")
         onNodeWithTag("pop-title").assertTextEquals("Move “Pins” to…")
         onNodeWithTag("move-1").performScrollTo().performClick()
-        // Add photo moved Place it down: the panel opens lower and its rows scroll inside it.
-        onNodeWithTag("move-confirm").performScrollTo().performClick()
+        // At the panel's foot, under the rows that scroll.
+        onNodeWithTag("move-confirm").performClick()
         waitGone("item-panel")
         waitText("item-place-path-1", "Sewing box")
         onNodeWithTag("item-move").assertTextContains("Move…", substring = true)
@@ -599,7 +601,11 @@ class ItemWindowsTest {
 
         onNodeWithTag("item-place-path-0").performScrollTo().performClick()
         val home = runBlocking { f.app.inventory.places() }.single { it.name == "Home" }.id
-        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.lastOrNull() == Route.Place(home) }
+        // In Places' pane, beside its list (places.md decision 6), never as a page of its own.
+        waitText("place-path", "A site")
+        onNodeWithTag("places-screen").assertExists()
+        assertEquals(Route.Places, f.session.nav.stack.value.last())
+        assertEquals(home, f.session.places.state.value.openId)
     }
 
     /** P10: Add field lists Dates and Ready-made; the field picked shows, typed into and saved with Enter. */
@@ -630,5 +636,20 @@ class ItemWindowsTest {
         keys("field-0") { pressKey(Key.Escape) }
         waitGone("item-name")
         assertEquals(com.hazia.chatelaine.data.FieldInput.Text("Acme"), runBlocking { f.app.fields.get(pinsId(f), brand) })
+    }
+
+    /** P15's page: Move here stays at the panel's foot, under the places that scroll, however many there are. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() = withSession(seed = { app ->
+        sewingSet(app)
+        for (n in 1..40) app.inventory.addPlace("Place %02d".format(n))
+    }) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag("move-39").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitText("item-place-path-0", "Place 40")
     }
 }

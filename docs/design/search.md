@@ -127,9 +127,12 @@ count 0).
 
 **Phone:** tap a row to open its Item page; long-press a row to start selecting (it becomes selected); while selecting,
 tap a row or its box to toggle it; ✕ clears; back clears the selection first, then a narrowed search, then leaves. Type in the field: matching
-tags show above it; tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the inbox filter.
+tags show above it, two and a half rows of them at most and the rest by scrolling, so the field and the results stay in
+view over a keyboard (2026-12-25); tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the
+inbox filter. Back from an item, a place or any other page finds the list where it was left (2026-12-25; every screen).
 **Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
-arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel.
+arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel. Ctrl+Z takes back what the
+undo bar shows, a bulk move, a tag removed or a selection cleared, when no text field has the focus (2026-12-25).
 
 ## Strings
 

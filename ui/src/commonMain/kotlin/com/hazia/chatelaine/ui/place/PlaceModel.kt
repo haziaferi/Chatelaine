@@ -29,10 +29,12 @@ import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
+import com.hazia.chatelaine.ui.item.ItemUndo
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoDelete
 import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.selection.tagNamed
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
@@ -50,6 +52,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.data.foldForSearch
+import com.hazia.chatelaine.data.searchWords
+import kotlinx.coroutines.delay
 
 /** A place inside this one, with what it holds through its tree (places.md decision 3). */
 data class InsideRow(val place: Place, val count: PlaceCount)
@@ -87,8 +92,11 @@ enum class MoveKind {
     Inside,
 }
 
-/** A row of the move picker: [depth] is its indent in the tree (0 for a search's matches). */
-data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind)
+/**
+ * A row of the move picker: [depth] is its indent in the tree. A search's matches are flat (0), each read by its path
+ * ([label]): two places of one name cannot be told apart without it.
+ */
+data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind, val label: String = place.name)
 
 /**
  * What deleting the place would do (decision 8, R152): its own [items] and [places] (what they hold goes with them).
@@ -131,6 +139,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
  * [fields] its fields and [addable] the fields not on it yet. [draftName] and [draftNotes] with their edits, as the
  * Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
+ * [undo] what the undo bar offers to take back, as the Item page's: a tag taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
@@ -161,6 +170,7 @@ data class PlacePageState(
     val nameRefused: Boolean = false,
     val photo: PhotoRef? = null,
     val askPhoto: Boolean = false,
+    val undo: ItemUndo.TagRemoved? = null,
     val sheet: PlaceSheet? = null,
     val moveText: String = "",
     val moveTop: MoveKind = MoveKind.Target,
@@ -187,6 +197,12 @@ data class PlacePageState(
 
     /** Something shows over the page: a panel or sheet, a question, or the photo full size. */
     val covered: Boolean get() = sheet != null || deleting != null || viewingPhoto || replacing != null
+
+    /** With the move picker's [rows] as they are now: a row picked that is not among them is picked no more. */
+    internal fun withMoveRows(rows: List<MoveRow>): PlacePageState {
+        val kept = movePicked && (movePick == null || rows.any { it.place.id == movePick })
+        return copy(moveRows = rows, movePicked = kept, movePick = if (kept) movePick else null)
+    }
 }
 
 /**
@@ -203,6 +219,7 @@ class PlaceModel(
     private val scope: CoroutineScope,
     private val strings: () -> Strings = { EnStrings },
     private val intake: PhotoIntake? = null,
+    private val undoMillis: Long = UNDO_MILLIS,
     private val onGone: (PlacePageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -284,12 +301,12 @@ class PlaceModel(
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
                 photo = photo,
                 marks = marks,
-                askPhoto = s.askPhoto && photo != null && !place.photoOutdated,
+                // Asked about the photo there was: a newer one has its answer.
+                askPhoto = s.askPhoto && photo != null && photo.id == s.photo?.id && !place.photoOutdated,
                 viewingPhoto = s.viewingPhoto && photo != null,
                 deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
-                moveRows = if (s.sheet == PlaceSheet.Move) moveRows(place, all, s.moveText) else s.moveRows,
                 moveTop = if (place.parentId == null) MoveKind.Now else MoveKind.Target,
-            )
+            ).let { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, all, it.moveText)) else it }
         }
     }
 
@@ -311,7 +328,7 @@ class PlaceModel(
             val s = _state.value
             if (s.gone) return
             val next = s.copy(
-                gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false,
+                gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false, undo = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false, viewingPhoto = false, deletingPhoto = null,
                 replacing = null,
             )
@@ -410,6 +427,7 @@ class PlaceModel(
     // ---- Tags (R43) ----
 
     suspend fun addTag(tagId: String) {
+        endUndo()
         if (write { app.inventory.tagPlace(placeId, tagId) }) changed()
         closeSheet()
     }
@@ -418,6 +436,7 @@ class PlaceModel(
     suspend fun addNewTag(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        endUndo()
         val ok = write {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
@@ -427,9 +446,37 @@ class PlaceModel(
         closeSheet()
     }
 
+    /** Takes [tagId] off the place; the undo bar offers to put it back, as the Item page's. */
     suspend fun removeTag(tagId: String) {
-        if (write { app.inventory.untagPlace(placeId, tagId) }) changed()
+        val s = _state.value
+        val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
+        if (write { app.inventory.untagPlace(placeId, tagId) }) {
+            offerUndo(ItemUndo.TagRemoved(tagId, label))
+            changed()
+        }
     }
+
+    /** The undo bar's Undo: the tag back on (one deleted meanwhile has nothing to go back on). A failed one offers Undo again. */
+    suspend fun undo() {
+        val u = _state.value.undo ?: return
+        endUndo()
+        if (!write { if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId) }) offerUndo(u)
+    }
+
+    private fun offerUndo(u: ItemUndo.TagRemoved) {
+        val offer = ++undoOffers
+        _state.update { it.copy(undo = u) }
+        own.launch {
+            delay(undoMillis)
+            // Only this offer's chance ends; a later one keeps its own time.
+            if (undoOffers == offer) endUndo()
+        }
+    }
+
+    /** Counts the undo offers, so a timer ends only the offer it was started for. */
+    private var undoOffers = 0
+
+    private fun endUndo() = _state.update { it.copy(undo = null) }
 
     // ---- Fields (R44–R46) ----
 
@@ -498,7 +545,7 @@ class PlaceModel(
     fun openMove() {
         val place = _state.value.place ?: return
         if (place.isSite) return
-        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null, askPhoto = false) }
+        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null) }
         own.launch { refreshMove() }
     }
 
@@ -516,7 +563,7 @@ class PlaceModel(
         } catch (_: Exception) {
             return
         }
-        _state.update { if (it.sheet == PlaceSheet.Move) it.copy(moveRows = moveRows(place, all, it.moveText)) else it }
+        _state.update { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, all, it.moveText)) else it }
     }
 
     /**
@@ -681,7 +728,7 @@ class PlaceModel(
             0
         }
         if (marks > 0) {
-            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks, via), sheet = null, askPhoto = false) }
+            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks, via), sheet = null) }
         } else {
             goOn(via)
         }
@@ -728,7 +775,7 @@ class PlaceModel(
     }
 
     /** The photo full size. */
-    fun openPhoto() = _state.update { if (it.photo == null || it.gone) it else it.copy(viewingPhoto = true, sheet = null, askPhoto = false) }
+    fun openPhoto() = _state.update { if (it.photo == null || it.gone) it else it.copy(viewingPhoto = true, sheet = null) }
 
     fun closePhoto() = _state.update { it.copy(viewingPhoto = false, deletingPhoto = null) }
 
@@ -765,7 +812,7 @@ class PlaceModel(
         if (_state.value.gone) return
         val word = strings().deleteWord
         val preview = preview() ?: return
-        _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = word, sheet = null, askPhoto = false) }
+        _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = word, sheet = null) }
     }
 
     fun setTyped(text: String) = _state.update { if (it.deleting != null) it.copy(typed = text) else it }
@@ -889,18 +936,45 @@ class PlaceModel(
     }
 }
 
+/** The names of [placeId] and the places above it, top first, joined as a path ("Home › Bathroom"). */
+internal fun placePath(placeId: String, places: Map<String, Place>): String {
+    val names = ArrayDeque<String>()
+    val seen = HashSet<String>()
+    var at = places[placeId]
+    while (at != null && seen.add(at.id)) {
+        names.addFirst(at.name)
+        at = at.parentId?.let { places[it] }
+    }
+    return names.joinToString(" › ")
+}
+
+/**
+ * Whether a picker finds a place or tag named [name], at [path], by the [words] typed (each folded, `searchWords`):
+ * every word is somewhere in the path, as Search matches, and at least one in the name itself, so a place's name does
+ * not list all it holds. With no words, all are found.
+ */
+internal fun foundByPath(words: List<String>, name: String, path: String): Boolean {
+    if (words.isEmpty()) return true
+    val foldedPath = foldForSearch(path)
+    val foldedName = foldForSearch(name)
+    return words.all { it in foldedPath } && words.any { it in foldedName }
+}
+
 /**
  * The move picker's rows over [all] places: with no [text] the tree, sites first, children under their parent, by name;
- * with text the places whose name holds it, flat. [kind] says how each reads.
+ * with text the places it finds ([foundByPath]), flat, each by its path. [kind] says how each reads.
  */
 internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> MoveKind): List<MoveRow> {
     val under = HashMap<String?, MutableList<Place>>()
     all.values.forEach { under.getOrPut(it.parentId?.takeIf { p -> p in all }) { mutableListOf() } += it }
-    val needle = text.trim()
-    if (needle.isNotEmpty()) {
-        return all.values.filter { it.name.contains(needle, ignoreCase = true) }
-            .sortedWith { a, b -> compareNames(a.name, b.name) }
-            .map { MoveRow(it, 0, kind(it)) }
+    val words = searchWords(text)
+    if (words.isNotEmpty()) {
+        return all.values.map { it to placePath(it.id, all) }
+            .filter { (place, path) -> foundByPath(words, place.name, path) }
+            .sortedWith { a, b ->
+                compareNames(a.first.name, b.first.name).let { if (it != 0) it else compareNames(a.second, b.second) }
+            }
+            .map { (place, path) -> MoveRow(place, 0, kind(place), path) }
     }
     val out = mutableListOf<MoveRow>()
     val seen = HashSet<String>()

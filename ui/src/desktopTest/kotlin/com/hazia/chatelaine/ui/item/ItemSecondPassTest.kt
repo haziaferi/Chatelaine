@@ -255,4 +255,75 @@ class ItemSecondPassTest {
         assertTrue(earlierWho(EnStrings, state, from("pc")).startsWith("Windows PC, "))
         assertTrue(earlierWho(EnStrings, state, from("unknown")).startsWith("Another device, "))
     }
+
+    /**
+     * R29: the picker finds places as Search does: accents ignored, each word anywhere in the path, one in the place's
+     * own name; a match reads with its path, so two places of one name can be told apart.
+     */
+    @Test
+    fun thePickerFindsPlacesByTheirPath() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Casa", isSite = true)
+        val bedroom = inv.addPlace("Camera", home)
+        val dresser = inv.addPlace("Comò", bedroom)
+        inv.addPlace("Cassetto", dresser)
+        inv.addPlace("Cassetto", inv.addPlace("Cucina", home))
+        val m = page(app, inv.addItem("Plasters"), scope)
+        m.openMove()
+        m.state.await { it.moveRows.size == 6 }
+
+        m.setMoveText("como")
+        assertEquals(listOf("Casa › Camera › Comò"), m.state.await { it.moveRows.size == 1 }.moveRows.map { it.label })
+        m.setMoveText("cassetto")
+        assertEquals(
+            listOf("Casa › Camera › Comò › Cassetto", "Casa › Cucina › Cassetto"),
+            m.state.await { it.moveRows.size == 2 }.moveRows.map { it.label },
+        )
+        m.setMoveText("como cassetto")
+        assertEquals(listOf("Casa › Camera › Comò › Cassetto"), m.state.await { it.moveRows.size == 1 }.moveRows.map { it.label })
+        m.setMoveText("")
+        assertEquals(listOf("Casa", "Camera"), m.state.await { it.moveRows.size == 6 }.moveRows.take(2).map { it.label })
+        m.close()
+    }
+
+    /** A pick whose row what is typed has taken off the list is no pick: Move here never moves to a row out of sight. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val inv = app.inventory
+        val cellar = inv.addPlace("Cellar")
+        val garage = inv.addPlace("Garage")
+        val id = inv.addItem("Plasters")
+        val m = page(app, id, scope)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        m.pickMove(cellar)
+        m.setMoveText("c")
+        m.state.await { it.moveRows.size == 1 }
+        assertEquals(cellar, m.state.value.movePick, "still listed, still picked")
+        m.setMoveText("gar")
+        val s = m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }
+        assertNull(s.movePick)
+        assertTrue(!m.confirmMove())
+        assertNull(inv.getItem(id)?.placeId)
+        m.close()
+    }
+
+    /** P14, as the Place page: the question waits under a sheet or the photo view, until it is answered or a new photo comes. */
+    @Test
+    fun thePhotoQuestionWaitsWhileAnotherThingIsOpen() = withApp { app, scope ->
+        val id = app.inventory.addItem("Lamp")
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 7).toByte() }) })
+        val m = page(app, id, scope)
+        m.state.await { it.photos.size == 1 }
+        m.editName("Desk lamp")
+        assertTrue(m.commitName())
+        m.openSheet(ItemSheet.Move)
+        m.closeSheet()
+        assertTrue(m.state.value.askPhoto)
+        m.openPhoto(0)
+        m.closePhoto()
+        assertTrue(m.state.value.askPhoto)
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 5).toByte() }) })
+        m.state.await { !it.askPhoto }
+    }
 }

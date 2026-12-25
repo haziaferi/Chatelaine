@@ -649,4 +649,21 @@ class SelectionModelTest {
             scope.coroutineContext.job.cancelAndJoin()
         }
     }
+
+    /** As the Item page's picker: a pick what is typed has taken off the list is dropped. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val cellar = app.inventory.addPlace("Cellar")
+        val garage = app.inventory.addPlace("Garage")
+        val pins = app.inventory.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        m.pickMove(cellar)
+        m.setMoveText("gar")
+        assertNull(m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }.movePick)
+        m.confirmMove()
+        assertNull(app.inventory.getItem(pins)?.placeId)
+    }
 }

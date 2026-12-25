@@ -86,7 +86,12 @@ internal actual fun PlacePageLayout(
                 IconButton(LineIcons.back, s.back, ::back, testTag = "place-back")
                 BasicText(s.placeTitle, Modifier.testTag("place-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
+            // While the place is read there is nothing to scroll: attached then, the scroll would forget where it was.
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.weight(1f).fillMaxWidth().then(if (state.loading) Modifier else Modifier.verticalScroll(scroll))
+                    .padding(bottom = spaceToken("l")),
+            ) {
                 PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, onMarkItems = onMarkItems)
                 if (state.place != null) {
                     Box(
@@ -99,12 +104,15 @@ internal actual fun PlacePageLayout(
                     }
                 }
             }
-            PlaceFootBar(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            PlaceFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
         }
 
         if (sheet != null) {
             val focus = remember(sheet) { FocusRequester() }
-            Sheet(placeSheetTitle(s, sheet, state.place?.name.orEmpty()), model::closeSheet) {
+            Sheet(
+                placeSheetTitle(s, sheet, state.place?.name.orEmpty()), model::closeSheet,
+                foot = placeSheetFoot(model, state, sheet),
+            ) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "sheet-field")
             }
         }

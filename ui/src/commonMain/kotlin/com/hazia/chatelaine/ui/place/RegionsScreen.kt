@@ -173,7 +173,7 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
 
 /** The undo bar (Search's): "Mark on Bleach removed" or "Moved Drain cleaner here", Undo; or a failed write's line. */
 @Composable
-internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: Modifier = Modifier) {
+internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: Modifier = Modifier, undoTip: String? = null) {
     val s = LocalStrings.current
     val undo = state.undo
     when {
@@ -190,6 +190,7 @@ internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: 
                 modifier,
                 textTag = "region-removed-text",
                 actionTag = "region-undo",
+                undoTip = undoTip,
             )
         }
     }

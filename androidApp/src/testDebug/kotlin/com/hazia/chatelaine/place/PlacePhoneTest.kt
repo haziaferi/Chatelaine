@@ -1,9 +1,11 @@
 package com.hazia.chatelaine.place
 
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -204,5 +206,63 @@ class PlacePhoneTest {
         waitText("place-path", "A site")
         assertFalse(session.nav.stack.value.contains(Route.Place(bathroom)))
         assertTrue(session.places.state.value.deletedElsewhere)
+    }
+
+    /** Decision 7's page: Move here stays at the sheet's foot, under the places that scroll. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() {
+        homeSet()
+        runBlocking { for (n in 1..40) session.app.inventory.addPlace("Place %02d".format(n)) }
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-move").performClick()
+        waitFor("move-41")
+        node("move-confirm").assertIsDisplayed()
+        node("move-41").performScrollTo().performClick()
+        node("move-confirm").assertIsDisplayed().performClick()
+        waitText("place-path-0", "Place 40")
+    }
+
+    /** P10 on a place: Add field stays with nothing left to add, for "New field…"; a tag taken off can be put back. */
+    @Test
+    fun addFieldStaysAndATagComesBack() {
+        homeSet()
+        val inv = session.app.inventory
+        runBlocking {
+            val home = inv.sites().single().id
+            session.app.fields.allDefs().forEach { session.app.fields.attachToPlace(it.id, home) }
+            inv.tagPlace(home, inv.addTag("warm"))
+        }
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("tag-0-remove")
+        node("tag-0-remove").performScrollTo().performClick()
+        waitText("undo-text", "Removed “warm”")
+        node("undo").performClick()
+        waitFor("tag-0-remove")
+        node("field-add").performScrollTo().performClick()
+        waitFor("field-new-more")
+        assertFalse(exists("field-pick-0"))
+    }
+
+    /** The place picker opens on its places, as the Item page's and Search's do: the field takes no focus, so no keyboard. */
+    @Test
+    fun theMovePickerOpensWithoutTheKeyboard() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-move").performClick()
+        waitFor("move-field")
+        compose.waitForIdle()
+        node("move-field").assertIsNotFocused()
     }
 }

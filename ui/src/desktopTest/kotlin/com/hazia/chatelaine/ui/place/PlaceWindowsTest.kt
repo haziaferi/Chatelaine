@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.place
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -261,5 +262,47 @@ class PlaceWindowsTest {
         waitForIdle()
         onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
         waitGone("place-pane")
+    }
+
+    /** Decision 7's page: Move here stays at the panel's foot, under the places that scroll, however many there are. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() = withBathroom { f ->
+        runBlocking { for (n in 1..40) f.app.inventory.addPlace("Place %02d".format(n)) }
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-42")
+        onNodeWithTag("move-confirm").assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag("move-42").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitText("place-path-0", "Place 40")
+    }
+
+    /** A tag taken off the place offers Undo at the pane's foot, and Ctrl+Z does it, as on the Item pane. */
+    @Test
+    fun aTagTakenOffIsUndoneWithCtrlZ() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.single { it.name == "Bathroom" }.id
+        runBlocking { f.app.inventory.tagPlace(bathroom, f.app.inventory.addTag("damp")) }
+        waitFor("tag-0-remove")
+        onNodeWithTag("tag-0-remove").performScrollTo().performClick()
+        waitText("undo-text", "Removed “damp”")
+        waitGone("tag-0-remove")
+        onNodeWithTag("places-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("tag-0-remove")
+        waitGone("undo-text")
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+    }
+
+    /** Add tag finds a tag whatever its accents, as Search does. */
+    @Test
+    fun addTagIgnoresAccents() = withBathroom { f ->
+        runBlocking { f.app.inventory.addTag("caffè") }
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("caffe")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").assertTextContains("caffè", substring = true)
     }
 }

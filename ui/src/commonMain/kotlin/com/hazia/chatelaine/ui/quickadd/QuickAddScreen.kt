@@ -16,6 +16,10 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.notPlaced
 import com.hazia.chatelaine.ui.search.SearchNotice
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Quick add (docs/design/quick-add.md): items by name only, several in a row. The phone's layout is a screen of its
@@ -70,7 +74,12 @@ internal fun AddButton(model: QuickAddModel, text: String, modifier: Modifier = 
 internal fun rememberAddedListState(state: QuickAddState): LazyListState {
     val list = rememberLazyListState()
     val newest = state.added.firstOrNull()?.id
-    LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
+    // Kept with the list's place, so coming back from an item is not taken for an add.
+    var seen by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(newest) {
+        if (newest != null && newest != seen) list.scrollToItem(0)
+        seen = newest
+    }
     return list
 }
 

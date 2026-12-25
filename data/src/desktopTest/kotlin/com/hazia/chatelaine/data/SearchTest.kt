@@ -324,4 +324,13 @@ class SearchTest {
         assertEquals(listOf("sewing"), found.getValue(items[519]).map { it.name })
         assertEquals(sewing, found.getValue(items[499]).first().parentId)
     }
+
+    /** Accents are ignored, as in Search itself: "caffe" suggests "caffè", first when it starts with what is typed. */
+    @Test
+    fun matchingTagsIgnoresAccents() = run {
+        val corner = inventory.addTag("angolo caffè")
+        val coffee = inventory.addTag("caffè")
+        assertEquals(listOf(coffee, corner), inventory.matchingTags("caffe").map { it.id })
+        assertEquals(listOf(coffee, corner), inventory.matchingTags("CAFFÈ").map { it.id })
+    }
 }

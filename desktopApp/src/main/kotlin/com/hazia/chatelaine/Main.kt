@@ -43,6 +43,8 @@ import java.awt.event.WindowEvent
 import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
+import com.hazia.chatelaine.ui.i18n.stringsFor
+import com.hazia.chatelaine.ui.i18n.EnStrings
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
 private val WINDOW = DpSize(1280.dp, 800.dp)
@@ -83,7 +85,7 @@ private fun run(dir: File, deviceTag: String) {
         var session: AppSession? = null
         try {
             var frame: java.awt.Window? = null
-            val files = DesktopFiles { frame }
+            val files = DesktopFiles(settings, { session?.let { stringsFor(it.language.value) } ?: EnStrings }) { frame }
             val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
             val shown = AppSession(
                 app, settings, scope, deviceTag, files = files,

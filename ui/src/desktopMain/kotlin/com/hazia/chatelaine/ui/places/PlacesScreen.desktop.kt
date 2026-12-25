@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -65,6 +64,7 @@ import com.hazia.chatelaine.ui.place.anchoredPanel
 import com.hazia.chatelaine.ui.place.placeKey
 import com.hazia.chatelaine.ui.place.rememberPaneFrame
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.keepsKeys
 
 /**
  * The Windows layout (docs/design/places.md decision 6): the top bar (back to Search, "Places", New place), the sites
@@ -140,7 +140,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             .background(p.bg)
             .then(frame.origin)
             .onPreviewKeyEvent(::onKey)
-            .focusRequester(rootFocus)
+            .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
             .focusable(),
     ) {

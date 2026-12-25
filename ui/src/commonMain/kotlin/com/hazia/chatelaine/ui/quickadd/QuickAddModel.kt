@@ -188,6 +188,18 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
         scope.launch { undoLast() }
     }
 
+    /**
+     * Whether ✕ may [close] the visit's screen (decision 3: a typed name is not lost by one press). With a name in the
+     * field, not: it is added, as Add would, with its Undo, and the next ✕ closes. One whose add just failed is no
+     * reason to stay again.
+     */
+    fun closeAsked(): Boolean {
+        val s = _state.value
+        if (s.text.isBlank() || s.text.trim() == s.failedName) return true
+        submit()
+        return false
+    }
+
     /** Ends the visit's reads and timers; a save or undo already asked for still ends. */
     fun close() = job.cancel()
 

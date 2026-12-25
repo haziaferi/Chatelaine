@@ -19,9 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
-import com.hazia.chatelaine.ui.components.LineIcons
-import com.hazia.chatelaine.ui.components.PickRow
-import com.hazia.chatelaine.ui.components.PickerHeading
 import com.hazia.chatelaine.ui.components.TagChip
 import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.ui.components.sizeToken
@@ -37,6 +34,7 @@ import com.hazia.chatelaine.ui.search.narrowed
 import com.hazia.chatelaine.ui.search.noItems
 import com.hazia.chatelaine.ui.search.pickTag
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.search.SuggestedTags
 
 /**
  * A tag's "Add items…" (tags.md, "Adding items from a tag"): every item, with selection on and a search of its own;
@@ -86,18 +84,9 @@ internal fun LeaveWhenDone(state: TagItemsState, tagId: String, nav: Navigator) 
  */
 @Composable
 internal fun TagItemsSuggestions(model: TagItemsModel, state: SearchState, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
     val open = state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }
     if (state.text.isBlank() || open.isEmpty()) return
-    Column(modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
-        PickerHeading(s.tagsHeading)
-        open.forEachIndexed { i, tag ->
-            PickRow(
-                LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { model.search.pickTag(tag.id) }, testTag = "suggest-tag-$i",
-                count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
-            )
-        }
-    }
+    SuggestedTags(state, open, model.search::pickTag, modifier)
 }
 
 /** The filter chips and "Not placed", as on Search. */

@@ -311,7 +311,8 @@ class ItemModel(
                 addDates = addable.filter { it.presetModule == Presets.INVENTORY },
                 addReady = addable.filter { it.presetModule != Presets.INVENTORY },
                 photos = photos,
-                askPhoto = s.askPhoto && photos.isNotEmpty() && !item.photoOutdated,
+                // Asked about the photos there were: a newer one has its answer.
+                askPhoto = s.askPhoto && photos.isNotEmpty() && photos.last().id == s.photos.lastOrNull()?.id && !item.photoOutdated,
                 // The view stays on a photo there is; the last one gone, it closes.
                 viewing = s.viewing?.let { v -> if (photos.isEmpty()) null else v.coerceAtMost(photos.lastIndex) },
                 deletingPhoto = s.deletingPhoto?.takeIf { d -> photos.any { it.id == d.photoId } },
@@ -626,7 +627,7 @@ class ItemModel(
     /** Opens the place picker (P15), its field empty and nothing picked. */
     fun openMove() {
         if (_state.value.gone) return
-        _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null, askPhoto = false) }
+        _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null) }
         closePicker()
         own.launch { refreshMove() }
     }
@@ -654,10 +655,13 @@ class ItemModel(
             .filter { it != item.placeId }.distinct().mapNotNull { all[it] }.take(EARLIER_PLACES)
         // The rows follow the text as it is now: a read started for an earlier keystroke cannot put back its rows.
         _state.update {
-            if (it.sheet != ItemSheet.Move) it
-            else it.copy(
-                moveRows = placeTree(all, it.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target },
+            if (it.sheet != ItemSheet.Move) return@update it
+            val rows = placeTree(all, it.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target }
+            it.copy(
+                moveRows = rows,
                 moveEarlier = if (it.moveText.isBlank()) earlier else emptyList(),
+                // A pick what is typed has taken off the list is no pick: Move here never moves to a row out of sight.
+                movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } },
             )
         }
     }
@@ -820,7 +824,7 @@ class ItemModel(
 
     /** Opens the photo at [index] full size. */
     fun openPhoto(index: Int) = _state.update {
-        if (it.gone || index !in it.photos.indices) it else it.copy(viewing = index, sheet = null, askPhoto = false)
+        if (it.gone || index !in it.photos.indices) it else it.copy(viewing = index, sheet = null)
     }
 
     /** The photo view's swipe (phone) or ← → (Windows): the photo at [index], within the item's photos. */

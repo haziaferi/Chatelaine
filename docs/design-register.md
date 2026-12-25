@@ -176,11 +176,10 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
   other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.
 - **The device's language changed while the app runs** (R18, code review). With Language on "as the device", the
   session keeps the language it started with until Android ends the process.
-- **The restore picker's first folder.** "Restore a backup…" opens the picker in Documents on Windows (stage 2's
-  Windows walk). On the phone it opens wherever the system picker was last (the backup folder in stage 2's phone
-  restore, only because that folder had just been picked). Starting it in the backup folder, when one is set, saves a
-  search after a recovery. Both platforms'
-  pickers take a starting folder (`JFileChooser`'s current directory, the document picker's initial location).
+- **The restore picker's first folder, on the phone.** "Restore a backup…" opens the system picker wherever it was last
+  (the backup folder in stage 2's phone restore, only because that folder had just been picked). Starting it in the
+  backup folder, when one is set, saves a search after a recovery; the document picker takes an initial location. On
+  Windows it does so since 2026-12-25.
 
 ## Before release
 
