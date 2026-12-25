@@ -307,6 +307,8 @@ internal fun PlaceSections(
         state.fields.forEachIndexed { i, row ->
             FieldEntry(
                 row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
+                onCheck = { on -> model.save { setCheck(row.def.id, on) } },
+                onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
             )
         }
         if (state.addable.isNotEmpty()) {

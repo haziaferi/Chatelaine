@@ -95,6 +95,26 @@ class PlacesWindowsTest {
         assertTrue(!exists("place-pane"))
     }
 
+    /** R09 on the screens: Places, Home, Bathroom, the cabinet under the sink, and the scale remover is seen there. */
+    @Test
+    fun beforeBuyingTheCabinetIsLookedUp() = withSession({ app ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Sink cabinet", inv.addPlace("Bathroom", inv.addPlace("Home", isSite = true)))
+        inv.addItem("Scale remover", cabinet)
+        inv.addItem("Bleach", cabinet)
+        inv.addItem("Hammer", inv.addPlace("Cellar"))
+    }) {
+        for (step in listOf("place-row-home", "place-child-bathroom", "place-child-sink-cabinet")) {
+            waitFor(step)
+            onNodeWithTag(step).performClick()
+        }
+        waitText("place-path-1", "Bathroom")
+        waitFor("place-item-1")
+        onNodeWithTag("place-item-0").assertTextContains("Bleach", substring = true)
+        onNodeWithTag("place-item-1").assertTextContains("Scale remover", substring = true)
+        assertTrue(!exists("place-item-2"))
+    }
+
     /** Decision 4: New place adds a place (or a site) and opens it in the pane; Add place waits for a name. */
     @Test
     fun newPlaceOpensInThePane() = withSession {

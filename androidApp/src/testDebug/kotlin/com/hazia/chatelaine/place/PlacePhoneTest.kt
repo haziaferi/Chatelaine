@@ -109,6 +109,28 @@ class PlacePhoneTest {
         assertEquals(Route.Places, session.nav.stack.value.last())
     }
 
+    /** R09 on the screens: Places, Home, Bathroom, the cabinet under the sink, and the scale remover is seen there. */
+    @Test
+    fun beforeBuyingTheCabinetIsLookedUp() {
+        runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Sink cabinet", inv.addPlace("Bathroom", inv.addPlace("Home", isSite = true)))
+            inv.addItem("Scale remover", cabinet)
+            inv.addItem("Bleach", cabinet)
+            inv.addItem("Hammer", inv.addPlace("Cellar"))
+        }
+        openPlaces()
+        for (step in listOf("place-row-home", "place-child-bathroom", "place-child-sink-cabinet")) {
+            waitFor(step)
+            node(step).performScrollTo().performClick()
+        }
+        waitText("place-path-1", "Bathroom")
+        waitFor("place-item-1")
+        node("place-item-0").assertTextContains("Bleach", substring = true)
+        node("place-item-1").assertTextContains("Scale remover", substring = true)
+        assertFalse(exists("place-item-2"))
+    }
+
     /** Decisions 8 and 9: Delete place… waits for the typed word, its field focused; the items move up a level. */
     @Test
     fun theDeleteWaitsForTheWord() {

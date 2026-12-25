@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +83,6 @@ import com.hazia.chatelaine.ui.photo.Dark
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -149,8 +147,6 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
     LaunchedEffect(live, state.flash) {
         if (live) captures.value.flashMode = if (state.flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
     }
-    val scope = rememberCoroutineScope()
-
     fun shoot() {
         if (!live) return
         val capture = captures.value
@@ -160,9 +156,10 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
             context.mainExecutor,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    scope.launch {
+                    // In the session's scope: a rotation right after the shot must not drop it.
+                    model.save {
                         val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull().also { file.delete() } }
-                        if (bytes != null) model.shot(bytes)
+                        if (bytes != null) shot(bytes) else shotFailed()
                     }
                 }
 
@@ -261,9 +258,11 @@ private fun Viewfinder(capture: ImageCapture) {
     DisposableEffect(lifecycle, capture) {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var left = false
         future.addListener(
             {
-                runCatching {
+                // The provider can come after the viewfinder has gone: binding then would leave the camera on.
+                if (!left) runCatching {
                     val got = future.get()
                     provider = got
                     got.unbindAll()
@@ -273,7 +272,10 @@ private fun Viewfinder(capture: ImageCapture) {
             },
             context.mainExecutor,
         )
-        onDispose { runCatching { provider?.unbindAll() } }
+        onDispose {
+            left = true
+            runCatching { provider?.unbindAll() }
+        }
     }
     AndroidView({ preview }, Modifier.testTag("camera-view").fillMaxSize())
 }

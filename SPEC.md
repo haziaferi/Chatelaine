@@ -333,6 +333,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Open the bathroom cabinet under the sink in the app and see which cleaning supplies were logged there, so the scale remover is not bought twice. It is an Inventory scenario: it relies only on what was logged, never on a new photo.
 
+**Evidence:** `PlaceTest.beforeBuyingListsTheCabinet`, and the same steps on the screens in `PlacePhoneTest` and `PlacesWindowsTest`, 2026-12-19. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+
 **Acceptance:** The steps succeed end to end, as stage 3's gate requires (R100).
 
 **Not:** A Pantry scenario: keeping consumables current by photo would mean photographing them more than weekly, which is not the low-effort setup the app aims for.
@@ -350,6 +352,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 ### D-R11 · Seasonal swap
 
 **Rule:** Having grouped the winter clothes with the app, swap the closet at the change of season, then group and organise the summer clothes being put away in the same way.
+
+**Evidence:** The move part, in tests: `SearchTest` and `SearchModelTest` (`seasonalSwapMovesTheWinterClothes`), and the bulk move on the screens in `SearchPhoneTest` and `SearchWindowsTest`. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`), and the rest of the scenario (stage 5).
 
 **Acceptance:** The move part succeeds at stage 3 and the whole scenario at stage 5, as those stages' gates require (R100).
 
@@ -806,7 +810,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | link to an item or place | one or several, set per field |
 | web link | an address that opens in the browser when tapped |
 
-**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
+**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. A field of each type, filled in on an item and on a place, comes back the same from a backup: `StageGateTest.everyFieldTypeSurvivesExportAndImport`, 2026-12-19. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
 
 **Acceptance:** A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 
@@ -941,7 +945,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | synced | no: each device keeps its own; the sync carries the values themselves |
 | where from | each entry names the device it came from by its kind ("This phone", "Windows PC"), read from a small synced record per device: its id and its kind, with room for the person it belongs to when households come (R108) |
 
-**Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own edits. Stage 3 builds the rest.
+**Evidence:** Built in stage 3: one entry per save, 50 per field, nothing for a first fill, gone with the item (`OwnHistoryTest`); not synced (`FolderSyncTest`); the device named beside each value (`ItemPhoneTest`, `ItemWindowsTest`). Not checked yet: on the two real devices (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54). Each entry says which device it came from: on the phone "This phone" or "Windows PC", on Windows "This PC" or "Phone".
 

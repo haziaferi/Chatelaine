@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** How long "This place was deleted on another device." shows (place.md decision 11). */
@@ -94,8 +95,23 @@ class PlacesModel(
 
     fun setDraftSite(on: Boolean) = _state.update { it.copy(draftSite = on) }
 
-    /** Add place: a top-level place, or a site; the sheet closes. An empty name does nothing: null. */
+    /**
+     * Add place: a top-level place, or a site; the sheet closes. An empty name does nothing: null, as a second quick tap
+     * while the first still saves.
+     */
     suspend fun add(): String? {
+        if (!adding.tryLock()) return null
+        try {
+            return addDraft()
+        } finally {
+            adding.unlock()
+        }
+    }
+
+    /** Held while [add] saves. */
+    private val adding = Mutex()
+
+    private suspend fun addDraft(): String? {
         val s = _state.value
         val name = s.draft.trim()
         if (!s.newOpen || name.isEmpty()) return null

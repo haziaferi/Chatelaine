@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.place
 
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.Item
+import com.hazia.chatelaine.data.ItemSpot
 import com.hazia.chatelaine.data.PHOTO
 import com.hazia.chatelaine.data.PHOTO_REGION
 import com.hazia.chatelaine.data.PLACE_TABLE
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** The smallest frame that counts as drawn, as a fraction of the photo's width and of its height: less is a tap. */
@@ -65,7 +67,7 @@ sealed interface RegionUndo {
     data class Removed(override val name: String, val photoId: String, val box: FrameBox, val itemId: String) : RegionUndo
 
     /** An item from another place marked here, so moved here (decision 9): Undo moves it back and takes the mark off. */
-    data class Moved(override val name: String, val itemId: String, val from: String?, val regionId: String) : RegionUndo
+    data class Moved(override val name: String, val itemId: String, val from: ItemSpot, val regionId: String) : RegionUndo
 }
 
 /**
@@ -241,9 +243,22 @@ class RegionsModel(
 
     /**
      * Mark it, or Make and mark it: the mark saves on the item picked; an item from another place moves here first
-     * (with Undo), and a new one is made here with its mark in one write. True once saved.
+     * (with Undo), and a new one is made here with its mark in one write. True once saved; a second quick tap while the
+     * first still saves does nothing.
      */
     suspend fun confirm(): Boolean {
+        if (!confirming.tryLock()) return false
+        try {
+            return confirmPick()
+        } finally {
+            confirming.unlock()
+        }
+    }
+
+    /** Held while [confirm] saves. */
+    private val confirming = Mutex()
+
+    private suspend fun confirmPick(): Boolean {
         val s = _state.value
         val box = s.pending ?: return false
         val photo = s.photo ?: return false
@@ -258,10 +273,10 @@ class RegionsModel(
                 }
                 is RegionPick.Existing -> {
                     val item = inventory.getItem(pick.itemId) ?: error("no item ${pick.itemId}")
-                    val from = item.placeId
-                    if (from != placeId) inventory.placeItem(item.id, placeId)
+                    val from = ItemSpot(item.placeId, item.away)
+                    if (from.placeId != placeId) inventory.placeItem(item.id, placeId)
                     val region = inventory.addRegion(photo.id, box.x, box.y, box.w, box.h, item.id)
-                    if (from != placeId) undo = RegionUndo.Moved(item.name, item.id, from, region)
+                    if (from.placeId != placeId) undo = RegionUndo.Moved(item.name, item.id, from, region)
                 }
             }
         }
@@ -309,7 +324,7 @@ class RegionsModel(
                 is RegionUndo.Removed -> inventory.addRegion(undo.photoId, undo.box.x, undo.box.y, undo.box.w, undo.box.h, undo.itemId)
                 is RegionUndo.Moved -> {
                     runCatching { inventory.removeRegion(undo.regionId) }
-                    inventory.placeItem(undo.itemId, undo.from)
+                    inventory.moveBack(mapOf(undo.itemId to undo.from))
                 }
             }
         }
