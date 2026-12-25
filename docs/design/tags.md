@@ -240,7 +240,7 @@ page's `itemActionFailed`).
 | `throughSubTag` | through “%s” | tramite «%s» |
 | `leaveTitle` | Leave without saving? | Uscire senza salvare? |
 | `leaveBody` | The %d items you picked won’t be tagged “%s”. / Your changes to %d items won’t be saved: “%s” stays as it was. | I %d oggetti scelti non avranno «%s». / Le modifiche su %d oggetti non verranno salvate: «%s» resta com’era. |
-| `keepPicking`, `leave` | Keep picking · Leave | Continua a scegliere · Esci |
+| `keepPicking`, `leave` | Keep picking · Leave | Resta qui · Esci |
 
 Pages: `tags-phone-tag` and `tags-phone-tag-empty` (with the button), `tags-phone-pick`, `tags-phone-pick-filtered`,
 `tags-phone-pick-leave`, and the Windows `tags-windows-pick` (and `-wide`), `tags-windows-pick-leave`; the Tags pages

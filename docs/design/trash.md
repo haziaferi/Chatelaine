@@ -52,12 +52,12 @@ Italian follows when the screen is built (Task 14), reviewed with its walk.
 | `restoredUnplaced` | %s is back, not placed (its place was deleted) |
 | `openItem` | Open (the Item page's key) |
 | `emptyTrashAction` | Empty trash… |
-| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. |
+| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. (1: "What you paid for it") |
 | `keepThem`, `emptyTrash` | Keep them · Empty trash |
 | `trashEmptyTitle` | The trash is empty |
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
 
-Italian with the build (Task 14): Cestino · Mancano %d giorni · Ripristina · %s è di nuovo in %s · Svuota il cestino… ·
+Italian with the build (Task 14): Cestino · Mancano %d giorni · Ripristina · Ripristinato «%s» in %s · Svuota il cestino… ·
 Svuotare il cestino? · Tienili · Il cestino è vuoto.
 
 ## Checks

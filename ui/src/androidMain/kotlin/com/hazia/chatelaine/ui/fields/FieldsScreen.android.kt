@@ -37,7 +37,6 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -78,7 +77,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                         nav.back()
                     }
                 }, testTag = "fields-back")
-                val title = page?.let { fieldName(it.def.name) } ?: s.navFields
+                val title = page?.let { fieldName(it.def, s) } ?: s.navFields
                 BasicText(title, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
             }
             Column(

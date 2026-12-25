@@ -74,7 +74,6 @@ import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
-import com.hazia.chatelaine.ui.place.shown
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
@@ -115,6 +114,8 @@ import kotlin.time.Instant
 import com.hazia.chatelaine.ui.place.PlaceRows
 import com.hazia.chatelaine.ui.place.MoveConfirm
 import com.hazia.chatelaine.ui.place.placePath
+import com.hazia.chatelaine.ui.fields.AddFieldRows
+import com.hazia.chatelaine.ui.fields.byFieldName
 
 /**
  * The Item page (docs/design/item.md). The phone's layout is a screen of its own, in `androidMain`; Windows' lives in
@@ -347,6 +348,7 @@ internal fun ItemSections(
                 onNew = addPhoto,
                 onClear = { model.save { clearOutdated() } },
                 modifier = Modifier.padding(top = spaceToken("s")),
+                many = many,
             )
         }
         if (state.askPhoto) {
@@ -474,7 +476,7 @@ internal fun ItemSections(
     // Fields (P10, R43–R46): each edited as its type reads; Add field while there is a field the item does not have.
     Column(Modifier.testTag("fields").then(section)) {
         FieldLabel(s.fieldsLabel, "fields-label")
-        state.fields.forEachIndexed { i, row ->
+        byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             val id = row.def.id
             FieldEntry(
                 row, i, state.fieldDrafts[id],
@@ -493,7 +495,7 @@ internal fun ItemSections(
             }
         }
         // With nothing left to add too: the sheet still offers "New field…".
-        if (state.canAddField || LocalNewField.current != null) {
+        if (state.addable.any || LocalNewField.current != null) {
             ActionButton(
                 s.addField, { model.openSheet(ItemSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
                 modifier = anchor("field-add").fillMaxWidth().padding(top = spaceToken("l")), icon = LineIcons.plus, contentStart = true,
@@ -570,9 +572,6 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
 
 /** A thumbnail's side (P11: 64 dp; not a token on purpose, the photo's own size). */
 private val PHOTO_THUMB = 64.dp
-
-/** A field's name as a heading or pick reads it: its first letter up ("Expiry date"). */
-internal fun fieldName(name: String) = name.replaceFirstChar { it.titlecase() }
 
 /**
  * − and + around the number, and About (decision 3). − stops at 0; at 0 or with no number About goes off and is not
@@ -789,7 +788,7 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
             }
             ItemGroup.TAGS -> state.tagLabels.joinToString(", ").ifEmpty { "–" }
         }
-        is ItemSheet.FieldEarlier -> state.fields.firstOrNull { it.def.id == sheet.defId }?.shown?.ifEmpty { "–" } ?: "–"
+        is ItemSheet.FieldEarlier -> state.fields.firstOrNull { it.def.id == sheet.defId }?.shown(s)?.ifEmpty { "–" } ?: "–"
         else -> ""
     }
     BasicText(s.earlierNow(now), Modifier.testTag("earlier-now").padding(top = spaceToken("xs")), style = type("body", p.ink))
@@ -841,9 +840,9 @@ internal fun lostText(s: Strings, state: ItemPageState, lost: EarlierValue): Str
     ItemGroup.TAGS.key -> lost.tagIds.mapNotNull { state.tagTree[it] }.map { tagPath(it, state.tagTree) }
         .sortedWith(::compareNames).joinToString(", ").ifEmpty { "–" }
     else -> {
-        val def = state.fields.firstOrNull { it.def.id == lost.values["defId"] }?.def
+        val row = state.fields.firstOrNull { it.def.id == lost.values["defId"] }
         val input = lost.fieldInput
-        if (def == null || input == null) "–" else shown(def, input).ifEmpty { "–" }
+        if (row == null || input == null) "–" else row.copy(value = input).shown(s).ifEmpty { "–" }
     }
 }
 
@@ -948,42 +947,23 @@ internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Mod
 internal fun MoveFoot(model: ItemModel, state: ItemPageState) =
     MoveConfirm(enabled = state.movePick != null) { model.save { confirmMove() } }
 
-/** Add field (P10): the fields the item does not have, Dates (the Inventory presets) and Ready-made, by name. */
+/** Add field (P10): what the item can still get ([AddFieldRows]), and "New field…". */
 @Composable
 internal fun AddFieldBody(model: ItemModel, state: ItemPageState, focusModifier: Modifier) {
-    val s = LocalStrings.current
-    val p = LocalPalette.current
-    var n = 0
-    @Composable
-    fun group(title: String, tag: String, defs: List<com.hazia.chatelaine.data.FieldDef>) {
-        if (defs.isEmpty()) return
-        BasicText(
-            title, Modifier.testTag(tag).padding(top = spaceToken("s"), bottom = spaceToken("xs")).semantics { heading() },
-            style = type("meta-strong", p.sub),
-        )
-        defs.forEach { def ->
-            val i = n++
-            PickRow(
-                LineIcons.kind, fieldName(def.name), { model.save { addField(def.id) } }, testTag = "field-pick-$i",
-                modifier = if (i == 0) focusModifier else Modifier,
-            )
-        }
-    }
-    group(s.fieldGroupDates, "field-add-dates", state.addDates)
-    group(s.fieldGroupReady, "field-add-ready", state.addReady)
     val newField = LocalNewField.current
     val item = state.item
-    if (newField != null && item != null) {
-        PickRow(
-            LineIcons.plus, s.newFieldMore,
+    AddFieldRows(
+        state.addable,
+        onPick = { def -> model.save { addField(def.id) } },
+        onReady = { preset -> model.save { addReady(preset) } },
+        onNew = if (newField == null || item == null) null else {
             {
                 model.closeSheet()
                 newField(FieldOn.Item(item.id, item.name))
-            },
-            testTag = "field-new-more",
-            modifier = if (n == 0) focusModifier else Modifier,
-        )
-    }
+            }
+        },
+        first = focusModifier,
+    )
 }
 
 /**

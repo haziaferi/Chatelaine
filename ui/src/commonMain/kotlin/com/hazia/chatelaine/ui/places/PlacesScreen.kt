@@ -158,7 +158,7 @@ internal fun NewPlaceBody(model: PlacesModel, state: PlacesState, focus: FocusRe
         CheckBox(state.draftSite, { model.setDraftSite(!state.draftSite) }, s.newPlaceSite, testTag = "new-place-site-box")
         BasicText(s.newPlaceSite, Modifier.weight(1f), style = type("body", p.ink))
     }
-    BasicText(s.newPlaceWhere, Modifier.testTag("new-place-where").padding(top = spaceToken("s")), style = type("meta", p.sub))
+    BasicText(s.newPlaceWhere(state.draftSite), Modifier.testTag("new-place-where").padding(top = spaceToken("s")), style = type("meta", p.sub))
     ActionButton(
         s.addPlace, add, testTag = "new-place-add", kind = ButtonKind.Primary, enabled = ready,
         modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),

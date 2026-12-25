@@ -142,7 +142,7 @@ interface Strings {
     fun deleteTitle(name: String): String
     val keepIt: String
 
-    /** Keep it, for a tag (an etichetta: feminine in Italian). */
+    /** Keep it, for a tag, a photo or a choice (feminine in Italian). */
     val keepTag: String
     val delete: String
     val deletedElsewhere: String
@@ -318,10 +318,8 @@ interface Strings {
     /** A backup refused because it is newer than this device's clock. */
     val restoreClockBehind: String
     val startBackupsTitle: String
-    /** [last] the last backup's day ([dayMonth]); null: none yet, and the first sentence goes. */
-    fun startBackupsBody(last: String?): String
-    /** A day as this language writes it short: "1 Dec". [month] is 1 to 12. */
-    fun dayMonth(day: Int, month: Int): String
+    /** [day] and [month] (1 to 12) of the last backup; null: none yet, and the first sentence goes. */
+    fun startBackupsBody(day: Int?, month: Int?): String
     val keepWaiting: String
     val startBackups: String
 
@@ -351,7 +349,8 @@ interface Strings {
     val newPlace: String
     val newPlaceName: String
     val newPlaceSite: String
-    val newPlaceWhere: String
+    /** Where the new place goes; [site]: the box "A separate site" is ticked. */
+    fun newPlaceWhere(site: Boolean): String
     val addPlace: String
     val noPlacesTitle: String
     val noPlacesBody: String
@@ -397,10 +396,10 @@ interface Strings {
     val deleteWord: String
     val deletePlaceConfirm: String
     val deleteTagConfirm: String
-    /** The photo question (R31): one photo or several. */
+    /** The photo question (R31) and its two answers: one photo or several. */
     fun photoAsk(name: String, many: Boolean): String
-    val stillRight: String
-    val itsOutdated: String
+    fun stillRight(many: Boolean): String
+    fun itsOutdated(many: Boolean): String
     fun outdatedHint(many: Boolean): String
     val placeDeletedElsewhere: String
     val fieldsLabel: String
@@ -494,12 +493,26 @@ interface Strings {
     val whereItGoes: String
     val notOnTagYet: String
     val addedFromItemPage: String
+    /** A preset's name (R45) in this language, by its key; null where the stored name, in English, is the one to show. */
+    fun presetName(key: String): String?
+    /** A unit's name (R44) beside a number: [one] for the number 1; a unit the app does not know as it is. */
+    fun unitName(unit: String, one: Boolean): String
+    /** The mark before a number's decimals; the other of '.' and ',' splits thousands. */
+    val decimalMark: Char
+    /** A date field's value (R109); [day] null: the month and year. [month] is 1 to 12. */
+    fun fieldDate(day: Int?, month: Int, year: Int): String
+    /** An empty date field's hint: how a date can be typed. */
+    fun dateHint(monthYear: Boolean): String
+    /** Opens a web link field's address in the browser, and the same for TalkBack and Narrator with the field's name. */
+    val openLink: String
+    fun openLinkOf(field: String): String
     fun takeOffTag(name: String): String
     fun onItem(name: String): String
     val shownHeading: String
     val hideField: String
     val hideFieldWhy: String
-    fun presetOnSingleItems(n: Int): String
+    /** Where a preset is: on how many single [items] and [places]. */
+    fun presetOnSingleItems(items: Int, places: Int): String
     val presetKept: String
     fun removeChoiceTitle(name: String): String
     fun removeChoiceBody(n: Int): String

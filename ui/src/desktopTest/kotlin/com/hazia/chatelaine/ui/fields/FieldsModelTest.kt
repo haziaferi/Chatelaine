@@ -6,6 +6,9 @@ import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.ItStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.withApp
 import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
@@ -307,5 +310,78 @@ class FieldsModelTest {
         assertEquals(1, model.state.await { it.yours.size == 1 }.yours.single().items)
         model.open(brand)
         assertEquals(listOf("Shirt"), model.state.await { it.page != null }.page!!.singles.map { it.name })
+    }
+
+    /** R82: a preset's page has its name in the interface's language, and follows a change of language. */
+    @Test
+    fun aPresetIsNamedInTheInterfaceLanguage() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        var language: Strings = ItStrings
+        val model = FieldsModel(app, scope) { language }
+        val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
+        model.open(expiry.id)
+        assertEquals("Data di scadenza", model.state.await { it.page?.def?.id == expiry.id }.page!!.name)
+
+        // Left as it is, nothing is renamed: the stored name still follows the language.
+        model.commitName()
+        assertEquals("expiry date", app.fields.getDef(expiry.id)!!.name)
+        language = EnStrings
+        model.refresh()
+        assertEquals("Expiry date", model.state.await { it.page?.name != "Data di scadenza" }.page!!.name)
+    }
+
+    /** Renamed, a preset keeps that name in both languages; called by its own name again, it follows them again. */
+    @Test
+    fun aPresetGivenItsNameBackFollowsTheLanguageAgain() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val model = FieldsModel(app, scope) { ItStrings }
+        val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
+        model.open(expiry.id)
+        model.state.await { it.page?.def?.id == expiry.id }
+        model.setName("Entro il")
+        model.commitName()
+        model.state.await { it.page?.def?.name == "Entro il" }
+        model.setName("Data di scadenza")
+        model.commitName()
+        model.state.await { it.page?.def?.name == "expiry date" }
+    }
+
+    /** A name is taken in the language it is read in, and in the other one: "marca" and "brand" are one field. */
+    @Test
+    fun aPresetsNameIsTakenInTheLanguageItIsReadIn() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val shelf = app.fields.define("Shelf", FieldType.TEXT)
+        val model = FieldsModel(app, scope) { ItStrings }
+        model.state.await { it.yours.size == 1 }
+        model.startNew()
+        model.pickType(FieldType.TEXT)
+        for (name in listOf("data di scadenza", "Expiry date")) {
+            model.setDraftName(name)
+            assertNull(model.addField())
+            assertEquals("Data di scadenza", model.state.await { it.draft?.nameTaken != null }.draft!!.nameTaken, name)
+        }
+        assertEquals(4, app.fields.allDefs().size)
+
+        model.closeNew()
+        model.open(shelf)
+        model.state.await { it.page?.def?.id == shelf }
+        model.setName("Aperto il")
+        model.commitName()
+        assertEquals("Aperto il", model.state.await { it.page?.nameTaken != null }.page!!.nameTaken)
+        assertEquals("Shelf", app.fields.getDef(shelf)!!.name)
+    }
+
+    /** R45: a ready-made field is listed with the person's own, and can be deleted. */
+    @Test
+    fun aReadyMadeFieldIsListedWithYours() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val brand = app.fields.definePreset(Presets.READY_MADE.first())
+        val model = FieldsModel(app, scope)
+        val state = model.state.await { it.inventory.size == 3 && it.yours.isNotEmpty() }
+        assertEquals(listOf(brand), state.yours.map { it.def.id })
+        model.open(brand)
+        assertFalse(model.state.await { it.page?.def?.id == brand }.page!!.preset)
+        model.askDelete()
+        assertTrue(model.state.await { it.deleting }.deleting)
     }
 }

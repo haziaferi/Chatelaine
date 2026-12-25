@@ -1,8 +1,12 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -10,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -48,7 +54,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlaceWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    /** [opened] the web addresses sent to the browser. */
+    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>)
 
     /** Home (a site) › Bathroom › Cabinet; Plasters in the Cabinet, Towel in the Bathroom; Bathroom is opened. */
     private fun withBathroom(check: suspend ComposeUiTest.(Fixture) -> Unit) {
@@ -67,7 +74,11 @@ class PlaceWindowsTest {
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val session = AppSession(app, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
-                setContent { ChatelaineApp(session) }
+                val opened = mutableListOf<String>()
+                val browser = object : UriHandler {
+                    override fun openUri(uri: String) { opened += uri }
+                }
+                setContent { CompositionLocalProvider(LocalUriHandler provides browser) { ChatelaineApp(session) } }
                 waitFor("nav-places")
                 onNodeWithTag("nav-places").performClick()
                 waitFor("place-row-home")
@@ -75,7 +86,7 @@ class PlaceWindowsTest {
                 waitFor("place-child-bathroom")
                 onNodeWithTag("place-child-bathroom").performClick()
                 waitText("place-path-0", "Home")
-                check(Fixture(app, session))
+                check(Fixture(app, session, opened))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -304,5 +315,42 @@ class PlaceWindowsTest {
         onNodeWithTag("pop-field").performTextInput("caffe")
         waitFor("pick-0")
         onNodeWithTag("pick-0").assertTextContains("caffè", substring = true)
+    }
+
+    /** R44: a saved web address has Open beside it, which opens the browser; one being typed, or no web page, has none. */
+    @Test
+    fun aWebLinkOpensInTheBrowser() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.first { it.name == "Bathroom" }.id
+        val manual = runBlocking {
+            f.app.fields.define("Manual", FieldType.WEB_LINK).also {
+                f.app.fields.attachToPlace(it, bathroom)
+                f.app.fields.set(bathroom, it, FieldInput.Web("example.org/manual"))
+            }
+        }
+        waitFor("field-0-open")
+        onNodeWithTag("field-0-open").performScrollTo().assertContentDescriptionEquals("Open Manual")
+        onNodeWithTag("field-0-open").performClick()
+        waitForIdle()
+        assertEquals(listOf("https://example.org/manual"), f.opened)
+
+        onNodeWithTag("field-0").performTextInput("x")
+        waitGone("field-0-open")
+        runBlocking { f.app.fields.set(bathroom, manual, FieldInput.Web("file:///C:/notes.txt")) }
+        onNodeWithTag("field-0").performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertTrue(!exists("field-0-open"))
+        assertEquals(1, f.opened.size)
+    }
+
+    /** R45: Add field on a place offers the ready-made fields too, and an empty date says how one is typed. */
+    @Test
+    fun aReadyMadeFieldGoesOnAPlace() = withBathroom { f ->
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-add-ready")
+        onNode(hasText("Purchase date")).performScrollTo().performClick()
+        waitFor("field-0")
+        onNodeWithTag("field-0").assertTextContains("dd/mm/yyyy", substring = true)
+        val made = runBlocking { f.app.fields.allDefs() }.single { it.presetModule == Presets.READY }
+        assertEquals("purchase_date", made.presetKey)
     }
 }

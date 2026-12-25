@@ -52,6 +52,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.hazia.chatelaine.data.Presets
 
 /** The Item page, the phone layout (docs/design/item.md), in the app as it starts: the application's session and MainActivity. */
 @RunWith(RobolectricTestRunner::class)
@@ -456,7 +457,10 @@ class ItemPhoneTest {
     @Test
     fun addFieldStaysWithNothingLeftToAdd() {
         val id = sewingSet()
-        runBlocking { session.app.fields.allDefs().forEach { session.app.fields.attachToItem(it.id, id) } }
+        runBlocking {
+            Presets.READY_MADE.forEach { session.app.fields.definePreset(it) }
+            session.app.fields.allDefs().forEach { session.app.fields.attachToItem(it.id, id) }
+        }
         openPins()
         node("field-add").performScrollTo().performClick()
         waitFor("field-new-more")

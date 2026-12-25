@@ -250,12 +250,12 @@ class PlaceModelTest {
         m.removeTag(dry)
         m.state.await { it.tagLabels == listOf("cool") }
 
-        assertTrue(m.state.value.addable.any { it.id == volume })
+        assertTrue(m.state.value.addable.own.any { it.id == volume })
         m.addField(volume)
         m.state.await { s -> s.fields.any { it.def.id == volume } }
         m.editField(volume, "12,5")
         assertTrue(m.commitField(volume))
-        m.state.await { s -> s.fields.single { it.def.id == volume }.shown == "12.5 l" }
+        m.state.await { s -> s.fields.single { it.def.id == volume }.shown(EnStrings) == "12.5 l" }
         m.editField(volume, "a lot")
         assertFalse(m.commitField(volume))
         assertTrue(volume !in m.state.value.fieldDrafts)

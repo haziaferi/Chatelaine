@@ -19,7 +19,7 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | 1 | The entry | "Places" in Search's top bar, beside Tags and Settings, in the order Places · Tags · Settings (stage 2 has no bottom bar). Accepted for v1 |
 | 2 | The list | "Sites" first (Home, Allotment), then "Places" for the top-level places outside a site. A section with nothing in it is left out (build) |
 | 3 | A row's count | through the whole tree under it: "14 items · 8 places"; a part at zero is left out ("3 items"); "Empty" when both are zero. Singular "1 item", "1 place" |
-| 4 | Adding | one "New place" button (outlined, as Search's New item). Its sheet (phone) or panel (Windows): Name, a check box "A separate site (another house, a garden, an allotment)" and "Add place". Under the field: "A top-level place. Move it into another from its page." An empty name keeps "Add place" from acting (build, as Search's New tag) |
+| 4 | Adding | one "New place" button (outlined, as Search's New item). Its sheet (phone) or panel (Windows): Name, a check box "A separate site (another house, a garden, an allotment)" and "Add place". Under the field: "A top-level place. Move it into another from its page."; with the box ticked, "A separate site: it is not inside any other." (2026-12-25, build) An empty name keeps "Add place" from acting (build, as Search's New tag) |
 | 5 | No places yet | "No places yet" / "Add a room, a cupboard or your home to start." with New place under it |
 | 6 | Windows | the list on the left as Search's results; the place opens in the pane beside it (`size-pane`), as the Item pane beside Search. With nothing open the pane says "Pick a place to see what it holds." |
 
@@ -51,7 +51,7 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | `newPlace` | New place | Nuovo posto |
 | `newPlaceName` | Name | Nome |
 | `newPlaceSite` | A separate site (another house, a garden, an allotment) | Un luogo a sé (un’altra casa, un giardino, un orto) |
-| `newPlaceWhere` | A top-level place. Move it into another from its page. | Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina. |
+| `newPlaceWhere` | A top-level place. Move it into another from its page. (a site: "A separate site: it is not inside any other.") | Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina. (a site: "Un luogo a sé: non sta dentro nessun altro.") |
 | `addPlace` | Add place | Aggiungi posto |
 | `noPlacesTitle` | No places yet | Ancora nessun posto |
 | `noPlacesBody` | Add a room, a cupboard or your home to start. | Per iniziare aggiungi una stanza, un armadio o la tua casa. |

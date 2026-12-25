@@ -555,7 +555,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             },
             items = tagged.size - readChunked(tagged) { items.trashedAmong(it) }.size,
             places = placeLinks.linksOfTag(tagId).map { it.placeId }.distinct().size,
-            fields = fieldDefs.defs(fieldIds).filter { !it.hidden }.sortedWith(byName { it.name to it.id }).map { it.name },
+            fields = fieldDefs.defs(fieldIds).filter { !it.hidden }.sortedWith(byName { it.name to it.id }).map { it.toFieldDef() },
         )
     }
 
@@ -1410,7 +1410,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 /**
  * What deleting [tag] would do ([Inventory.deletePreview]): its sub-tags move up under [parent] (null: to the top
  * level); [moving] are those sub-tags by name; [items] the items outside the trash, and [places] the places, that carry
- * [tag] itself and lose it; [fields] the names of the fields it gives them (R46), which stop showing where only it did.
+ * [tag] itself and lose it; [fields] the fields it gives them, by name (R46), which stop showing where only it did.
  */
 data class TagDeletePreview(
     val tag: Tag,
@@ -1418,7 +1418,7 @@ data class TagDeletePreview(
     val moving: List<MovingSubTag>,
     val items: Int,
     val places: Int = 0,
-    val fields: List<String> = emptyList(),
+    val fields: List<FieldDef> = emptyList(),
 )
 
 /**

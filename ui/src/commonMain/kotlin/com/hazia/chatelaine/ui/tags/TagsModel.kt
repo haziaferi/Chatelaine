@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.fields.fieldName
 
 /** A tag's row (`tag-row-N`): the [items] that carry the tag itself and its direct [subTags], for "4 items · 2 sub-tags". */
 data class TagRow(val tag: Tag, val items: Int, val subTags: Int)
@@ -749,7 +750,7 @@ class TagsModel(
         if (p.items + p.places > 0) {
             parts += str.deleteTagLoses(p.items, p.places, if (renamed.isEmpty()) null else p.tag.name, nothingElse = p.fields.isEmpty())
         }
-        if (p.fields.isNotEmpty()) parts += str.deleteTagFields(p.fields)
+        if (p.fields.isNotEmpty()) parts += str.deleteTagFields(p.fields.map { fieldName(it, str) })
         parts += str.cantUndo
         return parts.joinToString(" ")
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -234,6 +235,7 @@ class PlacePhoneTest {
         val inv = session.app.inventory
         runBlocking {
             val home = inv.sites().single().id
+            Presets.READY_MADE.forEach { session.app.fields.definePreset(it) }
             session.app.fields.allDefs().forEach { session.app.fields.attachToPlace(it.id, home) }
             inv.tagPlace(home, inv.addTag("warm"))
         }

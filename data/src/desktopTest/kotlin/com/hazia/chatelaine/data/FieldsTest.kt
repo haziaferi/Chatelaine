@@ -531,4 +531,26 @@ class FieldsTest {
         val expiry = fields.allDefs().single { it.presetKey == "expiry_date" }
         assertFailsWith<IllegalArgumentException> { fields.delete(expiry.id) }
     }
+
+    /**
+     * R45: a ready-made field is made when it is first picked, one field on every device, and is the person's own: it
+     * can be deleted, and picked again after that.
+     */
+    @Test
+    fun aReadyMadeFieldIsThePersonsOwn() = run {
+        assertEquals(listOf("brand", "model", "purchase date"), Presets.READY_MADE.map { it.name })
+        val brand = Presets.READY_MADE.first()
+        val id = fields.definePreset(brand)
+        assertEquals(id, fields.definePreset(brand))
+        assertFalse(requireNotNull(fields.getDef(id)).ofModule)
+        val hat = inventory.addItem("hat")
+        fields.attachToItem(id, hat)
+        fields.set(hat, id, FieldInput.Text("Acme"))
+
+        fields.delete(id)
+        assertEquals(null, fields.getDef(id))
+        assertEquals(id, fields.definePreset(brand))
+        fields.attachToItem(id, hat)
+        assertEquals(null, fields.get(hat, id))
+    }
 }

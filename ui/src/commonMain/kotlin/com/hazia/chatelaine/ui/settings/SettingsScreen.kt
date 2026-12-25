@@ -403,13 +403,10 @@ internal fun StartBackupsBody(
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val last = state.lastBackupMillis?.let {
-        val t = Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault())
-        s.dayMonth(t.day, t.month.ordinal + 1)
-    }
+    val last = state.lastBackupMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()) }
     BasicText(s.startBackupsTitle, Modifier.testTag("start-backups-title").semantics { heading() }, style = type("title", p.ink))
     BasicText(
-        s.startBackupsBody(last), Modifier.testTag("start-backups-body").padding(top = spaceToken("s")),
+        s.startBackupsBody(last?.day, last?.month?.let { it.ordinal + 1 }), Modifier.testTag("start-backups-body").padding(top = spaceToken("s")),
         style = type("body", p.ink),
     )
     LaunchedEffect(Unit) { keepFocus.requestFocus() }

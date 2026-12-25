@@ -135,15 +135,15 @@ class ItemSecondPassTest {
         val id = app.inventory.addItem("Milk")
         val brand = app.fields.define("Brand", FieldType.TEXT)
         val m = page(app, id, scope)
-        val s = m.state.await { it.addReady.isNotEmpty() }
-        assertTrue(s.addDates.isNotEmpty())
-        assertTrue(s.addDates.all { it.presetModule == Presets.INVENTORY })
-        assertEquals(listOf(brand), s.addReady.map { it.id })
+        val s = m.state.await { it.addable.own.isNotEmpty() }.addable
+        assertTrue(s.dates.isNotEmpty())
+        assertTrue(s.dates.all { it.presetModule == Presets.INVENTORY })
+        assertEquals(listOf(brand), s.own.map { it.id })
         m.openSheet(ItemSheet.AddField)
         m.addField(brand)
         val added = m.state.await { st -> st.fields.any { it.def.id == brand } }
         assertNull(added.sheet)
-        assertTrue(added.addReady.isEmpty())
+        assertTrue(added.addable.own.isEmpty())
     }
 
     /** P12, R152: delete moves the item to the trash. */
@@ -325,5 +325,60 @@ class ItemSecondPassTest {
         assertTrue(m.state.value.askPhoto)
         app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 5).toByte() }) })
         m.state.await { !it.askPhoto }
+    }
+
+    /** R45: Add field offers the ready-made fields not made yet, and makes the one picked; one with its name hides it. */
+    @Test
+    fun aReadyMadeFieldIsMadeWhenPicked() = withApp { app, scope ->
+        app.fields.define("Modello", FieldType.TEXT)
+        val id = app.inventory.addItem("Drill")
+        val m = page(app, id, scope)
+        val ready = m.state.await { it.addable.ready.isNotEmpty() }.addable.ready
+        // "Modello" is the Italian name of "model": the person has that field.
+        assertEquals(listOf("brand", "purchase_date"), ready.map { it.key })
+        m.addReady(ready.first())
+        val s = m.state.await { it.fields.size == 1 }
+        assertEquals("brand", s.fields.single().def.presetKey)
+        assertEquals(listOf("purchase_date"), m.state.await { it.addable.ready.size == 1 }.addable.ready.map { it.key })
+
+        // On another item it is one of the person's fields.
+        val other = page(app, app.inventory.addItem("Saw"), scope)
+        assertTrue(other.state.await { it.addable.own.size == 2 }.addable.own.any { it.presetKey == "brand" })
+    }
+
+    /** R82 and R109: an Italian page reads and takes dates and numbers as Italian writes them. */
+    @Test
+    fun italianDatesAndNumbers() = withApp { app, scope ->
+        val id = app.inventory.addItem("Farina")
+        val weight = app.fields.define("Peso", FieldType.NUMBER, unit = "g")
+        val bought = app.fields.define("Comprata", FieldType.DATE)
+        for (f in listOf(weight, bought)) app.fields.attachToItem(f, id)
+        val m = ItemModel(app, id, scope, 10_000, strings = { ItStrings })
+        m.state.await { it.fields.size == 2 }
+        m.editField(weight, "1.500")
+        assertTrue(m.commitField(weight))
+        assertEquals(FieldInput.Number(1500.0, "g"), app.fields.get(id, weight))
+        m.editField(bought, "31/3/2027")
+        assertTrue(m.commitField(bought))
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, bought))
+        val rows = m.state.await { s -> s.fields.all { it.value != null } }.fields.associateBy { it.def.id }
+        assertEquals("1500 g", rows.getValue(weight).shown(ItStrings))
+        assertEquals("31/03/2027", rows.getValue(bought).shown(ItStrings))
+    }
+
+    /** R52: an earlier value of a choice list says which choice it was, not how many. */
+    @Test
+    fun anEarlierChoiceIsNamed() = withApp { app, scope ->
+        val id = app.inventory.addItem("Jar")
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        app.fields.attachToItem(shelf, id)
+        val (top, bottom) = app.fields.options(shelf).map { it.id }
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        m.toggleChoice(shelf, top)
+        m.toggleChoice(shelf, bottom)
+        val s = m.state.await { shelf in it.fieldsEarlier }
+        val was = m.earlierField(shelf).last { it.fieldInput == FieldInput.Choice(listOf(top)) }
+        assertEquals("Top", lostText(EnStrings, s, was))
     }
 }

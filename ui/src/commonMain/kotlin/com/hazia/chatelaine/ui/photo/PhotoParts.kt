@@ -88,6 +88,7 @@ internal fun OutdatedLine(
     onNew: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    many: Boolean = false,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -105,7 +106,7 @@ internal fun OutdatedLine(
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
             ActionButton(newLabel, onNew, testTag = "$stem-new", kind = ButtonKind.Secondary, icon = newIcon)
-            ActionButton(s.stillRight, onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
+            ActionButton(s.stillRight(many), onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
         }
     }
 }
@@ -194,7 +195,7 @@ internal fun PhotoViewFrame(
                 stem = "photo-delete",
                 title = s.deletePhotoTitle,
                 body = s.deletePhotoBody(deleting.owner, deleting.marks),
-                keepLabel = s.keepIt,
+                keepLabel = s.keepTag,
                 confirmLabel = s.deletePhoto,
                 onKeep = onKeep,
                 onConfirm = onConfirmDelete,

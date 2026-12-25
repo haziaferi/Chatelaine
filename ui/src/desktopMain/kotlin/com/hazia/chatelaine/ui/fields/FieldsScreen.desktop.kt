@@ -55,7 +55,6 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -151,7 +150,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     }
                     page != null -> key(page.def.id) {
                         FieldPane(
-                            fieldName(page.def.name), "field-pane-title",
+                            fieldName(page.def, s), "field-pane-title",
                             { model.open(null) },
                             if (page.preset) null else model::askDelete,
                         ) {

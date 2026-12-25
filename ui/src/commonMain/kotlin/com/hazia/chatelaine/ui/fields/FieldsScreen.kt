@@ -61,7 +61,6 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.tags.GroupHeading
@@ -117,7 +116,7 @@ internal fun FieldListRow(row: FieldRow, index: Int, onClick: () -> Unit, open: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(fieldName(row.def.name), style = type("name", p.ink))
+            BasicText(fieldName(row.def, LocalStrings.current), style = type("name", p.ink))
             BasicText(fieldRowMeta(s, row), Modifier.testTag("field-row-$index-meta"), style = type("meta", p.sub))
         }
         Icon(LineIcons.chevron, color = p.sub)
@@ -131,11 +130,11 @@ internal fun FieldsList(state: FieldsState, onOpen: (String) -> Unit, openId: St
     var n = 0
     if (state.yours.isNotEmpty()) {
         GroupHeading(s.fieldsYours, "fields-yours-heading")
-        state.yours.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.yours, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
     if (state.inventory.isNotEmpty()) {
         GroupHeading(s.fieldsInventory, "fields-inventory-heading")
-        state.inventory.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.inventory, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
 }
 
@@ -197,7 +196,7 @@ private fun UnitChips(unit: String?, onPick: (String?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
         (listOf<String?>(null) + FIELD_UNITS).forEachIndexed { i, u ->
             ToggleChip(
-                u ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
+                u?.let { s.unitName(it, one = false) } ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
                 minHeight = sizeToken("target"),
             )
         }
@@ -340,7 +339,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
     if (!page.preset) WhereItGoes(page.tags.map { it.name }, { model.launch { takeOffTag(page.tags[it].id) } }, model::openTagPicker)
     else Caption(s.whereItGoes, "field-tags")
     val singles = page.singles
-    if (page.preset) Note(s.presetOnSingleItems(singles.size), "field-single")
+    if (page.preset) Note(s.presetOnSingleItems(singles.count { !it.isPlace }, singles.count { it.isPlace }), "field-single")
     else if (singles.isNotEmpty()) Note(s.addedFromItemPage, "field-single", Modifier.padding(top = spaceToken("s")))
     singles.forEachIndexed { i, o -> OwnerRow(o, i) { openOwner(o.id, o.isPlace) } }
 
@@ -354,7 +353,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
         FieldType.NUMBER -> if (page.preset) {
             Caption(s.unitLabel, "field-unit-label")
-            Note(def.unit ?: s.unitNone, "field-unit-fixed")
+            Note(def.unit?.let { s.unitName(it, one = false) } ?: s.unitNone, "field-unit-fixed")
         } else {
             UnitChips(def.unit) { model.launch { setUnit(it) } }
         }
@@ -460,14 +459,14 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     val s = LocalStrings.current
     state.removing?.let { choice ->
         QuestionDialog(
-            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepIt, s.remove,
+            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepTag, s.remove,
             model::keepChoice, { model.launch { confirmRemoveChoice() } }, wide,
         )
     }
     val page = state.page
     if (state.deleting && page != null) {
         QuestionDialog(
-            "delete", s.deleteFieldTitle(fieldName(page.def.name)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
+            "delete", s.deleteFieldTitle(fieldName(page.def, s)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
             model::keep, { model.launch { delete() } }, wide,
         )
     }

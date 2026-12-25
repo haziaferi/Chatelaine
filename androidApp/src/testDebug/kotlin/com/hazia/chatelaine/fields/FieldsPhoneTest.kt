@@ -108,7 +108,7 @@ class FieldsPhoneTest {
         waitFor("field-delete")
         assertTrue(exists("field-item-0"))
         node("field-delete").performScrollTo().performClick()
-        waitText("delete-body", "Its value on 1 item goes. This can’t be undone.")
+        waitText("delete-body", "Its one value is deleted. This can’t be undone.")
         node("delete-confirm").performClick()
         waitText("fields-title", "Fields")
         assertNull(runBlocking { session.app.fields.getDef(brand) })

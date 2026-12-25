@@ -149,7 +149,7 @@ class SettingsModel(
             app.changes(FIELD_DEF).collectLatest {
                 try {
                     val defs = app.fields.allDefs()
-                    _fieldsCount.value = defs.count { it.presetModule == null } to defs.count { it.presetModule == Presets.INVENTORY }
+                    _fieldsCount.value = defs.count { !it.ofModule } to defs.count { it.presetModule == Presets.INVENTORY }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

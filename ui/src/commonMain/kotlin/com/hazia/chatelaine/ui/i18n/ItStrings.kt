@@ -92,7 +92,7 @@ object ItStrings : Strings {
     override val splitMore = "Un oggetto in più"
     override val splitCountLabel = "Quanti oggetti"
     override fun splitConfirm(n: Int) = "Crea $n oggetti"
-    override fun splitDone(name: String, n: Int) = "«$name» diviso in $n oggetti"
+    override fun splitDone(name: String, n: Int) = "Diviso «$name» in $n oggetti"
     override val earlierNames = "Nomi precedenti"
     override val earlierNotes = "Note precedenti"
     override val earlierCounts = "Quantità precedenti"
@@ -170,7 +170,7 @@ object ItStrings : Strings {
     override fun leaveBody(add: Int, remove: Int, tag: String) =
         if (remove == 0) (if (add == 1) "L’oggetto scelto non avrà «$tag»." else "I $add oggetti scelti non avranno «$tag».")
         else "Le modifiche su ${items(add + remove)} non verranno salvate: «$tag» resta com’era."
-    override val keepPicking = "Continua a scegliere"
+    override val keepPicking = "Resta qui"
     override val leave = "Esci"
     override val selectionCleared = "Selezione azzerata"
     override val subTags = "Sottoetichette"
@@ -256,8 +256,12 @@ object ItStrings : Strings {
     private fun relative(m: Moment) = when (m.day) {
         Day.Today -> "oggi alle ${m.clock()}"
         Day.Yesterday -> "ieri alle ${m.clock()}"
-        Day.Earlier -> "il ${shortDate(m.date, m.month, m.hour, m.minute)}"
+        Day.Earlier -> "${il(m.date)}${shortDate(m.date, m.month, m.hour, m.minute)}"
     }
+
+    /** The article before a day of the month: "il 7", "l’8", "l’11"; [del] with "di": "del 7", "dell’8". */
+    private fun il(day: Int) = if (day == 8 || day == 11) "l’" else "il "
+    private fun del(day: Int) = if (day == 8 || day == 11) "dell’" else "del "
     override fun syncedAt(m: Moment) = "Sincronizzato ${relative(m)}"
     override fun lastSyncedAt(m: Moment?) = if (m == null) "Non ancora sincronizzato" else "Ultima sincronizzazione ${relative(m)}"
     override val syncing = "Sincronizzazione in corso…"
@@ -331,12 +335,12 @@ object ItStrings : Strings {
     override val restoreClockBehind =
         "Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova."
     override val startBackupsTitle = "Avviare subito i backup?"
-    override fun startBackupsBody(last: String?) = (if (last != null) "Il tuo ultimo backup è del $last. " else "") +
+    override fun startBackupsBody(day: Int?, month: Int?) =
+        (if (day != null && month != null) "Il tuo ultimo backup è ${del(day)}$day ${months[month - 1]}. " else "") +
         "I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro " +
         "una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, " +
         "vengono comunque rilette."
-    override fun dayMonth(day: Int, month: Int) = "$day ${months[month - 1]}"
-    override val keepWaiting = "Continua ad aspettare"
+    override val keepWaiting = "Aspetta"
     override val startBackups = "Avvia i backup"
     override val alreadyOpen = "Chatelaine è già aperta."
     override fun dataFolderUnusable(folder: String) = "Chatelaine non può usare la sua cartella dei dati: $folder"
@@ -360,7 +364,9 @@ object ItStrings : Strings {
     override val newPlace = "Nuovo posto"
     override val newPlaceName = "Nome"
     override val newPlaceSite = "Un luogo a sé (un’altra casa, un giardino, un orto)"
-    override val newPlaceWhere = "Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina."
+    override fun newPlaceWhere(site: Boolean) =
+        if (site) "Un luogo a sé: non sta dentro nessun altro."
+        else "Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina."
     override val addPlace = "Aggiungi posto"
     override val noPlacesTitle = "Ancora nessun posto"
     override val noPlacesBody = "Per iniziare aggiungi una stanza, un armadio o la tua casa."
@@ -394,11 +400,7 @@ object ItStrings : Strings {
             items.takeIf { it > 0 }?.let { if (it == 1) "1 oggetto" else "$it oggetti" },
             places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
         )
-        val first = when {
-            what.isEmpty() -> ""
-            items + places == 1 -> "Il suo ${what.single()}, con quello che contiene, sale in $parent. "
-            else -> "I suoi ${what.joinToString(" e ")}, con quello che contengono, salgono in $parent. "
-        }
+        val first = if (what.isEmpty()) "" else "Il suo contenuto (${what.joinToString(" e ")}) passa in $parent. "
         return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
     }
     override fun deleteTopPlaceBody(items: Int, places: Int): String {
@@ -407,10 +409,10 @@ object ItStrings : Strings {
             places.takeIf { it > 0 }?.let {
                 val first = items == 0
                 when {
-                    it == 1 && first -> "Il suo posto passa al livello più alto"
-                    it == 1 -> "il suo posto passa al livello più alto"
-                    first -> "I suoi $it posti passano al livello più alto"
-                    else -> "i suoi $it posti passano al livello più alto"
+                    it == 1 && first -> "Il suo posto passa al primo livello"
+                    it == 1 -> "il suo posto passa al primo livello"
+                    first -> "I suoi $it posti passano al primo livello"
+                    else -> "i suoi $it posti passano al primo livello"
                 }
             },
         )
@@ -439,11 +441,10 @@ object ItStrings : Strings {
     override val deletePlaceConfirm = "Elimina posto"
     override val deleteTagConfirm = "Elimina etichetta"
     override fun photoAsk(name: String, many: Boolean) =
-        if (many) "Le foto di $name lo mostrano ancora?" else "La foto di $name lo mostra ancora?"
-    override val stillRight = "È ancora giusta"
-    override val itsOutdated = "È superata"
-    override fun outdatedHint(many: Boolean) =
-        if (many) "«È superata» le segna da rifare." else "«È superata» la segna da rifare."
+        if (many) "Le foto di $name sono ancora giuste?" else "La foto di $name è ancora giusta?"
+    override fun stillRight(many: Boolean) = if (many) "Sono ancora giuste" else "È ancora giusta"
+    override fun itsOutdated(many: Boolean) = if (many) "Sono superate" else "È superata"
+    override fun outdatedHint(many: Boolean) = "«${itsOutdated(many)}» " + if (many) "le segna da rifare." else "la segna da rifare."
     override val placeDeletedElsewhere = "Questo posto è stato eliminato su un altro dispositivo."
     override val fieldsLabel = "Campi"
     override val addField = "Aggiungi campo"
@@ -478,9 +479,9 @@ object ItStrings : Strings {
     override fun moveManyTitle(n: Int) = if (n == 1) "Sposta 1 oggetto in…" else "Sposta $n oggetti in…"
     override fun movedMany(n: Int, place: String) = if (n == 1) "Spostato 1 oggetto in $place" else "Spostati $n oggetti in $place"
     override fun photosStillRight(names: List<String>, count: Int): String = when {
-        names.size == 1 -> "Le foto di ${names[0]} lo mostrano ancora?"
-        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} e ${names.last()} li mostrano ancora?"
-        else -> "Le foto dei $count oggetti spostati li mostrano ancora?"
+        names.size == 1 -> "Le foto di ${names[0]} sono ancora giuste?"
+        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} e ${names.last()} sono ancora giuste?"
+        else -> "Le foto dei $count oggetti spostati sono ancora giuste?"
     }
     override val retakeThem = "Da rifare"
     override val colPlace = "Posto"
@@ -492,33 +493,34 @@ object ItStrings : Strings {
     }
     override val trashWhy = "Gli oggetti eliminati restano qui 30 giorni, poi se ne vanno per sempre."
     override fun daysLeft(n: Int) = if (n == 1) "Manca 1 giorno" else "Mancano $n giorni"
-    override fun restoredIn(name: String, place: String) = "$name è di nuovo in $place"
-    override fun restoredUnplaced(name: String) = "$name è tornato, senza posto (il suo posto è stato eliminato)"
-    override fun restoredNoPlace(name: String) = "$name è tornato, senza posto"
+    override fun restoredIn(name: String, place: String) = "Ripristinato «$name» in $place"
+    override fun restoredUnplaced(name: String) = "Ripristinato «$name», senza posto (il suo posto è stato eliminato)"
+    override fun restoredNoPlace(name: String) = "Ripristinato «$name», senza posto"
     override val emptyTrashAction = "Svuota il cestino…"
     override val emptyTrashTitle = "Svuotare il cestino?"
     override fun emptyTrashBody(n: Int) = (if (n == 1) "1 oggetto e le sue foto vengono eliminati" else "$n oggetti e le loro foto vengono eliminati") +
-        " per sempre. Quanto li hai pagati resta nei tuoi prezzi. Non si può annullare."
+        " per sempre. " + (if (n == 1) "Quanto l’hai pagato" else "Quanto li hai pagati") +
+        " resta nei tuoi prezzi. Non si può annullare."
     override val keepThem = "Tienili"
     override val emptyTrash = "Svuota il cestino"
     override val trashEmptyTitle = "Il cestino è vuoto"
 
     override val navFields = "Campi"
     override fun fieldsCount(own: Int, presets: Int) = listOfNotNull(
-        if (own > 0) "$own tuoi" else null,
-        if (presets > 0) "$presets da Inventario" else null,
+        if (own > 0) (if (own == 1) "1 tuo" else "$own tuoi") else null,
+        if (presets > 0) "$presets di Inventario" else null,
     ).joinToString(" · ").ifEmpty { "Ancora nessuno" }
     override val fieldsYours = "I tuoi campi"
     override val fieldsInventory = "Inventario"
     override fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String {
         val parts = buildList {
-            if (tags.size == 1) add("l’etichetta ${tags[0]}") else if (tags.isNotEmpty()) add("le etichette ${tags.joinToString(", ")}")
-            if (items > 0) add(if (items == 1) "1 oggetto" else "$items oggetti")
-            if (places > 0) add(if (places == 1) "1 posto" else "$places posti")
+            if (tags.size == 1) add("sull’etichetta ${tags[0]}") else if (tags.isNotEmpty()) add("sulle etichette ${tags.joinToString(", ")}")
+            if (items > 0) add(if (items == 1) "su 1 oggetto" else "su $items oggetti")
+            if (places > 0) add(if (places == 1) "su 1 posto" else "su $places posti")
         }
         if (parts.isEmpty()) return "$type · Non ancora su niente"
         val joined = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " e " + parts.last()
-        return "$type · su $joined"
+        return "$type · $joined"
     }
     override fun fieldNameTaken(name: String) = "C’è già un campo chiamato «$name»."
     override fun fieldNameKept(name: String, taken: String) = "«$name» mantiene il suo nome. ${fieldNameTaken(taken)}"
@@ -534,7 +536,7 @@ object ItStrings : Strings {
     override val choicesLabel = "Scelte"
     override val addChoice = "Aggiungi scelta"
     override val severalPicks = "Più scelte"
-    override fun choiceCount(n: Int) = if (n == 1) "su 1 oggetto" else "su $n oggetti"
+    override fun choiceCount(n: Int) = if (n == 1) "usata 1 volta" else "usata $n volte"
     override fun choiceName(n: Int) = "Scelta $n"
     override val unitLabel = "Unità"
     override val unitNone = "nessuna"
@@ -543,21 +545,52 @@ object ItStrings : Strings {
     override val monthYear = "Mese e anno"
     override val whereItGoes = "Dove va"
     override val notOnTagYet = "Non è ancora su nessuna etichetta."
-    override val addedFromItemPage = "Aggiunto dalla pagina dell’oggetto"
+    override val addedFromItemPage = "Aggiunto a singoli oggetti o posti, dalla loro pagina."
     override fun takeOffTag(name: String) = "Toglilo da $name"
     override fun onItem(name: String) = "Su $name"
     override val shownHeading = "Mostrato"
     override val hideField = "Nascondi questo campo"
     override val hideFieldWhy = "I campi nascosti tengono i loro valori ma non si vedono nelle pagine degli oggetti."
-    override fun presetOnSingleItems(n: Int) =
-        "Aggiunto a singoli oggetti, dalla loro pagina. " + if (n == 1) "Ora su 1 oggetto." else "Ora su $n oggetti."
+    override fun presetOnSingleItems(items: Int, places: Int): String {
+        val on = listOfNotNull(
+            items.takeIf { it > 0 }?.let { items(it) },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
+        )
+        return "$addedFromItemPage Ora su " + if (on.isEmpty()) "nessuno." else "${on.joinToString(" e ")}."
+    }
+    override fun presetName(key: String): String? = when (key) {
+        "expiry_date" -> "data di scadenza"
+        "opened_on" -> "aperto il"
+        "months_after_opening" -> "mesi dopo l’apertura"
+        "brand" -> "marca"
+        "model" -> "modello"
+        "purchase_date" -> "data di acquisto"
+        else -> null
+    }
+    override fun unitName(unit: String, one: Boolean) = when (unit) {
+        "pieces" -> if (one) "pezzo" else "pezzi"
+        "packs" -> if (one) "confezione" else "confezioni"
+        "months" -> if (one) "mese" else "mesi"
+        else -> unit
+    }
+    override val decimalMark = ','
+    override fun fieldDate(day: Int?, month: Int, year: Int) =
+        listOfNotNull(day, month).joinToString("/") { it.toString().padStart(2, '0') } + "/" + year.toString().padStart(4, '0')
+    override fun dateHint(monthYear: Boolean) = if (monthYear) "mm/aaaa" else "gg/mm/aaaa"
+    override val openLink = "Apri"
+    override fun openLinkOf(field: String) = "Apri $field"
     override val presetKept = "La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo."
-    override fun removeChoiceTitle(name: String) = "Togliere «$name»?"
-    override fun removeChoiceBody(n: Int) = if (n == 1) "1 oggetto la perde." else "$n oggetti la perdono."
+    override fun removeChoiceTitle(name: String) = "Rimuovere «$name»?"
+    override fun removeChoiceBody(n: Int) =
+        if (n == 1) "È usata 1 volta e viene tolta da lì." else "È usata $n volte e viene tolta ovunque."
     override val deleteFieldAction = "Elimina campo…"
     override fun deleteFieldTitle(name: String) = "Eliminare il campo «$name»?"
     override fun deleteFieldBody(n: Int) =
-        (if (n == 1) "Il suo valore su 1 oggetto se ne va." else "I suoi valori su $n oggetti se ne vanno.") + " Non si può annullare."
+        when (n) {
+            0 -> "Non contiene valori."
+            1 -> "Il suo unico valore viene eliminato."
+            else -> "I suoi $n valori vengono eliminati."
+        } + " Non si può annullare."
     override val deleteField = "Elimina campo"
     override val pickField = "Scegli un campo per vederlo qui."
 
@@ -613,7 +646,7 @@ object ItStrings : Strings {
     override val removeMark = "Togli il segno"
     override fun removeMarkOn(name: String) = "Togli il segno su $name"
     override fun markRemoved(name: String) = "Segno su $name tolto"
-    override fun movedHere(name: String) = "$name spostato qui"
+    override fun movedHere(name: String) = "Spostato qui: «$name»"
     override val newFrame = "Nuovo riquadro"
     override val backToPlace = "Torna al posto"
     override val replacePhotoTitle = "Sostituire questa foto?"

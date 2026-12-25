@@ -306,10 +306,10 @@ object EnStrings : Strings {
         "“$name” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”."
     override val restoreClockBehind = "This backup is newer than the device’s clock. Check the date and time, then try again."
     override val startBackupsTitle = "Start backups now?"
-    override fun startBackupsBody(last: String?) = (if (last != null) "Your last backup is from $last. " else "") +
+    override fun startBackupsBody(day: Int?, month: Int?) =
+        (if (day != null && month != null) "Your last backup is from $day ${months[month - 1]}. " else "") +
         "Backups start again from what this device has now. With one a day and the last 7 kept, the backups from " +
         "before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back."
-    override fun dayMonth(day: Int, month: Int) = "$day ${months[month - 1]}"
     override val keepWaiting = "Keep waiting"
     override val startBackups = "Start backups"
     override val alreadyOpen = "Chatelaine is already open."
@@ -333,7 +333,9 @@ object EnStrings : Strings {
     override val newPlace = "New place"
     override val newPlaceName = "Name"
     override val newPlaceSite = "A separate site (another house, a garden, an allotment)"
-    override val newPlaceWhere = "A top-level place. Move it into another from its page."
+    override fun newPlaceWhere(site: Boolean) =
+        if (site) "A separate site: it is not inside any other."
+        else "A top-level place. Move it into another from its page."
     override val addPlace = "Add place"
     override val noPlacesTitle = "No places yet"
     override val noPlacesBody = "Add a room, a cupboard or your home to start."
@@ -403,8 +405,8 @@ object EnStrings : Strings {
     override val deleteTagConfirm = "Delete tag"
     override fun photoAsk(name: String, many: Boolean) =
         if (many) "Do the photos of $name still show it?" else "Does the photo of $name still show it?"
-    override val stillRight = "Still right"
-    override val itsOutdated = "It’s outdated"
+    override fun stillRight(many: Boolean) = "Still right"
+    override fun itsOutdated(many: Boolean) = "It’s outdated"
     override fun outdatedHint(many: Boolean) =
         if (many) "“It’s outdated” marks them to retake." else "“It’s outdated” marks it to retake."
     override val placeDeletedElsewhere = "This place was deleted on another device."
@@ -461,7 +463,7 @@ object EnStrings : Strings {
     override val emptyTrashAction = "Empty trash…"
     override val emptyTrashTitle = "Empty the trash?"
     override fun emptyTrashBody(n: Int) = (if (n == 1) "1 item and its photos are" else "$n items and their photos are") +
-        " deleted for good. What you paid for them stays in your prices. This can’t be undone."
+        " deleted for good. What you paid for ${if (n == 1) "it" else "them"} stays in your prices. This can’t be undone."
     override val keepThem = "Keep them"
     override val emptyTrash = "Empty trash"
     override val trashEmptyTitle = "The trash is empty"
@@ -497,7 +499,7 @@ object EnStrings : Strings {
     override val choicesLabel = "Choices"
     override val addChoice = "Add choice"
     override val severalPicks = "Several picks"
-    override fun choiceCount(n: Int) = if (n == 1) "on 1 item" else "on $n items"
+    override fun choiceCount(n: Int) = if (n == 1) "used once" else "used $n times"
     override fun choiceName(n: Int) = "Choice $n"
     override val unitLabel = "Unit"
     override val unitNone = "none"
@@ -506,21 +508,44 @@ object EnStrings : Strings {
     override val monthYear = "Month and year"
     override val whereItGoes = "Where it goes"
     override val notOnTagYet = "Not on any tag yet."
-    override val addedFromItemPage = "Added from the item’s page"
+    override val addedFromItemPage = "Added to single items or places, from their page."
     override fun takeOffTag(name: String) = "Take it off $name"
     override fun onItem(name: String) = "On $name"
     override val shownHeading = "Shown"
     override val hideField = "Hide this field"
     override val hideFieldWhy = "Hidden fields keep their values but are not shown on item pages."
-    override fun presetOnSingleItems(n: Int) =
-        "Added to single items, from their page. " + if (n == 1) "On 1 item now." else "On $n items now."
+    override fun presetOnSingleItems(items: Int, places: Int): String {
+        val on = listOfNotNull(
+            items.takeIf { it > 0 }?.let { items(it) },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 place" else "$it places" },
+        )
+        return "Added to single items or places, from their page. " +
+            if (on.isEmpty()) "Not on any now." else "On ${on.joinToString(" and ")} now."
+    }
+    override fun presetName(key: String): String? = null
+    override fun unitName(unit: String, one: Boolean) = when (unit) {
+        "pieces" -> if (one) "piece" else unit
+        "packs" -> if (one) "pack" else unit
+        "months" -> if (one) "month" else unit
+        else -> unit
+    }
+    override val decimalMark = '.'
+    override fun fieldDate(day: Int?, month: Int, year: Int) = listOfNotNull(day, months[month - 1], year).joinToString(" ")
+    override fun dateHint(monthYear: Boolean) = if (monthYear) "mm/yyyy" else "dd/mm/yyyy"
+    override val openLink = "Open"
+    override fun openLinkOf(field: String) = "Open $field"
     override val presetKept = "Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on."
     override fun removeChoiceTitle(name: String) = "Remove “$name”?"
-    override fun removeChoiceBody(n: Int) = if (n == 1) "1 item loses it." else "$n items lose it."
+    override fun removeChoiceBody(n: Int) =
+        if (n == 1) "It is used once, and goes from there." else "It is used $n times, and goes from everywhere."
     override val deleteFieldAction = "Delete field…"
     override fun deleteFieldTitle(name: String) = "Delete the field “$name”?"
     override fun deleteFieldBody(n: Int) =
-        (if (n == 1) "Its value on 1 item goes." else "Its values on $n items go.") + " This can’t be undone."
+        when (n) {
+            0 -> "It holds no values."
+            1 -> "Its one value is deleted."
+            else -> "Its $n values are deleted."
+        } + " This can’t be undone."
     override val deleteField = "Delete field"
     override val pickField = "Pick a field to see it here."
 

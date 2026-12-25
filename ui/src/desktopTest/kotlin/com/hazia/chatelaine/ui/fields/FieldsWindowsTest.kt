@@ -119,7 +119,7 @@ class FieldsWindowsTest {
 
         keys { pressKey(Key.Delete) }
         waitFor("delete-dialog")
-        waitText("delete-body", "Its value on 1 item goes. This can’t be undone.")
+        waitText("delete-body", "Its one value is deleted. This can’t be undone.")
         onNodeWithTag("delete-keep").performClick()
         waitGone("delete-dialog")
 

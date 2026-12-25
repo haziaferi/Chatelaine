@@ -251,7 +251,8 @@ class RegionsWindowsTest {
         assertEquals(f.place, runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId)
         onNodeWithTag("region-undo").performClick()
         waitGone("region-0")
-        assertTrue(runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId != f.place)
+        // The mark goes first, then the item goes back.
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId != f.place }
     }
 
     /** camera.md "For the build": Replace… on a photo with marks asks first; Keep it keeps it, Replace photo picks a file. */

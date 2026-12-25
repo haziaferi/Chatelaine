@@ -608,13 +608,13 @@ class ItemWindowsTest {
         assertEquals(home, f.session.places.state.value.openId)
     }
 
-    /** P10: Add field lists Dates and Ready-made; the field picked shows, typed into and saved with Enter. */
+    /** P10: Add field lists Dates, Your fields and Ready-made; the field picked shows, typed into and saved with Enter. */
     @Test
     fun addAFieldAndFillIt() = withSession(seed = ::withPlaces) { f ->
         openPins()
         onNodeWithTag("field-add").performScrollTo().performClick()
         waitFor("field-add-ready")
-        assertTrue(exists("field-add-dates"))
+        assertTrue(exists("field-add-dates") && exists("field-add-own"))
         onNode(hasText("Brand") and hasTestTag("field-pick-3")).performScrollTo().performClick()
         waitText("field-0-label", "Brand")
         onNodeWithTag("field-0").performScrollTo().performTextInput("Acme")

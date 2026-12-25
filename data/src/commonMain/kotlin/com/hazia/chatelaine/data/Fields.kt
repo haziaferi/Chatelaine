@@ -42,7 +42,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * The field R45's [preset] describes, with its choices, not yet attached anywhere: turning its module on does
      * that. Its id comes from the module and key, and so do its choices' ids, so two devices that make it make the
      * same rows; made again, it is left as it is. A field made from a preset with fixed choices takes no choice
-     * added or removed.
+     * added or removed. A ready-made field ([Presets.READY_MADE]) is made the same way, when it is first picked.
      */
     suspend fun definePreset(preset: PresetDef): String =
         create(
@@ -189,7 +189,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
     suspend fun delete(defId: String) =
         writes.write({
             val def = requireNotNull(defs.def(defId)) { "no field $defId" }
-            require(def.presetModule == null) { "${def.name} comes with a module and is kept while it is on" }
+            require(!def.toFieldDef().ofModule) { "${def.name} comes with a module and is kept while it is on" }
             mapOf(
                 FIELD_DEF to listOf(defId),
                 FIELD_OPTION to fieldOptions.optionsOf(defId).map { it.id },

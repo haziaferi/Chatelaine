@@ -127,8 +127,8 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
 | `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
-| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
-| `keepWaiting` | Keep waiting | Continua ad aspettare |
+| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s (dell’8, dell’11). I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
+| `keepWaiting` | Keep waiting | Aspetta |
 | `startBackups` | Start backups | Avvia i backup |
 
 `back` and the key Esc are the Item page's. The section "Items" (decision 16) takes its keys from

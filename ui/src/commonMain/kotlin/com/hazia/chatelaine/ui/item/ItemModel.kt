@@ -7,7 +7,6 @@ import com.hazia.chatelaine.data.FIELD_ATTACH
 import com.hazia.chatelaine.data.FIELD_DEF
 import com.hazia.chatelaine.data.FIELD_OPTION
 import com.hazia.chatelaine.data.FIELD_VALUE
-import com.hazia.chatelaine.data.FieldDef
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
@@ -16,7 +15,6 @@ import com.hazia.chatelaine.data.PHOTO
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.Place
-import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
@@ -25,7 +23,6 @@ import com.hazia.chatelaine.ui.place.FieldRow
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.fieldRow
-import com.hazia.chatelaine.ui.place.parse
 import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.photo.PhotoAdded
@@ -53,6 +50,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.ui.fields.AddableFields
+import com.hazia.chatelaine.ui.fields.addableFields
+import com.hazia.chatelaine.ui.fields.parse
+import com.hazia.chatelaine.data.PresetDef
+import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.i18n.EnStrings
 
 /**
  * The item's field groups whose earlier values the page offers (R52, R54); [key] is the data's. The Place section's
@@ -112,8 +115,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
  * here, so a rotation, or Windows' keys from Search, find it).
  *
  * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
- * those being typed, [fieldsEarlier] those with earlier values, and [addDates] and [addReady] the fields it does not
- * have yet, the Inventory presets and the rest. [photos] oldest first, [askPhoto] while the photo question shows. The
+ * those being typed, [fieldsEarlier] those with earlier values, and [addable] what Add field offers. [photos] oldest
+ * first, [askPhoto] while the photo question shows. The
  * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
  * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
  * have arrived, [deviceId] this one.
@@ -145,8 +148,7 @@ data class ItemPageState(
     val fields: List<FieldRow> = emptyList(),
     val fieldDrafts: Map<String, String> = emptyMap(),
     val fieldsEarlier: Set<String> = emptySet(),
-    val addDates: List<FieldDef> = emptyList(),
-    val addReady: List<FieldDef> = emptyList(),
+    val addable: AddableFields = AddableFields(),
     val photos: List<PhotoRef> = emptyList(),
     val askPhoto: Boolean = false,
     val moveText: String = "",
@@ -189,9 +191,6 @@ data class ItemPageState(
                 else -> PlaceState.Placed
             }
         }
-
-    /** Whether Add field has anything to offer. */
-    val canAddField: Boolean get() = addDates.isNotEmpty() || addReady.isNotEmpty()
 }
 
 /**
@@ -219,7 +218,7 @@ const val EARLIER_PLACES = 3
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
  * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
  * timers. [onGone] is called once, when the item is deleted, here or elsewhere. [intake] adds photos (none: an add
- * fails).
+ * fails). [strings] are the interface's, which a typed field is read in.
  */
 class ItemModel(
     private val app: AppData,
@@ -227,6 +226,7 @@ class ItemModel(
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
     private val intake: PhotoIntake? = null,
+    private val strings: () -> Strings = { EnStrings },
     private val onGone: (ItemPageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -286,7 +286,7 @@ class ItemModel(
         val defs = app.fields.fieldsFor(itemId)
         val rows = defs.map { fieldRow(app, itemId, it) }
         val on = defs.mapTo(HashSet()) { it.id }
-        val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
+        val addable = addableFields(app, on)
         val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
         val photos = app.photos.of(itemId)
         val devices = app.devices.kinds()
@@ -308,8 +308,7 @@ class ItemModel(
                 path = path,
                 fields = rows,
                 fieldsEarlier = fieldsEarlier,
-                addDates = addable.filter { it.presetModule == Presets.INVENTORY },
-                addReady = addable.filter { it.presetModule != Presets.INVENTORY },
+                addable = addable,
                 photos = photos,
                 // Asked about the photos there were: a newer one has its answer.
                 askPhoto = s.askPhoto && photos.isNotEmpty() && photos.last().id == s.photos.lastOrNull()?.id && !item.photoOutdated,
@@ -715,19 +714,18 @@ class ItemModel(
     }
 
     /**
-     * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as
-     * `YYYY-MM-DD` or `YYYY-MM`, a web link. A value that does not read as its type is put back; false then, or when the
-     * write failed.
+     * Saves a typed field (leaving it, or Enter), read as the interface's language writes it ([parse]). A value that does
+     * not read as its type is put back; false then, or when the write failed.
      */
     suspend fun commitField(defId: String): Boolean = saves.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
-        if (row == null || draft == row.shown) {
+        if (row == null || draft == row.shown(strings())) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return true
         }
-        val input = parse(row.def, draft)
+        val input = parse(row.def, draft, strings(), row.value)
         if (input == null) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return false
@@ -770,6 +768,12 @@ class ItemModel(
     suspend fun addField(defId: String) {
         closeSheet()
         write(ItemFailure.Action) { app.fields.attachToItem(defId, itemId) }
+    }
+
+    /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this item. */
+    suspend fun addReady(preset: PresetDef) {
+        closeSheet()
+        write(ItemFailure.Action) { app.fields.attachToItem(app.fields.definePreset(preset), itemId) }
     }
 
     // ---- Photos (P11, P14, R31) ----
@@ -1013,7 +1017,7 @@ class ItemModel(
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
         if (_state.value.draftCount.isNotBlank()) commitCount()
-        for (defId in _state.value.let { savable(it.fieldDrafts, it.fields) }) commitField(defId)
+        for (defId in _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }) commitField(defId)
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */

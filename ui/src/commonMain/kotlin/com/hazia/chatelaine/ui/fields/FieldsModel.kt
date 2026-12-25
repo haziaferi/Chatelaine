@@ -16,6 +16,8 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
@@ -74,13 +76,15 @@ data class ChoiceRow(val id: String, val name: String, val count: Int)
 data class SingleOwner(val id: String, val name: String, val place: String?, val isPlace: Boolean)
 
 /**
- * A field's page (decisions 5 and 6): the field, the name being edited ([name], refused as [nameTaken]), its choices
+ * A field's page (decisions 5 and 6): the field, the name being edited ([name], refused as [nameTaken]) and the one its
+ * box holds with nothing typed ([kept], a preset's in the interface's language), its choices
  * ([fixedChoices]: renamed only, R45) with the names being typed over them ([choiceDrafts], by choice), its tags, the
  * single items and places it was added to, and how many hold a value ([valueCount], what a delete takes).
  */
 data class FieldPage(
     val def: FieldDef,
     val name: String,
+    val kept: String = name,
     val nameTaken: String? = null,
     val choices: List<ChoiceRow> = emptyList(),
     val choiceDrafts: Map<String, String> = emptyMap(),
@@ -89,7 +93,7 @@ data class FieldPage(
     val singles: List<SingleOwner> = emptyList(),
     val valueCount: Int = 0,
 ) {
-    val preset: Boolean get() = def.presetModule != null
+    val preset: Boolean get() = def.ofModule
 }
 
 /**
@@ -124,12 +128,14 @@ data class FieldsState(
 
 /**
  * The Fields screen (R43–R46). The list and the open field are read again after every change to fields, tags, items
- * or places, here or on another device; a read that fails leaves the last state.
+ * or places, here or on another device; a read that fails leaves the last state. [strings] are the interface's: the
+ * presets are named in its language, and [refresh] reads the open page again when that changes.
  */
 class FieldsModel(
     private val app: AppData,
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
+    private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(FieldsState())
     val state: StateFlow<FieldsState> = _state.asStateFlow()
@@ -153,6 +159,12 @@ class FieldsModel(
         }
     }
 
+    /** The interface's language changed: the open page's name is shown in it, unless one is being typed. */
+    fun refresh() = editPage { page ->
+        val kept = nameToEdit(page.def, strings())
+        page.copy(name = if (page.name == page.kept) kept else page.name, kept = kept)
+    }
+
     private suspend fun read() {
         val fields = app.fields
         tags = app.inventory.tags().associateBy { it.id }
@@ -160,7 +172,7 @@ class FieldsModel(
             val t = fields.targets(def.id)
             FieldRow(def, t.tagIds.mapNotNull { tags[it]?.let { tag -> tagPath(tag, tags) } }.sorted(), t.itemIds.size, t.placeIds.size)
         }
-        val (presets, own) = rows.partition { it.def.presetModule != null }
+        val (presets, own) = rows.partition { it.def.ofModule }
         _state.update {
             it.copy(
                 loading = false,
@@ -200,15 +212,17 @@ class FieldsModel(
         val fixed = Presets.of(def.presetModule, def.presetKey)?.fixedChoices == true
         _state.update { st ->
             if (st.openId != defId) return@update st
-            val old = st.page
+            val old = st.page?.takeIf { it.def.id == defId }
+            val kept = nameToEdit(def, strings())
             st.copy(
                 page = FieldPage(
                     def = def,
                     // A name being typed stays as typed; a rename from elsewhere shows while nothing is typed here.
-                    name = if (old != null && old.def.id == defId && old.name.trim() != old.def.name) old.name else def.name,
-                    nameTaken = old?.takeIf { it.def.id == defId }?.nameTaken,
+                    name = if (old != null && old.name.trim() != old.kept) old.name else kept,
+                    kept = kept,
+                    nameTaken = old?.nameTaken,
                     choices = choices,
-                    choiceDrafts = old?.takeIf { it.def.id == defId }?.choiceDrafts.orEmpty().filterKeys { id -> choices.any { it.id == id } },
+                    choiceDrafts = old?.choiceDrafts.orEmpty().filterKeys { id -> choices.any { it.id == id } },
                     fixedChoices = fixed,
                     tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
                     singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
@@ -289,6 +303,10 @@ class FieldsModel(
         val type = d.type ?: return null
         if (name.isEmpty()) return null
         val choices = d.choices.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        takenBy(name, null)?.let { taken ->
+            editDraft { it.copy(nameTaken = taken) }
+            return null
+        }
         val id = try {
             withContext(NonCancellable) {
                 val fields = app.fields
@@ -336,26 +354,45 @@ class FieldsModel(
         fun here(change: (FieldPage) -> FieldPage) = editPage { if (it.def.id == page.def.id) change(it) else it }
         val name = page.name.trim()
         if (name.isEmpty()) {
-            here { it.copy(name = it.def.name, nameTaken = null) }
+            here { it.copy(name = it.kept, nameTaken = null) }
             return
         }
-        if (name == page.def.name) return
+        if (name == page.kept) return
+        fun taken(by: String) {
+            here { it.copy(nameTaken = by) }
+            if (_state.value.page?.def?.id != page.def.id) refused(RefusedName(fieldName(page.def, strings()), by))
+        }
+        takenBy(name, page.def.id)?.let { return taken(it) }
+        // A preset called by its built-in name again, in any language, is stored as the app named it, so it goes on
+        // following the interface's language.
+        val preset = Presets.of(page.def.presetModule, page.def.presetKey)
+        val stored = preset?.takeIf { p -> presetNames(p.key, p.name).any { it.equals(name, ignoreCase = true) } }?.name ?: name
         try {
-            withContext(NonCancellable) { app.fields.rename(page.def.id, name) }
+            if (stored == page.def.name) here { it.copy(name = it.kept, nameTaken = null) }
+            else withContext(NonCancellable) { app.fields.rename(page.def.id, stored) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FieldNameTaken) {
-            here { it.copy(nameTaken = e.taken) }
-            if (_state.value.page?.def?.id != page.def.id) refused(RefusedName(page.def.name, e.taken))
+            taken(e.taken)
         } catch (_: Exception) {
             failed()
         }
     }
 
+    /** The name, as shown, of the field other than [exceptId] that is called [name] in any language; null when none is. */
+    private suspend fun takenBy(name: String, exceptId: String?): String? = try {
+        fieldCalled(app.fields.allDefs(), name, exceptId)?.let { fieldName(it, strings()) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // The write that follows says what is wrong.
+        null
+    }
+
     /** The page is left: what was being typed on it is read now, before another takes its place, and saved. */
     private fun saveLeft() {
         val page = _state.value.page ?: return
-        if (page.name.trim() != page.def.name || page.choiceDrafts.isNotEmpty()) launch { savePage(page) }
+        if (page.name.trim() != page.kept || page.choiceDrafts.isNotEmpty()) launch { savePage(page) }
     }
 
     private suspend fun savePage(page: FieldPage) {
@@ -376,7 +413,7 @@ class FieldsModel(
     suspend fun saveDrafts() {
         pending.first { it == 0 }
         val page = _state.value.page ?: return
-        savePage(page.copy(name = page.name.ifBlank { page.def.name }))
+        savePage(page.copy(name = page.name.ifBlank { page.kept }))
     }
 
     /**
@@ -386,8 +423,8 @@ class FieldsModel(
     fun revertPage(): Boolean {
         var had = false
         editPage {
-            had = it.name != it.def.name || it.choiceDrafts.isNotEmpty()
-            it.copy(name = it.def.name, nameTaken = null, choiceDrafts = emptyMap())
+            had = it.name != it.kept || it.choiceDrafts.isNotEmpty()
+            it.copy(name = it.kept, nameTaken = null, choiceDrafts = emptyMap())
         }
         return had
     }

@@ -55,6 +55,11 @@ import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
 import kotlinx.coroutines.delay
+import com.hazia.chatelaine.ui.fields.AddableFields
+import com.hazia.chatelaine.ui.fields.addableFields
+import com.hazia.chatelaine.ui.fields.parse
+import com.hazia.chatelaine.ui.fields.shown
+import com.hazia.chatelaine.data.PresetDef
 
 /** A place inside this one, with what it holds through its tree (places.md decision 3). */
 data class InsideRow(val place: Place, val count: PlaceCount)
@@ -63,15 +68,17 @@ data class InsideRow(val place: Place, val count: PlaceCount)
 data class InsideItem(val item: Item, val tags: String)
 
 /**
- * A field on a place or an item (R43–R46): [shown] is its value as text, [value] as stored, and [options] a choice
- * list's picks. A text, number, date or web link field is typed into; a checkbox is ticked, a choice picked.
+ * A field on a place or an item (R43–R46): [value] as stored, and [options] a choice list's picks. A text, number, date
+ * or web link field is typed into; a checkbox is ticked, a choice picked.
  */
 data class FieldRow(
     val def: FieldDef,
-    val shown: String,
     val value: FieldInput? = null,
     val options: List<FieldOption> = emptyList(),
 ) {
+    /** The value as the row reads it in [s]'s language. */
+    fun shown(s: Strings): String = shown(def, value, options, s)
+
     val typed: Boolean
         get() = def.type == FieldType.TEXT || def.type == FieldType.NUMBER || def.type == FieldType.DATE ||
             def.type == FieldType.WEB_LINK
@@ -137,7 +144,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
 /**
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
- * [fields] its fields and [addable] the fields not on it yet. [draftName] and [draftNotes] with their edits, as the
+ * [fields] its fields and [addable] what Add field offers. [draftName] and [draftNotes] with their edits, as the
  * Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
  * [undo] what the undo bar offers to take back, as the Item page's: a tag taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
@@ -162,7 +169,7 @@ data class PlacePageState(
     val allTags: List<Tag> = emptyList(),
     val fields: List<FieldRow> = emptyList(),
     val fieldDrafts: Map<String, String> = emptyMap(),
-    val addable: List<FieldDef> = emptyList(),
+    val addable: AddableFields = AddableFields(),
     val draftName: String = "",
     val draftNotes: String = "",
     val nameEdit: FieldEdit<String> = FieldEdit(),
@@ -276,8 +283,7 @@ class PlaceModel(
             .sortedWith { a, b -> compareNames(a.second, b.second) }
         val fields = app.fields.fieldsForPlace(placeId)
         val rows = fields.map { fieldRow(app, placeId, it) }
-        val on = fields.mapTo(HashSet()) { it.id }
-        val addable = app.fields.allDefs().filter { !it.hidden && it.id !in on }.sortedWith { a, b -> compareNames(a.name, b.name) }
+        val addable = addableFields(app, fields.mapTo(HashSet()) { it.id })
         val photo = app.photos.of(placeId).lastOrNull()
         val marks = photo?.let { inventory.regions(it.id) }.orEmpty().mapNotNull { r ->
             inventory.getItem(r.itemId)?.let { Mark(r.id, r.itemId, it.name, FrameBox(r.x, r.y, r.w, r.h)) }
@@ -486,18 +492,18 @@ class PlaceModel(
     fun revertFields() = _state.update { it.copy(fieldDrafts = emptyMap()) }
 
     /**
-     * Saves a typed field (leaving it, or Enter): text as typed, a number with the field's unit, a date as
-     * `YYYY-MM-DD` or `YYYY-MM`. A value that does not read as its type is put back; false then, or when the write failed.
+     * Saves a typed field (leaving it, or Enter), read as the interface's language writes it ([parse]). A value that does
+     * not read as its type is put back; false then, or when the write failed.
      */
     suspend fun commitField(defId: String): Boolean = saves.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
-        if (row == null || draft == row.shown) {
+        if (row == null || draft == row.shown(strings())) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return true
         }
-        val input = parse(row.def, draft)
+        val input = parse(row.def, draft, strings(), row.value)
         if (input == null) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return false
@@ -537,6 +543,12 @@ class PlaceModel(
     /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
     suspend fun addField(defId: String) {
         write { app.fields.attachToPlace(defId, placeId) }
+        closeSheet()
+    }
+
+    /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this place. */
+    suspend fun addReady(preset: PresetDef) {
+        write { app.fields.attachToPlace(app.fields.definePreset(preset), placeId) }
         closeSheet()
     }
 
@@ -898,7 +910,7 @@ class PlaceModel(
         if (_state.value.gone) return
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
-        _state.value.let { savable(it.fieldDrafts, it.fields) }.forEach { commitField(it) }
+        _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }.forEach { commitField(it) }
     }
 
     /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */
@@ -989,59 +1001,18 @@ internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> M
     return out
 }
 
-/** A field's value as its row reads it. */
-internal fun shown(def: FieldDef, value: FieldInput?): String = when (value) {
-    null -> ""
-    is FieldInput.Text -> value.s
-    is FieldInput.Number -> {
-        val n = if (value.n == kotlin.math.floor(value.n) && kotlin.math.abs(value.n) < 1e15) value.n.toLong().toString() else value.n.toString()
-        listOfNotNull(n, value.unit ?: def.unit).joinToString(" ")
-    }
-    is FieldInput.Date -> buildString {
-        append(value.year.toString().padStart(4, '0')).append('-').append(value.month.toString().padStart(2, '0'))
-        value.day?.let { append('-').append(it.toString().padStart(2, '0')) }
-    }
-    is FieldInput.Check -> if (value.on) "✓" else ""
-    is FieldInput.Web -> value.url
-    is FieldInput.Choice -> value.optionIds.size.toString()
-    is FieldInput.Link -> value.ids.size.toString()
-}
-
-/** What a typed field's text saves as; null when it does not read as the field's type. */
-internal fun parse(def: FieldDef, text: String): FieldInput? {
-    val t = text.trim()
-    return when (def.type) {
-        FieldType.TEXT -> FieldInput.Text(text)
-        FieldType.NUMBER -> {
-            val unit = def.unit
-            val digits = if (unit != null && t.endsWith(unit)) t.removeSuffix(unit).trim() else t
-            digits.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }?.let { FieldInput.Number(it, unit) }
-        }
-        FieldType.DATE -> {
-            val parts = t.split('-')
-            val y = parts.getOrNull(0)?.toIntOrNull()
-            val m = parts.getOrNull(1)?.toIntOrNull()
-            val d = parts.getOrNull(2)?.toIntOrNull()
-            if (y == null || m == null || parts.size > 3 || (parts.size == 3 && d == null)) null
-            else runCatching { FieldInput.Date(y, m, d) }.getOrNull()
-        }
-        FieldType.WEB_LINK -> if (t.isEmpty()) null else FieldInput.Web(t)
-        else -> null
-    }
-}
-
 /**
  * Of the typed [drafts], by field, those to save while the person may still be typing (the app going to the
  * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away.
  */
-internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>): List<String> = drafts.keys.filter { id ->
+internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>, s: Strings): List<String> = drafts.keys.filter { id ->
     val text = drafts.getValue(id)
-    text.isNotBlank() && fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text) } != null
+    text.isNotBlank() && fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) } != null
 }
 
 /** The row of the field [def] on [ownerId], with its value and, for a choice list, its options. */
 internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef): FieldRow {
     val value = app.fields.get(ownerId, def.id)
     val options = if (def.type == FieldType.CHOICE) app.fields.options(def.id) else emptyList()
-    return FieldRow(def, shown(def, value), value, options)
+    return FieldRow(def, value, options)
 }

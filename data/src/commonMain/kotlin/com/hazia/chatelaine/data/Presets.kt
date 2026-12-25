@@ -42,6 +42,9 @@ object Presets {
     const val PANTRY = "pantry"
     const val SHOPPING = "shopping"
 
+    /** Not a module: where [READY_MADE]'s fields come from. */
+    const val READY = "ready"
+
     val ALL: List<PresetDef> = listOf(
         PresetDef(INVENTORY, "expiry_date", "expiry date", FieldType.DATE, attaches = PresetAttach.SINGLE_ITEMS),
         PresetDef(INVENTORY, "opened_on", "opened on", FieldType.DATE, attaches = PresetAttach.SINGLE_ITEMS),
@@ -81,6 +84,17 @@ object Presets {
         ),
     )
 
+    /**
+     * The ready-made fields Add field offers beside the presets (R45). None exists until it is first picked; from then
+     * on it is the person's own field, on every device the same one, and can be deleted ([FieldDef.ofModule]).
+     */
+    val READY_MADE: List<PresetDef> = listOf(
+        PresetDef(READY, "brand", "brand", FieldType.TEXT, attaches = PresetAttach.SINGLE_ITEMS),
+        PresetDef(READY, "model", "model", FieldType.TEXT, attaches = PresetAttach.SINGLE_ITEMS),
+        PresetDef(READY, "purchase_date", "purchase date", FieldType.DATE, attaches = PresetAttach.SINGLE_ITEMS),
+    )
+
     /** The row a field was made from, or null for a field of the person's own or a row this version does not know. */
-    fun of(module: String?, key: String?): PresetDef? = ALL.firstOrNull { it.module == module && it.key == key }
+    fun of(module: String?, key: String?): PresetDef? =
+        (ALL + READY_MADE).firstOrNull { it.module == module && it.key == key }
 }

@@ -88,19 +88,19 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `deletePlace` (phone) | Delete place… | Elimina posto… |
 | `deletePlaceWindows` | Delete… | Elimina… |
 | `deletePlaceTitle` | Delete “%s”? | Eliminare «%s»? |
-| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti e %d posti, con quello che contengono, salgono in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | Il suo contenuto (%d oggetti e %d posti) passa in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
 | `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
-| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti passano al livello più alto. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
 | `placeNameNeeded` | A place needs a name. “%s” is kept. | Un posto ha bisogno di un nome. Resta «%s». |
 | `typeWord` | Type %s to go ahead. | Scrivi %s per procedere. |
 | `deleteWord` | DELETE | ELIMINA |
 | `deletePlaceConfirm` | Delete place | Elimina posto |
-| `photoAskOne` | Does the photo of %s still show it? | La foto di %s lo mostra ancora? |
-| `photoAskMany` | Do the photos of %s still show it? | Le foto di %s lo mostrano ancora? |
-| `stillRight` | Still right | È ancora giusta |
-| `itsOutdated` | It’s outdated | È superata |
+| `photoAskOne` | Does the photo of %s still show it? | La foto di %s è ancora giusta? |
+| `photoAskMany` | Do the photos of %s still show it? | Le foto di %s sono ancora giuste? |
+| `stillRight` | Still right | È ancora giusta (several: Sono ancora giuste) |
+| `itsOutdated` | It’s outdated | È superata (several: Sono superate) |
 | `outdatedHintOne` | “It’s outdated” marks it to retake. | «È superata» la segna da rifare. |
-| `outdatedHintMany` | “It’s outdated” marks them to retake. | «È superata» le segna da rifare. |
+| `outdatedHintMany` | “It’s outdated” marks them to retake. | «Sono superate» le segna da rifare. |
 | `placeDeletedElsewhere` | This place was deleted on another device. | Questo posto è stato eliminato su un altro dispositivo. |
 
 Singular and plural parts of the delete bodies follow `placeCount` (`docs/design/places.md`); a part at zero is left out.
