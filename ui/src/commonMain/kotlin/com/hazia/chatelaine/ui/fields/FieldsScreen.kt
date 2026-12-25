@@ -473,8 +473,16 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     }
 }
 
-/** The screen's foot: a write that failed. */
+/** The screen's foot: a write that failed; else a name not taken from a page left since ([FieldsState.refused]). */
 @Composable
 internal fun FieldsFoot(state: FieldsState, modifier: Modifier) {
-    if (state.failed) FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+    val s = LocalStrings.current
+    val refused = state.refused
+    when {
+        state.failed -> FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+        refused != null -> FailureBar(
+            s.fieldNameKept(fieldName(refused.name), fieldName(refused.taken)), modifier,
+            textTag = "fields-refused-text", iconTag = "fields-refused-icon",
+        )
+    }
 }

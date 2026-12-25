@@ -36,6 +36,8 @@ import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
@@ -801,5 +803,28 @@ class SearchWindowsTest {
             onAllNodes(hasTestTag("result-0-place") and hasText("Sewing box"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(onAllNodes(hasText("Place"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** The photo question after a bulk move waits for its answer (S3), so a failed write shows over it, then it is back. */
+    @Test
+    fun aFailedWriteShowsOverThePhotoQuestion() = withSession(::sewingSet, undoMillis = 1_500) { f ->
+        waitRows(6)
+        val inv = f.app.inventory
+        val (pins, other) = runBlocking { inv.items() }.map { it.id }
+        val selection = f.session.search.selection
+        runBlocking {
+            f.app.photos.add(pins, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+            selection.toggle(pins)
+            selection.moveTo(inv.addPlace("Shelf"))
+        }
+        selection.toggle(other) // the next action ends Undo, and the question shows
+        waitFor("outdated-text")
+
+        f.failing.failing = true
+        selection.write { addNewTag("red") }
+        waitFor("search-failed-text")
+        f.failing.failing = false
+        waitGone("search-failed-text")
+        waitFor("outdated-text")
     }
 }

@@ -338,20 +338,33 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private fun endUndo() {
         val ended = _state.value.lastMove
         _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }
-        if (ended != null) scope.launch { askPhotos(ended) }
+        if (ended == null) return
+        scope.launch {
+            try {
+                askPhotos(ended)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // No question then: the move is saved, and each item's page still has its photo.
+            }
+        }
     }
 
     /**
-     * Raises the photo question for [move]'s items that have a photo, once its Undo is over; one still unanswered from
-     * an earlier move asks about both moves' items together.
+     * Raises the photo question for [move]'s items that have a photo not marked outdated already, once its Undo is over;
+     * one still unanswered from an earlier move asks about both moves' items together.
      */
     private suspend fun askPhotos(move: BulkMove) {
         val inventory = app.inventory
         val waiting = _state.value.photoAsk?.itemIds.orEmpty()
         val withPhotos = inventory.photographed(move.from.keys + waiting)
-        if (withPhotos.isEmpty()) return
-        val items = inventory.items().filter { it.id in withPhotos }.sortedWith(byName { it.name to it.id })
-        _state.update { it.copy(photoAsk = PhotoAsk(items.map { i -> i.id }, items.map { i -> i.name })) }
+        val items = if (withPhotos.isEmpty()) {
+            emptyList()
+        } else {
+            inventory.items().filter { it.id in withPhotos && !it.photoOutdated }.sortedWith(byName { it.name to it.id })
+        }
+        val ask = if (items.isEmpty()) null else PhotoAsk(items.map { it.id }, items.map { it.name })
+        _state.update { it.copy(photoAsk = ask) }
     }
 
     /** The ids of [ids] that are still items; the others leave the selection. */

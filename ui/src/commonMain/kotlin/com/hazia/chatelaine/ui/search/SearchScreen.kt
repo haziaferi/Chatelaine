@@ -170,10 +170,10 @@ internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier
 
 /**
  * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move (search.md S2); the undo bar
- * after a removal; after a cleared selection; the photo question after a move (S3), which waits for its answer; the line after a delete
- * ([notice]; Windows shows it in the empty pane instead, and passes none); an Item page closed unsaved, with Open;
- * else the bar after a failed tag write. The unsaved page and the delete line come before the failed write, which
- * would otherwise hide them for its time.
+ * after a removal; after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
+ * instead, and passes none); an Item page closed unsaved, with Open; the bar after a failed tag write; else the photo
+ * question after a move (S3). The unsaved page and the delete line come before the failed write, which would otherwise
+ * hide them for its time. The photo question waits for its answer, however long, so everything else shows over it.
  */
 @Composable
 internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier) {
@@ -190,14 +190,13 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
             s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
         )
         cleared != null -> UndoBar(s.selectionCleared, model.selection::undoClear, modifier)
-        // The photo question waits for its answer, so a short-lived undo bar shows over it meanwhile.
+        notice != null -> UndoBar(noticeText(s, notice), null, modifier)
+        unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
+        sel.writeFailed -> WriteFailedBar(sel, modifier)
         ask != null -> PhotoQuestion(
             "", ask.itemIds.size > 1, modifier,
             question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
         ) { outdated -> model.selection.write { answerPhotos(outdated) } }
-        notice != null -> UndoBar(noticeText(s, notice), null, modifier)
-        unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
-        else -> WriteFailedBar(sel, modifier)
     }
 }
 

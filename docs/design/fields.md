@@ -28,7 +28,7 @@ stage 10), the other modules' presets (stage 10), the link field's picker (R44, 
 | 6 | A preset's page | renamed like any field; a section "Shown" with "Hide this field" ("Hidden fields keep their values but are not shown on item pages."); where Delete would be: "Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on." (R45). On a date preset "Shown" sits right under the date's "Shown as": kept for v1 (the critique's wording note) |
 | 7 | Removing a choice in use | each choice shows its count ("on 3 items"); its ✕ asks "Remove “red”?" / "3 items lose it." Keep it / Remove. An unused choice goes at once. Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
 | 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its values on 4 items go. This can't be undone." Keep it (focused) / Delete field |
-| 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then the pane, then goes back to Settings |
+| 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then puts back a name or a choice being typed (as the Item pane's Esc, `docs/design/item.md` W2; 2026-12-25), then closes the pane, then goes back to Settings; Back, ✕ and another row save what is typed |
 
 ## Elements
 
@@ -105,7 +105,9 @@ Build notes (Task 15):
   field of v1 needs one.
 - The two questions and the trash's Empty share one component (`QuestionDialog`), so they look and behave alike.
 - A field's name is unique, case ignored: a new field or a rename to a name another field has is refused and said
-  under the name.
+  under the name; on a page already left, on the list, where a failed write shows ("“Size” keeps its name. There’s
+  already a field called “Brand”." / "«Taglia» mantiene il suo nome. C’è già un campo chiamato «Marca».").
+- The counts (the list's rows, a choice's, the two questions') leave out items in the trash.
 - On Windows the screen takes the keys again whenever the pane's own field goes, so Esc and Ctrl+N keep working after
   the new field closes or is added.
 

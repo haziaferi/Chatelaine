@@ -1,5 +1,7 @@
 package com.hazia.chatelaine.ui.trash
 
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.withApp
 import kotlin.test.Test
@@ -7,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.delay
 
 /** The trash (docs/design/trash.md, R152), through the model its screen draws. */
 class TrashModelTest {
@@ -156,5 +159,60 @@ class TrashModelTest {
         val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { false })
         assertTrue(model.state.await { !it.loading }.rows.isEmpty(), "past its days it is not offered")
         assertEquals(1, inv.trash().size)
+    }
+
+    /** R152: with an old item waiting, unlisted, for the sync to purge it, Empty trash still empties what it showed. */
+    @Test
+    fun emptyTrashWorksWhileAnOldItemWaitsForTheSync() = withApp { app, scope ->
+        val inv = app.inventory
+        val old = inv.addItem("Old rag")
+        inv.trashItem(old)
+        val at = inv.trash().single().trashedAt
+        delay(5) // the next one is trashed later, so it has not reached its 30 days
+        val pins = inv.addItem("Pins")
+        inv.trashItem(pins)
+        val model = TrashModel(app, scope, now = { at + 30 * day }, purges = { false })
+        assertEquals(listOf("Pins"), model.state.await { !it.loading }.rows.map { it.name })
+
+        model.askEmpty()
+        model.empty()
+
+        assertEquals(listOf(old), inv.trash().map { it.item.id }, "the old one is left to the sync")
+        assertTrue(model.state.await { it.empty }.rows.isEmpty())
+    }
+
+    /** [real], whose inventory can be used [left] times more; then every use fails. */
+    private class UsesLeft(private val real: AppData, @Volatile var left: Int = Int.MAX_VALUE) : AppData by real {
+        override val inventory: Inventory
+            get() = synchronized(this) {
+                check(left > 0) { "a forced failure" }
+                left--
+                real.inventory
+            }
+    }
+
+    /** A read that fails after a restore or Empty trash did its work ends nothing: uncaught, it would end the phone's app. */
+    @Test
+    fun aFailedReadAfterTheWriteIsNotAFailure() = withApp { app, scope ->
+        val inv = app.inventory
+        val bleach = inv.addItem("Bleach")
+        val pins = inv.addItem("Pins")
+        listOf(bleach, pins).forEach { inv.trashItem(it) }
+        val uses = UsesLeft(app)
+        val model = TrashModel(uses, scope)
+        model.state.await { it.rows.size == 2 }
+
+        uses.left = 1
+        model.restore(bleach)
+        assertEquals("Bleach", inv.getItem(bleach)?.name)
+        assertFalse(model.state.value.failed)
+
+        uses.left = Int.MAX_VALUE
+        inv.addItem("Sponges") // a change, so the list reads again
+        model.state.await { it.rows.size == 1 }
+        uses.left = 1
+        model.empty()
+        assertTrue(inv.trash().isEmpty())
+        assertFalse(model.state.value.failed)
     }
 }

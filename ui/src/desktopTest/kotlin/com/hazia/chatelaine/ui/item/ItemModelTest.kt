@@ -1,7 +1,11 @@
 package com.hazia.chatelaine.ui.item
 
 import com.hazia.chatelaine.data.EarlierValue
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.GatedApp
@@ -617,5 +621,67 @@ class ItemModelTest {
             b.close()
             listOf(dirA, dirB, shared).forEach { it.deleteRecursively() }
         }
+    }
+
+    /**
+     * R26: each quick tap counts. The page's reads are stopped, as a tap comes before the page has read the last one:
+     * the next step starts from what is stored, not from what the page last read, and keeps About.
+     */
+    @Test
+    fun quickStepsEachCount() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addItem("Pins")
+        inv.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.count == 3L }
+        m.close()
+
+        assertTrue(m.stepCount(+1))
+        assertTrue(m.stepCount(+1))
+        assertEquals(5L, inv.getItem(id)?.count)
+        assertTrue(m.stepCount(-1))
+        assertEquals(4L, inv.getItem(id)?.count)
+
+        assertTrue(m.setAbout(true))
+        assertTrue(m.stepCount(+1))
+        assertEquals(5L to true, inv.getItem(id)?.let { it.count to it.approx }, "About stays on")
+        assertTrue(m.setAbout(false))
+        assertEquals(5L to false, inv.getItem(id)?.let { it.count to it.approx })
+        assertTrue(m.setQuantity(3, approx = false))
+        assertEquals(3L, inv.getItem(id)?.count, "back to the count the page last read")
+        assertEquals("3", m.state.value.draftCount)
+    }
+
+    /** R31: a photo already marked outdated is not asked about again: its line, with its own Still right, says it. */
+    @Test
+    fun noPhotoQuestionWhileThePhotoIsOutdated() = withApp { app, scope ->
+        val id = app.inventory.addItem("Lamp")
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        app.inventory.setPhotoOutdated(id, true)
+        val m = page(app, id, scope)
+        m.state.await { it.photos.size == 1 && it.item?.photoOutdated == true }
+        m.editNotes("on the desk")
+        assertTrue(m.commitNotes())
+        assertFalse(m.state.value.askPhoto)
+    }
+
+    /**
+     * Leaving the app half-way through a date (to look it up in another one) keeps what is typed as it is: it does not
+     * read as a date yet, and saving would throw it away. One cleared to be typed again is not saved as empty either.
+     */
+    @Test
+    fun saveDraftsLeavesAFieldBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addItem("Milk")
+        val opened = app.fields.define("Bought", FieldType.DATE)
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        listOf(opened, brand).forEach { app.fields.attachToItem(it, id) }
+        app.fields.set(id, brand, FieldInput.Text("Acme"))
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 2 }
+        m.editField(opened, "2026-")
+        m.editField(brand, "")
+        m.saveDrafts()
+        assertEquals(mapOf(opened to "2026-", brand to ""), m.state.value.fieldDrafts)
+        assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
     }
 }

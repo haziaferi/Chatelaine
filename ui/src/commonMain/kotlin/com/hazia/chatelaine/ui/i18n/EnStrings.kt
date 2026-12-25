@@ -205,10 +205,19 @@ object EnStrings : Strings {
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Its $n sub-tags move up " + (if (parent == null) "to the top level" else "under “$parent”") + "; " +
             renames.joinToString("; ") { "“${it.name}” becomes “${it.newName}” ${because(it, parent)}" } + "."
-    override fun deleteTagItems(n: Int, renamedFrom: String?) = when {
-        renamedFrom != null -> if (n == 1) "1 item loses “$renamedFrom”." else "$n items lose “$renamedFrom”."
-        n == 1 -> "1 item loses this tag; nothing else changes."
-        else -> "$n items lose this tag; nothing else changes."
+    override fun deleteTagLoses(items: Int, places: Int, renamedFrom: String?, nothingElse: Boolean): String {
+        val who = listOfNotNull(
+            if (items == 0) null else if (items == 1) "1 item" else "$items items",
+            if (places == 0) null else if (places == 1) "1 place" else "$places places",
+        ).joinToString(" and ")
+        val lose = if (items + places == 1) "loses" else "lose"
+        val end = if (nothingElse && renamedFrom == null) "; nothing else changes." else "."
+        return "$who $lose ${renamedFrom?.let { "“$it”" } ?: "this tag"}$end"
+    }
+    override fun deleteTagFields(names: List<String>) = when (names.size) {
+        1 -> "The field “${names[0]}” no longer shows where only this tag put it."
+        2, 3 -> "The fields ${names.dropLast(1).joinToString(", ") { "“$it”" }} and “${names.last()}” no longer show where only this tag put them."
+        else -> "${names.size} fields no longer show where only this tag put them."
     }
     override val cantUndo = "This can’t be undone."
     override fun removeKindTitle(kind: String) = "Remove the kind “$kind”?"
@@ -475,6 +484,7 @@ object EnStrings : Strings {
         return "$type · on $joined"
     }
     override fun fieldNameTaken(name: String) = "There’s already a field called “$name”."
+    override fun fieldNameKept(name: String, taken: String) = "“$name” keeps its name. ${fieldNameTaken(taken)}"
     override fun fieldHidden(type: String) = "$type · Hidden"
     override val newField = "New field"
     override val newFieldMore = "New field…"

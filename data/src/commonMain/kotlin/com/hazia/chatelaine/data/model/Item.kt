@@ -170,7 +170,12 @@ data class ItemSpot(val placeId: String?, val away: Boolean)
  * An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none.
  * [placeLost]: it has no place because its place was deleted while it was in the trash (trash.md decision 3).
  */
-data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false)
+data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false) {
+    /** Whether its [TRASH_DAYS] days are over at [now]: no screen lists it, and the next purge deletes it for good. */
+    fun isOver(now: Long): Boolean = trashIsOver(trashedAt, now)
+}
+
+internal fun trashIsOver(trashedAt: Long, now: Long): Boolean = now - trashedAt >= TRASH_DAYS * DAY_MILLIS
 
 /** Emptying the trash was refused: what it holds changed since it was shown ([now] is what it holds now). */
 class TrashChanged(val now: Set<String>) : IllegalStateException("the trash changed since it was shown")

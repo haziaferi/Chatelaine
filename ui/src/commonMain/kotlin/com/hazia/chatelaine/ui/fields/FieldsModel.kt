@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -63,6 +64,9 @@ data class FieldDraft(
     val nameTaken: String? = null,
 )
 
+/** A page left with a name that is [taken]: the field keeps its own [name], and the list says so. */
+data class RefusedName(val name: String, val taken: String)
+
 /** A choice on a field's page with how many items have it picked (decision 7). */
 data class ChoiceRow(val id: String, val name: String, val count: Int)
 
@@ -93,7 +97,8 @@ data class FieldPage(
  * is the field open (Windows' pane, the phone's page) with its [page]; [draft] while a new field is being made.
  * [tagPicking] while "+ Add tag" is open, filtered by [tagText] to [tagMatches], each labelled by its path in
  * [tagLabels]; [topTagNames] are the top-level tags' names, so a new tag is offered only under a name that is free.
- * [removing] while the question about a choice in use shows, [deleting] while the delete question shows.
+ * [removing] while the question about a choice in use shows, [deleting] while the delete question shows. [refused] for a
+ * while after a page was left with a name another field has.
  */
 data class FieldsState(
     val loading: Boolean = true,
@@ -109,6 +114,7 @@ data class FieldsState(
     val topTagNames: List<String>? = null,
     val removing: ChoiceRow? = null,
     val deleting: Boolean = false,
+    val refused: RefusedName? = null,
     val failed: Boolean = false,
     val failures: Int = 0,
 ) {
@@ -129,6 +135,9 @@ class FieldsModel(
     val state: StateFlow<FieldsState> = _state.asStateFlow()
 
     private var tags: Map<String, Tag> = emptyMap()
+
+    /** Saves asked for by [launch] and not ended yet. */
+    private val pending = MutableStateFlow(0)
 
     init {
         scope.launch {
@@ -337,6 +346,7 @@ class FieldsModel(
             throw e
         } catch (e: FieldNameTaken) {
             here { it.copy(nameTaken = e.taken) }
+            if (_state.value.page?.def?.id != page.def.id) refused(RefusedName(page.def.name, e.taken))
         } catch (_: Exception) {
             failed()
         }
@@ -350,18 +360,36 @@ class FieldsModel(
 
     private suspend fun savePage(page: FieldPage) {
         saveName(page)
-        page.choiceDrafts.forEach { (id, text) -> saveChoice(page, id, text) }
+        page.choiceDrafts.forEach { (id, text) -> if (saveChoice(page, id, text)) endChoice(page, id, text, saved = true) }
     }
 
-    /** Saves what is typed on the open page (the app closing). */
+    /** Waits for the saves under way (a page just left), then saves what is typed on the open page (the app closing). */
     suspend fun commitPage() {
+        pending.first { it == 0 }
         savePage(_state.value.page ?: return)
     }
 
-    /** As [commitPage], the page staying open (the phone's app going to the background): a name blank for now is left. */
+    /**
+     * As [commitPage], the page staying open (the phone's app going to the background, Windows' window losing the
+     * focus): a name blank for now is left.
+     */
     suspend fun saveDrafts() {
+        pending.first { it == 0 }
         val page = _state.value.page ?: return
         savePage(page.copy(name = page.name.ifBlank { page.def.name }))
+    }
+
+    /**
+     * Esc in the name's or a choice's field (decision 9): what is typed goes, the stored names show again. False when
+     * nothing was typed.
+     */
+    fun revertPage(): Boolean {
+        var had = false
+        editPage {
+            had = it.name != it.def.name || it.choiceDrafts.isNotEmpty()
+            it.copy(name = it.def.name, nameTaken = null, choiceDrafts = emptyMap())
+        }
+        return had
     }
 
     /**
@@ -386,14 +414,16 @@ class FieldsModel(
     suspend fun commitChoice(optionId: String) {
         val page = _state.value.page ?: return
         val text = page.choiceDrafts[optionId] ?: return
-        val saved = saveChoice(page, optionId, text)
-        editPage { now ->
-            if (now.def.id != page.def.id || now.choiceDrafts[optionId] != text) return@editPage now
-            now.copy(
-                choiceDrafts = now.choiceDrafts - optionId,
-                choices = if (saved) now.choices.map { if (it.id == optionId) it.copy(name = text.trim()) else it } else now.choices,
-            )
-        }
+        endChoice(page, optionId, text, saveChoice(page, optionId, text))
+    }
+
+    /** The typed name [text] of a choice of [page] is done with, unless typed into since; [saved]: the row shows it. */
+    private fun endChoice(page: FieldPage, optionId: String, text: String, saved: Boolean) = editPage { now ->
+        if (now.def.id != page.def.id || now.choiceDrafts[optionId] != text) return@editPage now
+        now.copy(
+            choiceDrafts = now.choiceDrafts - optionId,
+            choices = if (saved) now.choices.map { if (it.id == optionId) it.copy(name = text.trim()) else it } else now.choices,
+        )
     }
 
     /** Adds a choice; a name the field already has adds nothing (decision 7). */
@@ -518,7 +548,15 @@ class FieldsModel(
 
     /** Runs [block] (a write the screen asked for) in the session's scope. */
     fun launch(block: suspend FieldsModel.() -> Unit) {
-        scope.launch { block() }
+        // Counted before it starts, so an app closed right after waits for it ([commitPage]).
+        pending.update { it + 1 }
+        scope.launch {
+            try {
+                block()
+            } finally {
+                pending.update { it - 1 }
+            }
+        }
     }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
@@ -539,6 +577,15 @@ class FieldsModel(
             throw e
         } catch (_: Exception) {
             // The last good state stays.
+        }
+    }
+
+    private fun refused(name: RefusedName) {
+        _state.update { it.copy(refused = name) }
+        scope.launch {
+            delay(undoMillis)
+            // Only this notice's time ends; a later one keeps its own.
+            _state.update { if (it.refused === name) it.copy(refused = null) else it }
         }
     }
 

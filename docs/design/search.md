@@ -98,7 +98,8 @@ count 0).
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
   shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
-  unsaved, then this bar, so it never hides the other two.
+  unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
+  waits for its answer however long and would hide them all.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
 - **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,

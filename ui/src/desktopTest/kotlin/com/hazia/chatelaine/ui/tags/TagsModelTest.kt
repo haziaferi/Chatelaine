@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.tags
 
+import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
@@ -1054,5 +1055,34 @@ class TagsModelTest {
         assertFalse(m.confirmDelete())
         m.setTyped("Elimina")
         assertTrue(m.confirmDelete())
+    }
+
+    /** R152: the question counts the places that carry the tag, not items in the trash, and names the fields it gives. */
+    @Test
+    fun theDeleteQuestionCountsPlacesAndNamesTheFields() = withApp { app, scope ->
+        val inv = app.inventory
+        val fabric = inv.addTag("fabric")
+        val items = listOf("Ribbon", "Lace", "Old lace").map { inv.addItem(it) }
+        inv.tag(items, fabric)
+        inv.trashItem(items.last())
+        inv.tagPlace(inv.addPlace("Drawer"), fabric)
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(fabric)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertEquals(
+            "2 items and 1 place lose this tag; nothing else changes. This can’t be undone.",
+            m.state.await { it.question != null }.question!!.body,
+        )
+        m.cancelQuestion()
+
+        for (name in listOf("Colour", "Size")) app.fields.attachToTag(app.fields.define(name, FieldType.TEXT), fabric)
+        m.requestDelete()
+        assertEquals(
+            "2 items and 1 place lose this tag. The fields “Colour” and “Size” no longer show where only this tag put " +
+                "them. This can’t be undone.",
+            m.state.await { it.question != null }.question!!.body,
+        )
     }
 }

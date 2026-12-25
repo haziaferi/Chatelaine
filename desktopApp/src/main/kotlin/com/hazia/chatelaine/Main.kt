@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -37,6 +38,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
@@ -90,6 +93,11 @@ private fun run(dir: File, deviceTag: String) {
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
                     frame = window
+                    DisposableEffect(window) {
+                        val listener = savesWhenLeft(shown::saveDrafts)
+                        window.addWindowListener(listener)
+                        onDispose { window.removeWindowListener(listener) }
+                    }
                     ChatelaineApp(shown)
                 }
             }
@@ -107,6 +115,14 @@ private fun run(dir: File, deviceTag: String) {
             }
         }
     }
+}
+
+/**
+ * Saves what is typed ([save]) as the window stops being the active one: another app, or the lock screen, from where
+ * Windows may shut down and end the process without closing the window first. As the phone's app does on leaving.
+ */
+internal fun savesWhenLeft(save: () -> Unit): WindowAdapter = object : WindowAdapter() {
+    override fun windowDeactivated(e: WindowEvent?) = save()
 }
 
 /** How long closing the window waits for the open pages' drafts to save. */

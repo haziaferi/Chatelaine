@@ -215,10 +215,19 @@ object ItStrings : Strings {
     override fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?) =
         "Le sue $n sottoetichette salgono " + (if (parent == null) "al primo livello" else "sotto «$parent»") + "; " +
             renames.joinToString("; ") { "«${it.name}» diventa «${it.newName}», ${because(it, parent)}" } + "."
-    override fun deleteTagItems(n: Int, renamedFrom: String?) = when {
-        renamedFrom != null -> if (n == 1) "1 oggetto perde «$renamedFrom»." else "$n oggetti perdono «$renamedFrom»."
-        n == 1 -> "1 oggetto perde questa etichetta; nient’altro cambia."
-        else -> "$n oggetti perdono questa etichetta; nient’altro cambia."
+    override fun deleteTagLoses(items: Int, places: Int, renamedFrom: String?, nothingElse: Boolean): String {
+        val who = listOfNotNull(
+            if (items == 0) null else if (items == 1) "1 oggetto" else "$items oggetti",
+            if (places == 0) null else if (places == 1) "1 posto" else "$places posti",
+        ).joinToString(" e ")
+        val lose = if (items + places == 1) "perde" else "perdono"
+        val end = if (nothingElse && renamedFrom == null) "; nient’altro cambia." else "."
+        return "$who $lose ${renamedFrom?.let { "«$it»" } ?: "questa etichetta"}$end"
+    }
+    override fun deleteTagFields(names: List<String>) = when (names.size) {
+        1 -> "Il campo «${names[0]}» non compare più dove lo metteva solo questa etichetta."
+        2, 3 -> "I campi ${names.dropLast(1).joinToString(", ") { "«$it»" }} e «${names.last()}» non compaiono più dove li metteva solo questa etichetta."
+        else -> "${names.size} campi non compaiono più dove li metteva solo questa etichetta."
     }
     override val cantUndo = "Non si può annullare."
     override fun removeKindTitle(kind: String) = "Rimuovere il tipo «$kind»?"
@@ -512,6 +521,7 @@ object ItStrings : Strings {
         return "$type · su $joined"
     }
     override fun fieldNameTaken(name: String) = "C’è già un campo chiamato «$name»."
+    override fun fieldNameKept(name: String, taken: String) = "«$name» mantiene il suo nome. ${fieldNameTaken(taken)}"
     override fun fieldHidden(type: String) = "$type · Nascosto"
     override val newField = "Nuovo campo"
     override val newFieldMore = "Nuovo campo…"

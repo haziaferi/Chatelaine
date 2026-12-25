@@ -297,23 +297,33 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             if (store.row(id) != null) writes.merger.purge(store, id)
         }
 
-    /** Where [defId] goes (R46): the tags, single items and single places it is attached to. */
+    /** Where [defId] goes (R46): the tags, single items (not those in the trash) and single places it is attached to. */
     suspend fun targets(defId: String): FieldTargets {
         val all = attaches.attachesOfDef(defId)
+        val itemIds = all.mapNotNull { it.itemId }
         return FieldTargets(
             tagIds = all.mapNotNull { it.tagId },
-            itemIds = all.mapNotNull { it.itemId },
+            itemIds = itemIds - trashed(itemIds),
             placeIds = all.mapNotNull { it.placeId },
             everyItem = all.any { it.everyItem },
         )
     }
 
+    private suspend fun trashed(itemIds: List<String>): Set<String> = readChunked(itemIds) { items.trashedAmong(it) }.toSet()
+
+    /** The values of [defId], without those of items in the trash: no screen shows one, so no count includes it. */
+    private suspend fun shownValues(defId: String): List<FieldValueEntity> {
+        val all = values.valuesOfDef(defId)
+        val hidden = trashed(all.map { it.ownerId })
+        return all.filter { it.ownerId !in hidden }
+    }
+
     /** How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). */
-    suspend fun valueCount(defId: String): Int = values.valuesOfDef(defId).size
+    suspend fun valueCount(defId: String): Int = shownValues(defId).size
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
-        values.valuesOfDef(defId)
+        shownValues(defId)
             .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }
             .flatMap { it.optionIds }
             .groupingBy { it }.eachCount()

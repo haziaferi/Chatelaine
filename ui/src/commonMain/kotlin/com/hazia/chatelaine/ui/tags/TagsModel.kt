@@ -725,7 +725,10 @@ class TagsModel(
     private fun shownName(kind: TagKind, str: Strings): String =
         if (DEFAULT_KIND_NAMES[kind.id] == kind.name) str.kindName(kind.id) else kind.name
 
-    /** Decision 5's question: where the sub-tags go (renamed ones said, decision 4), the items, and that it is final. */
+    /**
+     * Decision 5's question: where the sub-tags go (renamed ones said, decision 4), the items and places that lose the
+     * tag, the fields it gave them, and that it is final.
+     */
     private fun deleteBody(str: Strings, p: TagDeletePreview): String {
         val parts = mutableListOf<String>()
         val parent = p.parent?.name
@@ -741,7 +744,10 @@ class TagsModel(
                 else -> str.deleteTagSubsRenamed(p.moving.size, renamed, parent)
             }
         }
-        if (p.items > 0) parts += str.deleteTagItems(p.items, if (renamed.isEmpty()) null else p.tag.name)
+        if (p.items + p.places > 0) {
+            parts += str.deleteTagLoses(p.items, p.places, if (renamed.isEmpty()) null else p.tag.name, nothingElse = p.fields.isEmpty())
+        }
+        if (p.fields.isNotEmpty()) parts += str.deleteTagFields(p.fields)
         parts += str.cantUndo
         return parts.joinToString(" ")
     }

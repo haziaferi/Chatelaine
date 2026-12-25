@@ -71,17 +71,15 @@ class TrashModel(
     val state: StateFlow<TrashState> = _state.asStateFlow()
 
     init {
-        scope.launch {
-            app.changes(ITEM, PLACE_TABLE).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
-                }
-            }
-        }
+        scope.launch { app.changes(ITEM, PLACE_TABLE).collectLatest { tryRead() } }
+    }
+
+    private suspend fun tryRead() = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // The last good state stays; the next change reads again.
     }
 
     private suspend fun read() {
@@ -90,7 +88,7 @@ class TrashModel(
         // An item whose 30 days are over goes for good (R152) and is never offered for a restore the data would refuse.
         // With a sync folder it only leaves the list: the next sync purges it once it has read the folder, where a
         // restore made on another device may wait.
-        val over = trash.filter { at - it.trashedAt >= TRASH_DAYS * DAY }
+        val over = trash.filter { it.isOver(at) }
         if (over.isNotEmpty() && purges()) {
             withContext(NonCancellable) { app.inventory.purgeExpiredTrash(at) }
             trash = app.inventory.trash()
@@ -118,7 +116,7 @@ class TrashModel(
             val place = back.placeId?.let { inventory.getPlace(it)?.name }
             show(Restored(itemId, back.name, place, placeLost = place == null && had.placeLost))
         }
-        if (ok) read()
+        if (ok) tryRead()
     }
 
     fun askEmpty() = _state.update { it.copy(asking = it.rows.isNotEmpty()) }
@@ -134,7 +132,7 @@ class TrashModel(
         _state.update { it.copy(asking = false) }
         if (shown.isEmpty()) return
         try {
-            withContext(NonCancellable) { app.inventory.emptyTrash(shown) }
+            withContext(NonCancellable) { app.inventory.emptyTrash(shown, now()) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: TrashChanged) {
@@ -142,7 +140,7 @@ class TrashModel(
         } catch (_: Exception) {
             failed()
         }
-        read()
+        tryRead()
     }
 
     /** Runs [block] (a write the screen asked for) in the session's scope. */

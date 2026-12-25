@@ -18,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import java.util.zip.ZipEntry
@@ -113,13 +115,15 @@ class BackupTest {
         assertFalse(names.first() in left)
     }
 
+    /** R60, once a day: by the date where the device is, whatever the hours between. */
     @Test
-    fun backupIsDueAfter24Hours() {
-        val t = 1_000_000L
-        val hour = 3_600_000L
-        assertTrue(BackupSchedule.due(null, t))
-        assertFalse(BackupSchedule.due(t, t + 23 * hour))
-        assertTrue(BackupSchedule.due(t, t + 24 * hour))
+    fun backupIsDueOnANewDate() {
+        val rome = TimeZone.of("Europe/Rome")
+        fun at(day: Int, hour: Int, minute: Int) = LocalDateTime(2026, 7, day, hour, minute).toInstant(rome).toEpochMilliseconds()
+        assertTrue(BackupSchedule.due(null, at(1, 9, 0), rome))
+        assertFalse(BackupSchedule.due(at(1, 0, 5), at(1, 23, 55), rome))
+        assertTrue(BackupSchedule.due(at(1, 19, 30), at(2, 19, 0), rome), "a little earlier than the day before")
+        assertTrue(BackupSchedule.due(at(1, 23, 55), at(2, 0, 5), rome), "past midnight here, though not yet in UTC")
     }
 
     /** The zip holds the three kinds of entry R60 names, and reaches its name only through [SyncFolder.replace]. */

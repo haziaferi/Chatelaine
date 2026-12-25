@@ -26,6 +26,7 @@ import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.parse
+import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoDelete
@@ -310,7 +311,7 @@ class ItemModel(
                 addDates = addable.filter { it.presetModule == Presets.INVENTORY },
                 addReady = addable.filter { it.presetModule != Presets.INVENTORY },
                 photos = photos,
-                askPhoto = s.askPhoto && photos.isNotEmpty(),
+                askPhoto = s.askPhoto && photos.isNotEmpty() && !item.photoOutdated,
                 // The view stays on a photo there is; the last one gone, it closes.
                 viewing = s.viewing?.let { v -> if (photos.isEmpty()) null else v.coerceAtMost(photos.lastIndex) },
                 deletingPhoto = s.deletingPhoto?.takeIf { d -> photos.any { it.id == d.photoId } },
@@ -352,8 +353,12 @@ class ItemModel(
         }
     }
 
-    /** A saved change: an item with photos asks whether they still show it (P14, R31). */
-    private fun changed() = _state.update { if (it.photos.isNotEmpty()) it.copy(askPhoto = true) else it }
+    /**
+     * A saved change: an item with photos asks whether they still show it (P14, R31). Not while they are marked
+     * outdated: the page's line says so already, with its own "Still right".
+     */
+    private fun changed() =
+        _state.update { if (it.photos.isNotEmpty() && it.item?.photoOutdated != true) it.copy(askPhoto = true) else it }
 
     // ---- Name and notes (decisions 1 and 2) ----
 
@@ -453,11 +458,23 @@ class ItemModel(
      */
     suspend fun commitCount(): Boolean = saves.withLock { saveCount() }
 
+    /**
+     * The item as it is stored now, for what is counted from it: the page may not have read the last tap's save yet, and
+     * two quick taps would both start from the same count. Null once it is gone; a read that fails, the page's own.
+     */
+    private suspend fun storedItem(): Item? = try {
+        app.inventory.getItem(itemId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        _state.value.item
+    }
+
     /** [commitCount]'s save, under [saves]. */
     private suspend fun saveCount(): Boolean {
         val s = _state.value
         if (!s.countEdit.dirty) return true
-        val stored = s.item ?: return false
+        val stored = storedItem() ?: return false
         val draft = s.draftCount
         val count = draft.toLongOrNull()
         val about = stored.approx && count != null && count > 0
@@ -474,32 +491,35 @@ class ItemModel(
         return true
     }
 
-    /** The count the field holds now: the typed one while typed, else the stored one. */
-    private fun ItemPageState.fieldCount(): Long? = if (countEdit.dirty) draftCount.toLongOrNull() else item?.count
-
     /**
-     * − or + (decision 3): one less or more than the field holds now (+ after typing 7 saves 8), − stopping at 0. The
-     * field shows the new count, saved as a typed count is; a failed save keeps it there, to try again.
+     * − or + (decision 3): one less or more than the count typed (+ after typing 7 saves 8), or else than the one
+     * stored, − stopping at 0. The field shows the new count, saved as a typed count is; a failed save keeps it there,
+     * to try again.
      */
     suspend fun stepCount(delta: Int): Boolean = saves.withLock {
-        val s = _state.value
-        if (s.item == null) return false
-        val next = ((s.fieldCount() ?: 0L) + delta).coerceAtLeast(0L)
-        _state.update { it.copy(draftCount = next.toString(), countEdit = it.countEdit.copy(dirty = true)) }
+        if (_state.value.item == null) return false
+        val stored = storedItem() ?: return false
+        _state.update {
+            val from = if (it.countEdit.dirty) it.draftCount.toLongOrNull() else stored.count
+            val seen = if (it.countEdit.dirty) it.countEdit.seen else stored.count to stored.approx
+            it.copy(draftCount = ((from ?: 0L) + delta).coerceAtLeast(0L).toString(), countEdit = FieldEdit(seen = seen, dirty = true))
+        }
         saveCount()
     }
 
     /** About on or off (decision 3), for the count the field holds; About needs a number above 0. */
     suspend fun setAbout(on: Boolean): Boolean = saves.withLock {
+        if (_state.value.item == null) return false
+        val stored = storedItem() ?: return false
         val s = _state.value
-        val stored = s.item ?: return false
-        val count = s.fieldCount()
-        val about = on && count != null && count > 0
-        if (stored.count == count && stored.approx == about) return true
         val draft = s.draftCount
         val typed = s.countEdit.dirty
+        val count = if (typed) draft.toLongOrNull() else stored.count
+        val seen = if (typed) s.countEdit.seen else stored.count to stored.approx
+        val about = on && count != null && count > 0
+        if (stored.count == count && stored.approx == about) return true
         endUndo()
-        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, count, about, s.countEdit.seen) }) return false
+        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
@@ -514,7 +534,8 @@ class ItemModel(
     suspend fun setQuantity(count: Long?, approx: Boolean): Boolean = saves.withLock {
         val c = count?.coerceAtLeast(0)
         val about = approx && c != null && c > 0
-        val now = _state.value.item ?: return false
+        if (_state.value.item == null) return false
+        val now = storedItem() ?: return false
         if (now.count == c && now.approx == about) return true
         endUndo()
         if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, c, about) }) return false
@@ -978,8 +999,9 @@ class ItemModel(
 
     /**
      * Saves the drafts while the page stays open (the phone's app going to the background, where Android may end it):
-     * as [finish], except that a name or count being retyped (blank for now) is left as it is: saving it would refuse
-     * the name, and write the count as not counted, About lost with it.
+     * as [finish], except that what is still being typed is left as it is: a name or count blank for now (saving it
+     * would refuse the name, and write the count as not counted, About lost with it), and a field blank or half-typed
+     * ([savable]).
      */
     suspend fun saveDrafts() {
         pending.first { it == 0 }
@@ -987,7 +1009,7 @@ class ItemModel(
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
         if (_state.value.draftCount.isNotBlank()) commitCount()
-        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
+        for (defId in _state.value.let { savable(it.fieldDrafts, it.fields) }) commitField(defId)
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */

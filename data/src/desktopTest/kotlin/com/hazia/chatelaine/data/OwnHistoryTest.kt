@@ -149,7 +149,7 @@ class OwnHistoryTest {
         val id = inventory.addItem("lint")
         inventory.rename(id, "fluff")
         inventory.trashItem(id)
-        inventory.emptyTrash(setOf(id))
+        inventory.emptyTrash(setOf(id), System.currentTimeMillis())
         assertTrue(db.syncDao().ownGroups(ITEM, id).isEmpty())
     }
 }

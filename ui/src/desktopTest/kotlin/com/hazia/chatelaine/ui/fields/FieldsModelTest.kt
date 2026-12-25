@@ -2,14 +2,20 @@ package com.hazia.chatelaine.ui.fields
 
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.withApp
+import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 
 /** The Fields screen (docs/design/fields.md, R43–R46), through the model it draws. */
 class FieldsModelTest {
@@ -236,5 +242,70 @@ class FieldsModelTest {
         model.startNew(FieldOn.Item(rice, "Rice"))
         model.leave()
         assertNull(model.state.value.draft)
+    }
+
+    /** A choice's name saved as the phone's app went to the background does not come back over a newer one (R54). */
+    @Test
+    fun aSavedChoiceNameDoesNotReturnOverANewerOne() = withApp { app, scope ->
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Red"))
+        val model = FieldsModel(app, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val red = model.state.await { it.page?.choices?.size == 1 }.page!!.choices.single()
+        model.setChoice(red.id, "Reds")
+        model.saveDrafts()
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Reds") }
+
+        app.fields.renameOption(shelf, red.id, "Crimson") // as a sync brings it
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Crimson") }
+        model.leave()
+        assertEquals(listOf("Crimson"), app.fields.options(shelf).map { it.name })
+    }
+
+    /** [real], its fields' uses waiting at [gate] while it is set: a slow write. */
+    private class SlowFields(private val real: AppData) : AppData by real {
+        @Volatile var gate: CountDownLatch? = null
+        override val fields: Fields
+            get() {
+                gate?.await()
+                return real.fields
+            }
+    }
+
+    /** Closing the app right after leaving a field's page waits for the name typed on it to be saved. */
+    @Test
+    fun closingWaitsForAPageJustLeft() = withApp { app, scope ->
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val slow = SlowFields(app)
+        val model = FieldsModel(slow, scope)
+        model.state.await { it.yours.size == 1 }
+        model.open(brand)
+        model.state.await { it.page != null }
+        model.setName("Maker")
+        val gate = CountDownLatch(1)
+        slow.gate = gate
+        model.open(null)
+
+        val closing = async(Dispatchers.IO) { model.commitPage() }
+        delay(200)
+        val waited = !closing.isCompleted
+        gate.countDown()
+        closing.await()
+        assertTrue(waited, "the name was still being saved")
+        assertEquals("Maker", app.fields.getDef(brand)!!.name)
+    }
+
+    /** Decision 2: the list counts the items the page lists: one in the trash is in neither. */
+    @Test
+    fun theListLeavesOutItemsInTheTrash() = withApp { app, scope ->
+        val shirt = app.inventory.addItem("Shirt")
+        val coat = app.inventory.addItem("Coat")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        listOf(shirt, coat).forEach { app.fields.attachToItem(brand, it) }
+        app.inventory.trashItem(coat)
+        val model = FieldsModel(app, scope)
+        assertEquals(1, model.state.await { it.yours.size == 1 }.yours.single().items)
+        model.open(brand)
+        assertEquals(listOf("Shirt"), model.state.await { it.page != null }.page!!.singles.map { it.name })
     }
 }

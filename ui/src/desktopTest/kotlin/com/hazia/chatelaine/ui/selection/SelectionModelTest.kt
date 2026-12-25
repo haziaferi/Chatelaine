@@ -8,7 +8,13 @@ import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
@@ -599,5 +605,48 @@ class SelectionModelTest {
         assertEquals(garage, inv.getItem(drill)?.placeId)
         assertEquals(true, inv.getItem(drill)?.away)
         assertEquals(shelf, inv.getItem(saw)?.placeId)
+    }
+
+    /** R31: a moved item whose photo is marked outdated already is not asked about. */
+    @Test
+    fun aPhotoAlreadyOutdatedIsNotAskedAbout() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val sponges = inv.addItem("Sponges")
+        val gloves = inv.addItem("Rubber gloves")
+        listOf(sponges, gloves).forEachIndexed { i, id ->
+            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
+        }
+        inv.setPhotoOutdated(sponges, true)
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        listOf(sponges, gloves).forEach(model::toggle)
+        model.moveTo(shelf)
+        assertEquals(listOf("Rubber gloves"), model.state.await { it.photoAsk != null }.photoAsk!!.names)
+    }
+
+    /** A read that fails as a move's Undo ends asks nothing; uncaught, it would end the phone's app. */
+    @Test
+    fun aFailedReadAfterAMoveAsksNothing() = withApp { real, _ ->
+        val inv = real.inventory
+        val shelf = inv.addPlace("Shelf")
+        val pins = inv.addItem("Pins")
+        val app = FailingApp(real)
+        val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> uncaught += e })
+        try {
+            val model = SelectionModel(app, scope, undoMillis = 60_000)
+            model.toggle(pins)
+            model.moveTo(shelf)
+            delay(300) // the reads the move itself caused are over
+            app.failing = true
+            model.undoClear() // nothing to bring back: changes nothing
+            model.clear() // the next action ends Undo, and the question is read for
+            app.awaitFailure()
+            delay(300)
+            assertEquals(emptyList(), uncaught.toList())
+            assertNull(model.state.value.photoAsk)
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+        }
     }
 }

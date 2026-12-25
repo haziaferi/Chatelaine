@@ -1777,4 +1777,18 @@ class FolderSyncTest {
     /** A record of a row in a table only [MemoryTable] would take: one group, no item fields. */
     private fun line(id: String) =
         RecordCodec.encode(RowRecord(Row(ITEM, id, mapOf("a" to Group(Stamp(1, "A"), mapOf("v" to id))))))
+
+    /** R151, R45: a module's tag renamed on one device keeps its name when another turns the module on later. */
+    @Test
+    fun aRenamedModuleTagHoldsAgainstADeviceThatTurnsTheModuleOnLater() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val id = runBlocking { a.inventory.addModuleTag("pantry", "pantry").also { a.inventory.renameTag(it, "stock") } }
+        w.syncthing.now += 5
+        runBlocking { b.inventory.addModuleTag("pantry", "pantry") }
+        w.settle(listOf(a, b))
+
+        for (d in listOf(a, b)) assertEquals("stock", runBlocking { d.inventory.getTag(id) }?.name, d.name)
+    }
 }

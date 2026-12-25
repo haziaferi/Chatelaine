@@ -211,15 +211,44 @@ class FieldsWindowsTest {
         assertEquals(listOf(shirt), runBlocking { f.app.fields.targets(size) }.itemIds)
     }
 
-    /** A name typed and then left by Esc is saved (decision 5: leaving the field saves it). */
+    /** Decision 9, as the Item page's W2: Esc puts back the name or choice being typed, then closes the pane. */
     @Test
-    fun escSavesTheNameTyped() = withSession { f ->
+    fun escPutsTheNameBackThenCloses() = withSession { f ->
         openFields()
         val id = runBlocking { f.app.fields.allDefs() }.first { it.presetModule == null }.id
         f.session.fields.open(id)
         waitFor("field-pane")
         onNodeWithTag("field-name").performTextReplacement("Maker")
         onNodeWithTag("field-name").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.page?.name == "Brand" }
+        assertTrue(exists("field-pane"))
+        onNodeWithTag("field-name").performKeyInput { pressKey(Key.Escape) }
+        waitGone("field-pane")
+        assertEquals("Brand", runBlocking { f.app.fields.getDef(id) }?.name)
+    }
+
+    /** Decision 5: left by its ✕, the pane saves the name typed. */
+    @Test
+    fun theCloseButtonSavesTheNameTyped() = withSession { f ->
+        openFields()
+        val id = runBlocking { f.app.fields.allDefs() }.first { it.presetModule == null }.id
+        f.session.fields.open(id)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Maker")
+        onNodeWithTag("field-close").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.fields.getDef(id) }?.name == "Maker" }
+    }
+
+    /** A name another field has, typed and then left: the field keeps its own, and the list says why. */
+    @Test
+    fun aTakenNameLeftIsSaidOnTheList() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("field-close").performClick()
+        waitText("fields-refused-text", "“Size” keeps its name. There’s already a field called “Brand”.")
+        assertEquals("Size", runBlocking { f.app.fields.getDef(size) }?.name)
     }
 }

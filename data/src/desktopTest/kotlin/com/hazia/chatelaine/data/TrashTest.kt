@@ -174,11 +174,11 @@ class TrashTest {
         val shown = inventory.trash().map { it.item.id }.toSet()
         inventory.trashItem(thread) // as a sync would bring it in from the other device
 
-        val refused = assertFailsWith<TrashChanged> { inventory.emptyTrash(shown) }
+        val refused = assertFailsWith<TrashChanged> { inventory.emptyTrash(shown, now) }
 
         assertEquals(setOf(pins, thread), refused.now)
         assertEquals(2, inventory.trash().size, "nothing went")
-        inventory.emptyTrash(refused.now)
+        inventory.emptyTrash(refused.now, now)
         assertEquals(emptyList(), inventory.trash())
         assertNull(db.itemDao().item(thread))
     }

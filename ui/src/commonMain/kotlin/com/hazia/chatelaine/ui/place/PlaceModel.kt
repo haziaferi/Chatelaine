@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.place
 
 import com.hazia.chatelaine.data.FIELD_ATTACH
 import com.hazia.chatelaine.data.FIELD_DEF
+import com.hazia.chatelaine.data.FIELD_OPTION
 import com.hazia.chatelaine.data.FIELD_VALUE
 import com.hazia.chatelaine.data.FieldDef
 import com.hazia.chatelaine.data.FieldInput
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -211,21 +213,25 @@ class PlaceModel(
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
     private val saves = Mutex()
 
+    /** Saves asked for by [save] and not ended yet. */
+    private val pending = MutableStateFlow(0)
+
     /** This page's delete is under way: a place seen gone meanwhile was deleted here. */
     @Volatile
     private var deleting = false
 
     init {
         own.launch {
-            app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_ATTACH, FIELD_VALUE, PHOTO, PHOTO_REGION).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
+            app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, PHOTO_REGION)
+                .collectLatest {
+                    try {
+                        read()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The last good state stays; the next change reads again.
+                    }
                 }
-            }
         }
     }
 
@@ -278,7 +284,7 @@ class PlaceModel(
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
                 photo = photo,
                 marks = marks,
-                askPhoto = s.askPhoto && photo != null,
+                askPhoto = s.askPhoto && photo != null && !place.photoOutdated,
                 viewingPhoto = s.viewingPhoto && photo != null,
                 deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
                 moveRows = if (s.sheet == PlaceSheet.Move) moveRows(place, all, s.moveText) else s.moveRows,
@@ -481,9 +487,9 @@ class PlaceModel(
         ok
     }
 
-    /** "Add field": [defId] goes on this place. */
+    /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
     suspend fun addField(defId: String) {
-        if (write { app.fields.attachToPlace(defId, placeId) }) changed()
+        write { app.fields.attachToPlace(defId, placeId) }
         closeSheet()
     }
 
@@ -630,8 +636,12 @@ class PlaceModel(
 
     // ---- The photo question (decision 10, R31) ----
 
-    /** After a change saved here: a place with a photo asks whether the photo still shows it. */
-    private fun changed() = _state.update { if (it.photo != null) it.copy(askPhoto = true) else it }
+    /**
+     * After a change saved here: a place with a photo asks whether the photo still shows it. Not while it is marked
+     * outdated: the page's line says so already, with its own "Still right".
+     */
+    private fun changed() =
+        _state.update { if (it.photo != null && it.place?.photoOutdated != true) it.copy(askPhoto = true) else it }
 
     /** Still right, or It's outdated ([outdated]): the question goes, the answer is stored. */
     suspend fun answerPhoto(outdated: Boolean) {
@@ -817,9 +827,13 @@ class PlaceModel(
 
     // ---- The page's life ----
 
-    /** Saves the drafts as a closing page does; true when nothing failed (the page may close). */
+    /**
+     * What a closing page does first: waits for the saves under way, then saves the drafts. True when nothing failed
+     * meanwhile (the page may close).
+     */
     suspend fun finish(): Boolean {
         val before = _state.value.failures
+        pending.first { it == 0 }
         if (_state.value.gone) return true
         commitName()
         commitNotes()
@@ -828,19 +842,29 @@ class PlaceModel(
     }
 
     /**
-     * Saves the drafts while the page stays open (the phone's app going to the background): as [finish], except that a
-     * name being retyped (blank for now) is left as it is: saving it would refuse it.
+     * Saves the drafts while the page stays open (the phone's app going to the background, Windows' window losing the
+     * focus): as [finish], except that a name being retyped (blank for now) and a field blank or half-typed ([savable])
+     * are left as they are.
      */
     suspend fun saveDrafts() {
+        pending.first { it == 0 }
         if (_state.value.gone) return
         if (_state.value.draftName.isNotBlank()) commitName()
         commitNotes()
-        _state.value.fieldDrafts.keys.toList().forEach { commitField(it) }
+        _state.value.let { savable(it.fieldDrafts, it.fields) }.forEach { commitField(it) }
     }
 
     /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */
     fun save(block: suspend PlaceModel.() -> Unit) {
-        scope.launch { block() }
+        // Counted before it starts, so a close asked for right after waits for it.
+        pending.update { it + 1 }
+        scope.launch {
+            try {
+                block()
+            } finally {
+                pending.update { it - 1 }
+            }
+        }
     }
 
     /** Runs [block] in the page's own scope (ended by [close]). */
@@ -930,6 +954,15 @@ internal fun parse(def: FieldDef, text: String): FieldInput? {
         FieldType.WEB_LINK -> if (t.isEmpty()) null else FieldInput.Web(t)
         else -> null
     }
+}
+
+/**
+ * Of the typed [drafts], by field, those to save while the person may still be typing (the app going to the
+ * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away.
+ */
+internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>): List<String> = drafts.keys.filter { id ->
+    val text = drafts.getValue(id)
+    text.isNotBlank() && fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text) } != null
 }
 
 /** The row of the field [def] on [ownerId], with its value and, for a choice list, its options. */

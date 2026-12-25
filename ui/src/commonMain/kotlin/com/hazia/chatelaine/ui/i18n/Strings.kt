@@ -236,8 +236,13 @@ interface Strings {
      * null: to the top level.
      */
     fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?): String
-    /** [n] items lose the tag; after a rename the sentence names the tag, [renamedFrom]. */
-    fun deleteTagItems(n: Int, renamedFrom: String?): String
+    /**
+     * [items] and [places] (one may be 0) lose the tag; after a rename the sentence names the tag, [renamedFrom].
+     * [nothingElse]: says that nothing else changes (never after a rename).
+     */
+    fun deleteTagLoses(items: Int, places: Int, renamedFrom: String?, nothingElse: Boolean): String
+    /** The fields that show on something only through the tag stop showing there: by name, up to three. */
+    fun deleteTagFields(names: List<String>): String
     val cantUndo: String
     fun removeKindTitle(kind: String): String
     fun removeKindBody(n: Int): String
@@ -464,6 +469,8 @@ interface Strings {
     val fieldsInventory: String
     fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String
     fun fieldNameTaken(name: String): String
+    /** On the list, after a page left with a name that is [taken]: the field [name] keeps its own. */
+    fun fieldNameKept(name: String, taken: String): String
     fun fieldHidden(type: String): String
     val newField: String
     val newFieldMore: String

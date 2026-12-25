@@ -63,7 +63,8 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The Windows layout (docs/design/fields.md decision 9): the top bar (back to Settings, "Fields", New field), the list
  * on the left, and the open field or the new one in a pane beside it (`size-pane`), its row marked; "Pick a field" while
  * none is open. Keys: Ctrl+N a new field; Delete, with no text field focused, the open field's delete question (a
- * preset: none); Esc closes the tag picker or a question first, then the pane, then goes back to Settings.
+ * preset: none); Esc closes the tag picker or a question first, then puts back a name or choice being typed, then closes
+ * the pane, then goes back to Settings.
  */
 @Composable
 internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
@@ -91,9 +92,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 when {
                     st.tagPicking -> model.closeTagPicker()
                     st.draft != null -> closeNew()
-                    st.openId != null -> {
-                        model.open(null)
-                    }
+                    st.openId != null -> if (!model.revertPage()) model.open(null)
                     else -> nav.back()
                 }
                 true

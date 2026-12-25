@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
+import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.PlaceDeleteChanged
 import com.hazia.chatelaine.data.PlaceDeleteShape
@@ -16,6 +17,7 @@ import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -426,6 +428,90 @@ class PlaceModelTest {
         app.failing = false
         assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
         assertEquals("Hat", m.state.value.draft)
+        m.close()
+    }
+
+    /** R31: a photo already marked outdated is not asked about again: its line, with its own Still right, says it. */
+    @Test
+    fun noPhotoQuestionWhileThePhotoIsOutdated() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        inv.setPhotoOutdated(cabinet, true)
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null && it.place?.photoOutdated == true }
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        assertFalse(m.state.value.askPhoto)
+        m.close()
+    }
+
+    /** R31: a field put on the place, still empty, changes nothing a photo shows: no question, as on an item. */
+    @Test
+    fun anEmptyFieldDoesNotAskAboutThePhoto() = withApp { app, scope ->
+        val cabinet = app.inventory.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val width = app.fields.define("Width", FieldType.NUMBER)
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        m.addField(width)
+        m.state.await { it.fields.size == 1 }
+        assertFalse(m.state.value.askPhoto)
+        m.close()
+    }
+
+    /** R44: a choice renamed in Fields, or on the other device, shows on an open Place page. */
+    @Test
+    fun aRenamedChoiceShowsOnTheOpenPage() = withApp { app, scope ->
+        val drawer = app.inventory.addPlace("Drawer")
+        val lined = app.fields.define("Lining", FieldType.CHOICE, options = listOf("Felt"))
+        app.fields.attachToPlace(lined, drawer)
+        val m = PlaceModel(app, drawer, scope)
+        val felt = m.state.await { it.fields.size == 1 }.fields.single().options.single()
+        app.fields.renameOption(lined, felt.id, "Velvet")
+        m.state.await { s -> s.fields.single().options.map { it.name } == listOf("Velvet") }
+        m.close()
+    }
+
+    /** Closing the app right after a tick or an Add on the page waits for that save, as the Item page's does. */
+    @Test
+    fun closingWaitsForASaveJustAskedFor() = withApp { app, scope ->
+        val inv = app.inventory
+        val drawer = inv.addPlace("Drawer")
+        val sewing = inv.addTag("sewing")
+        val m = PlaceModel(app, drawer, scope)
+        m.state.await { !it.loading }
+        val gate = CompletableDeferred<Unit>()
+        m.save { gate.await(); addTag(sewing) }
+
+        val closing = async { m.finish() }
+        delay(200)
+        val waited = !closing.isCompleted
+        gate.complete(Unit)
+        assertTrue(closing.await())
+        assertTrue(waited, "the save was still under way")
+        assertEquals(listOf(sewing), inv.tagsOfPlace(drawer).map { it.id })
+        m.close()
+    }
+
+    /**
+     * Leaving the app half-way through a date (to look it up in another one) keeps what is typed as it is: it does not
+     * read as a date yet, and saving would throw it away. One cleared to be typed again is not saved as empty either.
+     */
+    @Test
+    fun saveDraftsLeavesAFieldBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val opened = app.fields.define("Bought", FieldType.DATE)
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        listOf(opened, brand).forEach { app.fields.attachToPlace(it, id) }
+        app.fields.set(id, brand, FieldInput.Text("Acme"))
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 2 }
+        m.editField(opened, "2026-")
+        m.editField(brand, "")
+        m.saveDrafts()
+        assertEquals(mapOf(opened to "2026-", brand to ""), m.state.value.fieldDrafts)
+        assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
         m.close()
     }
 }
