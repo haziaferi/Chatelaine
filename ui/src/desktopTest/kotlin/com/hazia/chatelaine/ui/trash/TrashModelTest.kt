@@ -145,4 +145,16 @@ class TrashModelTest {
         assertTrue(model.state.await { !it.loading }.empty)
         assertNull(inv.getItem(old))
     }
+
+    /** R152: with a sync folder set, what the screen reads as it starts deletes nothing: the sync's purge does. */
+    @Test
+    fun theSessionLeavesThePurgeToTheSync() = withApp { app, scope ->
+        val inv = app.inventory
+        val old = inv.addItem("Pins")
+        inv.trashItem(old)
+        val at = inv.trash().single().trashedAt
+        val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { false })
+        assertTrue(model.state.await { !it.loading }.rows.isEmpty(), "past its days it is not offered")
+        assertEquals(1, inv.trash().size)
+    }
 }

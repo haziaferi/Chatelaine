@@ -265,7 +265,7 @@ The name: a chatelaine was the mistress of a château, in charge of the househol
 | Any model guess that cannot be corrected, or that overrides a user correction |
 | Data loss from sync, backup or a corrupted database |
 
-**Evidence:** Stage 2 gate, 2026-12-05: every English and Italian string read; "yet" appears only in factual empty states, with no counts of days, no exclamation marks and no reminders (`docs/evidence/stage2-walk.md`).
+**Evidence:** Stage 2 gate, 2026-12-05: every English and Italian string read; "yet" appears only in factual empty states, with no counts of days, no exclamation marks and no reminders (`docs/evidence/stage2-walk.md`). Stage 3 gate, 2026-12-19: every string read again, none found (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Reading every screen's text and every notification finds no streak, guilt or nagging wording. A fresh install sends no reminder the user did not turn on. A later model run never overwrites a correction. Stage 1's round-trip tests pass.
 
@@ -333,6 +333,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Open the bathroom cabinet under the sink in the app and see which cleaning supplies were logged there, so the scale remover is not bought twice. It is an Inventory scenario: it relies only on what was logged, never on a new photo.
 
+**Evidence:** `PlaceTest.beforeBuyingListsTheCabinet`, and the same steps on the screens in `PlacePhoneTest` and `PlacesWindowsTest`, 2026-12-19. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+
 **Acceptance:** The steps succeed end to end, as stage 3's gate requires (R100).
 
 **Not:** A Pantry scenario: keeping consumables current by photo would mean photographing them more than weekly, which is not the low-effort setup the app aims for.
@@ -350,6 +352,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 ### D-R11 · Seasonal swap
 
 **Rule:** Having grouped the winter clothes with the app, swap the closet at the change of season, then group and organise the summer clothes being put away in the same way.
+
+**Evidence:** The move part, in tests: `SearchTest` and `SearchModelTest` (`seasonalSwapMovesTheWinterClothes`), and the bulk move on the screens in `SearchPhoneTest` and `SearchWindowsTest`. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`), and the rest of the scenario (stage 5).
 
 **Acceptance:** The move part succeeds at stage 3 and the whole scenario at stage 5, as those stages' gates require (R100).
 
@@ -632,6 +636,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Photo first | photographed first, then named |
 | Settled area | placed in a settled area that was photographed as a whole (R41) |
 
+**Evidence:** Name only: `ItemTagTest.itemExistsWithNameOnlyAndIsUnplaced`, `QuickAddModelTest.addByNameOnlyIsUnplaced`. Settled area: `RegionTest.makeAndMarkSavesTheItemHereWithItsMark`, and on the screens `RegionsPhoneTest.makeAndMarkIt` and `RegionsWindowsTest.makeAndMarkIt`, 2026-12-15. Not built: photo first; the camera opens only from an item or place already saved. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+
 **Acceptance:** Each of the three paths (name only; photo first, then name; placed in a settled area) ends in a saved item.
 
 **Since:** 2026-11-22 · owner · own words
@@ -649,6 +655,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | in use / away | taken out of its place and not yet put back |
 | lent | lent to someone; comes with lending (R105) |
 
+**Evidence:** `PlaceTest.unplacedAndAwayItemsCountAsAwayFromHome`, `ItemWindowsTest.placeTakeOutAndPutBack`, and "Taken out" kept by an undone move (`SelectionModelTest.undoOfAMovePutsBackTakenOut`), 2026-12-19. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`); lent (stage 11).
+
 **Acceptance:** An item can go unplaced, then placed, then in use / away, then placed again, and its state shows on its screen.
 
 **Since:** 2026-11-22 · owner · own words
@@ -658,6 +666,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 **Rule:** A "photo outdated" flag, separate from an item's state, marks a photo that does not show its item or its place's contents as they are. Only the user raises it: after a saved change to an item, or to a place's contents, that has a photo, the app asks whether the photo still shows it, and an answer that it is outdated raises the flag. A new photo clears it, and so does the user's “Still right” on the flag's line, without a new photo.
 
 **Why:** A later edit may only be catching the record up with what the photo already shows ("ask the user after saved changes, they might just be adjusting what's in the photo in a later edit").
+
+**Evidence:** The question after a saved change on the Item and place pages, and both answers: `ItemSecondPassTest.photoQuestionAfterAChange`, `PlaceModelTest.thePhotoQuestionAfterAChange`, `PhotoWindowsTest.stillRightClearsTheFlag`; a new photo clears the flag: `PhotoTest.newPhotoClearsOutdatedFlag`; an answer syncs: `FolderSyncTest.photoOutdatedAnswerSyncs`. Not met yet: an item moved from Search, from its own page or by a mark raises no question about the photo of the place it left or entered. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** After a saved change to an item, or a move into or out of a place, that has a photo, the app asks whether the photo still shows it; answering that it is outdated raises the flag; a new photo, or “Still right” on the flag's line, clears it.
 
@@ -770,6 +780,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | metadata | none: no EXIF block, so no location |
 | regions | on a place's photo only, for v1 |
 
+**Evidence:** The file as stored, from a camera shot, the gallery and a Windows file: `JpegShrinkTest`, `DesktopJpegShrinkTest`, `PhotoIntakeTest`, `CameraModelTest`. Marks: `PhotoTest.regionOpensItsItem`, `RegionsPhoneTest`, `RegionsWindowsTest`, 2026-12-15. Not checked yet: the real camera, and the rest of the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+
 **Acceptance:** A photo taken with the camera, one added from the phone's gallery and one added from a file on Windows each save on an item or on a place, as an upright JPEG at most 2048 px on its longest side with no EXIF block. A region marked on a place photo opens the item it points to.
 
 **Since:** 2026-12-12 · owner · own words
@@ -806,7 +818,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | link to an item or place | one or several, set per field |
 | web link | an address that opens in the browser when tapped |
 
-**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
+**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. A field of each type, filled in on an item and on a place, comes back the same from a backup: `StageGateTest.everyFieldTypeSurvivesExportAndImport`, 2026-12-19. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
 
 **Acceptance:** A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 
@@ -879,7 +891,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | a tag | its sub-tags move to its parent tag, or become top-level; its items lose only that tag |
 | a module's tag (R151) | the delete warns that its items leave the module; their preset values are hidden, not deleted, as when the module is turned off |
 
-**Evidence:** The item delete moves an item to the trash, and the trash screen (`docs/design/trash.md`, reached from Settings) lists it with its days left, restores it whole (to its place, where that place's items went, or unplaced) and empties the trash after asking: `TrashTest`, `TrashModelTest`, `TrashWindowsTest`, 2026-12-14. Not checked yet: the 30-day purge on a phone over real days, and the photos and list entries going with it (stage 10's lists). Deleted for good means the permanent purge registry (R59).
+**Evidence:** The item delete moves an item to the trash, and the trash screen (`docs/design/trash.md`, reached from Settings) lists it with its days left, restores it whole (to its place, where that place's items went, or unplaced) and empties the trash after asking: `TrashTest`, `TrashModelTest`, `TrashWindowsTest`, 2026-12-14. Not checked yet: the 30-day purge on a phone over real days, and the photos and list entries going with it (stage 10's lists). Deleted for good means the permanent purge registry (R59). A place's and a tag's typed word: `PlacePhoneTest.theDeleteWaitsForTheWord`, `PlaceWindowsTest.theDeleteWaitsForTheWord`, `TagsModelTest.deleteWaitsForTheTypedWord`. The trash is emptied of old items only after a sync has read the folder: `LocalAppDataTest.aRestoreInTheFolderIsReadBeforeTheTrashIsPurged`, 2026-12-19.
 
 **Acceptance:** Each delete asks before it acts, and a place's, a site's or a tag's cannot be confirmed until the word is typed. Deleting a drawer moves its items and partitions into the chest of drawers that held it; deleting the tag "sewing" leaves "red skirt" under the parent of "sewing", or top-level, and its items keep their other tags; deleting an item moves it to the trash, from where it comes back whole for 30 days, and after that it is gone with its photos and list entries while its prices and receipts stay; deleting a site leaves its items unplaced; deleting "consumable" warns first, and its items' minimum stock is hidden, not deleted.
 
@@ -941,7 +953,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | synced | no: each device keeps its own; the sync carries the values themselves |
 | where from | each entry names the device it came from by its kind ("This phone", "Windows PC"), read from a small synced record per device: its id and its kind, with room for the person it belongs to when households come (R108) |
 
-**Evidence:** Not met as built (stage 2): history holds only values replaced by a merge (R54), not this device's own edits. Stage 3 builds the rest.
+**Evidence:** Built in stage 3: one entry per save, 50 per field, nothing for a first fill, gone with the item (`OwnHistoryTest`); not synced (`FolderSyncTest`); the device named beside each value (`ItemPhoneTest`, `ItemWindowsTest`). Not checked yet: on the two real devices (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Every record has a unique id. A saved change to a field the table names adds one entry to this device's own history, the last 50 per field are kept, and none reaches the other device; a value a merge replaced is in history (R54). Each entry says which device it came from: on the phone "This phone" or "Windows PC", on Windows "This PC" or "Phone".
 
@@ -1440,7 +1452,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Why:** Layout and navigation are decided once instead of corrected later (R90).
 
-**Evidence:** Stage 2's screens approved for v1: the phone layouts on the walk of 2026-12-06, the Windows layouts on 2026-12-07 (`docs/evidence/stage2-walk.md`).
+**Evidence:** Stage 2's screens approved for v1: the phone layouts on the walk of 2026-12-06, the Windows layouts on 2026-12-07 (`docs/evidence/stage2-walk.md`). Stage 3's screens were each approved as drawings before they were built (`docs/design/`, rounds A to C, 2026-12-12 to 2026-12-14); the built screens wait for the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Every screen built is owner-approved, as stage 2's gate requires (R100).
 
@@ -1482,7 +1494,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** The same element reads and acts the same on every screen, on the phone and on Windows; controls at the same level keep the same size and place among the screens of one platform (R14).
 
-**Evidence:** Stage 2's accepted exceptions: 16 look-alike pairs (Item W5, 12; Tags W6, 2, and A10, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`).
+**Evidence:** Stage 2's accepted exceptions: 16 look-alike pairs (Item W5, 12; Tags W6, 2, and A10, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`). Stages 2 and 3 checked together on 2026-12-15, 224 pages: look-alikes 90, each a pair a design record accepts, and size outliers 54, all mark frames, sized by what they stand for (`docs/design/camera.md`); the list is in `docs/evidence/stage3-walk.md`. The stage 3 screens have no size tests yet.
 
 **Acceptance:** Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, except pairs a screen's design record accepts as inherent, and the size check finds same-purpose elements the same size across phases and across the screens of one platform, except outliers a design record accepts.
 
@@ -2133,7 +2145,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 | 10 Modules | the modules of R97, each designed with the owner first, and their screens confirmed in the purpose map (R90); the expiry views, expiring soon and the expiration timeline (R153); notifications by module, expiry included (R99); the price-comparison library (R119) and the savings export (R98); the homepage, last (R84) | each module passes its own scenarios, to be written with the owner; R114 and R115 pass | R114, R115 |
 | 11 Later | lending; app lock; NFC; lock-screen surface; rediscover prompt; free-drawing map editor; F-Droid build | each gets its own decision first | — |
 
-**Evidence:** Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`).
+**Evidence:** Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`). Stage 3 is open: R09, the move part of R11 and R44 pass in tests, and its walks are not done (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Each stage closes only when its done-when holds and, from stage 2 on, after a walk on a real device: the phone, and the Windows PC when the stage changes a Windows screen.
 

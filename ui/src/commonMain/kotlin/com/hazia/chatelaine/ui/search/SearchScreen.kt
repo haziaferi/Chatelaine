@@ -2,6 +2,8 @@ package com.hazia.chatelaine.ui.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -57,15 +59,19 @@ expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
 /** The open picker: none, "Add tag", "Remove tag" or "Move…" (search.md S2). */
 internal enum class TagPanel { None, Add, Remove, Move }
 
-/** The title and the ways to Tags and Settings (`top-title`, `nav-tags`, `nav-settings`). */
+/**
+ * The title and the ways to Places, Tags and Settings (`top-title`, `nav-places`, `nav-tags`, `nav-settings`). The bar
+ * wraps, as the approved pages do: on a narrow phone the three go to a second line and the title keeps its own.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchTopBar(nav: Navigator) {
     val s = LocalStrings.current
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
             .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(s.searchTitle, Modifier.testTag("top-title").weight(1f), style = type("title", LocalPalette.current.ink))
         NavButton(s.navPlaces, LineIcons.pin, { nav.open(Route.Places) }, testTag = "nav-places")

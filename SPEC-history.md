@@ -504,3 +504,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-14 · spec · changed · stages table, stage 3 row: search matches name, tags and place path, case and accents ignored, the place on each result · owner
 - 2026-12-14 · R152 · changed · Evidence: the trash screen built and tested (list, restore, empty) · owner
 - 2026-12-14 · R31 · changed · “Still right” on the flag's line also clears it (design round C, decision 5) · owner
+- 2026-12-25 · spec · changed · Evidence for stage 3's gate on R03, R09, R11, R29, R30, R31, R41, R44, R52, R93, R96, R100, R152; no rule's text changed · builder

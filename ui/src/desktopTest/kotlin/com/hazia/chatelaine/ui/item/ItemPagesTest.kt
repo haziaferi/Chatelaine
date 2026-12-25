@@ -272,4 +272,54 @@ class ItemPagesTest {
             dir.deleteRecursively()
         }
     }
+
+    /** What is typed on a Place page is saved too as the window closes, and one just left is waited for. */
+    @Test
+    fun closingTheAppSavesThePlacePage() = runBlocking {
+        val dir = testDir()
+        val real = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = AppSession(real, FileSettingsStore(File(testDir(), "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        val hall = real.inventory.addPlace("Hall")
+        val attic = real.inventory.addPlace("Attic")
+        val left = session.placePage(hall).also { it.state.await { s -> !s.loading } }
+        left.editNotes("the coats")
+        session.closePlacePage(left)
+        val open = session.placePage(attic).also { it.state.await { s -> !s.loading } }
+        open.editNotes("the boxes")
+        withTimeout(3_000) { session.flush() }
+        scope.coroutineContext.job.cancelAndJoin()
+        real.close()
+
+        val again = testApp(dir)
+        try {
+            assertEquals("the coats", again.inventory.getPlace(hall)?.notes)
+            assertEquals("the boxes", again.inventory.getPlace(attic)?.notes)
+        } finally {
+            again.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** The phone's app going to the background saves the Place page's drafts; a blank name is left as it is. */
+    @Test
+    fun theBackgroundSavesThePlacePage() = runBlocking {
+        val dir = testDir()
+        val real = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = AppSession(real, FileSettingsStore(File(testDir(), "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val hall = real.inventory.addPlace("Hall")
+            val page = session.placePage(hall).also { it.state.await { s -> !s.loading } }
+            page.editName("")
+            page.editNotes("the coats")
+            session.saveDrafts()
+            waitUntil("the notes saved") { runBlocking { real.inventory.getPlace(hall)?.notes } == "the coats" }
+            assertEquals("", page.state.value.draftName)
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            real.close()
+            dir.deleteRecursively()
+        }
+    }
 }

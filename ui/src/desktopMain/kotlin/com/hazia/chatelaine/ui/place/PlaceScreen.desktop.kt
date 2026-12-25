@@ -87,7 +87,8 @@ internal actual fun PlacePageLayout(
     val frame = rememberPaneFrame()
     val root = remember { FocusRequester() }
     var fieldFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { root.requestFocus() }
+    val covered = model.state.collectAsState().value.covered
+    LaunchedEffect(covered) { if (!covered) root.requestFocus() }
     Box(
         Modifier.fillMaxSize().background(LocalPalette.current.bg).then(frame.origin)
             .onPreviewKeyEvent { placeKey(it, model, fieldFocused, onClose) }

@@ -84,7 +84,10 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             )
         }) { store, _ ->
             if (!fresh) return@write
-            val s = writes.clock.tick()
+            // A preset is the same on every device and no one has written it yet: any rename or hide outranks it,
+            // also one made before this device was started (R45, as the default tag kinds).
+            // One that comes back after a delete is written now, or the delete would hold against it elsewhere.
+            val s = if (preset != null && store.purge(id) == null) NEVER_WRITTEN else writes.clock.tick()
             val row = Row(FIELD_DEF, id, mapOf(
                 NAME to Group(s, mapOf("name" to trimmed)),
                 TYPE to Group(s, mapOf("type" to type.name)),
@@ -93,10 +96,10 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
                 PRESET to Group(s, mapOf("module" to preset?.module, "key" to preset?.key)),
                 HIDDEN to Group(s, mapOf("hidden" to false)),
             ))
-            if (preset == null) writes.merger.created(store, row) else writes.createDerived(store, row)
+            if (preset != null) (optionIds + id).forEach(store::removePurge)
+            writes.merger.created(store, row)
             choices.forEachIndexed { position, choice ->
-                val option = choiceRow(optionIds[position], id, choice, position.toLong(), s)
-                if (preset == null) writes.merger.created(store, option) else writes.createDerived(store, option)
+                writes.merger.created(store, choiceRow(optionIds[position], id, choice, position.toLong(), s))
             }
         }
         return id

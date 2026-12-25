@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.place
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.withApp
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 
 /** The marking screen's model (docs/design/camera.md decisions 8–10, R41, R29) over a real database. */
 class RegionsModelTest {
@@ -264,5 +267,46 @@ class RegionsModelTest {
         val wide = cropWindow(2f, 16f / 9f)
         assertEquals(1.0, wide.h, 1e-6)
         assertEquals((1 - 8.0 / 9.0) / 2, wide.x, 1e-6)
+    }
+
+    /** R30: Undo of a mark that moved a taken-out item here takes it out again, in its old place. */
+    @Test
+    fun undoOfAMarkPutsBackTakenOut() = withApp { app, scope ->
+        val c = cabinet(app)
+        val garage = app.inventory.addPlace("Garage")
+        val drill = app.inventory.addItem("Drill", garage)
+        app.inventory.setAway(drill, true)
+        val m = model(app, scope, c.place)
+        m.drawFrame(FrameBox(0.1, 0.1, 0.2, 0.2))
+        m.setFind("Drill")
+        m.pick(drill)
+        assertTrue(m.confirm())
+        assertTrue(m.undo())
+        assertEquals(garage, app.inventory.getItem(drill)?.placeId)
+        assertEquals(true, app.inventory.getItem(drill)?.away)
+        m.close()
+    }
+
+    /** Two quick taps on Make and mark it make one item with one mark. */
+    @Test
+    fun aSecondConfirmDoesNothing() = withApp { app, scope ->
+        val c = cabinet(app)
+        val gated = GatedApp(app)
+        val m = RegionsModel(gated, c.place, scope).also { m -> m.state.await { !it.loading } }
+        m.drawFrame(FrameBox(0.1, 0.1, 0.2, 0.2))
+        m.setFind("Drain cleaner")
+        m.pickNew()
+        val gate = GatedApp.Gate(fail = false)
+        gated.gate = gate
+        val first = scope.async { m.confirm() }
+        gate.awaitEntered()
+        val second = scope.async { m.confirm() }
+        while (!second.isCompleted && gate.entries.get() < 2) delay(5)
+        gated.gate = null
+        gate.open.countDown()
+        assertEquals(listOf(true, false), listOf(first.await(), second.await()))
+        assertEquals(1, app.inventory.items().count { it.name == "Drain cleaner" })
+        assertEquals(1, app.inventory.regions(c.photo).size)
+        m.close()
     }
 }
