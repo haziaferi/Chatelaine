@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.settings
 
+import androidx.lifecycle.Lifecycle
 import com.hazia.chatelaine.data.io.bytesSource
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -76,7 +77,14 @@ class SettingsPhoneTest {
         @Volatile var nextZip: PickedFile? = null
         override suspend fun pickFolder(): String? = nextFolder
         override suspend fun pickBackupZip(): PickedFile? = nextZip
-        override fun folder(ref: String): SyncFolder = DirectorySyncFolder(File(ref).toPath())
+        /** How often a sync folder's devices were listed: once a round. */
+        @Volatile var rounds = 0
+        override fun folder(ref: String): SyncFolder {
+            val dir = DirectorySyncFolder(File(ref).toPath())
+            return object : SyncFolder by dir {
+                override fun list(dir2: String): List<String> = dir.list(dir2).also { if (dir2 == "devices") rounds++ }
+            }
+        }
         override fun displayName(ref: String): String = File(ref).name
         fun folderNamed(name: String): String = File(root, name).also { it.mkdirs() }.path
     }
@@ -227,5 +235,23 @@ class SettingsPhoneTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    /** R51: what the PC changed meanwhile is looked for as the app comes back, not up to five minutes later. */
+    @Test
+    fun comingBackToTheAppSyncs() {
+        val sync = files.folderNamed("sync")
+        runBlocking { session.settings.update { it.copy(syncFolder = sync) } }
+        session.sync.syncNow()
+        fun settled() = runBlocking {
+            session.sync.status.value.let { it.lastDoneMillis != null && !it.running } && session.app.pendingExport() == 0
+        }
+        compose.waitUntil(timeoutMillis = 10_000) { settled() }
+        val before = files.rounds
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        compose.waitUntil(timeoutMillis = 5_000) { files.rounds > before }
     }
 }

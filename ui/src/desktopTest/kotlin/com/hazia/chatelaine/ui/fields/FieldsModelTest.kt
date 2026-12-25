@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -34,7 +35,7 @@ class FieldsModelTest {
         app.fields.attachToTag(brand, clothes)
         app.fields.attachToItem(brand, shirt)
 
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         val state = model.state.await { !it.loading && it.yours.isNotEmpty() }
         assertEquals(listOf("Brand"), state.yours.map { it.def.name })
         assertEquals(listOf("clothes"), state.yours[0].tags)
@@ -50,7 +51,7 @@ class FieldsModelTest {
         val pantry = inv.addTag("pantry")
         val rice = inv.addItem("Rice")
         val drawer = inv.addPlace("Drawer")
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { !it.loading }
 
         // A choice list on a tag, several picks, blanks and repeats dropped.
@@ -106,7 +107,7 @@ class FieldsModelTest {
     @Test
     fun addNeedsANameAndATypeAndAFreeName() = withApp { app, scope ->
         app.fields.define("Brand", FieldType.TEXT)
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.startNew()
         assertNull(model.addField())
@@ -124,7 +125,7 @@ class FieldsModelTest {
     @Test
     fun aPresetIsRenamedAndHiddenNotDeleted() = withApp { app, scope ->
         app.fields.ensureInventoryPresets()
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
         model.open(expiry.id)
         model.state.await { it.page?.def?.id == expiry.id }
@@ -150,7 +151,7 @@ class FieldsModelTest {
         val top = app.fields.options(shelf).first { it.name == "Top" }.id
         app.fields.attachToItem(shelf, rice)
         app.fields.set(rice, shelf, FieldInput.Choice(listOf(top)))
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(shelf)
         val page = model.state.await { it.page?.choices?.size == 2 }.page!!
@@ -177,7 +178,7 @@ class FieldsModelTest {
         val brand = app.fields.define("Brand", FieldType.TEXT)
         app.fields.attachToItem(brand, shirt)
         app.fields.set(shirt, brand, FieldInput.Text("Acme"))
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(brand)
         assertEquals(1, model.state.await { it.page != null }.page!!.valueCount)
@@ -202,7 +203,7 @@ class FieldsModelTest {
         val clothes = inv.addTag("clothes")
         val brand = app.fields.define("Brand", FieldType.TEXT)
         app.fields.attachToTag(brand, clothes)
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(brand)
         model.state.await { it.page?.tags?.size == 1 }
@@ -215,7 +216,7 @@ class FieldsModelTest {
     @Test
     fun aChoiceNameIsTakenOnce() = withApp { app, scope ->
         val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(shelf)
         val bottom = model.state.await { it.page?.choices?.size == 2 }.page!!.choices.first { it.name == "Bottom" }
@@ -233,7 +234,7 @@ class FieldsModelTest {
     fun leavingClosesWhatWasOpen() = withApp { app, scope ->
         val rice = app.inventory.addItem("Rice")
         val brand = app.fields.define("Brand", FieldType.TEXT)
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(brand)
         model.state.await { it.page != null }
@@ -251,7 +252,7 @@ class FieldsModelTest {
     @Test
     fun aSavedChoiceNameDoesNotReturnOverANewerOne() = withApp { app, scope ->
         val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Red"))
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(shelf)
         val red = model.state.await { it.page?.choices?.size == 1 }.page!!.choices.single()
@@ -280,7 +281,7 @@ class FieldsModelTest {
     fun closingWaitsForAPageJustLeft() = withApp { app, scope ->
         val brand = app.fields.define("Brand", FieldType.TEXT)
         val slow = SlowFields(app)
-        val model = FieldsModel(slow, scope)
+        val model = FieldsModel(slow, scope).also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.open(brand)
         model.state.await { it.page != null }
@@ -306,7 +307,7 @@ class FieldsModelTest {
         val brand = app.fields.define("Brand", FieldType.TEXT)
         listOf(shirt, coat).forEach { app.fields.attachToItem(brand, it) }
         app.inventory.trashItem(coat)
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         assertEquals(1, model.state.await { it.yours.size == 1 }.yours.single().items)
         model.open(brand)
         assertEquals(listOf("Shirt"), model.state.await { it.page != null }.page!!.singles.map { it.name })
@@ -317,7 +318,7 @@ class FieldsModelTest {
     fun aPresetIsNamedInTheInterfaceLanguage() = withApp { app, scope ->
         app.fields.ensureInventoryPresets()
         var language: Strings = ItStrings
-        val model = FieldsModel(app, scope) { language }
+        val model = FieldsModel(app, scope) { language }.also { it.reads.shown() }
         val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
         model.open(expiry.id)
         assertEquals("Data di scadenza", model.state.await { it.page?.def?.id == expiry.id }.page!!.name)
@@ -334,7 +335,7 @@ class FieldsModelTest {
     @Test
     fun aPresetGivenItsNameBackFollowsTheLanguageAgain() = withApp { app, scope ->
         app.fields.ensureInventoryPresets()
-        val model = FieldsModel(app, scope) { ItStrings }
+        val model = FieldsModel(app, scope) { ItStrings }.also { it.reads.shown() }
         val expiry = model.state.await { it.inventory.size == 3 }.inventory.first { it.def.presetKey == "expiry_date" }.def
         model.open(expiry.id)
         model.state.await { it.page?.def?.id == expiry.id }
@@ -351,7 +352,7 @@ class FieldsModelTest {
     fun aPresetsNameIsTakenInTheLanguageItIsReadIn() = withApp { app, scope ->
         app.fields.ensureInventoryPresets()
         val shelf = app.fields.define("Shelf", FieldType.TEXT)
-        val model = FieldsModel(app, scope) { ItStrings }
+        val model = FieldsModel(app, scope) { ItStrings }.also { it.reads.shown() }
         model.state.await { it.yours.size == 1 }
         model.startNew()
         model.pickType(FieldType.TEXT)
@@ -376,12 +377,34 @@ class FieldsModelTest {
     fun aReadyMadeFieldIsListedWithYours() = withApp { app, scope ->
         app.fields.ensureInventoryPresets()
         val brand = app.fields.definePreset(Presets.READY_MADE.first())
-        val model = FieldsModel(app, scope)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
         val state = model.state.await { it.inventory.size == 3 && it.yours.isNotEmpty() }
         assertEquals(listOf(brand), state.yours.map { it.def.id })
         model.open(brand)
         assertFalse(model.state.await { it.page?.def?.id == brand }.page!!.preset)
         model.askDelete()
         assertTrue(model.state.await { it.deleting }.deleting)
+    }
+
+    /** A change made while the screen is closed reads nothing here; the screen opened, it reads at once. */
+    @Test
+    fun readsOnlyWhileShown() = withApp { app, scope ->
+        val hooked = HookedApp(app)
+        val m = FieldsModel(hooked, scope)
+        app.inventory.addTag("sewing")
+        delay(300)
+        assertEquals(0, hooked.uses.get(), "reads while closed")
+        assertEquals(0, hooked.following.value, "tables followed while closed")
+
+        m.reads.shown()
+        m.state.await { !it.loading }
+        m.reads.hidden()
+        hooked.following.await { it == 0 }
+        val read = hooked.uses.get()
+        app.fields.define("Shade", FieldType.TEXT)
+        delay(300)
+        assertEquals(read, hooked.uses.get(), "reads once closed again")
+        m.reads.shown()
+        m.state.await { s -> s.yours.any { it.def.name == "Shade" } }
     }
 }

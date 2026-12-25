@@ -9,13 +9,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A new temporary folder for one test's app. */
 fun testDir(): File = Files.createTempDirectory("chatelaine-ui").toFile().also { it.deleteOnExit() }
@@ -112,4 +118,24 @@ class GatedApp(private val real: AppData) : AppData by real {
             if (g?.fail ?: failing) throw IllegalStateException("a forced failure")
             return real.inventory
         }
+}
+
+/**
+ * [real], counting the uses of its inventory ([uses]; [onUse] runs at each, with its number) and the collectors of
+ * its changes now ([following]).
+ */
+class HookedApp(private val real: AppData) : AppData by real {
+    val uses = AtomicInteger()
+    val following = MutableStateFlow(0)
+    @Volatile var onUse: ((Int) -> Unit)? = null
+
+    override val inventory: Inventory
+        get() {
+            val n = uses.incrementAndGet()
+            onUse?.invoke(n)
+            return real.inventory
+        }
+
+    override fun changes(vararg tables: String): Flow<Unit> =
+        real.changes(*tables).onStart { following.update { it + 1 } }.onCompletion { following.update { it - 1 } }
 }

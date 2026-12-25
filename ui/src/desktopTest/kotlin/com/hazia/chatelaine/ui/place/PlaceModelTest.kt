@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.GatedApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -363,7 +364,7 @@ class PlaceModelTest {
         val id = a.inventory.addPlace("Attic")
         a.sync(folder)
         b.sync(folder)
-        val places = PlacesModel(b, scope, noticeMillis = 300)
+        val places = PlacesModel(b, scope, noticeMillis = 300).also { it.reads.shown() }
         places.open(id)
         var gone: PlacePageState? = null
         val watched = PlaceModel(b, id, scope, { EnStrings }) { s ->
@@ -605,6 +606,32 @@ class PlaceModelTest {
         // A new photo is its own answer.
         app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 5).toByte() }) })
         m.state.await { !it.askPhoto }
+        m.close()
+    }
+
+    /** Typing in the move picker filters the places already read: no keystroke asks the database again. */
+    @Test
+    fun typingInTheMovePickerReadsNothing() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val cellar = inv.addPlace("Cellar")
+        val hooked = HookedApp(app)
+        val m = PlaceModel(hooked, shelf, scope)
+        m.state.await { !it.loading }
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        delay(300)
+        val read = hooked.uses.get()
+
+        m.setMoveText("cel")
+        m.state.await { s -> s.moveRows.map { it.place.id } == listOf(cellar) }
+        delay(100)
+        assertEquals(read, hooked.uses.get(), "reads while typing")
+
+        // A place that comes in meanwhile (a sync) is listed as it lands.
+        m.setMoveText("")
+        inv.addPlace("Attic")
+        m.state.await { it.moveRows.size == 3 }
         m.close()
     }
 }

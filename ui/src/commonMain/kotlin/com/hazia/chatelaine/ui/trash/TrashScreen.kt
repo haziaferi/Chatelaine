@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -76,6 +77,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (String) -> Unit = { nav.open(Route.Item(it)) }) {
+    ReadWhileShown(model.reads)
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current

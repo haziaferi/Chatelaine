@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.GatedApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -683,5 +684,30 @@ class ItemModelTest {
         m.saveDrafts()
         assertEquals(mapOf(opened to "2026-", brand to ""), m.state.value.fieldDrafts)
         assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
+    }
+
+    /** Typing in the move picker filters the places read as it opened: no keystroke asks the database again. */
+    @Test
+    fun typingInTheMovePickerReadsNothing() = withApp { app, scope ->
+        val inv = app.inventory
+        val cellar = inv.addPlace("Cellar")
+        inv.addPlace("Garage")
+        val pins = inv.addItem("Pins")
+        val hooked = HookedApp(app)
+        val m = page(hooked, pins, scope)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        delay(300)
+        val read = hooked.uses.get()
+
+        m.setMoveText("cel")
+        m.state.await { s -> s.moveRows.map { it.place.id } == listOf(cellar) }
+        delay(100)
+        assertEquals(read, hooked.uses.get(), "reads while typing")
+
+        // A place that comes in meanwhile (a sync) is listed as it lands.
+        m.setMoveText("")
+        inv.addPlace("Attic")
+        m.state.await { it.moveRows.size == 3 }
     }
 }

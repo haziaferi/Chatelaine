@@ -56,10 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.EarlierValue
 import androidx.compose.foundation.Image
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -67,7 +65,6 @@ import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.ui.components.PickRow
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
@@ -77,8 +74,6 @@ import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.thisDeviceKind
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -115,6 +110,8 @@ import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.fields.AddFieldRows
 import com.hazia.chatelaine.ui.fields.byFieldName
 import com.hazia.chatelaine.ui.components.QuestionDialog
+import com.hazia.chatelaine.ui.components.rememberPicture
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * The Item page (docs/design/item.md). The phone's layout is a screen of its own, in `androidMain`; Windows' lives in
@@ -550,16 +547,14 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
                     BasicText(s.photoOnItsWay, Modifier.testTag("item-photo-$i-text"), style = type("meta", p.sub), maxLines = 2)
                 }
             } else {
-                val image by produceState<ImageBitmap?>(null, photo.hash) {
-                    value = withContext(Dispatchers.Default) { model.photoBytes(photo.hash)?.let(::decodePhoto) }
-                }
+                val image = rememberPicture(photo.hash, present = true, model::photoBytes, shortSide = with(LocalDensity.current) { side.roundToPx() })
                 val source = remember { MutableInteractionSource() }
                 Box(
                     Modifier.testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape).background(p.selected)
                         .clickable(interactionSource = source, indication = null, role = Role.Button) { model.openPhoto(i) }
                         .semantics { contentDescription = which },
                 ) {
-                    image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+                    if (image != null) Image(image, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 }
             }
         }

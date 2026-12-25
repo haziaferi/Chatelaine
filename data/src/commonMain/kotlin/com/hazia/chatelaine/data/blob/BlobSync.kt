@@ -33,7 +33,8 @@ internal class BlobSync(
 
     suspend fun exchange() {
         val referenced = photos.photoHashes().filter { BlobName.isValid(it) }.toSet()
-        val listed = folder.list(BLOBS)
+        val sizes = folder.sizes(BLOBS)
+        val listed = sizes.keys
         listed.filter { ConflictCopies.isCopy(it) }.forEach { folder.delete("$BLOBS/$it") }
         val inFolder = listed.filter { BlobName.isValid(it) }.toSet()
         // A temporary file beside its whole file is what a write cut short left: the file it was for stands. One with no
@@ -49,7 +50,7 @@ internal class BlobSync(
         }
         for (name in referenced intersect held) {
             val size = store.size(name) ?: continue
-            if (name in inFolder && folder.size("$BLOBS/$name") == size) continue
+            if (name in inFolder && (sizes[name] ?: folder.size("$BLOBS/$name")) == size) continue
             val bytes = store.read(name) ?: continue
             if (sha256Hex(bytes) != name) {
                 store.delete(name)

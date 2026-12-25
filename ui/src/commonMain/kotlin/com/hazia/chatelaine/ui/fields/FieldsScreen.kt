@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.CheckRow
@@ -74,6 +75,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun FieldsScreen(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
+    ReadWhileShown(model.reads)
     FieldsLayout(model, nav, openOwner)
     // Left (its route off the stack, not a rotation): nothing stays open, so the next visit starts at the list and a
     // new field begun from an item's page can't send a later one back there.

@@ -99,6 +99,7 @@ import com.hazia.chatelaine.ui.fields.fieldName
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import com.hazia.chatelaine.ui.fields.webAddress
+import com.hazia.chatelaine.ui.components.rememberPicture
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place

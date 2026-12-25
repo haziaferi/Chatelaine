@@ -221,6 +221,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** Every item not in the trash. */
     suspend fun items(): List<Item> = items.allItems().live().toItems()
 
+    /** Those of [itemIds] that are still items, one gone or in the trash left out, in no set order. */
+    suspend fun items(itemIds: Collection<String>): List<Item> = readChunked(itemIds.distinct()) { items.items(it) }.live().toItems()
+
+    /** Which of [itemIds] are still items ([items]), without reading them. */
+    suspend fun liveIds(itemIds: Collection<String>): Set<String> = readChunked(itemIds.distinct()) { items.liveAmong(it) }.toSet()
+
     // ---- the trash (R152) ----
 
     /**
@@ -254,13 +260,21 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** What the trash holds, the most recently trashed first. */
     suspend fun trash(): List<TrashedItem> {
         val trashed = items.trashed()
+        if (trashed.isEmpty()) return emptyList()
         val listed = trashed.toItems()
+        val all = places().associateBy { it.id }
         return trashed.zip(listed) { e, item ->
             val at = requireNotNull(e.trashedAt)
             // Its place changed while it waited, to none: only a place deleted meanwhile does that.
-            TrashedItem(item, at, item.placeId?.let { path(it) }, placeLost = item.placeId == null && e.placeHlc > at)
+            TrashedItem(item, at, item.placeId?.let { pathOf(it, all) }, placeLost = item.placeId == null && e.placeHlc > at)
         }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
     }
+
+    /**
+     * How many items the trash lists at [now], without reading them: one past its [TRASH_DAYS] days
+     * ([TrashedItem.isOver]) only waits to be purged and is not counted.
+     */
+    suspend fun trashCount(now: Long): Int = items.trashedSince(now - TRASH_DAYS * DAY_MILLIS)
 
     /**
      * Deletes for good every item in the trash, with its photos (R152), as [deleteItem] does. [expectedIds] is what the
@@ -629,17 +643,18 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * The items [query] matches (R81; stage 3, `docs/design/search.md` S4), by name. Each word of the text must match
      * the item's name, a tag it carries or one above it, or a place on its place path (an away item's home), case and
      * accents ignored ([foldForSearch]). A suggested tag does not count, for the text or for a filter. Reads items,
-     * tags, places and links in a fixed number of queries.
+     * tags, places and links in a fixed number of queries; a caller that has just read every tag or every place gives
+     * them ([knownTags], [knownPlaces]), and they are not read again.
      */
-    suspend fun search(query: SearchQuery): List<Item> {
+    suspend fun search(query: SearchQuery, knownTags: List<Tag>? = null, knownPlaces: List<Place>? = null): List<Item> {
         val words = searchWords(query.text)
-        val allTags = tags.allTags().toTags()
+        val allTags = knownTags ?: tags()
         val tagChildren = allTags.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
         val foldedTags = allTags.map { it.id to foldForSearch(it.name) }
         val tagHits = words.associateWith { w ->
             foldedTags.filter { w in it.second }.flatMapTo(mutableSetOf()) { subTree(it.first, tagChildren) }
         }
-        val allPlaces = if (words.isEmpty()) emptyList() else places()
+        val allPlaces = if (words.isEmpty()) emptyList() else knownPlaces ?: places()
         val placeChildren = allPlaces.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
         val placeHits = words.associateWith { w ->
             allPlaces.filter { w in foldForSearch(it.name) }.flatMapTo(mutableSetOf()) { subTree(it.id, placeChildren) }
@@ -669,12 +684,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Tags whose name contains [text], case and accents ignored as [search] ignores them ([foldForSearch]); those
-     * starting with it first, then by name. Nothing for blank [text].
+     * starting with it first, then by name. Nothing for blank [text]. [knownTags] as [search] takes them.
      */
-    suspend fun matchingTags(text: String, limit: Int = 8): List<Tag> {
+    suspend fun matchingTags(text: String, limit: Int = 8, knownTags: List<Tag>? = null): List<Tag> {
         val needle = foldForSearch(text.trim())
         if (needle.isEmpty()) return emptyList()
-        return tags.allTags().toTags().filter { needle in foldForSearch(it.name) }
+        return (knownTags ?: tags()).filter { needle in foldForSearch(it.name) }
             .sortedWith(compareBy<Tag> { !foldForSearch(it.name).startsWith(needle) }.then(byName { it.name to it.id }))
             .take(limit)
     }
@@ -970,6 +985,18 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun contents(placeId: String): PlaceContents {
         requireNotNull(places.place(placeId)) { "no place $placeId" }
         return PlaceContents(places.itemsIn(placeId).live().toItems(), places.childrenOf(placeId).toPlaces())
+    }
+
+    /** As [path], among [all] the places, by id. */
+    private fun pathOf(placeId: String, all: Map<String, Place>): List<String> {
+        val names = ArrayDeque<String>()
+        val seen = mutableSetOf<String>()
+        var at = all[placeId]
+        while (at != null && seen.add(at.id)) {
+            names.addFirst(at.name)
+            at = at.parentId?.let(all::get)
+        }
+        return names.toList()
     }
 
     /** The names from the top of the tree down to [placeId] (R32). The walk stops at a place it has met, so a cycle cannot loop it. */

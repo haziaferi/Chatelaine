@@ -246,6 +246,10 @@ class ItemModel(
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
     private val saves = Mutex()
 
+    /** The places the item was in before, newest first, by id: read as the move picker opens and as the page reads again. */
+    @Volatile
+    private var movedFrom: List<String> = emptyList()
+
     /** Saves asked for by [save] and not ended yet. */
     private val pending = MutableStateFlow(0)
 
@@ -631,9 +635,10 @@ class ItemModel(
         own.launch { refreshMove() }
     }
 
+    /** What is typed filters what the picker read as it opened; before that read lands, it lands with the text typed. */
     fun setMoveText(text: String) {
         _state.update { it.copy(moveText = text) }
-        own.launch { refreshMove() }
+        own.launch { showMove() }
     }
 
     /**
@@ -641,20 +646,23 @@ class ItemModel(
      * the current place and deleted ones left out), then every place as a tree, the current one reading "now".
      */
     private suspend fun refreshMove() {
-        val s = _state.value
-        val item = s.item ?: return
-        val (all, before) = try {
-            app.inventory.places().associateBy { it.id } to app.history.earlier(ITEM, itemId, ItemGroup.PLACE.key)
+        movedFrom = try {
+            app.history.earlier(ITEM, itemId, ItemGroup.PLACE.key).asReversed().mapNotNull { it.values["placeId"] as? String }.distinct()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return
         }
-        val earlier = before.asReversed().mapNotNull { it.values["placeId"] as? String }
-            .filter { it != item.placeId }.distinct().mapNotNull { all[it] }.take(EARLIER_PLACES)
-        // The rows follow the text as it is now: a read started for an earlier keystroke cannot put back its rows.
+        showMove()
+    }
+
+    private fun showMove() {
+        // The rows follow the text as it is now: a read started before a keystroke cannot put back older rows.
         _state.update {
-            if (it.sheet != ItemSheet.Move) return@update it
+            val item = it.item
+            if (it.sheet != ItemSheet.Move || item == null) return@update it
+            val all = it.places
+            val earlier = movedFrom.filter { id -> id != item.placeId }.mapNotNull { id -> all[id] }.take(EARLIER_PLACES)
             val rows = placeTree(all, it.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target }
             it.copy(
                 moveRows = rows,

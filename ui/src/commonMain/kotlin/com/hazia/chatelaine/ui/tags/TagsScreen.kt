@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -57,19 +56,17 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.QuestionDialog
+import com.hazia.chatelaine.ui.ReadWhileShown
 
 /**
  * The Tags screen (docs/design/tags.md). The phone's layout (a list page, and a tag's page in its place) lives in
  * `androidMain`; Windows' (the list with the open tag in a pane beside it, W1) in `desktopMain`. Both draw the record's
  * test tags. "Show its items" filters [search] by the open tag and goes back to Search. The model reads only while the
- * screen is on screen ([TagsModel.shown]); off it, it keeps its last state.
+ * screen is on screen ([TagsModel.reads]); off it, it keeps its last state.
  */
 @Composable
 fun TagsScreen(model: TagsModel, nav: Navigator, search: SearchModel) {
-    DisposableEffect(model) {
-        model.shown()
-        onDispose { model.hidden() }
-    }
+    ReadWhileShown(model.reads)
     TagsLayout(model, nav, search)
 }
 

@@ -77,9 +77,17 @@ internal interface ItemDao {
     @Query("SELECT * FROM item WHERE trashed_at IS NOT NULL ORDER BY id")
     suspend fun trashed(): List<ItemEntity>
 
+    /** How many items in the trash were put there after [since]. */
+    @Query("SELECT COUNT(*) FROM item WHERE trashed_at > :since")
+    suspend fun trashedSince(since: Long): Int
+
     /** Of [ids], those in the trash. */
     @Query("SELECT id FROM item WHERE id IN (:ids) AND trashed_at IS NOT NULL")
     suspend fun trashedAmong(ids: List<String>): List<String>
+
+    /** Those of [ids] that are items not in the trash. */
+    @Query("SELECT id FROM item WHERE id IN (:ids) AND trashed_at IS NULL")
+    suspend fun liveAmong(ids: List<String>): List<String>
 
     @Upsert
     suspend fun putItems(rows: List<ItemEntity>)

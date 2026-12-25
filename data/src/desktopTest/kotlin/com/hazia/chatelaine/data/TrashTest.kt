@@ -182,4 +182,41 @@ class TrashTest {
         assertEquals(emptyList(), inventory.trash())
         assertNull(db.itemDao().item(thread))
     }
+
+    /** The count Settings shows is what the trash lists: an item past its days, waiting for the purge, is in neither. */
+    @Test
+    fun theCountIsWhatTheTrashLists() = run {
+        val day = 86_400_000L
+        assertEquals(0, inventory.trashCount(0))
+        listOf("Bleach", "Pins").forEach { inventory.trashItem(inventory.addItem(it)) }
+        inventory.addItem("Sponges")
+        val at = inventory.trash().map { it.trashedAt }
+        for (now in listOf(at.min(), at.min() + 30 * day - 1, at.min() + 30 * day, at.max() + 30 * day - 1, at.max() + 30 * day)) {
+            assertEquals(inventory.trash().count { !it.isOver(now) }, inventory.trashCount(now), "at $now")
+        }
+    }
+
+    /** [Inventory.items] and [Inventory.liveIds] of some ids: those still items, once each; gone, trashed and unknown ones left out. */
+    @Test
+    fun someItemsByTheirIds() = run {
+        val pins = inventory.addItem("pins")
+        val tape = inventory.addItem("tape")
+        val rag = inventory.addItem("rag")
+        val gone = inventory.addItem("gone")
+        val shelf = inventory.addPlace("shelf")
+        inventory.placeItem(pins, shelf)
+        listOf(rag, gone).forEach { inventory.trashItem(it) }
+        inventory.emptyTrash(setOf(rag, gone), now)
+        inventory.trashItem(tape)
+        inventory.addItem("not asked for")
+
+        val asked = listOf(pins, tape, rag, gone, "no such id", pins)
+        assertEquals(setOf(pins), inventory.liveIds(asked))
+        assertEquals(listOf(inventory.getItem(pins)), inventory.items(asked))
+        assertEquals(emptySet(), inventory.liveIds(emptyList()))
+        // More ids than one query takes.
+        val many = List(1_200) { "unknown $it" } + pins
+        assertEquals(setOf(pins), inventory.liveIds(many))
+        assertEquals(listOf(pins), inventory.items(many).map { it.id })
+    }
 }

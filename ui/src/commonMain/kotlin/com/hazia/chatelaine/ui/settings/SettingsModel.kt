@@ -164,8 +164,7 @@ class SettingsModel(
             app.changes(ITEM).collectLatest {
                 try {
                     // As the Trash lists them: one whose days are over waits, unlisted, for the next sync to purge it.
-                    val now = Clock.System.now().toEpochMilliseconds()
-                    _trashCount.value = app.inventory.trash().count { !it.isOver(now) }
+                    _trashCount.value = app.inventory.trashCount(Clock.System.now().toEpochMilliseconds())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

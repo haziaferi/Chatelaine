@@ -16,6 +16,7 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.search.tagPath
@@ -27,7 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -127,9 +127,10 @@ data class FieldsState(
 }
 
 /**
- * The Fields screen (R43–R46). The list and the open field are read again after every change to fields, tags, items
- * or places, here or on another device; a read that fails leaves the last state. [strings] are the interface's: the
- * presets are named in its language, and [refresh] reads the open page again when that changes.
+ * The Fields screen (R43–R46). The list and the open field are read while it is on screen ([reads]), again after every
+ * change to fields, tags, items or places, here or on another device; a read that fails leaves the last state.
+ * [strings] are the interface's: the presets are named in its language, and [refresh] reads the open page again when
+ * that changes.
  */
 class FieldsModel(
     private val app: AppData,
@@ -145,19 +146,9 @@ class FieldsModel(
     /** Saves asked for by [launch] and not ended yet. */
     private val pending = MutableStateFlow(0)
 
-    init {
-        scope.launch {
-            app.changes(FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, TAG, ITEM, PLACE_TABLE).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
-                }
-            }
-        }
-    }
+    /** The list and the open field, read while the screen is on screen. */
+    internal val reads =
+        ScreenReads(scope, { app.changes(FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, TAG, ITEM, PLACE_TABLE) }) { read() }
 
     /** The interface's language changed: the open page's name is shown in it, unless one is being typed. */
     fun refresh() = editPage { page ->

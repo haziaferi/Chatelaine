@@ -53,6 +53,8 @@ class FakeFiles : PlatformFiles {
                 return dir.list(dir2)
             }
 
+            override fun sizes(dir2: String): Map<String, Long?> = list(dir2).associateWith { null }
+
             override fun replace(path: String, bytes: ByteArray) {
                 held()
                 if (ref in writeFails) throw IOException("$ref refuses writes")

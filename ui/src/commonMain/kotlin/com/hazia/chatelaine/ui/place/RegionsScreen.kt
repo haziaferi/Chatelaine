@@ -37,6 +37,7 @@ import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken

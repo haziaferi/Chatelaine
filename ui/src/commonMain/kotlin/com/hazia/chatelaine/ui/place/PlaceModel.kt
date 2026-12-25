@@ -240,6 +240,10 @@ class PlaceModel(
     /** Saves asked for by [save] and not ended yet. */
     private val pending = MutableStateFlow(0)
 
+    /** Every place, as the page last read them: what the move picker lists and what is typed in it filters. */
+    @Volatile
+    private var places: Map<String, Place> = emptyMap()
+
     /** This page's delete is under way: a place seen gone meanwhile was deleted here. */
     @Volatile
     private var deleting = false
@@ -268,6 +272,7 @@ class PlaceModel(
             return
         }
         val all = inventory.places().associateBy { it.id }
+        places = all
         val path = above(place, all)
         val contents = inventory.contents(placeId)
         val counts = inventory.placeCounts(contents.places.map { it.id })
@@ -285,9 +290,11 @@ class PlaceModel(
         val rows = fields.map { fieldRow(app, placeId, it) }
         val addable = addableFields(app, fields.mapTo(HashSet()) { it.id })
         val photo = app.photos.of(placeId).lastOrNull()
-        val marks = photo?.let { inventory.regions(it.id) }.orEmpty().mapNotNull { r ->
-            inventory.getItem(r.itemId)?.let { Mark(r.id, r.itemId, it.name, FrameBox(r.x, r.y, r.w, r.h)) }
-        }
+        val regions = photo?.let { inventory.regions(it.id) }.orEmpty()
+        val names = contents.items.associateTo(HashMap()) { it.id to it.name }
+        // The items right here are read already; a mark's item may be deeper in, on a shelf of this place.
+        inventory.items(regions.map { it.itemId }.filter { it !in names }).forEach { names[it.id] = it.name }
+        val marks = regions.mapNotNull { r -> names[r.itemId]?.let { Mark(r.id, r.itemId, it, FrameBox(r.x, r.y, r.w, r.h)) } }
         _state.update { s ->
             if (s.gone) return@update s
             s.copy(
@@ -558,24 +565,29 @@ class PlaceModel(
         val place = _state.value.place ?: return
         if (place.isSite) return
         _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null) }
-        own.launch { refreshMove() }
+        own.launch { showMove() }
     }
 
     fun setMoveText(text: String) {
         _state.update { it.copy(moveText = text) }
-        own.launch { refreshMove() }
+        own.launch { showMove() }
     }
 
-    private suspend fun refreshMove() {
+    private fun showMove() {
         val place = _state.value.place ?: return
-        val all = try {
+        _state.update { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, places, it.moveText)) else it }
+    }
+
+    /** As [showMove], the places read again first: a move just refused means the ones it showed were out of date. */
+    private suspend fun refreshMove() {
+        places = try {
             app.inventory.places().associateBy { it.id }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return
         }
-        _state.update { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, all, it.moveText)) else it }
+        showMove()
     }
 
     /**

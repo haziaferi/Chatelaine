@@ -103,7 +103,8 @@ class RegionsWindowsTest {
         openCabinet()
         onNodeWithTag("place-photo-mark").assertTextContains("Mark items", substring = true).performClick()
         waitFor("regions-screen")
-        onNodeWithTag("regions-title").assertTextEquals("Mark items · Cabinet under the sink")
+        // The place's name comes with its read, a moment after the screen.
+        waitText("regions-title", "Mark items · Cabinet under the sink")
     }
 
     /** A drag with the mouse on the photo from one point to another, as fractions of its box. */

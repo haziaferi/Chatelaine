@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.TRASH_DAYS
 import com.hazia.chatelaine.data.TrashChanged
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -56,9 +56,10 @@ data class TrashState(
 }
 
 /**
- * The trash (R152): what it holds, read again after every change to items or places, here or on another device; a
- * restore, whole, to its place; emptying it, asked first. [now] is the wall clock, for the days left. [purges]: whether
- * reading the trash deletes for good what is past its 30 days: only with no sync folder, where no sync does it.
+ * The trash (R152): what it holds, read while its screen is on screen ([reads]), again after every change to items or
+ * places, here or on another device; a restore, whole, to its place; emptying it, asked first. [now] is the wall clock,
+ * for the days left. [purges]: whether this deletes for good what is past its 30 days, at the start and as it reads the
+ * trash: only with no sync folder, where no sync does it.
  */
 class TrashModel(
     private val app: AppData,
@@ -70,16 +71,22 @@ class TrashModel(
     private val _state = MutableStateFlow(TrashState())
     val state: StateFlow<TrashState> = _state.asStateFlow()
 
+    /** The list, read while the screen is on screen. */
+    internal val reads = ScreenReads(scope, { app.changes(ITEM, PLACE_TABLE) }) { read() }
+
     init {
-        scope.launch { app.changes(ITEM, PLACE_TABLE).collectLatest { tryRead() } }
+        // At each start too, whether or not the trash is ever looked at (R152); a failure is tried again at the next one.
+        scope.launch { if (purges()) runCatching { purge() } }
     }
+
+    private suspend fun purge() = withContext(NonCancellable) { app.inventory.purgeExpiredTrash(now()) }
 
     private suspend fun tryRead() = try {
         read()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        // The last good state stays; the next change reads again.
+        // The write before it is done; the last good state stays, and the next change reads again.
     }
 
     private suspend fun read() {

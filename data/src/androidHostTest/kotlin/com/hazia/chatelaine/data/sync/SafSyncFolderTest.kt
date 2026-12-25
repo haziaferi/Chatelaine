@@ -1,16 +1,18 @@
 package com.hazia.chatelaine.data.sync
 
-import android.content.pm.ProviderInfo
-import android.net.Uri
-import android.provider.DocumentsContract
 import com.hazia.chatelaine.core.sync.HybridClock
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.LocalWrites
 import com.hazia.chatelaine.data.backup.Backup
 import com.hazia.chatelaine.data.backup.ZipBackup
+import com.hazia.chatelaine.data.blob.BlobSync
 import com.hazia.chatelaine.data.blob.DirectoryBlobStore
+import com.hazia.chatelaine.data.blob.sha256Hex
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.syncedTables
+import android.content.pm.ProviderInfo
+import android.net.Uri
+import android.provider.DocumentsContract
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -179,5 +181,59 @@ class SafSyncFolderTest {
         File(dir, "devices/A/.tmp-old-log-000000.jsonl").writeBytes(new)
         assertContentEquals(old, folder().read(path))
         assertEquals(listOf("log-000000.jsonl"), onDisk("devices/A"))
+    }
+
+    /** Each listing of [block]'s provider calls, by the directory listed. */
+    private fun listings(block: () -> Unit): Map<String, Int> {
+        val calls = mutableListOf<String>()
+        StubDocumentsProvider.onCall = { calls += it }
+        block()
+        StubDocumentsProvider.onCall = {}
+        return calls.filter { it.startsWith("children ") }.groupingBy { it.removePrefix("children ") }.eachCount()
+    }
+
+    /** R56: a round with nothing new costs one listing of the photo folder, however many photos it holds. */
+    @Test
+    fun aRoundListsThePhotoFolderOnce() {
+        val open = openChatelaineDatabase(RuntimeEnvironment.getApplication())
+        try {
+            val db = open.database
+            val inventory = Inventory(db, LocalWrites(db, HybridClock("A", { 0 })))
+            val store = DirectoryBlobStore(tmp.newFolder("photos").toPath())
+            runBlocking {
+                val item = inventory.addItem("buttons")
+                repeat(100) { n ->
+                    val bytes = "photo $n".toByteArray()
+                    store.write(sha256Hex(bytes), bytes)
+                    inventory.addPhoto(item, null, sha256Hex(bytes))
+                }
+            }
+            runBlocking { BlobSync(db, folder(), store) { 0 }.exchange() }
+            assertEquals(100, onDisk("blobs").size)
+
+            val listed = listings { runBlocking { BlobSync(db, folder(), store) { 0 }.exchange() } }
+
+            assertEquals(mapOf("tree-1" to 1, "tree-1/blobs" to 1), listed)
+        } finally {
+            open.database.close()
+        }
+    }
+
+    /** R51: a round that finds a peer's files unchanged costs one listing of that peer's directory, however many files. */
+    @Test
+    fun aRoundListsEachPeersFilesOnce() {
+        val open = openChatelaineDatabase(RuntimeEnvironment.getApplication())
+        try {
+            val db = open.database
+            repeat(20) { n -> folder().replace("devices/B/log-${"$n".padStart(6, '0')}.jsonl", "not a record $n\n".toByteArray()) }
+            val sync = FolderSync(db, folder(), "A", HybridClock("A", { 0 }), db.syncedTables(), wallMillis = { 0 })
+            assertEquals(20, runBlocking { sync.import() }.skipped)
+
+            val listed = listings { assertEquals(0, runBlocking { sync.import() }.skipped, "nothing is read again") }
+
+            assertEquals(1, listed["tree-1/devices/B"], "listings of the peer's directory")
+        } finally {
+            open.database.close()
+        }
     }
 }

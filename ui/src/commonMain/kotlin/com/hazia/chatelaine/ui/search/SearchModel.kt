@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import com.hazia.chatelaine.data.app.RecoveryState
+import kotlinx.coroutines.flow.runningFold
 
 /**
  * What Search shows. [text] is what the field holds, at once; the rest follows 150 ms after the last keystroke, and
@@ -150,14 +152,19 @@ class SearchModel(
     private val _state = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = _state.asStateFlow()
 
-    private class Pass(val text: String, val filterIds: List<String>, val unplacedOnly: Boolean)
+    /** [recoveries]: how often what the recovery note says may have changed before this pass. */
+    private class Pass(val text: String, val filterIds: List<String>, val unplacedOnly: Boolean, val recoveries: Int)
+
+    /** The last recovery read, with the [Pass.recoveries] it was read at: read again only when it may have changed. */
+    private var recovery: Pair<Int, RecoveryState>? = null
 
     init {
         var first = true
         val typed = text.debounce { if (first) 0L.also { first = false } else TYPING_PAUSE_MS }
         scope.launch {
-            combine(typed, filterIds, unplacedOnly, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, OWN_LOG_TABLE)) { t, f, u, _ ->
-                Pass(t, f, u)
+            val recoveries = app.changes(OWN_LOG_TABLE).runningFold(0) { n, _ -> n + 1 }
+            combine(typed, filterIds, unplacedOnly, app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE), recoveries) { t, f, u, _, r ->
+                Pass(t, f, u, r)
             }.collectLatest { pass ->
                 try {
                     read(pass)
@@ -245,22 +252,26 @@ class SearchModel(
 
     private suspend fun read(pass: Pass) {
         val inventory = app.inventory
-        val tree = inventory.tags().associateBy { it.id }
+        val tags = inventory.tags()
+        val tree = tags.associateBy { it.id }
         val gone = pass.filterIds.filter { it !in tree }
         if (gone.isNotEmpty()) {
             // The new list comes back through [filterIds], and this pass is cancelled for it.
             filterIds.update { it - gone.toSet() }
             return
         }
-        val results = inventory.search(SearchQuery(pass.text, pass.filterIds.toSet(), pass.unplacedOnly))
+        val allPlaces = inventory.places()
+        val results = inventory.search(SearchQuery(pass.text, pass.filterIds.toSet(), pass.unplacedOnly), tags, allPlaces)
         val rows = inventory.tagsOfItems(results.map { it.id }).mapValues { (_, tags) -> rowLabels(tags, tree) }
-        val matches = inventory.matchingTags(pass.text)
+        val matches = inventory.matchingTags(pass.text, knownTags = tags)
         val counts = if (matches.isEmpty()) emptyMap() else filterCounts(matches)
-        val backupsWaiting = dueNotice(app.recovery(), dismissedNotices())?.backupsHeld == true
+        val recovered = recovery?.takeIf { it.first == pass.recoveries }?.second
+            ?: app.recovery().also { recovery = pass.recoveries to it }
+        val backupsWaiting = dueNotice(recovered, dismissedNotices())?.backupsHeld == true
         val filters = pass.filterIds.map(tree::getValue)
         val labels = (matches + filters).associate { it.id to tagPath(it, tree) }
         val words = searchWords(pass.text)
-        val places = inventory.places().associateBy { it.id }
+        val places = allPlaces.associateBy { it.id }
         val lines = results.associate { it.id to placeLine(it, places, words) }
         _state.update {
             it.copy(

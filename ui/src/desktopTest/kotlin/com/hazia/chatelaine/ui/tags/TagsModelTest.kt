@@ -1,10 +1,10 @@
 package com.hazia.chatelaine.ui.tags
 
 import com.hazia.chatelaine.data.FieldType
-import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -17,7 +17,6 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,11 +25,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -44,32 +38,12 @@ import kotlin.test.assertTrue
 /** The Tags screen's model (docs/design/tags.md) over a real database. */
 class TagsModelTest {
 
-    /** A model as the Tags screen on screen has it ([TagsModel.shown]), after its first read. */
+    /** A model as the Tags screen on screen has it ([TagsModel.reads]), after its first read. */
     private suspend fun model(app: AppData, scope: CoroutineScope, undoMillis: Long = 10_000, strings: () -> Strings = { EnStrings }) =
         TagsModel(app, scope, undoMillis, strings).also { m ->
-            m.shown()
+            m.reads.shown()
             m.state.await { !it.loading }
         }
-
-    /**
-     * [real], counting the uses of its inventory ([uses]; [onUse] runs at each, with its number) and the collectors of
-     * its changes now ([following]).
-     */
-    private class HookedApp(private val real: AppData) : AppData by real {
-        val uses = AtomicInteger()
-        val following = MutableStateFlow(0)
-        @Volatile var onUse: ((Int) -> Unit)? = null
-
-        override val inventory: Inventory
-            get() {
-                val n = uses.incrementAndGet()
-                onUse?.invoke(n)
-                return real.inventory
-            }
-
-        override fun changes(vararg tables: String): Flow<Unit> =
-            real.changes(*tables).onStart { following.update { it + 1 } }.onCompletion { following.update { it - 1 } }
-    }
 
     private fun TagsState.groupNames() = groups.map { it.title }
     private fun TagsState.namesIn(title: String) = groups.single { it.title == title }.tags.map { it.tag.name }
@@ -549,7 +523,7 @@ class TagsModelTest {
             m.state.await { it.question != null }.question!!.body,
         )
         // Off screen for a moment (its reads stopped), so the question cannot follow the change before Delete.
-        m.hidden()
+        m.reads.hidden()
         hooked.following.await { it == 0 }
         inv.addTag("Red")
         m.setTyped("DELETE")
@@ -608,7 +582,7 @@ class TagsModelTest {
         val a = inv.addTag("a")
         val m = model(hooked, scope)
         m.state.await { it.kinds.size == 6 && it.groups.isNotEmpty() }
-        m.hidden()
+        m.reads.hidden()
         hooked.following.await { it == 0 }
 
         // No tag has it as Remove asks; "a" gets it before the answer.
@@ -648,10 +622,10 @@ class TagsModelTest {
         assertEquals(0, hooked.following.value)
         assertTrue(m.state.value.loading)
 
-        m.shown()
+        m.reads.shown()
         m.state.await { !it.loading && it.groups.isNotEmpty() }
         hooked.following.await { it == 1 }
-        m.hidden()
+        m.reads.hidden()
         hooked.following.await { it == 0 }
         val read = hooked.uses.get()
 
@@ -661,7 +635,7 @@ class TagsModelTest {
         assertEquals(read, hooked.uses.get())
         assertEquals(0, m.state.value.groups.single().tags.single().items)
 
-        m.shown()
+        m.reads.shown()
         m.state.await { it.groups.single().tags.single().items == 1 }
         assertTrue(hooked.uses.get() > read)
     }
@@ -757,7 +731,7 @@ class TagsModelTest {
         m.state.await { it.kinds.size == 6 && it.groups.isNotEmpty() }
         m.requestRemoveKind(colour)
         m.state.await { it.question != null }
-        m.hidden()
+        m.reads.hidden()
         hooked.following.await { it == 0 }
 
         // As Remove writes, "b" gets the kind and the person opens New kind.

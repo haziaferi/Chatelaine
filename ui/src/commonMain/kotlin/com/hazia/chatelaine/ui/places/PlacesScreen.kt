@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.CheckRow
@@ -56,6 +57,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun PlacesScreen(model: PlacesModel, nav: Navigator, pages: PlacePages) {
+    ReadWhileShown(model.reads)
     PlacesLayout(model, nav, pages)
 }
 
