@@ -80,9 +80,9 @@ class SettingsPhoneTest {
         /** How often a sync folder's devices were listed: once a round. */
         @Volatile var rounds = 0
         override fun folder(ref: String): SyncFolder {
-            val dir = DirectorySyncFolder(File(ref).toPath())
-            return object : SyncFolder by dir {
-                override fun list(dir2: String): List<String> = dir.list(dir2).also { if (dir2 == "devices") rounds++ }
+            val real = DirectorySyncFolder(File(ref).toPath())
+            return object : SyncFolder by real {
+                override fun list(dir: String): List<String> = real.list(dir).also { if (dir == "devices") rounds++ }
             }
         }
         override fun displayName(ref: String): String = File(ref).name

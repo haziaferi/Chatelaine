@@ -34,6 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Place page's model (docs/design/place.md) over a real database. */
 class PlaceModelTest {
@@ -632,6 +633,48 @@ class PlaceModelTest {
         m.setMoveText("")
         inv.addPlace("Attic")
         m.state.await { it.moveRows.size == 3 }
+        m.close()
+    }
+
+    /** As the Item page's: saved while the person is still typing, the name and a typed field stay as typed. */
+    @Test
+    fun saveDraftsLeavesTheTypedTextAsItIs() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val height = app.fields.define("Height", FieldType.NUMBER, unit = "cm")
+        app.fields.attachToPlace(height, id)
+        val m = PlaceModel(app, id, scope, strings = { ItStrings })
+        m.state.await { it.fields.size == 1 }
+        m.editName("Top ")
+        m.editField(height, "1,")
+        m.saveDrafts()
+        assertEquals("Top", app.inventory.getPlace(id)?.name)
+        assertEquals(FieldInput.Number(1.0, "cm"), app.fields.get(id, height))
+        m.state.await { it.place?.name == "Top" && it.fields.single().value != null }
+        assertEquals("Top ", m.state.value.draftName)
+        assertEquals("1,", m.state.value.fieldDrafts[height])
+
+        m.editName("Top shelf")
+        m.editField(height, "1,5")
+        assertTrue(m.finish())
+        assertEquals("Top shelf", app.inventory.getPlace(id)?.name)
+        assertEquals(FieldInput.Number(1.5, "cm"), app.fields.get(id, height))
+        assertEquals(emptyMap(), m.state.value.fieldDrafts)
+        m.close()
+    }
+
+    /** A save that waits for the person (the gallery picker over the page) does not hold back the drafts. */
+    @Test
+    fun saveDraftsDoesNotWaitForAPicker() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.place != null }
+        val picked = CompletableDeferred<Unit>()
+        m.save { picked.await() }
+        m.editNotes("Behind the door")
+        withTimeoutOrNull(2_000) { m.saveDrafts() }
+        assertEquals("Behind the door", app.inventory.getPlace(id)?.notes)
+        picked.complete(Unit)
+        m.finish()
         m.close()
     }
 }

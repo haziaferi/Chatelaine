@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.item
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.reachedByTalkBack
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
@@ -483,4 +485,37 @@ class ItemPhoneTest {
         assertTrue(compose.reachedByTalkBack("delete-title"))
         for (tag in listOf("item-delete", "item-title")) assertFalse(tag, compose.reachedByTalkBack(tag))
     }
+
+    /** Two items on from this one and Back twice: its page is where it was left, though its model was made anew. */
+    @Test
+    fun backToAnItemKeepsItsScroll() {
+        val (pins, cabinet, tape) = runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Cabinet")
+            val pins = inv.addItem("Pins", cabinet)
+            for (n in 1..12) app(pins, "Note %02d".format(n))
+            Triple(pins, cabinet, inv.addItem("Tape", cabinet))
+        }
+        fun open(route: Route) = compose.runOnUiThread { session.nav.open(route) }
+        waitFor("search-field")
+        open(Route.Item(pins))
+        waitFor("field-11")
+        node("item-delete").performScrollTo()
+        val at = node("item-delete").getUnclippedBoundsInRoot().top
+        open(Route.Place(cabinet))
+        waitFor("place-name")
+        open(Route.Item(tape))
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Tape") }.isSuccess }
+        back()
+        waitFor("place-name")
+        back()
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Pins") }.isSuccess }
+        waitFor("field-11")
+        compose.waitForIdle()
+        assertEquals(at, node("item-delete").getUnclippedBoundsInRoot().top)
+    }
+
+    /** A text field of its own on the item. */
+    private suspend fun app(itemId: String, name: String) =
+        session.app.fields.attachToItem(session.app.fields.define(name, FieldType.TEXT), itemId)
 }

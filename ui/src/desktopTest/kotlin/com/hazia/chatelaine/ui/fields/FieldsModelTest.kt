@@ -407,4 +407,42 @@ class FieldsModelTest {
         m.reads.shown()
         m.state.await { s -> s.yours.any { it.def.name == "Shade" } }
     }
+
+    /** A choice being typed when the window loses the focus is saved, and its text stays as typed. */
+    @Test
+    fun saveDraftsLeavesTheSpaceOfAChoiceBeingTyped() = withApp { app, scope ->
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Red"))
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val red = model.state.await { it.page?.choices?.size == 1 }.page!!.choices.single()
+        model.setChoice(red.id, "Dark ")
+        model.saveDrafts()
+        assertEquals(listOf("Dark"), app.fields.options(shelf).map { it.name })
+        assertEquals("Dark ", model.state.value.page!!.choiceDrafts[red.id])
+        model.setChoice(red.id, "Dark red")
+        model.commitPage()
+        assertEquals(listOf("Dark red"), app.fields.options(shelf).map { it.name })
+    }
+
+    /** R152: a choice only items in the trash use shows no use, and still asks: a restored item would come back without it. */
+    @Test
+    fun aChoiceOfATrashedItemAsksBeforeItGoes() = withApp { app, scope ->
+        val rice = app.inventory.addItem("Rice")
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top"))
+        val top = app.fields.options(shelf).single().id
+        app.fields.attachToItem(shelf, rice)
+        app.fields.set(rice, shelf, FieldInput.Choice(listOf(top)))
+        app.inventory.trashItem(rice)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val choice = model.state.await { it.page?.choices?.size == 1 }.page!!.choices.single()
+        assertEquals(0, choice.count)
+        model.askRemoveChoice(choice)
+        assertEquals(choice, model.state.value.removing)
+        assertEquals(listOf("Top"), app.fields.options(shelf).map { it.name })
+        model.confirmRemoveChoice()
+        model.state.await { it.page?.choices?.isEmpty() == true }
+    }
 }

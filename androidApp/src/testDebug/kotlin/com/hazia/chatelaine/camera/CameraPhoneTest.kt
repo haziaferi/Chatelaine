@@ -21,12 +21,16 @@ import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.camera.CameraModel
+import com.hazia.chatelaine.ui.camera.CameraState
 import com.hazia.chatelaine.ui.camera.CameraView
 import com.hazia.chatelaine.ui.nav.Route
 import android.Manifest
 import android.content.pm.ActivityInfo
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -262,4 +266,33 @@ class CameraPhoneTest {
         waitFor("camera-use")
         assertFalse(exists("camera-status"))
     }
+
+    /** Use photo pressed: the still keeps its place and size while "Saving photo…" shows, at every text size. */
+    private fun assertStillStays(scale: Float) {
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        val route = Route.Camera(bleach(), null)
+        RuntimeEnvironment.setFontScale(scale)
+        compose.activityRule.scenario.recreate()
+        open(route)
+        waitFor("camera-shutter")
+        val shot = ByteArray(10) { 1 }
+        session.camera(route).shot(shot)
+        waitFor("camera-use")
+        val before = node("camera-still").getUnclippedBoundsInRoot()
+        // The save itself is over in a moment here: its state is set by hand.
+        val state = CameraModel::class.java.getDeclaredField("_state").apply { isAccessible = true }.get(session.camera(route))
+        @Suppress("UNCHECKED_CAST")
+        (state as MutableStateFlow<CameraState>).update { it.copy(view = CameraView.Saving(shot)) }
+        waitFor("camera-status")
+        assertEquals("at ×$scale", before, node("camera-still").getUnclippedBoundsInRoot())
+        assertFalse("the buttons are gone", exists("camera-use") || exists("camera-retake"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theStillStaysWhileThePhotoIsSaved() = assertStillStays(1f)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theStillStaysWhileThePhotoIsSavedAtDoubleText() = assertStillStays(2f)
 }

@@ -357,8 +357,11 @@ class PlaceModel(
     fun editName(text: String) =
         _state.update { it.copy(draftName = text, nameRefused = false, nameEdit = it.nameEdit.copy(dirty = true)) }
 
-    /** Saves the name (Enter, leaving the field or the page); a blank name is refused and the stored one comes back. */
-    suspend fun commitName(): Boolean = saves.withLock {
+    /**
+     * Saves the name (Enter, leaving the field or the page); a blank name is refused and the stored one comes back. While
+     * the person is still [typing], what is typed stays as typed.
+     */
+    suspend fun commitName(typing: Boolean = false): Boolean = saves.withLock {
         val s = _state.value
         if (!s.nameEdit.dirty) return true
         val stored = s.place ?: return false
@@ -377,7 +380,7 @@ class PlaceModel(
         val same = trimmed == stored.name && seen == stored.name
         if (!same && !write { app.inventory.renamePlace(placeId, trimmed, seen) }) return false
         _state.update {
-            if (it.draftName == draft) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            if (it.draftName == draft && !typing) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
         }
         if (!same) changed()
@@ -500,9 +503,10 @@ class PlaceModel(
 
     /**
      * Saves a typed field (leaving it, or Enter), read as the interface's language writes it ([parse]). A value that does
-     * not read as its type is put back; false then, or when the write failed.
+     * not read as its type is put back; false then, or when the write failed. While the person is still [typing], what is
+     * typed stays as typed.
      */
-    suspend fun commitField(defId: String): Boolean = saves.withLock {
+    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saves.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
@@ -516,8 +520,8 @@ class PlaceModel(
             return false
         }
         if (!write { app.fields.set(placeId, defId, input) }) return false
-        _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
-        changed()
+        if (!typing) _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        if (input != row.value) changed()
         true
     }
 
@@ -915,14 +919,14 @@ class PlaceModel(
     /**
      * Saves the drafts while the page stays open (the phone's app going to the background, Windows' window losing the
      * focus): as [finish], except that a name being retyped (blank for now) and a field blank or half-typed ([savable])
-     * are left as they are.
+     * are left as they are, and the text of what is saved stays as typed. It does not wait for the saves under way, which
+     * go in their order anyway: one can be waiting for the person, as the gallery's picker does.
      */
     suspend fun saveDrafts() {
-        pending.first { it == 0 }
         if (_state.value.gone) return
-        if (_state.value.draftName.isNotBlank()) commitName()
+        if (_state.value.draftName.isNotBlank()) commitName(typing = true)
         commitNotes()
-        _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }.forEach { commitField(it) }
+        _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }.forEach { commitField(it, typing = true) }
     }
 
     /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */

@@ -38,6 +38,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -234,18 +236,17 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                     middle = { Shutter(::shoot, taking = state.taking) },
                     end = { CamButton(s.gallery, LineIcons.image, { model.save { fromGallery() } }, "camera-gallery") },
                 )
-                is CameraView.Review -> CameraFoot(
-                    foot,
-                    start = { CamButton(s.retake, LineIcons.retake, model::retake, "camera-retake") },
+                // While it is saved, the same buttons unseen, unread and doing nothing: the still keeps its place and size.
+                is CameraView.Review, is CameraView.Saving -> CameraFoot(
+                    if (view is CameraView.Saving) Modifier.alpha(0f).clearAndSetSemantics { }.then(foot) else foot,
+                    start = { CamButton(s.retake, LineIcons.retake, { if (view is CameraView.Review) model.retake() }, "camera-retake") },
                     middle = {
                         ActionButton(
-                            s.usePhoto, { model.save { use() } }, testTag = "camera-use", kind = ButtonKind.Primary,
+                            s.usePhoto, { if (view is CameraView.Review) model.save { use() } }, testTag = "camera-use", kind = ButtonKind.Primary,
                             icon = LineIcons.check, modifier = Modifier.widthIn(min = sizeToken("primary-min")), lines = 2,
                         )
                     },
                 )
-                // As tall as the buttons that were there, so the still does not jump.
-                is CameraView.Saving -> Box(foot)
                 CameraView.Denied -> Unit
             }
         }

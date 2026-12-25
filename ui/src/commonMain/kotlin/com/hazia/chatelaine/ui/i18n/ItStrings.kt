@@ -583,7 +583,11 @@ object ItStrings : Strings {
     override val presetKept = "La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo."
     override fun removeChoiceTitle(name: String) = "Rimuovere «$name»?"
     override fun removeChoiceBody(n: Int) =
-        if (n == 1) "È usata 1 volta e viene tolta da lì." else "È usata $n volte e viene tolta ovunque."
+        when (n) {
+            0 -> "La usano solo oggetti nel cestino. Se li ripristini, tornano senza."
+            1 -> "È usata 1 volta e viene tolta da lì."
+            else -> "È usata $n volte e viene tolta ovunque."
+        }
     override val deleteFieldAction = "Elimina campo…"
     override fun deleteFieldTitle(name: String) = "Eliminare il campo «$name»?"
     override fun deleteFieldBody(n: Int) =

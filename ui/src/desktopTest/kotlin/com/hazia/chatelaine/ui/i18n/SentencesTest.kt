@@ -238,7 +238,7 @@ class SentencesTest {
         one("presetOnSingleItems", "2 items, 1 place") { presetOnSingleItems(2, 1) },
         one("presetOnSingleItems", "2 places") { presetOnSingleItems(0, 2) },
         one("removeChoiceTitle") { removeChoiceTitle(it.subs[0]) },
-        counts("removeChoiceBody", 1, 2) { _, n -> removeChoiceBody(n) },
+        counts("removeChoiceBody", 0, 1, 2) { _, n -> removeChoiceBody(n) },
         one("deleteFieldTitle") { deleteFieldTitle(it.field) },
         counts("deleteFieldBody", 0, 1, 2) { _, n -> deleteFieldBody(n) },
         // Photos, marks and the camera.

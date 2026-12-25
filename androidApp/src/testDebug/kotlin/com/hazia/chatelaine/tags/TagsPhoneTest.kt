@@ -3,11 +3,15 @@ package com.hazia.chatelaine.tags
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -253,5 +257,24 @@ class TagsPhoneTest {
         back()
         waitFor("search-field")
         assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+    }
+
+    /** Back from a tag's page, the list is where it was left. */
+    @Test
+    fun backFromATagKeepsThePlaceInTheList() {
+        runBlocking { for (n in 1..40) session.app.inventory.addTag("tag %02d".format(n)) }
+        openTags()
+        val name = "tag 35"
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(hasText(name), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        fun row() = compose.onNode(hasText(name) and hasClickAction())
+        row().performScrollTo()
+        val at = row().getUnclippedBoundsInRoot().top
+        row().performClick()
+        waitText("tag-title", name)
+        back()
+        waitFor("tags-title")
+        compose.waitForIdle()
+        assertEquals(at, row().getUnclippedBoundsInRoot().top)
+        row().assertIsDisplayed()
     }
 }

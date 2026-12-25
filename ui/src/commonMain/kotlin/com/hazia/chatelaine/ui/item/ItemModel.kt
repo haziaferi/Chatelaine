@@ -372,9 +372,10 @@ class ItemModel(
     /**
      * Saves the name being edited (Enter, leaving the field or the page). A blank name is refused: false, the name last
      * saved here (or else the stored one) back in the field and [ItemPageState.nameRefused] set. Nothing to save, or
-     * saved: true. A save that fails keeps the draft for the next try: false.
+     * saved: true. A save that fails keeps the draft for the next try: false. While the person is still [typing], what
+     * is typed stays as typed: only what is saved has the spaces around it taken off.
      */
-    suspend fun commitName(): Boolean = saves.withLock {
+    suspend fun commitName(typing: Boolean = false): Boolean = saves.withLock {
         val s = _state.value
         if (!s.nameEdit.dirty) return true
         val stored = s.item ?: return false
@@ -394,7 +395,7 @@ class ItemModel(
         if (!same && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) return false
         // Clean unless typed into since; what was saved is what any further edit starts from.
         _state.update {
-            if (it.draftName == draft) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            if (it.draftName == draft && !typing) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
         }
         if (!same) changed()
@@ -723,9 +724,10 @@ class ItemModel(
 
     /**
      * Saves a typed field (leaving it, or Enter), read as the interface's language writes it ([parse]). A value that does
-     * not read as its type is put back; false then, or when the write failed.
+     * not read as its type is put back; false then, or when the write failed. While the person is still [typing], what is
+     * typed stays as typed.
      */
-    suspend fun commitField(defId: String): Boolean = saves.withLock {
+    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saves.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
@@ -739,8 +741,8 @@ class ItemModel(
             return false
         }
         if (!write(ItemFailure.Change) { app.fields.set(itemId, defId, input) }) return false
-        _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
-        changed()
+        if (!typing) _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        if (input != row.value) changed()
         true
     }
 
@@ -1017,15 +1019,15 @@ class ItemModel(
      * Saves the drafts while the page stays open (the phone's app going to the background, where Android may end it):
      * as [finish], except that what is still being typed is left as it is: a name or count blank for now (saving it
      * would refuse the name, and write the count as not counted, About lost with it), and a field blank or half-typed
-     * ([savable]).
+     * ([savable]); the text of what is saved stays as typed. It does not wait for the saves under way, which go in their
+     * order anyway: one can be waiting for the person, as the gallery's picker does.
      */
     suspend fun saveDrafts() {
-        pending.first { it == 0 }
         if (_state.value.gone) return
-        if (_state.value.draftName.isNotBlank()) commitName()
+        if (_state.value.draftName.isNotBlank()) commitName(typing = true)
         commitNotes()
         if (_state.value.draftCount.isNotBlank()) commitCount()
-        for (defId in _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }) commitField(defId)
+        for (defId in _state.value.let { savable(it.fieldDrafts, it.fields, strings()) }) commitField(defId, typing = true)
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */

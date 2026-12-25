@@ -10,6 +10,7 @@ import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** How a field's name and value read and are read back, in each language (R44, R82, R109). */
@@ -64,7 +65,7 @@ class FieldTextTest {
     /** Nothing is guessed: a day there is not, a year of two digits, a time. */
     @Test
     fun whatIsNoDateIsRefused() {
-        for (s in both) for (text in listOf("", "soon", "31/02/2027", "31/13/2027", "31/3", "31/3/27", "2027", "12:30", "1/2/3/2027")) {
+        for (s in both) for (text in listOf("", "soon", "31/02/2027", "31/13/2027", "31/3", "31/3/27", "2027", "12:30", "1/2/3/2027", "250612", "311210", "202703", "1/3/0027")) {
             assertNull(parse(date, text, s), text)
         }
     }
@@ -117,8 +118,8 @@ class FieldTextTest {
                 val text = shown(d, value, emptyList(), s)
                 assertEquals(value, parse(d, text, s, value), text)
             }
-            for (month in 1..12) for (day in listOf(null, 1, 28)) {
-                val value = FieldInput.Date(2027, month, day)
+            for (year in listOf(1850, 2027)) for (month in 1..12) for (day in listOf(null, 1, 28)) {
+                val value = FieldInput.Date(year, month, day)
                 val text = shown(date, value, emptyList(), s)
                 assertEquals(value, parse(date, text, s, value), text)
             }
@@ -179,5 +180,19 @@ class FieldTextTest {
             "", "manual", "file:///C:/notes.txt", "javascript:alert(1)", "intent://x#Intent;end", "mailto:a@example.org",
             "tel:123", "https://", "http:/example.org", "two words.org",
         )) assertNull(webAddress(text), text)
+    }
+
+    /** The browser is opened through [java.net.URI], which refuses what people paste from an address bar: it is encoded. */
+    @Test
+    fun aWebLinkIsAnAddressTheSystemTakes() {
+        assertEquals("https://example.org/?a=b%7Cc", webAddress("https://example.org/?a=b|c"))
+        assertEquals("https://example.org/a%5B1%5D?b[]=1", webAddress("https://example.org/a[1]?b[]=1"))
+        assertEquals("https://example.org/100%25", webAddress("https://example.org/100%"))
+        assertEquals("https://example.org/caff%C3%A8", webAddress("https://example.org/caff%C3%A8"))
+        assertEquals("https://example.org/#a%23b", webAddress("https://example.org/#a#b"))
+        for (text in listOf(
+            "https://example.org/?q={x}^`y`", "https://example.org/\"a\"<b>", "https://example.org/a\\b", "https://example.org/caffè?q=perché",
+            "https://example.org/%zz%2", "example.org/a|b#c|d", "http://[::1]:8080/x",
+        )) assertNotNull(java.net.URI(assertNotNull(webAddress(text), text)).host, text)
     }
 }

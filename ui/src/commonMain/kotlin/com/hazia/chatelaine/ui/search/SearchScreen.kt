@@ -199,7 +199,8 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
         sel.writeFailed -> WriteFailedBar(sel, modifier)
         ask != null -> PhotoQuestion(
-            "", ask.itemIds.size > 1, modifier,
+            // "The photos of …", also of one item: the answer agrees with it.
+            "", many = true, modifier,
             question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
         ) { outdated -> model.selection.write { answerPhotos(outdated) } }
     }

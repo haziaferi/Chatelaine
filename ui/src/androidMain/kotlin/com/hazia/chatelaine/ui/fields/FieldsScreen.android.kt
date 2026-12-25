@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,13 +82,18 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 val title = page?.let { fieldName(it.def, s) } ?: s.navFields
                 BasicText(title, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
-                    .padding(bottom = spaceToken("l")),
-            ) {
-                if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true)
-                else if (state.openId == null) FieldsList(state, model::open)
+            // A new page for each field, scrolled to its top; the list's own place is kept while one shows.
+            val listScroll = rememberScrollState()
+            key(state.openId) {
+                val scroll = if (state.openId == null) listScroll else rememberScrollState()
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                        .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
+                        .padding(bottom = spaceToken("l")),
+                ) {
+                    if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true)
+                    else if (state.openId == null) FieldsList(state, model::open)
+                }
             }
             FieldsFoot(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             if (state.openId == null) {

@@ -245,6 +245,7 @@ Every sentence the app builds from a count, a date, a name or a list, in both la
 | `presetOnSingleItems` (2 items, 1 place) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su 2 oggetti e 1 posto. | Added to single items or places, from their page. On 2 items and 1 place now. |
 | `presetOnSingleItems` (2 places) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su 2 posti. | Added to single items or places, from their page. On 2 places now. |
 | `removeChoiceTitle` | Rimuovere «rosso»? | Remove “red”? |
+| `removeChoiceBody` (0) | La usano solo oggetti nel cestino. Se li ripristini, tornano senza. | Only items in the trash use it. Restored, they come back without it. |
 | `removeChoiceBody` (1) | È usata 1 volta e viene tolta da lì. | It is used once, and goes from there. |
 | `removeChoiceBody` (2) | È usata 2 volte e viene tolta ovunque. | It is used 2 times, and goes from everywhere. |
 | `deleteFieldTitle` | Eliminare il campo «Marca»? | Delete the field “Brand”? |

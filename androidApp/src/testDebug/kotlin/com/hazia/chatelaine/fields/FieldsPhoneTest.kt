@@ -1,9 +1,11 @@
 package com.hazia.chatelaine.fields
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -192,5 +194,25 @@ class FieldsPhoneTest {
         waitFor("sheet-field")
         compose.waitForIdle()
         node("sheet-field").assertIsFocused()
+    }
+
+    /** Back from a field's page, the list is where it was left; a page opens at its top. */
+    @Test
+    fun backFromAFieldKeepsThePlaceInTheList() {
+        runBlocking { for (n in 1..40) session.app.fields.define("Field %02d".format(n), FieldType.TEXT) }
+        openFields()
+        waitFor("field-row-34")
+        node("field-row-34").performScrollTo()
+        val at = node("field-row-34").getUnclippedBoundsInRoot().top
+        node("field-row-34").performClick()
+        waitText("fields-title", "Field 35")
+        waitFor("field-name")
+        node("field-name").assertIsDisplayed()
+        back()
+        waitText("fields-title", "Fields")
+        waitFor("field-row-34")
+        compose.waitForIdle()
+        assertEquals(at, node("field-row-34").getUnclippedBoundsInRoot().top)
+        node("field-row-34").assertIsDisplayed()
     }
 }

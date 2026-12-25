@@ -1075,4 +1075,29 @@ class TagsModelTest {
         m.setMoveText("caffe")
         assertEquals(listOf("caffè"), m.state.await { it.moveTargets.size == 1 }.moveTargets.map { it.path })
     }
+
+    /** R46: what carries a tag also has the fields of the tags above it, so losing the tag loses those too. */
+    @Test
+    fun theDeleteQuestionNamesTheFieldsOfTheTagsAbove() = withApp { app, scope ->
+        val inv = app.inventory
+        val clothes = inv.addTag("clothes")
+        val shirts = inv.addTag("shirts", clothes)
+        val linen = inv.addTag("linen shirts", shirts)
+        app.fields.attachToTag(app.fields.define("Size", FieldType.TEXT), clothes)
+        inv.tag(listOf(inv.addItem("Blue shirt")), linen)
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+
+        suspend fun fields(): List<String> = inv.deletePreview(shirts).fields.map { it.name }
+        // Only its sub-tag's items: they keep Size, as linen shirts moves up under clothes.
+        assertEquals(emptyList(), fields())
+        inv.tag(listOf(inv.addItem("White shirt")), shirts)
+        assertEquals(listOf("Size"), fields())
+        m.open(shirts)
+        m.state.await { it.open?.tag?.id == shirts }
+        m.requestDelete()
+        val body = m.state.await { it.question != null }.question!!.body
+        assertTrue("“Size”" in body, body)
+        assertFalse("nothing else changes" in body, body)
+    }
 }

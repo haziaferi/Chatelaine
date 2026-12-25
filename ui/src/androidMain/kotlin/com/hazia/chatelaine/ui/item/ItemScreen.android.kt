@@ -96,7 +96,12 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                 )
             }
 
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
+            // While the item is read there is nothing to scroll: attached then, the scroll would forget where it was.
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.weight(1f).fillMaxWidth().then(if (state.item == null) Modifier else Modifier.verticalScroll(scroll))
+                    .padding(bottom = spaceToken("l")),
+            ) {
                 if (state.item != null) {
                     ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) })
                     if (state.canSplit) {

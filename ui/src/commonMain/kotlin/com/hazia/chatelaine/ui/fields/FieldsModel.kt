@@ -69,8 +69,11 @@ data class FieldDraft(
 /** A page left with a name that is [taken]: the field keeps its own [name], and the list says so. */
 data class RefusedName(val name: String, val taken: String)
 
-/** A choice on a field's page with how many items have it picked (decision 7). */
-data class ChoiceRow(val id: String, val name: String, val count: Int)
+/**
+ * A choice on a field's page with how many items and places have it picked (decision 7); [inUse] also when only items in
+ * the trash do, which [count] leaves out.
+ */
+data class ChoiceRow(val id: String, val name: String, val count: Int, val inUse: Boolean = count > 0)
 
 /** A single item or place the field was added to, from its page, with its place's name (decision 5). */
 data class SingleOwner(val id: String, val name: String, val place: String?, val isPlace: Boolean)
@@ -185,7 +188,8 @@ class FieldsModel(
         }
         val counts = if (def.type == FieldType.CHOICE) fields.choiceCounts(defId) else emptyMap()
         val choices = if (def.type == FieldType.CHOICE) {
-            fields.options(defId).map { ChoiceRow(it.id, it.name, counts[it.id] ?: 0) }
+            val used = fields.choicesInUse(defId)
+            fields.options(defId).map { ChoiceRow(it.id, it.name, counts[it.id] ?: 0, it.id in used) }
         } else {
             emptyList()
         }
@@ -386,9 +390,12 @@ class FieldsModel(
         if (page.name.trim() != page.kept || page.choiceDrafts.isNotEmpty()) launch { savePage(page) }
     }
 
-    private suspend fun savePage(page: FieldPage) {
+    /** While the person is still [typing], a choice's text with a space at its end stays as typed. */
+    private suspend fun savePage(page: FieldPage, typing: Boolean = false) {
         saveName(page)
-        page.choiceDrafts.forEach { (id, text) -> if (saveChoice(page, id, text)) endChoice(page, id, text, saved = true) }
+        page.choiceDrafts.forEach { (id, text) ->
+            if (saveChoice(page, id, text) && !(typing && text != text.trim())) endChoice(page, id, text, saved = true)
+        }
     }
 
     /** Waits for the saves under way (a page just left), then saves what is typed on the open page (the app closing). */
@@ -404,7 +411,7 @@ class FieldsModel(
     suspend fun saveDrafts() {
         pending.first { it == 0 }
         val page = _state.value.page ?: return
-        savePage(page.copy(name = page.name.ifBlank { page.kept }))
+        savePage(page.copy(name = page.name.ifBlank { page.kept }), typing = true)
     }
 
     /**
@@ -476,7 +483,7 @@ class FieldsModel(
 
     /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */
     suspend fun askRemoveChoice(choice: ChoiceRow) {
-        if (choice.count == 0) removeChoice(choice) else _state.update { it.copy(removing = choice) }
+        if (!choice.inUse) removeChoice(choice) else _state.update { it.copy(removing = choice) }
     }
 
     fun keepChoice() = _state.update { it.copy(removing = null) }

@@ -86,9 +86,11 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                 )
             }
 
-            // A new page for each tag, scrolled to its top.
+            // A new page for each tag, scrolled to its top; the list's own place is kept while one shows.
+            val listScroll = rememberScrollState()
             key(open?.tag?.id) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
+                val scroll = if (open == null) listScroll else rememberScrollState()
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = spaceToken("l"))) {
                     if (open == null) {
                         TagList(state, model) {
                             Column(Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"))) {

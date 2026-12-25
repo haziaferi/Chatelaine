@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -40,6 +42,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
@@ -881,5 +884,48 @@ class SearchWindowsTest {
         waitFor("undo-text")
         ctrlZ()
         waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
+    }
+
+    /** In Italian the question after a move speaks of "le foto", also of one item, and so does its answer. */
+    @Test
+    fun thePhotoQuestionAfterMovingOneItemAgrees() = withSession(
+        seed = { app ->
+            val id = app.inventory.addItem("Forbici")
+            app.photos.add(id, null, bytesSource(ByteArray(3000) { (it * 7).toByte() }))
+            app.inventory.addPlace("Scaffale")
+        },
+        undoMillis = 200,
+    ) { f ->
+        f.session.settings.update { it.copy(language = "it") }
+        waitFor("row-0")
+        val item = f.app.inventory.items().single().id
+        f.session.search.selection.toggle(item)
+        f.session.search.selection.moveTo(f.app.inventory.places().single().id)
+        waitFor("outdated-keep")
+        onNodeWithText("Le foto di Forbici sono ancora giuste?", substring = true).assertExists()
+        onNodeWithTag("outdated-keep").assertTextEquals("Sono ancora giuste")
+    }
+
+    /** Back to Search with an item open: the results are where they were left, not scrolled to the open item's row. */
+    @Test
+    fun backKeepsTheListWhereItWasWithAnItemOpen() = withSession(
+        seed = { app -> for (n in 1..80) app.inventory.addItem("Item %02d".format(n)) },
+    ) { f ->
+        waitFor("row-0")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+        waitFor("row-60")
+        f.session.nav.open(Route.Settings)
+        waitFor("settings-screen")
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitFor("row-60")
+        waitForIdle()
+        onNodeWithTag("row-60").assertIsDisplayed()
+
+        // An item opened from elsewhere still comes into view.
+        f.session.search.showInPane(f.session.search.state.value.results[2].id)
+        waitFor("row-2")
     }
 }

@@ -161,8 +161,11 @@ private val MONTHS = listOf(
 
 private val DATE_GAPS = Regex("""[\s\u00A0\u202F/.,\-–°º]+""")
 
-/** The first year a date takes: a year of two digits is not read as one of the first century. */
-private const val FIRST_YEAR = 1900
+/** The first year a date takes: a year is written with its four digits. */
+private const val FIRST_YEAR = 1000
+
+/** The first year read from digits alone: "20101203", with the year first, would else be the 20th of October 1203. */
+private const val FIRST_YEAR_DIGITS = 1900
 
 /**
  * A date as people write it: day first ("31/3/2027", "31.03.2027", "31 mar 2027"), a month and year ("3/2027",
@@ -171,14 +174,15 @@ private const val FIRST_YEAR = 1900
 private fun readDate(text: String): FieldInput.Date? {
     val t = text.trim().lowercase()
     if (t.length in listOf(6, 8) && t.all { it in '0'..'9' }) {
-        val dayFirst = if (t.length == 8) listOf(t.take(2), t.substring(2, 4), t.drop(4)) else listOf(t.take(2), t.drop(2))
-        val yearFirst = listOf(t.take(4), t.substring(4, 6), t.drop(6)).filter { it.isNotEmpty() }
-        return dateOf(dayFirst) ?: dateOf(yearFirst)
+        // Six are a month and a year. Year first is not read of six: a day, a month and a year of two digits look the same.
+        if (t.length == 6) return dateOf(listOf(t.take(2), t.drop(2)), FIRST_YEAR_DIGITS)
+        return dateOf(listOf(t.take(2), t.substring(2, 4), t.drop(4)), FIRST_YEAR_DIGITS)
+            ?: dateOf(listOf(t.take(4), t.substring(4, 6), t.drop(6)), FIRST_YEAR_DIGITS)
     }
-    return dateOf(t.split(DATE_GAPS).filter { it.isNotEmpty() })
+    return dateOf(t.split(DATE_GAPS).filter { it.isNotEmpty() }, FIRST_YEAR)
 }
 
-private fun dateOf(parts: List<String>): FieldInput.Date? {
+private fun dateOf(parts: List<String>, firstYear: Int): FieldInput.Date? {
     if (parts.size !in 2..3) return null
     val (year, month, day) = when {
         parts[0].length == 4 && parts[0].all { it in '0'..'9' } -> Triple(parts[0], parts[1], parts.getOrNull(2))
@@ -186,7 +190,7 @@ private fun dateOf(parts: List<String>): FieldInput.Date? {
         monthNamed(parts[0]) != null -> Triple(parts[2], parts[0], parts[1])
         else -> Triple(parts[2], parts[1], parts[0])
     }
-    val y = year.takeIf { it.length == 4 }?.toIntOrNull()?.takeIf { it >= FIRST_YEAR } ?: return null
+    val y = year.takeIf { it.length == 4 }?.toIntOrNull()?.takeIf { it >= firstYear } ?: return null
     val m = monthNamed(month) ?: month.toIntOrNull() ?: return null
     val d = if (day == null) null else day.toIntOrNull() ?: return null
     return runCatching { FieldInput.Date(y, m, d) }.getOrNull()
@@ -203,6 +207,7 @@ private val SCHEME = Regex("""^([A-Za-z][A-Za-z0-9+.\-]*):(?!\d)""")
 /**
  * The address a web link field's text opens in the browser (R44): one that starts with http or https as it is, one
  * with no scheme ("example.org/manual") with https before it. Null for anything else: only web pages open from here.
+ * What the system refuses in an address and browsers let through is written as they send it ([encoded]).
  */
 internal fun webAddress(text: String): String? {
     val t = text.trim()
@@ -215,5 +220,21 @@ internal fun webAddress(text: String): String? {
     }
     val host = rest.substringBefore('/').substringBefore('?').substringBefore('#')
     if (host.isEmpty() || (scheme == null && '.' !in host)) return null
-    return "${scheme ?: "https"}://$rest"
+    return "${scheme ?: "https"}://$host${encoded(rest.drop(host.length))}"
+}
+
+/** Characters [java.net.URI] takes nowhere in an address; it takes [ and ] only after the path. */
+private const val NOT_IN_ADDRESS = "|{}^`\"<>\\"
+
+/** An address's path, query and fragment with what it must not hold as %XX: a % that starts no code, a second #. */
+private fun encoded(tail: String): String = buildString {
+    var inPath = true
+    var inFragment = false
+    tail.forEachIndexed { i, c ->
+        val code = c == '%' && tail.length > i + 2 && (1..2).all { tail[i + it].digitToIntOrNull(16) != null }
+        val refused = c in NOT_IN_ADDRESS || (c == '%' && !code) || (c == '#' && inFragment) || (inPath && (c == '[' || c == ']'))
+        if (refused) append('%').append(c.code.toString(16).uppercase()) else append(c)
+        if (c == '?' || c == '#') inPath = false
+        if (c == '#') inFragment = true
+    }
 }

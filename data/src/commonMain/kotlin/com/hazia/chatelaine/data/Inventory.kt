@@ -543,7 +543,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * What [deleteTag] of [tagId] would do, read before asking (tags.md decisions 4 and 5, R152): where its sub-tags
      * go (its parent, or the top level for none), each sub-tag by name with the new name a clash gives it, how many
      * items (outside the trash) and places carry the tag itself (accepted; a sub-tag's items keep theirs), and the
-     * fields it gives them. Writes nothing.
+     * fields they had through it, those of the tags above it included (R46). Writes nothing.
      */
     suspend fun deletePreview(tagId: String): TagDeletePreview {
         val all = tags.allTags()
@@ -559,7 +559,15 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val children = all.filter { it.parentId == tagId && it.id != tagId }.sortedWith(byName { it.name to it.id })
         val read = (listOf(tag) + listOfNotNull(parent) + children).toTags().associateBy { it.id }
         val tagged = links.linksOfTag(tagId).filter { !it.suggested }.map { it.itemId }.distinct()
-        val fieldIds = fieldAttaches.attachesToTags(listOf(tagId)).map { it.defId }.distinct()
+        val itemCount = tagged.size - readChunked(tagged) { items.trashedAmong(it) }.size
+        val placeCount = placeLinks.linksOfTag(tagId).map { it.placeId }.distinct().size
+        // With nothing carrying the tag itself, the fields of the tags above stay: its sub-tags move up under them.
+        val giving = linkedSetOf(tagId)
+        if (itemCount + placeCount > 0) {
+            var above = tag.parentId?.let(byId::get)
+            while (above != null && giving.add(above.id)) above = above.parentId?.let(byId::get)
+        }
+        val fieldIds = fieldAttaches.attachesToTags(giving.toList()).map { it.defId }.distinct()
         return TagDeletePreview(
             tag = read.getValue(tagId),
             parent = parent?.let { read.getValue(it.id) },
@@ -567,8 +575,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
                 val r = renames[c.id]
                 MovingSubTag(read.getValue(c.id), r?.newName, r?.clash, r?.alongside ?: false)
             },
-            items = tagged.size - readChunked(tagged) { items.trashedAmong(it) }.size,
-            places = placeLinks.linksOfTag(tagId).map { it.placeId }.distinct().size,
+            items = itemCount,
+            places = placeCount,
             fields = fieldDefs.defs(fieldIds).filter { !it.hidden }.sortedWith(byName { it.name to it.id }).map { it.toFieldDef() },
         )
     }

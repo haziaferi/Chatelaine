@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -62,6 +61,7 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.item.FieldFocus
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlin.math.roundToInt
@@ -83,15 +83,15 @@ internal actual fun PlacePageLayout(
 ) {
     val frame = rememberPaneFrame()
     val root = remember { FocusRequester() }
-    var fieldFocused by remember { mutableStateOf(false) }
+    val focus = remember { FieldFocus() }
     val covered = model.state.collectAsState().value.covered
     LaunchedEffect(covered) { if (!covered) root.requestFocus() }
     Box(
         Modifier.fillMaxSize().background(LocalPalette.current.bg).then(frame.origin)
-            .onPreviewKeyEvent { placeKey(it, model, fieldFocused, onClose) }
+            .onPreviewKeyEvent { placeKey(it, model, focus.any, onClose) }
             .focusRequester(root).focusable(),
     ) {
-        PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, { fieldFocused = it }, onMarkItems = onMarkItems)
+        PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, focus, onMarkItems = onMarkItems)
         PlaceOverlays(model, frame, photoBytes, onOpenItem)
     }
 }
@@ -109,7 +109,7 @@ internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
 /**
  * The place's keys (decision 14): Esc closes the delete question, then a panel, then puts back the name, notes or typed
  * field being edited, then closes the pane ([onClose]); Delete asks to delete the place, and Ctrl+Z takes back what the
- * undo bar shows, when no field of the page has the focus ([fieldFocused]).
+ * undo bar shows, when no text field of the page has the focus ([fieldFocused]).
  */
 internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onClose: () -> Unit): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
@@ -147,7 +147,7 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
 
 /**
  * The place's pane (`size-pane`, decision 13): "Place" and ✕ (Esc), "Delete…" (Delete) in the header's second row, then
- * the page's sections. [onFieldFocus] hears whether a field of the page has the focus, for the Delete key. With a photo,
+ * the page's sections. [focus] hears which text field of the page has the focus, for its keys. With a photo,
  * "Mark items" ([onMarkItems]) sits in that row before Delete… (camera.md decision 7).
  */
 @Composable
@@ -158,7 +158,7 @@ internal fun PlacePane(
     onOpenItem: (String) -> Unit,
     onClose: () -> Unit,
     frame: PaneFrame,
-    onFieldFocus: (Boolean) -> Unit,
+    focus: FieldFocus,
     modifier: Modifier = Modifier,
     onMarkItems: () -> Unit = {},
 ) {
@@ -195,10 +195,9 @@ internal fun PlacePane(
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))
-                .onFocusChanged { onFieldFocus(it.hasFocus) },
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l")),
         ) {
-            PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored)
+            PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored, focus = focus)
         }
         PlaceFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
     }

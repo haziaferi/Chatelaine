@@ -31,6 +31,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Item page's model (docs/design/item.md) over a real database. */
 class ItemModelTest {
@@ -709,5 +710,49 @@ class ItemModelTest {
         m.setMoveText("")
         inv.addPlace("Attic")
         m.state.await { it.moveRows.size == 3 }
+    }
+
+    /**
+     * Saved while the person is still typing (another window, the phone's app in the background), what is typed stays as
+     * typed: no space is taken off a name, and half a number does not turn into "1 kg" under the caret.
+     */
+    @Test
+    fun saveDraftsLeavesTheTypedTextAsItIs() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val weight = app.fields.define("Weight", FieldType.NUMBER, unit = "kg")
+        app.fields.attachToItem(weight, id)
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        m.editName("Blue ")
+        m.editField(weight, "1")
+        m.saveDrafts()
+        assertEquals("Blue", app.inventory.getItem(id)?.name)
+        assertEquals(FieldInput.Number(1.0, "kg"), app.fields.get(id, weight))
+        m.state.await { it.item?.name == "Blue" && it.fields.single().value != null }
+        assertEquals("Blue ", m.state.value.draftName)
+        assertEquals("1", m.state.value.fieldDrafts[weight])
+
+        // Typed on, saved again, then left: the whole of it is there, and the fields read as saved.
+        m.editName("Blue pins")
+        m.editField(weight, "1.5")
+        m.saveDrafts()
+        assertTrue(m.finish())
+        assertEquals("Blue pins", app.inventory.getItem(id)?.name)
+        assertEquals(FieldInput.Number(1.5, "kg"), app.fields.get(id, weight))
+        assertEquals(emptyMap(), m.state.value.fieldDrafts)
+        assertFalse(m.state.value.edited)
+    }
+
+    /** A save that waits for the person (the gallery picker over the page) does not hold back the drafts. */
+    @Test
+    fun saveDraftsDoesNotWaitForAPicker() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        val picked = CompletableDeferred<Unit>()
+        m.save { picked.await() }
+        m.editNotes("In the tin")
+        withTimeoutOrNull(2_000) { m.saveDrafts() }
+        assertEquals("In the tin", app.inventory.getItem(id)?.notes)
+        picked.complete(Unit)
     }
 }

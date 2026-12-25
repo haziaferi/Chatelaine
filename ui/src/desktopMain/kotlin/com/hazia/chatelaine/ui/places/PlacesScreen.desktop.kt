@@ -65,6 +65,7 @@ import com.hazia.chatelaine.ui.place.placeKey
 import com.hazia.chatelaine.ui.place.rememberPaneFrame
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.keepsKeys
+import com.hazia.chatelaine.ui.item.FieldFocus
 
 /**
  * The Windows layout (docs/design/places.md decision 6): the top bar (back to Search, "Places", New place), the sites
@@ -81,8 +82,8 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val frame = rememberPaneFrame()
     val rootFocus = remember { FocusRequester() }
     var rootFocused by remember { mutableStateOf(false) }
-    var fieldFocused by remember { mutableStateOf(false) }
     val openId = state.openId
+    val paneFields = remember(openId) { FieldFocus() }
     // The pane's model, for the place open; ended (its drafts saved) as another opens or the screen goes.
     val page = remember(openId) { openId?.let(pages.open) }
     DisposableEffect(page) { onDispose { page?.let(pages.close) } }
@@ -104,7 +105,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             model.closeNew()
             return true
         }
-        if (page != null && placeKey(e, page, fieldFocused) { model.open(null) }) return true
+        if (page != null && placeKey(e, page, paneFields.any) { model.open(null) }) return true
         if (page?.state?.value?.covered == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
@@ -173,7 +174,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
                 if (page != null) {
                     key(page) {
                         PlacePane(
-                            page, pages.photoBytes, model::open, pages.openItem, { model.open(null) }, frame, { fieldFocused = it },
+                            page, pages.photoBytes, model::open, pages.openItem, { model.open(null) }, frame, paneFields,
                             onMarkItems = { pages.openRegions(page.placeId) },
                         )
                     }

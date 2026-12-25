@@ -26,7 +26,7 @@ stage 10), the other modules' presets (stage 10), the link field's picker (R44, 
 | 4 | The Inventory dates go on single items | expiry date, opened on and months after opening are added to an item from its page ("Add field"), not to every item, as R45 says ("single items"). The list reads "Date · on 12 items" |
 | 5 | A field's page | Name; "Choice list · the type can't be changed"; "Where it goes": its tags, each with ✕ (take it off) and "+ Add tag", then "Added to single items or places, from their page." with each item it was added to and its place, each opening that item; the type's settings; then "Delete field…" at the end (phone). On Windows Delete… sits in the pane's header, as on the approved Item pane |
 | 6 | A preset's page | renamed like any field; a section "Shown" with "Hide this field" ("Hidden fields keep their values but are not shown on item pages."); where Delete would be: "Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on." (R45). On a date preset "Shown" sits right under the date's "Shown as": kept for v1 (the critique's wording note) |
-| 7 | Removing a choice in use | each choice shows its count ("used 3 times"; 2026-12-25: it was "on 3 items", which was untrue once a place held it); its ✕ asks "Remove “red”?" / "It is used 3 times, and goes from everywhere." Keep it / Remove. An unused choice goes at once. Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
+| 7 | Removing a choice in use | each choice shows its count ("used 3 times"; 2026-12-25: it was "on 3 items", which was untrue once a place held it); its ✕ asks "Remove “red”?" / "It is used 3 times, and goes from everywhere." Keep it / Remove. An unused choice goes at once; one only items in the trash use asks too, saying so (2026-12-25). Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
 | 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its 4 values are deleted. This can't be undone." (2026-12-25: it counted places as items) Keep it (focused) / Delete field |
 | 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then puts back a name or a choice being typed (as the Item pane's Esc, `docs/design/item.md` W2; 2026-12-25), then closes the pane, then goes back to Settings; Back, ✕ and another row save what is typed |
 
@@ -89,7 +89,7 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 | `shown`, `hideField`, `hideFieldWhy` | Shown · Hide this field · Hidden fields keep their values but are not shown on item pages. |
 | `presetOnSingleItems` | Added to single items or places, from their page. On %d items and %d places now. (a zero part left out; none: "Not on any now.") |
 | `presetKept` | Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on. |
-| `removeChoiceTitle`, `removeChoiceBody` | Remove “%s”? · It is used %d times, and goes from everywhere. (1: "It is used once, and goes from there.") |
+| `removeChoiceTitle`, `removeChoiceBody` | Remove “%s”? · It is used %d times, and goes from everywhere. (1: "It is used once, and goes from there."; only in the trash: "Only items in the trash use it. Restored, they come back without it.") |
 | `remove`, `keepIt` | Remove · Keep it |
 | `deleteFieldAction` | Delete field… |
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its %d values are deleted. This can't be undone. (1: "Its one value is deleted."; 0: "It holds no values.") · Delete field |
@@ -107,7 +107,7 @@ Names and values in the interface's language (2026-12-25, build; R82):
 - **Units:** pieces, packs and months are words ("1 pezzo", "2 pezzi"); g, kg, ml, l and cm are written the same in both.
 - **Dates:** "31/03/2027" and "03/2027" in Italian, "31 Mar 2027" and "Mar 2027" in English. An empty date says how one is
   typed (`dateHint`: "gg/mm/aaaa", "dd/mm/yyyy"); it is read day first, with `/`, `.`, `-` or a space, with the month's name,
-  as digits alone, or as `YYYY-MM-DD`. A year of two digits is not read. "Month and year" shows and keeps no day.
+  as digits alone, or as `YYYY-MM-DD`. A year of two digits is not read; digits alone take a year from 1900. "Month and year" shows and keeps no day.
 - **Numbers:** the decimal mark is the language's; the other mark splits thousands where the groups are right ("1.500" is
   1500 in Italian). Both marks work as a decimal one everywhere else.
 - **A web link** has "Open" beside it (`field-N-open`; a11y "Open Manual") once saved. Only http and https open; an address

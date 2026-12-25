@@ -366,4 +366,23 @@ class PlaceWindowsTest {
         onNodeWithTag("move-top").assertIsSelected()
         onNodeWithTag("move-top-check", useUnmergedTree = true).assertExists()
     }
+
+    /** With two tags, the other tag's row moves up under the ✕ just clicked, which keeps the focus: Ctrl+Z works all the same. */
+    @Test
+    fun ctrlZWorksWithAButtonFocused() = withBathroom { f ->
+        val inv = f.app.inventory
+        val bathroom = runBlocking { inv.places() }.single { it.name == "Bathroom" }.id
+        runBlocking { for (tag in listOf("damp", "tiles")) inv.tagPlace(bathroom, inv.addTag(tag)) }
+        waitFor("tag-1-remove")
+        onNodeWithTag("tag-0-remove").performScrollTo().performClick()
+        waitText("undo-text", "Removed “damp”")
+        waitGone("tag-1-remove")
+        onNodeWithTag("places-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("tag-1-remove")
+        assertEquals(setOf("damp", "tiles"), runBlocking { inv.tagsOfPlace(bathroom) }.map { it.name }.toSet())
+    }
 }

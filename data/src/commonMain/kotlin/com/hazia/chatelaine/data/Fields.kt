@@ -88,12 +88,15 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             // also one made before this device was started (R45, as the default tag kinds).
             // One that comes back after a delete is written now, or the delete would hold against it elsewhere.
             val s = if (preset != null && store.purge(id) == null) NEVER_WRITTEN else writes.clock.tick()
+            // Unlike a module's, a ready-made field can be deleted, maybe on a device not met since. Its preset, the same on
+            // every device, says when it was picked here: an older delete does not take it, and a later one does.
+            val picked = if (preset?.module == Presets.READY) writes.clock.tick() else s
             val row = Row(FIELD_DEF, id, mapOf(
                 NAME to Group(s, mapOf("name" to trimmed)),
                 TYPE to Group(s, mapOf("type" to type.name)),
                 UNIT to Group(s, unitValues(unitName, monthYear)),
                 MULTI to Group(s, mapOf("multi" to multi)),
-                PRESET to Group(s, mapOf("module" to preset?.module, "key" to preset?.key)),
+                PRESET to Group(picked, mapOf("module" to preset?.module, "key" to preset?.key)),
                 HIDDEN to Group(s, mapOf("hidden" to false)),
             ))
             if (preset != null) (optionIds + id).forEach(store::removePurge)
@@ -327,6 +330,10 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }
             .flatMap { it.optionIds }
             .groupingBy { it }.eachCount()
+
+    /** The choices of [defId] any value names, those of items in the trash included: a restored item has its own back. */
+    suspend fun choicesInUse(defId: String): Set<String> =
+        values.valuesOfDef(defId).mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
 
     private suspend fun attach(defId: String, target: String, exists: suspend () -> Unit, aim: (Target) -> Target) {
         val id = attachId(defId, target)

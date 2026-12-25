@@ -100,6 +100,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import com.hazia.chatelaine.ui.fields.webAddress
 import com.hazia.chatelaine.ui.components.rememberPicture
+import com.hazia.chatelaine.ui.item.FieldFocus
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
@@ -139,7 +140,8 @@ private val sectionPad @Composable get() = Modifier.fillMaxWidth().padding(start
  * The page's sections in the record's order (decision 2): Name, Where it is, the photo, Places inside, Items inside,
  * Tags, Notes, Fields. [onOpenPlace] opens a place of the path or inside; [onOpenItem] an item inside. [anchor] lets
  * Windows place a panel under the control that opened it. [photoBytes] reads a stored picture. [onMarkItems], the
- * phone's, puts Mark items under the photo (camera.md decision 7; Windows has it in the pane's command row).
+ * phone's, puts Mark items under the photo (camera.md decision 7; Windows has it in the pane's command row). [focus] hears
+ * which text field has the focus (Windows' keys).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,6 +154,7 @@ internal fun PlaceSections(
     nameModifier: Modifier = Modifier,
     anchor: (String) -> Modifier = { Modifier },
     onMarkItems: (() -> Unit)? = null,
+    focus: FieldFocus = remember { FieldFocus() },
 ) {
     val place = state.place ?: return
     val p = LocalPalette.current
@@ -167,6 +170,7 @@ internal fun PlaceSections(
             nameModifier.onFocusChanged {
                 if (had && !it.isFocused) model.save { commitName() }
                 had = it.isFocused
+                focus.name = it.isFocused
             },
             testTag = "place-name",
             placeholder = "",
@@ -307,7 +311,7 @@ internal fun PlaceSections(
     // Notes: Enter makes a new line; saved on leaving the field or the page.
     Column(sectionPad) {
         FieldLabel(s.notesLabel, "notes-label")
-        PlaceNotes(model, state)
+        PlaceNotes(model, state, focus)
     }
 
     // Fields (R43–R46).
@@ -318,6 +322,7 @@ internal fun PlaceSections(
                 row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
                 onCheck = { on -> model.save { setCheck(row.def.id, on) } },
                 onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
+                onFocus = { focus.typed = it },
             )
         }
         // With nothing left to add too: the sheet still offers "New field…".
@@ -427,7 +432,7 @@ internal fun PhotoQuestion(
 
 /** Notes (`place-notes`): several lines, three lines high, underlined in `colour-accent`, as the Item page's. */
 @Composable
-private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
+private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFocus) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = remember { MutableInteractionSource() }
@@ -446,6 +451,7 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
             .onFocusChanged {
                 if (had && !it.isFocused) model.save { commitNotes() }
                 had = it.isFocused
+                focus.notes = it.isFocused
             },
         textStyle = body,
         cursorBrush = SolidColor(p.ink),

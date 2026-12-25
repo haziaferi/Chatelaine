@@ -538,7 +538,11 @@ object EnStrings : Strings {
     override val presetKept = "Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on."
     override fun removeChoiceTitle(name: String) = "Remove “$name”?"
     override fun removeChoiceBody(n: Int) =
-        if (n == 1) "It is used once, and goes from there." else "It is used $n times, and goes from everywhere."
+        when (n) {
+            0 -> "Only items in the trash use it. Restored, they come back without it."
+            1 -> "It is used once, and goes from there."
+            else -> "It is used $n times, and goes from everywhere."
+        }
     override val deleteFieldAction = "Delete field…"
     override fun deleteFieldTitle(name: String) = "Delete the field “$name”?"
     override fun deleteFieldBody(n: Int) =

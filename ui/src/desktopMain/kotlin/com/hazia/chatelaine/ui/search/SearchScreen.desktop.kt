@@ -102,6 +102,7 @@ import kotlin.math.roundToInt
 import com.hazia.chatelaine.ui.components.PickerFoot
 import androidx.compose.ui.input.key.isAltPressed
 import com.hazia.chatelaine.ui.components.keepsKeys
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
 private class PressModifiers {
@@ -418,8 +419,13 @@ actual fun SearchScreen(
         if (panel == TagPanel.Add || panel == TagPanel.Move || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
     }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
+    // The open row last brought into view: kept with the list's place, so coming back to Search leaves the list as it was.
+    var broughtIn by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(openIndex) {
-        if (openIndex < 0) return@LaunchedEffect
+        val row = if (openIndex < 0) null else "$openId $openIndex"
+        if (row == broughtIn) return@LaunchedEffect
+        broughtIn = row
+        if (row == null) return@LaunchedEffect
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.none { it.index == openIndex && it.offset >= 0 && it.offset + it.size <= listState.layoutInfo.viewportEndOffset }) {
             listState.scrollToItem(openIndex)
