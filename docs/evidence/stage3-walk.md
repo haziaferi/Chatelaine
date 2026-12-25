@@ -1,18 +1,19 @@
 # Stage 3 gate: checks, review and walks
 
-Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03, R09, R11 (its move part), R44, R52 and R100 (stage 3's gate). Checks and review run on 2026-12-19 on the owner's Windows 11 PC. **The walks below are not done yet: stage 3 stays open until they are.**
+Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03, R09, R11 (its move part), R21, R29, R30, R31, R41, R44, R52, R93, R96, R100 (stage 3's gate) and R152. The page check ran on 2026-12-15, the other checks and the review from 2026-12-19, on the owner's Windows 11 PC. **The walks below are not done yet: stage 3 stays open until they are.**
 
 ## Checks
 
 | Check | Result |
 |---|---|
 | CI on `main` at `3e5a5ef` (Task 18): every suite, both builds, `noGoogleServices`, CodeQL, publish check | passed |
-| The gate branch, every desktop and Android suite, on this PC | 964 tests, 0 failures, 0 skipped (`core` 34, `data` 374 and 9 on Android, `ui` 428, `androidApp` 98, `desktopApp` 21) |
+| The gate branch, every desktop and Android suite and both builds, on this PC, 2026-12-25 | 965 tests, 0 failures, 0 skipped (`core` 34, `data` 374 and 9 on Android, `ui` 428, `androidApp` 99, `desktopApp` 21) |
 | Publish check (`tools/publish_check.py`) | 549 files, 0 findings; with no local deny list on this PC, so names are only caught by pattern |
 | Every English and Italian string read for streak, guilt or nagging wording (R03) | none. Found: five Italian strings quoted names with “ ” where the rest use « »; fixed |
-| Approved pages rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`) | not run: the tools are local and not on this PC. Each stage 3 round's own results are in its record in `docs/design/` |
+| Approved pages of stages 2 and 3 rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`), 224 pages, light and dark, 2026-12-15 (R96) | contrast fails 0; phone targets under 40 dp 0; look-alikes 90, each a pair a design record accepts (Item W5, Tags W6 and A10, the delete questions' typed word, "Add photo" and "Add field" beside "Add tag", the selection toolbar's three buttons, a field's name in its row and the Name field, the unit chip, a query word matching a path, Flash and Gallery, the pane's Delete… behind the photo view); size outliers 54, all mark frames, sized by what they stand for (`docs/design/camera.md`) |
+| Spec checker over `SPEC.md`, 2026-12-25 | 0 BLOCK, 0 ASK, 0 REPORT |
 
-The local run used a scratch copy of the branch set to Java 25 and Android platform 36, because this PC has neither Java 21 nor platform 37; the project itself is unchanged. CI on the branch is the run on the real versions.
+The run used the project's own versions, Java 21 and Android platform 37. An earlier one, on 2026-12-19, used a scratch copy set to Java 25 and platform 36, because the PC lacked the real ones then.
 
 ## The gate's scenarios in tests
 
@@ -43,31 +44,44 @@ Left open, in `docs/design-register.md`: seven smaller points, under Stage 3.
 
 ## Walk on the phone
 
-Not done yet. Have a backup folder set first, with today's backup in it (Settings → Backup folder).
+Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, over the stage 2 one; install this branch's build first (`./gradlew :androidApp:installDebug`). Syncthing-Fork shares the sync folder with the PC. Have a backup folder set, with today's backup in it (Settings → Backup folder).
 
 | Step | Expected | Result |
 |---|---|---|
 | Places → New place: a home (a site), the bathroom in it, "Cabinet under the sink" in that (R111) | each shows inside the one before it, with its path | |
 | The cabinet → Item here: three cleaning supplies, scale remover among them. Leave; then Places → home → bathroom → the cabinet (R09) | the three are listed: you can tell the scale remover is there without opening the cabinet | |
-| The cabinet → Add photo → Open camera; refuse the permission once, then allow it; take the photo, turning the phone right after the shot (R41) | refused: the screen says so and offers the gallery; allowed: the shot stays through the turn, and the photo is upright | |
-| Mark items: a frame on two of the supplies; then a tap on a mark on the place's photo (R41) | the item opens | |
-| An item's photo from the gallery; then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
-| Search "winter" (or its tag), select several, Move…, Move here, then Undo, then move them again (R11, the move part) | all move at once; Undo puts each back; Italian and English both read well | |
+| Twelve winter clothes tagged "winter", in the wardrobe. Search "winter", select them all, Move…, a cellar shelf, Move here; then Undo; then move them again (R11, the move part) | all move at once, and the shelf lists them; Undo puts each back; Italian and English both read well | |
+| One item: no place yet, then placed, then taken out, then put back (R30) | its state shows each time | |
 | Take out on one item, then it is moved with others from Search, then Undo (R30) | it reads "Taken out" again | |
+| The cabinet → Add photo → Open camera; refuse the permission, then allow it from Open settings (R41) | refused: the screen says so and offers the gallery; allowed: the camera opens | |
+| A photo of the cabinet, flash on, turning the phone while the shutter is still working (R41) | the shot stays through the turn, and the photo is upright | |
+| A photo of an item with the camera held sideways, auto-rotate off; Retake; then Use photo (R41) | Retake goes back to the camera; the photo kept is the second one, upright | |
+| Mark items on the cabinet's photo: three frames, one on something already in the cabinet, one on something from another place, one with Make and mark it; then a tap inside each (R29, R41) | each tap opens its item; the one from another place is now in the cabinet | |
+| A mark removed, then Undo (R41) | it goes, then comes back | |
+| An item's photo from the gallery; then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
+| "It's outdated" again, then New photo (R31) | the new photo clears the line | |
 | Settings → Fields → New field, once for each type; put them on an item and on the cabinet; fill in each (R44) | every type can be filled in on both, the checkbox and the choice on the place too | |
 | A date as month and year; a choice renamed, left with Back (R44) | the date shows as month and year; the new name is kept | |
-| An item deleted, then restored from Settings → Trash; a place deleted (R152) | back in its place; the place asks for the word, and its items go to the place that held it | |
+| A backup restored on cleared app data, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with the newest one (R44) | every field value and photo it holds is back | |
+| An item deleted, then restored from Settings → Trash; another deleted, then Empty trash; a place deleted (R152) | the first is back in its place; the second is gone; the place asks for the word, and its items go to the place that held it | |
+| An item's name changed twice, then the first name restored from Earlier values (R52) | both earlier names are listed; the first is back | |
 | Settings → Language: Italiano, through the new screens (R18) | nothing cut off; the Italian of Places, Fields, Trash and the camera reads right (its review was left to this walk) | |
 
 ## Walk on the Windows PC
 
-Not done yet. The phone and the PC share the sync folder.
+Not done yet. `./gradlew :desktopApp:run` on scratch data (`CHATELAINE_DATA_DIR`), joined to the phone's sync folder.
 
 | Step | Expected | Result |
 |---|---|---|
-| Places: the cabinet, with its photo and marks | all arrived from the phone; the items listed are the same three (R09) | |
-| A photo added to an item from a file; the photo opened and closed with Esc; Esc again | no camera is offered (R21); the second Esc closes the pane | |
-| Several items moved from the pane, then Undo (R11) | as on the phone | |
+| Places: the cabinet, with its photo and marks | all arrived from the phone; the items listed are the same (R09) | |
+| A photo whose file has not synced yet | its placeholder shows, then the photo | |
+| A photo added to an item from a file; the photo opened and closed with Esc; Esc again | no camera is offered (R21); the second Esc closes the pane; on the phone the photo arrives upright, without EXIF (R41) | |
+| Mark items on Windows: a frame drawn and an item picked; a double-click on it; then the mark selected and Delete (R41) | the double-click opens the item; Delete removes the mark | |
+| Several items moved from the pane, then Undo, then moved again (R11) | as on the phone; the move reaches the phone | |
 | A note typed on a place, then the window closed and the app started again | the note is there | |
-| An item's name changed on the PC; its Earlier values on the PC and on the phone (R52) | the PC lists the old name, "This PC"; the phone lists none for it | |
-| The app started on a scratch data folder (`CHATELAINE_DATA_DIR`) with no sync folder; Restore a backup… with the newest backup | every field value and photo that backup holds is there (R44) | |
+| The name of an item logged on the phone changed twice on the PC; its Earlier values on the PC and on the phone; Restore on the PC (R52) | the PC lists the phone's name as "Phone" and the first PC name as "This PC"; the phone lists neither; Restore brings one back | |
+| The app started once on a new scratch data folder with no sync folder, closed, its `chatelaine.db` overwritten with random bytes, and started again; Restore a backup… with the newest backup | the button shows, since the data file was damaged; every field value and photo that backup holds is there (R44) | |
+
+## Approval
+
+The owner's approval of the built screens for v1 (R93), phone and Windows: pending.
