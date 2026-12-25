@@ -1,12 +1,10 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,9 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -63,13 +59,12 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
-import com.hazia.chatelaine.ui.components.shapeToken
+import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
@@ -189,7 +184,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             .background(p.bg)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onKey)
-            .focusRequester(rootFocus)
+            .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
             .focusable(),
     ) {
@@ -260,7 +255,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             }
         }
 
-        if (question != null) QuestionDialog(model, question)
+        TagsQuestionDialog(model, state, wide = true)
     }
 }
 
@@ -333,43 +328,6 @@ private fun TagPane(open: OpenTag, model: TagsModel, anchored: (String) -> Modif
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
             TagPage(open, model, onShowItems, actsTop = spaceToken("m"), anchor = anchored, onAddItems = onAddItems)
-        }
-    }
-}
-
-/**
- * A question over a scrim that covers the window (the Item page's W4): `size-panel-wide` wide, centred, 30 % down, the
- * buttons at the right; Keep it has the focus, so Enter keeps. Esc keeps too (the screen's keys).
- */
-@Composable
-private fun QuestionDialog(model: TagsModel, question: TagsQuestion) {
-    val p = LocalPalette.current
-    val s = LocalStrings.current
-    val keep = remember { FocusRequester() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("${questionStem(question)}-dialog")
-                .align(Alignment.TopCenter)
-                .padding(top = maxHeight * 0.3f)
-                .width(sizeToken("panel-wide"))
-                .semantics { paneTitle = question.title }
-                .clip(shape)
-                .background(p.bg)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            QuestionBody(question, model, keep, Modifier.widthIn(min = DIALOG_BUTTON_MIN)) { keepIt, confirm ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s"), Alignment.End),
-                ) {
-                    Tip(s.keyEscape) { keepIt() }
-                    confirm()
-                }
-            }
         }
     }
 }

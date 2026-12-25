@@ -29,7 +29,8 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
  * (design register, "Sheet and toolbar rules"). [outlined] draws every action outlined, none primary (Search's three
  * equal buttons, search.md S1).
  *
- * On the phone it sits under the list with the actions on a row of their own, below a `size-rule-strong` ink rule;
+ * On the phone it sits under the list with the actions on a row of their own, below a `size-rule-strong` ink rule, a
+ * button that does not fit going to the next row ([ButtonFlow]);
  * [wide] (Windows) is one row above the list over the same rule, the primary at least `size-primary-min` wide, and
  * "Select all" and clear carry their keys as tooltips ([selectAllTip], [clearTip]).
  */
@@ -91,9 +92,7 @@ fun SelectionToolbar(
                 content = selection,
             )
             if (actions.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spaceToken("s"))) {
-                    actions.forEach { a -> action(a, Modifier.weight(1f)) }
-                }
+                ButtonFlow { actions.forEach { a -> action(a, Modifier.fillMaxWidth()) } }
             }
         }
     }

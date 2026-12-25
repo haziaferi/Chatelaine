@@ -15,14 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
@@ -38,6 +35,7 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.rememberSource
@@ -390,38 +388,16 @@ private fun RecoveryNote(model: SettingsModel, state: SettingsState, kept: List<
 }
 
 /**
- * The "Start backups now?" question's content (decision 4): its title, its body with the last backup's day, then Keep
- * waiting (outlined, focused, so Enter keeps waiting) and Start backups (filled); [buttons] lays out the two.
+ * "Start backups now?" (decision 4), with the last backup's day: Keep waiting (focused, so Enter keeps waiting) and
+ * Start backups; nothing while it is not asked.
  */
 @Composable
-internal fun StartBackupsBody(
-    model: SettingsModel,
-    state: SettingsState,
-    keepFocus: FocusRequester,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, confirm: @Composable () -> Unit) -> Unit,
-) {
-    val p = LocalPalette.current
+internal fun StartBackupsQuestion(model: SettingsModel, state: SettingsState, wide: Boolean) {
+    if (!state.askingStartBackups) return
     val s = LocalStrings.current
     val last = state.lastBackupMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()) }
-    BasicText(s.startBackupsTitle, Modifier.testTag("start-backups-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(
-        s.startBackupsBody(last?.day, last?.month?.let { it.ordinal + 1 }), Modifier.testTag("start-backups-body").padding(top = spaceToken("s")),
-        style = type("body", p.ink),
-    )
-    LaunchedEffect(Unit) { keepFocus.requestFocus() }
-    buttons(
-        {
-            ActionButton(
-                s.keepWaiting, model::cancelStartBackups, testTag = "start-backups-keep", kind = ButtonKind.Secondary,
-                modifier = buttonModifier.focusRequester(keepFocus),
-            )
-        },
-        {
-            ActionButton(
-                s.startBackups, { model.launch { startBackups() } }, testTag = "start-backups-confirm",
-                kind = ButtonKind.Primary, modifier = buttonModifier,
-            )
-        },
+    QuestionDialog(
+        "start-backups", s.startBackupsTitle, s.startBackupsBody(last?.day, last?.month?.let { it.ordinal + 1 }),
+        s.keepWaiting, s.startBackups, model::cancelStartBackups, { model.launch { startBackups() } }, wide,
     )
 }

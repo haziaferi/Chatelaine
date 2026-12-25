@@ -196,6 +196,7 @@ Every sentence the app builds from a count, a date, a name or a list, in both la
 | `trashSummary` (2) | 2 oggetti · eliminati per sempre dopo 30 giorni | 2 items · deleted for good after 30 days |
 | `daysLeft` (1) | Manca 1 giorno | 1 day left |
 | `daysLeft` (2) | Mancano 2 giorni | 2 days left |
+| `restoreNamed` | Ripristina Forbici | Restore Scissors |
 | `restoredIn` | Ripristinato «Forbici» in Bagno | Scissors is back in Bathroom |
 | `restoredUnplaced` | Ripristinato «Forbici», senza posto (il suo posto è stato eliminato) | Scissors is back, not placed (its place was deleted) |
 | `restoredNoPlace` | Ripristinato «Forbici», senza posto | Scissors is back, not placed |

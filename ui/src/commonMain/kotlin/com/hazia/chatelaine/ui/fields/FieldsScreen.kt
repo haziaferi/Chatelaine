@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,7 +40,7 @@ import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
-import com.hazia.chatelaine.ui.components.CheckBox
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
@@ -155,29 +156,23 @@ private fun Note(text: String, testTag: String, modifier: Modifier = Modifier) {
     BasicText(text, modifier.testTag(testTag).padding(vertical = spaceToken("xs")), style = type("meta", LocalPalette.current.sub))
 }
 
-/** A check row (`field-multi`, `field-hide`): the box and its words, `size-target` tall; the whole row toggles. */
+/** The line under a name another field has already, as Tags' refused name: its icon, read out at once. */
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onToggle: () -> Unit, testTag: String) {
-    val p = LocalPalette.current
-    Row(
-        Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target")).clickable(role = Role.Checkbox, onClick = onToggle),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CheckBox(checked, onToggle, label, testTag = "$testTag-box")
-        BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-    }
-}
+private fun NameTaken(name: String) = FailureBar(
+    LocalStrings.current.fieldNameTaken(name), Modifier.testTag("field-name-taken").padding(top = spaceToken("s")),
+    textTag = "field-name-taken-text", iconTag = "field-name-taken-icon", inline = true,
+)
 
 /** One of two picks (`field-date-0`, `-1`): a pick row, the picked one with its check. */
 @Composable
 private fun OptionRow(label: String, picked: Boolean, onPick: () -> Unit, testTag: String) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target"))
             .bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.RadioButton, onClick = onPick)
-            .semantics { selected = picked }
+            .focusRing(source, RectangleShape)
+            .selectable(picked, source, indication = null, role = Role.RadioButton, onClick = onPick)
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
@@ -253,7 +248,7 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
         label = s.fieldNameLabel,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     )
-    draft.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    draft.nameTaken?.let { NameTaken(it) }
     val picked = draft.type
     if (picked == null) {
         Caption(s.fieldTypeLabel, "field-type-label")
@@ -322,7 +317,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { model.launch { commitName() } }),
     )
-    page.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    page.nameTaken?.let { NameTaken(it) }
     BasicText(
         s.fieldTypeFixed(typeName(s, def.type)), Modifier.testTag("field-type").padding(top = spaceToken("s")),
         style = type("meta", p.sub),
@@ -376,9 +371,11 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
 @Composable
 private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag("field-item-$i").fillMaxWidth().heightIn(min = sizeToken("target")).bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
+            .focusRing(source, RectangleShape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

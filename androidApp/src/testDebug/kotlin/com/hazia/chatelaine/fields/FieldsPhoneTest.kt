@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.fields
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -177,5 +178,19 @@ class FieldsPhoneTest {
         val size = runBlocking { session.app.fields.allDefs() }.single { it.name == "Size" }.id
         assertEquals(listOf(shirt), runBlocking { session.app.fields.targets(size) }.itemIds)
         waitGone("fields-screen")
+    }
+
+    /** "Add tag" on a field's page opens with its field ready to type in, as every other sheet's. */
+    @Test
+    fun theTagSheetsFieldIsReady() {
+        brandOnShirt()
+        openFields()
+        waitFor("field-row-0")
+        node("field-row-0").performClick()
+        waitFor("field-tag-add")
+        node("field-tag-add").performScrollTo().performClick()
+        waitFor("sheet-field")
+        compose.waitForIdle()
+        node("sheet-field").assertIsFocused()
     }
 }

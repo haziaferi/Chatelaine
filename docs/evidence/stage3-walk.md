@@ -38,7 +38,7 @@ Two reviews of everything stage 3 added (data; screens). Each fault below was co
 | Two quick taps on Add or Mark it could make two | the second does nothing (`PlaceModelTest`, `PlacesModelTest`, `RegionsModelTest`; the same guard on a new field has no test of its own) |
 | After the photo view on Windows' Place pane, Esc, Delete and the arrows did nothing until a click | the keys come back (`PlaceWindowsTest.escAfterThePhotoViewClosesThePane`) |
 | Replace… in the photo view of one of several photos then showed another photo | the new one shows (`PhotoWindowsTest.replacingInTheViewShowsTheNewPhoto`) |
-| Turning the phone right after the shot could drop it; leaving the camera fast could leave it on | fixed by reading; no test reaches the real camera, so the phone walk checks it |
+| Turning the phone right after the shot could drop it; leaving the camera fast could leave it on | the first fix covered only a shot already written; since 2026-12-25 a turn no longer starts the screen anew (`CameraPhoneTest.turningThePhoneKeepsTheActivity`). No test reaches the real camera, so the phone walk checks both |
 
 Left open, in `docs/design-register.md`: seven smaller points, under Stage 3.
 
@@ -65,6 +65,9 @@ Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, ov
 | A backup restored on cleared app data, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with the newest one (R44) | every field value and photo it holds is back | |
 | An item deleted, then restored from Settings → Trash; another deleted, then Empty trash; a place deleted (R152) | the first is back in its place; the second is gone; the place asks for the word, and its items go to the place that held it | |
 | An item's name changed twice, then the first name restored from Earlier values (R52) | both earlier names are listed; the first is back | |
+| The camera in the phone's light theme, the shutter pressed twice quickly (R41) | the clock and battery can be read; the shutter shows it is working and takes one photo | |
+| TalkBack on: Search with a few items selected, then Add tag; a place's Delete… with its typed word; an item's Notes and How many with something in them | nothing behind the sheet or the question is read; each button says what it acts on; **the text already in a field is read out, not only its label** (if it is not, say so: the fix is known and waits for this) | |
+| The phone's largest text size, in Italian: Search with items selected, a delete question, the camera, a field's page | every label is whole and every button can be reached | |
 | Settings → Language: Italiano, through the new screens (R18) | nothing cut off; the Italian of Places, Fields, Trash and the camera reads right (its review was left to this walk) | |
 
 ## Walk on the Windows PC

@@ -199,6 +199,7 @@ class SentencesTest {
         // The trash.
         counts("trashSummary", 0, 1, 2) { _, n -> trashSummary(n) },
         counts("daysLeft", 1, 2) { _, n -> daysLeft(n) },
+        one("restoreNamed") { restoreNamed(it.item) },
         one("restoredIn") { restoredIn(it.item, it.place) },
         one("restoredUnplaced") { restoredUnplaced(it.item) },
         one("restoredNoPlace") { restoredNoPlace(it.item) },

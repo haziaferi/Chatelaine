@@ -40,6 +40,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `camera-view` | the viewfinder | fills the space between bar and foot, dark | — |
 | `camera-flash`, `camera-gallery` | camera/flash; photo/gallery | plain text buttons with icon, `size-target` high, type `action` | — |
 | `camera-shutter` | camera/shoot (primary) | 72 dp ring, `colour-ink` | — |
+| `camera-status` (2026-12-25) | what the camera is doing, over the foot of the picture, announced | type `body` on `colour-bg`, `radius-control` | — |
 | `camera-still`, `camera-retake`, `camera-use` | the shot; camera/retake; camera/use ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
 | `camera-denied-title`, `-body`, `-settings`, `-gallery` | the refused camera | type `title`/`body`; Open settings filled, Add from gallery outlined, full width | — |
 | `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
@@ -65,6 +66,7 @@ Italian follows when the screens are built (Tasks 17, 18), reviewed with their w
 | `flashOff`, `flashOn` | Flash off · Flash on |
 | `gallery` | Gallery |
 | `retake`, `usePhoto` | Retake · Use photo |
+| `takingPhoto`, `savingPhoto` (2026-12-25) | Taking the photo… · Saving the photo… (Scatto in corso… · Salvataggio della foto…) |
 | `cameraOffTitle`, `cameraOffBody` | The camera is off for Chatelaine · To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
 | `openSettings` | Open settings |
 | `photoCount` | %1$s · %2$d of %3$d |
@@ -114,8 +116,8 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - The camera kept open between shots, and frames drawn on the live view (stage 4's register entries).
 - Pinch to zoom the photo while marking, for small things on a deep shelf.
 - Moving or resizing an existing frame (v1: remove the mark and draw it again).
-- Drawing a frame from the keyboard on Windows (v1: the mouse draws; Tab, Enter and Delete reach the frames and the
-  list once drawn).
+- Drawing a frame, or picking one on the photo, from the keyboard on Windows (v1: the mouse draws and selects; Tab
+  reaches the Marked list, where a row opens its item and ✕ removes its mark).
 
 ## For the build
 
@@ -144,3 +146,14 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - A mark counts while its item is in the photo's place (or a place inside it) and not in the trash. An item moved
   elsewhere keeps its mark, unseen: no frame, no tap, not in Marked or the delete question's count; it shows again
   if the item comes back. A trashed item's smaller frame no longer hides the larger frame around it.
+
+## As built (2026-12-25, accessibility and layout)
+
+- **The foot** never lets a label run under the shutter: a label wraps between its words, and where a word still does
+  not fit (double-size text) Flash and Gallery go on a row of their own under it. A long "Retake" moves Use photo over.
+- **Pressed:** Flash, Gallery and Retake take the `colour-selected` fill; the shutter's disc shrinks on that fill, and
+  stays so, taking no second tap, until its picture is there ("Taking the photo…"). While a photo is stored the still
+  stays on screen with "Saving the photo…". A shot that cannot be written (the phone is full) says it failed.
+- **The clock and battery** are light over the camera and the photo view, whatever the phone's theme.
+- **Turning the phone** lays the screen out again without starting it anew, which used to close the camera under a shot
+  still being taken.

@@ -11,8 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +33,7 @@ import com.hazia.chatelaine.ui.search.noItems
 import com.hazia.chatelaine.ui.search.pickTag
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.search.SuggestedTags
+import com.hazia.chatelaine.ui.components.QuestionDialog
 
 /**
  * A tag's "Add items…" (tags.md, "Adding items from a tag"): every item, with selection on and a search of its own;
@@ -136,29 +135,12 @@ internal fun TagItemsSaveBar(model: TagItemsModel, state: TagItemsState, hidden:
     }
 }
 
-/**
- * The question before leaving with picks not saved (`leave-title`, `leave-body`, `leave-keep`, `leave-confirm`): Keep
- * picking (outlined, focused, so Enter keeps) and Leave. [buttons] lays out the two.
- */
+/** The question before leaving with picks not saved: Keep picking (focused, so Enter keeps) and Leave. */
 @Composable
-internal fun LeaveQuestion(
-    state: TagItemsState,
-    onKeep: () -> Unit,
-    onLeave: () -> Unit,
-    keepFocus: FocusRequester,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, leave: @Composable () -> Unit) -> Unit,
-) {
-    val p = LocalPalette.current
+internal fun LeaveQuestion(state: TagItemsState, onKeep: () -> Unit, onLeave: () -> Unit, wide: Boolean) {
     val s = LocalStrings.current
-    BasicText(s.leaveTitle, Modifier.testTag("leave-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(
-        s.leaveBody(state.toAdd.size, state.toRemove.size, state.tag?.name.orEmpty()),
-        Modifier.testTag("leave-body").padding(top = spaceToken("s")), style = type("body", p.ink),
-    )
-    LaunchedEffect(Unit) { keepFocus.requestFocus() }
-    buttons(
-        { ActionButton(s.keepPicking, onKeep, testTag = "leave-keep", kind = ButtonKind.Secondary, modifier = buttonModifier.focusRequester(keepFocus)) },
-        { ActionButton(s.leave, onLeave, testTag = "leave-confirm", kind = ButtonKind.Primary, modifier = buttonModifier) },
+    QuestionDialog(
+        "leave", s.leaveTitle, s.leaveBody(state.toAdd.size, state.toRemove.size, state.tag?.name.orEmpty()),
+        s.keepPicking, s.leave, onKeep, onLeave, wide,
     )
 }

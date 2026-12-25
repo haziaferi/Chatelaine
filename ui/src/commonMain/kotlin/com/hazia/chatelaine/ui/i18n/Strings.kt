@@ -137,6 +137,9 @@ interface Strings {
     /** A day and time as this language writes it short: "1 Dec, 18:40". [month] is 1 to 12. */
     fun shortDate(day: Int, month: Int, hour: Int, minute: Int): String
     val restore: String
+
+    /** What a screen reader hears for a row's Restore in the trash. */
+    fun restoreNamed(name: String): String
     val deleteItem: String
     val deleteItemWindows: String
     fun deleteTitle(name: String): String
@@ -532,6 +535,10 @@ interface Strings {
     /** Accessibility: the camera's ✕ and its shutter. */
     val closeCamera: String
     val takePhoto: String
+
+    /** Over the viewfinder while the camera writes its shot, and over the still while it is stored. */
+    val takingPhoto: String
+    val savingPhoto: String
     val cameraOffTitle: String
     val cameraOffBody: String
     val openSettings: String

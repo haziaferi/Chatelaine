@@ -1,6 +1,5 @@
 package com.hazia.chatelaine.ui.place
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,22 +10,19 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * The places of a move picker (R29), one place or item at a time or several: a row each (`move-N`), indented `space-l`
- * a level, a match of the text typed by its path; the one [picked] is filled. [note] is what a row that is no target
+ * a level, a match of the text typed by its path; the one [picked] is lit, with a check. [note] is what a row that is no target
  * says ("now", "This place"), greyed.
  */
 @Composable
 internal fun PlaceRows(rows: List<MoveRow>, picked: String?, onPick: (String) -> Unit, note: (MoveKind) -> String? = { null }) {
-    val p = LocalPalette.current
     rows.forEachIndexed { i, row ->
-        val fill = if (picked == row.place.id) Modifier.background(p.selected) else Modifier
         PickRow(
             if (row.place.isSite) LineIcons.house else LineIcons.pin, row.label, { onPick(row.place.id) }, testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(fill),
-            count = note(row.kind), enabled = row.kind == MoveKind.Target,
+            modifier = Modifier.padding(start = spaceToken("l") * row.depth),
+            count = note(row.kind), enabled = row.kind == MoveKind.Target, picked = picked == row.place.id,
         )
     }
 }

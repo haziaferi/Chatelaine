@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +49,11 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
+
+/** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
+private val FIELD_MIN = 176.dp
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -161,11 +165,13 @@ actual fun SearchScreen(
                         if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                     }
                 }
-                Row(
+                // New item goes under a field it would leave narrower than FIELD_MIN.
+                FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                     horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                    verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 ) {
-                    SearchField(state.text, model::setText, Modifier.weight(1f))
+                    SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = FIELD_MIN))
                     ActionButton(
                         s.newItem,
                         {

@@ -143,7 +143,14 @@ internal fun PhotoPicture(hash: String, present: Boolean, description: String, p
 
 /** [content] in the dark palette, whatever the system's: the camera and the photo view are dark in both themes. */
 @Composable
-internal fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+internal fun Dark(content: @Composable () -> Unit) {
+    LightSystemIcons()
+    CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+}
+
+/** The phone's clock, battery and navigation bar in light, while a dark screen shows over a light theme. */
+@Composable
+internal expect fun LightSystemIcons()
 
 /**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),

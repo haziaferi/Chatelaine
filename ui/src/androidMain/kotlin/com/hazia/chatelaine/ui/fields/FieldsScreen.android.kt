@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -108,6 +109,8 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
         }
         if (state.tagPicking) {
             val focus = remember { FocusRequester() }
+            // Its field takes the focus, so the keyboard comes up with it, as Search's Add tag.
+            LaunchedEffect(Unit) { focus.requestFocus() }
             Sheet(s.tagAdd, model::closeTagPicker) {
                 FieldTagPicker(model, state, "sheet-field", Modifier.focusRequester(focus))
             }

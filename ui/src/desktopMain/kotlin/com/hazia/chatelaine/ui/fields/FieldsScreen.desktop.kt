@@ -50,6 +50,7 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
@@ -115,7 +116,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             .fillMaxSize()
             .background(p.bg)
             .onPreviewKeyEvent(::onKey)
-            .focusRequester(rootFocus)
+            .keepsKeys(rootFocus)
             .focusable(),
     ) {
         Column(Modifier.fillMaxSize()) {

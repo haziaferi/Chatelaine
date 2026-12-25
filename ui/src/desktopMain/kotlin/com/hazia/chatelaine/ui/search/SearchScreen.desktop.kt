@@ -86,7 +86,7 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
-import com.hazia.chatelaine.ui.item.ItemDeleteDialog
+import com.hazia.chatelaine.ui.item.ItemDeleteQuestion
 import com.hazia.chatelaine.ui.item.ItemPhotoDialog
 import com.hazia.chatelaine.ui.item.itemPhotoKey
 import com.hazia.chatelaine.ui.item.ItemPages
@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.max
 import kotlin.math.roundToInt
 import com.hazia.chatelaine.ui.components.PickerFoot
 import androidx.compose.ui.input.key.isAltPressed
+import com.hazia.chatelaine.ui.components.keepsKeys
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
 private class PressModifiers {
@@ -432,7 +433,7 @@ actual fun SearchScreen(
             .background(p.bg)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onKey)
-            .focusRequester(rootFocus)
+            .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
             .focusable(),
     ) {
@@ -633,7 +634,7 @@ actual fun SearchScreen(
         }
 
         // The open item's delete question, over the whole window (W4).
-        if (itemModel != null && !quickShown && itemState?.confirmingDelete == true) ItemDeleteDialog(itemModel)
+        if (itemModel != null && itemState != null && !quickShown) ItemDeleteQuestion(itemModel, itemState, wide = true)
         // The open item's photo full size, over the whole window (camera.md decision 4).
         if (itemModel != null && !quickShown && !itemHidden && itemState?.viewing != null) ItemPhotoDialog(itemModel)
 

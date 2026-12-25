@@ -68,7 +68,8 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | `clear-search` | search/clear | as `select-all` | same |
 | `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same || `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
 
-On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
+On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's. Built so on the phone on 2026-12-25
+(`ButtonFlow`; `FIELD_MIN`): until then the toolbar cut "Aggiungi etichetta" short, and the field could shrink under 176.
 
 The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in

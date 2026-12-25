@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -47,6 +50,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.hazia.chatelaine.ui.components.BUTTON_MIN
 
 /** The Item page on Windows (docs/design/item.md, W1 to W4): in Search's item pane, in the app over a real database. */
 @OptIn(ExperimentalTestApi::class)
@@ -260,7 +264,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-delete").performClick()
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(BUTTON_MIN)
         onNodeWithTag("delete-confirm").isTarget()
     }
 
@@ -651,5 +655,31 @@ class ItemWindowsTest {
         onNodeWithTag("move-39").performScrollTo().performClick()
         onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
         waitText("item-place-path-0", "Place 40")
+    }
+
+    /** W1, W3: Keep it chosen with Enter gives the keys back to the screen, so Esc closes the item at once. */
+    @Test
+    fun theKeysWorkAfterKeepIt() = withSession {
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitFocused("delete-keep")
+        keys("delete-keep") { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("item-name")
+    }
+
+    /** P15: the picked place is lit with a check and read as selected; the others are not. */
+    @Test
+    fun thePickedPlaceIsSelected() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-1")
+        onNodeWithTag("move-1").performScrollTo().assertIsNotSelected().performClick()
+        waitForIdle()
+        onNodeWithTag("move-1").assertIsSelected()
+        onNodeWithTag("move-0").assertIsNotSelected()
+        onNodeWithTag("move-1-check", useUnmergedTree = true).assertExists()
+        onNodeWithTag("move-0-check", useUnmergedTree = true).assertDoesNotExist()
     }
 }

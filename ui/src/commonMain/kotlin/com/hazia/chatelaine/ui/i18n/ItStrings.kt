@@ -107,6 +107,7 @@ object ItStrings : Strings {
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     override val restore = "Ripristina"
+    override fun restoreNamed(name: String) = "Ripristina $name"
     override val deleteItem = "Elimina oggetto"
     override val deleteItemWindows = "Elimina…"
     override fun deleteTitle(name: String) = "Eliminare «$name»?"
@@ -601,6 +602,8 @@ object ItStrings : Strings {
     override val usePhoto = "Usa la foto"
     override val closeCamera = "Chiudi la fotocamera"
     override val takePhoto = "Scatta la foto"
+    override val takingPhoto = "Scatto in corso…"
+    override val savingPhoto = "Salvataggio della foto…"
     override val cameraOffTitle = "La fotocamera è disattivata per Chatelaine"
     override val cameraOffBody =
         "Per scattare foto qui, consenti l’uso della fotocamera nelle impostazioni del telefono. Puoi comunque aggiungere una foto dalla galleria."

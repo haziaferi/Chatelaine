@@ -3,9 +3,12 @@ package com.hazia.chatelaine.ui.photo
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -243,5 +246,75 @@ class PhotoWindowsTest {
         waitUntil(timeoutMillis = 5_000) { model.state.value.photos.let { p -> p.size == 2 && p.none { it.id == first } } }
         val state = model.state.value
         assertTrue(state.photos[state.viewing!!].id != second)
+    }
+
+    /** Decision 4: after Keep it on the photo's question the arrows still turn the photos; closed with ✕, Esc closes the item. */
+    @Test
+    fun theKeysWorkAfterThePhotosQuestion() = withSession(pins(photos = 2)) {
+        openPins()
+        waitFor("item-photo-1")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins · 1 of 2")
+        onNodeWithTag("photo-delete").performClick()
+        waitFor("photo-delete-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("photo-delete-dialog")
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionRight) }
+        waitText("photo-title", "Pins · 2 of 2")
+        onNodeWithTag("photo-close").performClick()
+        waitGone("photo-dialog")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("item-name")
+    }
+
+    /** The same on a place's photo: each question closed, Esc closes the photo, then the place. */
+    @Test
+    fun theKeysWorkAfterAPlacesPhotoQuestions() = withSession({ app ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, bytesSource(picture(7)))
+        inv.addRegion(app.photos.of(cabinet).single().id, 0.1, 0.1, 0.3, 0.3, inv.addItem("Bleach", cabinet))
+        inv.setPhotoOutdated(cabinet, true)
+    }) {
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cabinet")
+        onNodeWithTag("place-row-cabinet").performClick()
+        waitFor("place-photo")
+        onNodeWithTag("place-photo").performClick()
+        waitFor("photo-dialog")
+        onNodeWithTag("photo-delete").performClick()
+        waitFor("photo-delete-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("photo-delete-dialog")
+        onNodeWithTag("photo-flag-new").performClick()
+        waitFor("replace-keep")
+        waitForIdle()
+        onNodeWithTag("replace-keep").assertIsFocused()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("replace-dialog")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("photo-dialog")
+        assertTrue(exists("place-pane"), "Esc closes the photo first")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("place-pane")
+    }
+
+    /** P11: with several photos each thumbnail says which one it is; a single one is just the item's. */
+    @Test
+    fun theThumbnailsAreNumbered() {
+        withSession(pins(photos = 2)) {
+            openPins()
+            waitFor("item-photo-1")
+            onNodeWithTag("item-photo-0").assertContentDescriptionEquals("Photo of Pins · 1 of 2")
+            onNodeWithTag("item-photo-1").assertContentDescriptionEquals("Photo of Pins · 2 of 2")
+        }
+        withSession(pins(photos = 1)) {
+            openPins()
+            waitFor("item-photo-0")
+            onNodeWithTag("item-photo-0").assertContentDescriptionEquals("Photo of Pins")
+        }
     }
 }

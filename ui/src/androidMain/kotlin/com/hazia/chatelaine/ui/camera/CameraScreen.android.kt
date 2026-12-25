@@ -1,17 +1,5 @@
 package com.hazia.chatelaine.ui.camera
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
-import android.net.Uri
-import android.provider.Settings
-import android.view.OrientationEventListener
-import android.view.Surface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -24,7 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,16 +39,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -74,6 +67,7 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcon
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -82,6 +76,18 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.photo.Dark
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.provider.Settings
+import android.view.OrientationEventListener
+import android.view.Surface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -148,9 +154,9 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
         if (live) captures.value.flashMode = if (state.flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
     }
     fun shoot() {
-        if (!live) return
+        if (!live || !model.shoot()) return
         val capture = captures.value
-        val file = runCatching { File.createTempFile("shot", ".jpg", context.cacheDir) }.getOrNull() ?: return
+        val file = runCatching { File.createTempFile("shot", ".jpg", context.cacheDir) }.getOrNull() ?: return model.shotFailed()
         capture.takePicture(
             ImageCapture.OutputFileOptions.Builder(file).build(),
             context.mainExecutor,
@@ -191,7 +197,7 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                 when (view) {
                     CameraView.Live -> if (state.allowed) Viewfinder(captures.value)
                     is CameraView.Review -> Still(view.shot, s.photoOf(state.name))
-                    CameraView.Saving -> Unit
+                    is CameraView.Saving -> Still(view.shot, s.photoOf(state.name))
                     CameraView.Denied -> Denied(
                         onSettings = {
                             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -201,6 +207,8 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                         onGallery = { model.save { fromGallery() } },
                     )
                 }
+                if (state.taking) Status(s.takingPhoto, Modifier.align(Alignment.BottomCenter))
+                else if (state.storing || view is CameraView.Saving) Status(s.savingPhoto, Modifier.align(Alignment.BottomCenter))
             }
 
             state.failed?.let { failed ->
@@ -213,37 +221,86 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                 }
             }
 
-            if (view != CameraView.Denied) {
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = SHUTTER).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when (view) {
-                        CameraView.Live -> {
-                            Box(Modifier.align(Alignment.CenterStart)) {
-                                CamButton(
-                                    if (state.flash) s.flashOn else s.flashOff, if (state.flash) LineIcons.flash else LineIcons.flashOff,
-                                    model::toggleFlash, "camera-flash",
-                                )
-                            }
-                            Shutter(::shoot)
-                            Box(Modifier.align(Alignment.CenterEnd)) {
-                                CamButton(s.gallery, LineIcons.image, { model.save { fromGallery() } }, "camera-gallery")
-                            }
-                        }
-                        is CameraView.Review -> {
-                            Box(Modifier.align(Alignment.CenterStart)) { CamButton(s.retake, LineIcons.retake, model::retake, "camera-retake") }
-                            ActionButton(
-                                s.usePhoto, { model.save { use() } }, testTag = "camera-use", kind = ButtonKind.Primary,
-                                icon = LineIcons.check, modifier = Modifier.widthIn(min = sizeToken("primary-min")),
-                            )
-                        }
-                        else -> Unit
-                    }
-                }
+            val foot = Modifier.heightIn(min = SHUTTER).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l"))
+            when (view) {
+                CameraView.Live -> CameraFoot(
+                    foot,
+                    start = {
+                        CamButton(
+                            if (state.flash) s.flashOn else s.flashOff, if (state.flash) LineIcons.flash else LineIcons.flashOff,
+                            model::toggleFlash, "camera-flash",
+                        )
+                    },
+                    middle = { Shutter(::shoot, taking = state.taking) },
+                    end = { CamButton(s.gallery, LineIcons.image, { model.save { fromGallery() } }, "camera-gallery") },
+                )
+                is CameraView.Review -> CameraFoot(
+                    foot,
+                    start = { CamButton(s.retake, LineIcons.retake, model::retake, "camera-retake") },
+                    middle = {
+                        ActionButton(
+                            s.usePhoto, { model.save { use() } }, testTag = "camera-use", kind = ButtonKind.Primary,
+                            icon = LineIcons.check, modifier = Modifier.widthIn(min = sizeToken("primary-min")), lines = 2,
+                        )
+                    },
+                )
+                // As tall as the buttons that were there, so the still does not jump.
+                is CameraView.Saving -> Box(foot)
+                CameraView.Denied -> Unit
             }
         }
     }
+}
+
+/**
+ * The camera's foot: [middle] in the middle, [start] and [end] at its sides, a label wrapping between its words before
+ * it reaches the middle. Where a word does not fit there (larger text), the two go on a row of their own under it. With
+ * no [end], a wide [start] first moves [middle] over.
+ */
+@Composable
+private fun CameraFoot(
+    modifier: Modifier,
+    start: @Composable () -> Unit,
+    middle: @Composable () -> Unit,
+    end: (@Composable () -> Unit)? = null,
+) {
+    val space = spaceToken("s")
+    Layout(listOf(start, middle, end ?: {}), modifier.fillMaxWidth()) { (starts, middles, ends), constraints ->
+        val gap = space.roundToPx()
+        val all = constraints.maxWidth
+        val mid = middles.single().measure(Constraints(maxWidth = all))
+        val room = if (ends.isEmpty()) all - mid.width - gap else (all - mid.width) / 2 - gap
+        // The narrowest a button goes without breaking a word.
+        val under = (starts + ends).any { it.minIntrinsicWidth(Constraints.Infinity) > room }
+        val side = Constraints(maxWidth = if (!under) room else if (ends.isEmpty()) all else (all - gap) / 2)
+        val first = starts.single().measure(side)
+        val last = ends.singleOrNull()?.measure(side)
+        val sides = maxOf(first.height, last?.height ?: 0)
+        val row = if (under) mid.height else maxOf(mid.height, sides)
+        val height = maxOf(constraints.minHeight, if (under) row + gap + sides else row)
+        layout(all, height) {
+            val top = if (under) 0 else (height - row) / 2
+            val centre = (all - mid.width) / 2
+            val x = if (under || ends.isNotEmpty()) centre else maxOf(centre, first.width + gap)
+            fun beside(h: Int) = if (under) row + gap + (sides - h) / 2 else top + (row - h) / 2
+            mid.placeRelative(x, top + (row - mid.height) / 2)
+            first.placeRelative(0, beside(first.height))
+            last?.placeRelative(all - last.width, beside(last.height))
+        }
+    }
+}
+
+/** What the camera is doing (`camera-status`), over the foot of the picture, read out as it comes. */
+@Composable
+private fun Status(text: String, modifier: Modifier) {
+    val p = LocalPalette.current
+    BasicText(
+        text,
+        modifier.padding(spaceToken("s")).testTag("camera-status").background(p.bg, shapeToken("control"))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = spaceToken("m"), vertical = spaceToken("s")),
+        style = type("body", p.ink),
+    )
 }
 
 private fun cameraAllowed(context: Context) =
@@ -336,14 +393,17 @@ private fun Denied(onSettings: () -> Unit, onGallery: () -> Unit) {
     }
 }
 
-/** Flash, Gallery and Retake: plain text buttons with their icon, `size-target` high, type `action`. */
+/** Flash, Gallery and Retake: plain text buttons with their icon, `size-target` high, type `action`; pressed, filled. */
 @Composable
 private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTag: String) {
     val p = LocalPalette.current
-    val source = remember { MutableInteractionSource() }
+    val source = rememberSource()
+    val pressed by source.collectIsPressedAsState()
     val shape = shapeToken("control")
     Row(
-        Modifier.testTag(testTag).heightIn(min = sizeToken("target")).clip(shape).focusRing(source, shape)
+        Modifier.testTag(testTag).heightIn(min = sizeToken("target")).clip(shape)
+            .background(if (pressed) p.selected else Color.Transparent)
+            .focusRing(source, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { if (testTag == "camera-flash") stateDescription = label }
             .padding(horizontal = spaceToken("s")),
@@ -351,23 +411,30 @@ private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTa
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon)
-        BasicText(label, style = type("action", p.ink), maxLines = 1)
+        BasicText(label, style = type("action", p.ink))
     }
 }
 
-/** The shutter (`camera-shutter`, camera/shoot, the primary): a 72 dp ring in `colour-ink` around a filled disc. */
+/**
+ * The shutter (`camera-shutter`, camera/shoot, the primary): a 72 dp ring in `colour-ink` around a filled disc. Pressed,
+ * and until its picture is there ([taking]), the disc is smaller on a `colour-selected` fill, and it takes no other tap.
+ */
 @Composable
-private fun Shutter(onClick: () -> Unit) {
+private fun Shutter(onClick: () -> Unit, taking: Boolean) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val source = remember { MutableInteractionSource() }
+    val source = rememberSource()
+    val pressed by source.collectIsPressedAsState()
+    val down = pressed || taking
     Box(
-        Modifier.testTag("camera-shutter").size(SHUTTER).clip(CircleShape).focusRing(source, CircleShape)
+        Modifier.testTag("camera-shutter").size(SHUTTER).clip(CircleShape)
+            .background(if (down) p.selected else Color.Transparent)
+            .focusRing(source, CircleShape)
             .border(4.dp, p.ink, CircleShape)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = !taking, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = s.takePhoto },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(SHUTTER - 16.dp).clip(CircleShape).background(p.ink))
+        Box(Modifier.size(SHUTTER - (if (down) 28.dp else 16.dp)).clip(CircleShape).background(p.ink))
     }
 }

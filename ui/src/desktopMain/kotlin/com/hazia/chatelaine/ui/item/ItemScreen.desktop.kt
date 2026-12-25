@@ -6,7 +6,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +54,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
@@ -306,55 +303,6 @@ internal fun ItemPane(
 }
 
 /**
- * The delete question (decision 7, W4) over a scrim that covers the window: `size-panel-wide` wide, centred, 30 % down,
- * the buttons at the right; Keep it has the focus, so Enter keeps the item. Esc keeps it too (Search's keys).
- */
-@Composable
-internal fun ItemDeleteDialog(model: ItemModel) {
-    val state by model.state.collectAsState()
-    if (!state.confirmingDelete) return
-    val name = state.item?.name ?: return
-    val p = LocalPalette.current
-    val s = LocalStrings.current
-    val keep = remember { FocusRequester() }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
-                model.cancelDelete()
-                true
-            } else {
-                false
-            }
-        },
-    ) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("delete-dialog")
-                .align(Alignment.TopCenter)
-                .padding(top = maxHeight * 0.3f)
-                .width(sizeToken("panel-wide"))
-                .semantics { paneTitle = s.deleteTitle(name) }
-                .clip(shape)
-                .background(p.bg)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            DeleteQuestion(name, model, keep, Modifier.widthIn(min = DIALOG_BUTTON_MIN)) { keepIt, delete ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s"), Alignment.End),
-                ) {
-                    Tip(s.keyEscape) { keepIt() }
-                    delete()
-                }
-            }
-        }
-    }
-}
-
-/**
  * The photo view's keys on Windows (camera.md decision 4): Esc closes its delete question, then the view; ← and →
  * go through the item's photos; Delete asks to delete the photo shown. False for any other key, and when no photo
  * is open.
@@ -421,9 +369,3 @@ internal fun ItemPhotoDialog(model: ItemModel) {
         }
     }
 }
-
-/**
- * The dialog's buttons are at least this wide: the approved page's 120, not a token on purpose (the width below which
- * Search's toolbar buttons wrap, as for Quick add's Add).
- */
-internal val DIALOG_BUTTON_MIN = 120.dp

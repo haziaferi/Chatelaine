@@ -161,11 +161,10 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).
-- **Questions and sheets for the keyboard and screen readers** (code review, 2026-12-07). The scrim behind a question
-  or a sheet blocks the mouse and touch only: on Windows, Tab still reaches the buttons behind it (and Enter acts on
-  them); on the phone, TalkBack can still move to the rows behind a sheet. search.md says "dimmed and inert". The
-  pass decides how focus stays inside (a focus group, or the question in its own window) and records it. The question
-  dialog is also drawn four times (Item, Tags, Tag items, Settings): one shared component would carry the fix once.
+- **Sheets and side panels for the keyboard on Windows** (code review, 2026-12-07; narrowed 2026-12-25). A question now
+  keeps Tab inside, and on the phone TalkBack finds nothing behind a question or a sheet. A Windows panel (Add tag,
+  Move…, the kind picker) still lets Tab walk out to the page behind it. Whether it should hold Tab as a question does,
+  or be left by Tab as a side panel, is open.
 - **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item page are now saved when the
   app goes to the background (not on a rotation, where the page stays); the open page, the query and a selection are
   not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being retyped, so a

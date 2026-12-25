@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -352,5 +354,16 @@ class PlaceWindowsTest {
         onNodeWithTag("field-0").assertTextContains("dd/mm/yyyy", substring = true)
         val made = runBlocking { f.app.fields.allDefs() }.single { it.presetModule == Presets.READY }
         assertEquals("purchase_date", made.presetKey)
+    }
+
+    /** Decision 7: "Top level" picked is lit and read as the rows are; a row that is no target says nothing of picking. */
+    @Test
+    fun topLevelPickedIsSelected() = withBathroom {
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-top")
+        onNodeWithTag("move-top").assertIsNotSelected().performClick()
+        waitForIdle()
+        onNodeWithTag("move-top").assertIsSelected()
+        onNodeWithTag("move-top-check", useUnmergedTree = true).assertExists()
     }
 }

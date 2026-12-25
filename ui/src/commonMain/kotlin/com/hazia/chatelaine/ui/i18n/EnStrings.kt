@@ -102,6 +102,7 @@ object EnStrings : Strings {
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     override val restore = "Restore"
+    override fun restoreNamed(name: String) = "Restore $name"
     override val deleteItem = "Delete item"
     override val deleteItemWindows = "Delete…"
     override fun deleteTitle(name: String) = "Delete “$name”?"
@@ -556,6 +557,8 @@ object EnStrings : Strings {
     override val usePhoto = "Use photo"
     override val closeCamera = "Close the camera"
     override val takePhoto = "Take the photo"
+    override val takingPhoto = "Taking the photo…"
+    override val savingPhoto = "Saving the photo…"
     override val cameraOffTitle = "The camera is off for Chatelaine"
     override val cameraOffBody =
         "To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery."

@@ -586,7 +586,6 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 @Composable
 private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
-    val p = LocalPalette.current
     LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
     SearchField(
         state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
@@ -598,11 +597,10 @@ private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
         MoveKind.Inside -> s.insideThisPlace
         MoveKind.Target -> null
     }
-    val pickedTop = state.movePicked && state.movePick == null
     PickRow(
         LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
-        modifier = Modifier.padding(top = spaceToken("s")).then(if (pickedTop) Modifier.background(p.selected) else Modifier),
-        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target,
+        modifier = Modifier.padding(top = spaceToken("s")),
+        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
     )
     PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
 }
@@ -677,38 +675,26 @@ private fun NameBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
 }
 
 /**
- * The delete question (decisions 8 and 9, R152): its title, what moves where, the typed word (its field focused), and
- * Keep it and Delete place, disabled until the word is typed. [buttons] lays out the two buttons.
+ * The delete question (decisions 8 and 9, R152): what moves where, the typed word (its field focused), and Keep it and
+ * Delete place, disabled until the word is typed.
  */
 @Composable
-internal fun PlaceDeleteQuestion(
-    model: PlaceModel,
-    state: PlacePageState,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, delete: @Composable () -> Unit) -> Unit,
-) {
+internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val preview = state.deleting ?: return
-    val p = LocalPalette.current
     val s = LocalStrings.current
     val body = when {
         preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
         preview.site -> s.deleteSiteBody(preview.items, preview.places)
         else -> s.deleteTopPlaceBody(preview.items, preview.places)
     }
-    BasicText(s.deletePlaceTitle(preview.name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(body, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+    val delete = { model.save { confirmDelete() } }
     androidx.compose.runtime.key(preview) {
-        TypedWordField(state.typed, model::setTyped, onConfirm = { model.save { confirmDelete() } }, word = state.word)
+        QuestionDialog(
+            "delete", s.deletePlaceTitle(preview.name), body, s.keepIt, s.deletePlaceConfirm,
+            model::cancelDelete, { delete() }, wide, ready = state.deleteReady,
+            field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+        )
     }
-    buttons(
-        { ActionButton(s.keepIt, model::cancelDelete, testTag = "delete-keep", kind = ButtonKind.Secondary, modifier = buttonModifier) },
-        {
-            ActionButton(
-                s.deletePlaceConfirm, { model.save { confirmDelete() } }, testTag = "delete-confirm", kind = ButtonKind.Primary,
-                modifier = buttonModifier, enabled = state.deleteReady, quietWhenDisabled = true,
-            )
-        },
-    )
 }
 
 /**

@@ -51,7 +51,8 @@ No warning or success colour in v1 (fitted for later: warning `#804900` / `#ed8b
 
 **Control states (Task 8, no token of their own):** a secondary, ghost, nav or icon button while pressed has the
 `colour-selected` fill. A disabled primary has no fill, a `size-rule` `colour-edge` outline and its label in
-`colour-sub`; a disabled secondary or ghost keeps its look with the label in `colour-sub`.
+`colour-sub`; a disabled secondary or ghost keeps its look with the label in `colour-sub`. The focus ring is drawn on
+a control's edge; on a filter chip, whose own ink edge is as strong, just inside it (2026-12-25).
 
 ## Type
 

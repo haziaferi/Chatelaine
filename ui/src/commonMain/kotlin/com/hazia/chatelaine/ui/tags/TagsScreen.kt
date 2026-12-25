@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +56,7 @@ import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.QuestionDialog
 
 /**
  * The Tags screen (docs/design/tags.md). The phone's layout (a list page, and a tag's page in its place) lives in
@@ -404,54 +404,28 @@ private fun KindPickRow(label: String, checked: Boolean, onClick: () -> Unit, te
 }
 
 /**
- * A question's content (decisions 5 and 6): its title, its body, a delete's typed word (its field focused; R152), and
- * Keep it (outlined; a kind's removal focuses it, so Enter keeps) and the confirm (filled; a delete's, "Delete tag",
- * only once the word is typed). [stem] is `delete` or `kind-remove`; [buttons] lays out the two buttons.
+ * The question open, if any (decisions 5 and 6): a tag's delete asks for the typed word first (its field focused;
+ * R152), and "Delete tag" waits for it; a kind's removal has Keep it focused, so Enter keeps.
  */
 @Composable
-internal fun QuestionBody(
-    question: TagsQuestion,
-    model: TagsModel,
-    keepFocus: FocusRequester,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, confirm: @Composable () -> Unit) -> Unit,
-) {
-    val p = LocalPalette.current
+internal fun TagsQuestionDialog(model: TagsModel, state: TagsState, wide: Boolean) {
+    val question = state.question ?: return
     val s = LocalStrings.current
-    val delete = question is TagsQuestion.DeleteTag
-    val stem = questionStem(question)
-    BasicText(question.title, Modifier.testTag("$stem-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(question.body, Modifier.testTag("$stem-body").padding(top = spaceToken("s")), style = type("body", p.ink))
-    // A delete asks for the word first, and its field has the focus; a kind's removal focuses Keep it.
-    val shown = model.state.collectAsState().value
-    val ready = !delete || wordTyped(shown.typed, shown.word)
-    if (delete) {
-        key(question) {
-            TypedWordField(shown.typed, model::setTyped, onConfirm = { model.launch { confirmDelete() } }, word = shown.word, stem = stem)
+    val delete = { model.launch { confirmDelete() } }
+    key(question) {
+        when (question) {
+            is TagsQuestion.DeleteTag -> QuestionDialog(
+                "delete", question.title, question.body, s.keepTag, s.deleteTagConfirm, model::cancelQuestion, { delete() }, wide,
+                ready = wordTyped(state.typed, state.word),
+                field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+            )
+            is TagsQuestion.RemoveKind -> QuestionDialog(
+                "kind-remove", question.title, question.body, s.keepIt, s.remove, model::cancelQuestion,
+                { model.launch { confirmRemoveKind() } }, wide,
+            )
         }
-    } else {
-        LaunchedEffect(question) { keepFocus.requestFocus() }
     }
-    buttons(
-        {
-            ActionButton(
-                if (delete) s.keepTag else s.keepIt, model::cancelQuestion, testTag = "$stem-keep", kind = ButtonKind.Secondary,
-                modifier = buttonModifier.focusRequester(keepFocus),
-            )
-        },
-        {
-            ActionButton(
-                if (delete) s.deleteTagConfirm else s.remove,
-                { model.launch { if (delete) confirmDelete() else confirmRemoveKind() } },
-                testTag = "$stem-confirm", kind = ButtonKind.Primary, modifier = buttonModifier,
-                enabled = ready, quietWhenDisabled = true,
-            )
-        },
-    )
 }
-
-/** The test tags' stem of [question]: `delete` or `kind-remove`. */
-internal fun questionStem(question: TagsQuestion) = if (question is TagsQuestion.DeleteTag) "delete" else "kind-remove"
 
 /**
  * The screen's foot: the undo bar after a change Undo can take back (a rename, a move, a kind), for 10 s or until the

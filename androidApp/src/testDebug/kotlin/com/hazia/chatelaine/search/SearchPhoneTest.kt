@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.search
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import com.hazia.chatelaine.FailingAppData
@@ -27,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
 import androidx.activity.compose.setContent
+import com.hazia.chatelaine.reachedByTalkBack
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -48,6 +50,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.unit.dp
 
 /**
  * Search and results, the phone layout (docs/design/search.md, decisions 1 to 6), in the app as it starts: the
@@ -503,5 +506,35 @@ class SearchPhoneTest {
         node("move-confirm").assertIsDisplayed().performClick()
         waitFor("undo-text")
         node("undo-text").assertTextContains("Place 40", substring = true)
+    }
+
+    /** search.md: a field narrower than 176 dp has its own line, "Nuovo oggetto" under it, at any text size. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theDocksFieldKeepsItsWidth() {
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            compose.activityRule.scenario.recreate()
+            waitFor("search-field")
+            node("search-field").assertWidthIsAtLeast(176.dp)
+            node("quick-add").assertIsDisplayed()
+        }
+    }
+
+    /** A screen reader finds the open sheet, and nothing of the page behind it. */
+    @Test
+    fun aSheetHidesThePageFromTalkBack() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("tag-add")
+        assertTrue(compose.reachedByTalkBack("search-field"))
+        node("tag-add").performClick()
+        waitFor("sheet-title")
+        compose.waitForIdle()
+        assertTrue(compose.reachedByTalkBack("sheet-title"))
+        assertTrue(compose.reachedByTalkBack("sheet-close"))
+        for (tag in listOf("search-field", "row-1", "tag-remove")) assertFalse(tag, compose.reachedByTalkBack(tag))
     }
 }

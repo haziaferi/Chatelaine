@@ -34,8 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -116,6 +114,7 @@ import com.hazia.chatelaine.ui.place.MoveConfirm
 import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.fields.AddFieldRows
 import com.hazia.chatelaine.ui.fields.byFieldName
+import com.hazia.chatelaine.ui.components.QuestionDialog
 
 /**
  * The Item page (docs/design/item.md). The phone's layout is a screen of its own, in `androidMain`; Windows' lives in
@@ -534,6 +533,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
     ) {
         photos.forEachIndexed { i, photo ->
+            val which = s.photoOf(if (photos.size > 1) s.photoCount(name, i + 1, photos.size) else name)
             if (!photo.present) {
                 Column(Modifier.testTag("item-photo-$i-wait").width(side), horizontalAlignment = Alignment.CenterHorizontally) {
                     val edge = p.edge
@@ -544,7 +544,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
                                 edge, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
                                 cornerRadius = CornerRadius(4.dp.toPx()),
                             )
-                        }.semantics { contentDescription = s.photoOf(name) },
+                        }.semantics { contentDescription = which },
                         contentAlignment = Alignment.Center,
                     ) { Icon(LineIcons.cloud, color = p.sub) }
                     BasicText(s.photoOnItsWay, Modifier.testTag("item-photo-$i-text"), style = type("meta", p.sub), maxLines = 2)
@@ -557,7 +557,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
                 Box(
                     Modifier.testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape).background(p.selected)
                         .clickable(interactionSource = source, indication = null, role = Role.Button) { model.openPhoto(i) }
-                        .semantics { contentDescription = s.photoOf(name) },
+                        .semantics { contentDescription = which },
                 ) {
                     image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
                 }
@@ -931,10 +931,9 @@ internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Mod
     if (state.moveEarlier.isNotEmpty()) {
         heading(s.earlierPlaces, "move-earlier-heading")
         state.moveEarlier.forEachIndexed { i, place ->
-            val picked = state.movePick == place.id
             PickRow(
                 LineIcons.clock, placePath(place.id, state.places), { model.pickMove(place.id) }, testTag = "move-earlier-$i",
-                modifier = if (picked) Modifier.background(p.selected) else Modifier,
+                picked = state.movePick == place.id,
             )
         }
         heading(s.allPlaces, "move-all-heading")
@@ -966,32 +965,14 @@ internal fun AddFieldBody(model: ItemModel, state: ItemPageState, focusModifier:
     )
 }
 
-/**
- * The delete question's content (decisions 7 and W4): its title, what a delete takes, and Keep it (outlined, focused,
- * so Enter keeps) and Delete (filled). [keepFocus] is Keep it's focus; [buttons] lays out the two buttons.
- */
+/** The delete question (decisions 7 and W4): what a delete takes, Keep it (focused) and Delete; nothing while it is not asked. */
 @Composable
-internal fun DeleteQuestion(
-    name: String,
-    model: ItemModel,
-    keepFocus: FocusRequester,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, delete: @Composable () -> Unit) -> Unit,
-) {
-    val p = LocalPalette.current
+internal fun ItemDeleteQuestion(model: ItemModel, state: ItemPageState, wide: Boolean) {
+    val name = state.item?.name ?: return
+    if (!state.confirmingDelete) return
     val s = LocalStrings.current
-    BasicText(s.deleteTitle(name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(s.deleteToTrashBody, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
-    LaunchedEffect(Unit) { keepFocus.requestFocus() }
-    buttons(
-        {
-            ActionButton(
-                s.keepIt, model::cancelDelete, testTag = "delete-keep", kind = ButtonKind.Secondary,
-                modifier = buttonModifier.focusRequester(keepFocus),
-            )
-        },
-        {
-            ActionButton(s.delete, { model.save { confirmDelete() } }, testTag = "delete-confirm", kind = ButtonKind.Primary, modifier = buttonModifier)
-        },
+    QuestionDialog(
+        "delete", s.deleteTitle(name), s.deleteToTrashBody, s.keepIt, s.delete,
+        model::cancelDelete, { model.save { confirmDelete() } }, wide,
     )
 }

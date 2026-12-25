@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.ui.semantics.heading
 
 /**
  * The phone's bottom sheet: over a `colour-scrim` layer that keeps what it covers dimmed and inert (a tap on it
@@ -46,7 +47,8 @@ fun Sheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
-    Box(modifier.fillMaxSize()) {
+    // The pane is the whole window, not the sheet: a screen reader leaves out what a named pane covers.
+    Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
         Box(
             Modifier.matchParentSize().background(p.scrim).pointerInput(onClose) { detectTapGestures { onClose() } },
         )
@@ -58,7 +60,6 @@ fun Sheet(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = sizeToken("target"))
                 .fillMaxWidth()
-                .semantics { paneTitle = title }
                 .clip(RoundedCornerShape(topStart = corner, topEnd = corner))
                 .background(p.bg)
                 .topRule(sizeToken("rule-strong"), p.ink)
@@ -70,7 +71,7 @@ fun Sheet(
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(title, Modifier.testTag(titleTag).weight(1f), style = type("title", p.ink))
+                BasicText(title, Modifier.testTag(titleTag).weight(1f).semantics { heading() }, style = type("title", p.ink))
                 IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "sheet-close")
             }
             Column(

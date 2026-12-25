@@ -1,15 +1,29 @@
 package com.hazia.chatelaine.ui.fields
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
@@ -24,6 +38,7 @@ import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -176,7 +191,10 @@ class FieldsWindowsTest {
         onNodeWithTag("field-name").performTextInput("brand")
         onNodeWithTag("field-type-0").performScrollTo().performClick()
         onNodeWithTag("field-add-confirm").performScrollTo().performClick()
-        waitText("field-name-taken", "There’s already a field called “Brand”.")
+        // look.md's status colours: a warning icon beside words in ink, read out at once.
+        waitText("field-name-taken-text", "There’s already a field called “Brand”.")
+        assertTrue(exists("field-name-taken-icon"))
+        onNodeWithTag("field-name-taken").assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
         assertEquals(1, runBlocking { f.app.fields.allDefs() }.count { it.presetModule == null })
     }
 
@@ -250,5 +268,52 @@ class FieldsWindowsTest {
         onNodeWithTag("field-close").performClick()
         waitText("fields-refused-text", "“Size” keeps its name. There’s already a field called “Brand”.")
         assertEquals("Size", runBlocking { f.app.fields.getDef(size) }?.name)
+    }
+
+    /** Decision 9: the question answered or the tag picker closed, the keys are the screen's again: Esc closes the pane. */
+    @Test
+    fun theKeysWorkAfterAQuestionAndThePicker() = withSession {
+        openFields()
+        waitFor("field-row-0")
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-pane")
+        onNodeWithTag("field-delete").performClick()
+        waitFor("delete-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        onNodeWithTag("field-tag-add").performScrollTo().performClick()
+        waitFor("fields-panel")
+        onNodeWithTag("pop-close").performClick()
+        waitGone("fields-panel")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitFor("field-pane-empty")
+    }
+
+    /** A check row is one control with its state; every row on the page shows the focus ring. */
+    @Test
+    fun theRowsShowTheirStateAndTheFocus() = withSession {
+        fun ring(tag: String) {
+            onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+            waitForIdle()
+            val picture = onNodeWithTag(tag).captureToImage().toPixelMap()
+            // The app follows this PC's light or dark theme.
+            val edge = picture[(1 * density.density).toInt(), picture.height / 2]
+            assertTrue(edge == Tokens.light.accent || edge == Tokens.dark.accent, "the ring of $tag: $edge")
+        }
+        openFields()
+        waitFor("field-row-3")
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-item-0")
+        ring("field-item-0")
+        // Opened on: a preset with its date's form and "Hide this field".
+        onNode(hasText("Opened on", substring = true) and hasClickAction()).performScrollTo().performClick()
+        waitFor("field-hide")
+        onNodeWithTag("field-hide").performScrollTo().assertIsOff().performClick()
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-hide").assertIsOn() }.isSuccess }
+        val toggles = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
+        assertEquals(1, toggles.fetchSemanticsNodes().size)
+        ring("field-hide")
+        ring("field-date-0")
     }
 }

@@ -78,7 +78,7 @@ internal fun SearchTopBar(nav: Navigator) {
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(s.searchTitle, Modifier.testTag("top-title").weight(1f), style = type("title", LocalPalette.current.ink))
+        BasicText(s.searchTitle, Modifier.testTag("top-title").weight(1f).semantics { heading() }, style = type("title", LocalPalette.current.ink))
         NavButton(s.navPlaces, LineIcons.pin, { nav.open(Route.Places) }, testTag = "nav-places")
         NavButton(s.navTags, LineIcons.tag, { nav.open(Route.Tags) }, testTag = "nav-tags")
         NavButton(s.navSettings, LineIcons.gear, { nav.open(Route.Settings) }, testTag = "nav-settings")

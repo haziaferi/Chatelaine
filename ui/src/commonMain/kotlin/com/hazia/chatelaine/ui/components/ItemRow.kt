@@ -101,7 +101,9 @@ fun ItemRow(
     row = row
         .focusRing(source, RectangleShape)
         .combinedClickable(
-            interactionSource = source, indication = null, role = Role.Button, onLongClick = onLongPress, onClick = onClick,
+            interactionSource = source, indication = null, role = Role.Button,
+            // R95: the long press starts selecting, and a screen reader says so.
+            onLongClickLabel = onLongPress?.let { s.selectItem(name) }, onLongClick = onLongPress, onClick = onClick,
         )
         // Selected or not only while selecting; otherwise a reader would say "not selected" on every row.
         .semantics { if (selecting) this.selected = selected }
@@ -157,7 +159,6 @@ fun CheckBox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val p = LocalPalette.current
     val source = rememberSource()
     Box(
         modifier
@@ -171,13 +172,24 @@ fun CheckBox(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            if (checked) LineIcons.boxChecked else LineIcons.box,
-            size = sizeToken("check"),
-            // A box that cannot change here (a tag carried through a sub-tag) is drawn in `colour-sub`.
-            color = if (!enabled) p.sub else if (checked) p.ink else p.edge,
-        )
+        CheckIcon(checked, enabled)
     }
+}
+
+/** The box alone, in the same square: [CheckRow]'s, where the row is the control. */
+@Composable
+internal fun CheckMark(checked: Boolean) =
+    Box(Modifier.size(sizeToken("target")), contentAlignment = Alignment.Center) { CheckIcon(checked, enabled = true) }
+
+/** Drawn at `size-check`; one that cannot change here (a tag carried through a sub-tag) in `colour-sub`. */
+@Composable
+private fun CheckIcon(checked: Boolean, enabled: Boolean) {
+    val p = LocalPalette.current
+    Icon(
+        if (checked) LineIcons.boxChecked else LineIcons.box,
+        size = sizeToken("check"),
+        color = if (!enabled) p.sub else if (checked) p.ink else p.edge,
+    )
 }
 
 /** A row's count as shown, in every language: "≈3" for an estimate, "×3" exact. */

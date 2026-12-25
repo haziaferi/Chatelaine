@@ -75,8 +75,18 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `undo-text`, `undo` | Search's undo bar | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
 | `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
+**Every question** (2026-12-25; `components/Question.kt`, the one frame for all of them): on the phone the two buttons are
+halves, or one under the other where a label would not fit; the text scrolls above them, so they stay in view with the
+keyboard up or the text at double size; the card sits 30 % down, or higher when it needs the room. On Windows Tab goes
+round inside it and the arrows stay in it; on the phone TalkBack finds nothing behind it, nor behind a sheet. The keys go
+back to the page when it closes, whichever way it is answered.
+
+**A list picked from before a button acts** (Move…; 2026-12-25): the picked row is filled with `colour-selected`, has a
+check at its end and is read as selected. With several photos, each thumbnail says which one it is ("Photo of Bleach · 1
+of 2").
+
 Three widths are not tokens on purpose: the How many field (96) and the split picker's field (72), each sized to a short
-number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MIN`).
+number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 
 ## Strings
 

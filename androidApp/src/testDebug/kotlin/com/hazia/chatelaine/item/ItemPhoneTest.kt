@@ -26,6 +26,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.reachedByTalkBack
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.item.QUANTITY_FIELD_WIDTH
@@ -465,5 +466,21 @@ class ItemPhoneTest {
         node("field-add").performScrollTo().performClick()
         waitFor("field-new-more")
         assertTrue(!exists("field-pick-0"))
+    }
+
+    /** A screen reader finds the question, and nothing of the page behind it. */
+    @Test
+    fun aQuestionHidesThePageFromTalkBack() {
+        sewingSet()
+        openPins()
+        node("item-delete").performScrollTo()
+        compose.waitForIdle()
+        assertTrue(compose.reachedByTalkBack("item-delete"))
+        node("item-delete").performClick()
+        waitFor("delete-dialog")
+        compose.waitForIdle()
+        assertTrue(compose.reachedByTalkBack("delete-keep"))
+        assertTrue(compose.reachedByTalkBack("delete-title"))
+        for (tag in listOf("item-delete", "item-title")) assertFalse(tag, compose.reachedByTalkBack(tag))
     }
 }

@@ -1,11 +1,8 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,12 +22,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -38,7 +32,6 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Sheet
-import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -143,39 +136,6 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             }
         }
 
-        if (question != null) QuestionDialog(model, question)
-    }
-}
-
-/** A question over a scrim (the Item page's dialog): `space-gutter` from the sides, 30 % down; the buttons share the row. */
-@Composable
-private fun QuestionDialog(model: TagsModel, question: TagsQuestion) {
-    val p = LocalPalette.current
-    val keep = remember { FocusRequester() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("${questionStem(question)}-dialog")
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = maxHeight * 0.3f)
-                .fillMaxWidth()
-                .semantics { paneTitle = question.title }
-                .clip(shape)
-                .background(p.bg)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            QuestionBody(question, model, keep, Modifier.fillMaxWidth()) { keepIt, confirm ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                ) {
-                    Box(Modifier.weight(1f)) { keepIt() }
-                    Box(Modifier.weight(1f)) { confirm() }
-                }
-            }
-        }
+        TagsQuestionDialog(model, state, wide = false)
     }
 }

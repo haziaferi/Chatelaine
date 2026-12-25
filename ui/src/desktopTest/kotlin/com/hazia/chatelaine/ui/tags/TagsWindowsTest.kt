@@ -30,7 +30,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
-import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
+import com.hazia.chatelaine.ui.components.BUTTON_MIN
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -244,7 +244,7 @@ class TagsWindowsTest {
         onNodeWithTag("tag-delete").performClick()
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(BUTTON_MIN)
         // R152 as changed 2026-12-12: the word is asked for, its field focused; "Delete tag" waits for it.
         onNodeWithTag("delete-type-label").assertTextEquals("Type DELETE to go ahead.")
         onNodeWithTag("delete-type").isTarget().assertIsFocused()

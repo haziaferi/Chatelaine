@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -37,6 +38,7 @@ enum class ButtonKind { Primary, Secondary, Ghost }
  * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
  * [contentStart] puts the icon and label at the start (the Item page's full-width buttons), not in the middle.
  * [quietWhenDisabled]: a disabled primary takes a flat `colour-selected` fill and no edge instead of the outline.
+ * [lines]: how many the label may take before it is cut.
  */
 @Composable
 fun ActionButton(
@@ -50,6 +52,7 @@ fun ActionButton(
     on: Boolean? = null,
     contentStart: Boolean = false,
     quietWhenDisabled: Boolean = false,
+    lines: Int = 1,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -105,6 +108,10 @@ fun ActionButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color = ink)
-        BasicText(label, style = type(if (ghost) "meta" else "action", ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val words = type(if (ghost) "meta" else "action", ink)
+        BasicText(
+            label, style = if (lines > 1) words.copy(textAlign = TextAlign.Center) else words,
+            maxLines = lines, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
