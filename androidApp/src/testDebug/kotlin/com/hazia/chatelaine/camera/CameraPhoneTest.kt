@@ -93,7 +93,8 @@ class CameraPhoneTest {
         node("photo-add-camera").performClick()
         waitFor("camera-screen")
         assertEquals(Route.Camera(id, null), session.nav.stack.value.last())
-        node("camera-title").assertTextEquals("Photo of Bleach")
+        // The name comes once it is read.
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("camera-title").assertTextEquals("Photo of Bleach") }.isSuccess }
         assertFalse(exists("photo-add-camera"))
 
         back()

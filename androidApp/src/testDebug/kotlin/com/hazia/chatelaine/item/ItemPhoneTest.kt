@@ -120,7 +120,10 @@ class ItemPhoneTest {
         node("item-name").performTextReplacement("")
         node("item-name").performImeAction()
         waitFor("name-error")
-        node("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
+        // The page reads the new name after the store has it.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runCatching { node("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.") }.isSuccess
+        }
         assertEquals("Glass head pins", item(id)?.name)
 
         // How many: + and About.

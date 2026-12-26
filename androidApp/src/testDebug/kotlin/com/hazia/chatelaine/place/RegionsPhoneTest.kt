@@ -81,6 +81,8 @@ class RegionsPhoneTest {
         assertEquals(Route.Regions(c.place), session.nav.stack.value.last())
         node("regions-title").assertTextEquals("Mark items")
         node("regions-hint").assertTextEquals("Drag a frame around a thing, then pick its item. Tap a frame to select it.")
+        // The photo comes once it is read: until then there is nothing to drag on.
+        waitFor("regions-photo")
     }
 
     /** A finger dragged on the photo from one point to another, as fractions of its box. */

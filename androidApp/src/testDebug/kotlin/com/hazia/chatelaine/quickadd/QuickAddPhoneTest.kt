@@ -313,7 +313,7 @@ class QuickAddPhoneTest {
         waitFor("undo-text")
         node("undo-text").assertTextEquals("Deleted “Thimble”")
         assertTrue(!exists("undo"))
-        assertTrue(!exists("added-0"))
+        waitGone("added-0")
         assertEquals(Route.QuickAdd, session.nav.stack.value.last())
     }
 

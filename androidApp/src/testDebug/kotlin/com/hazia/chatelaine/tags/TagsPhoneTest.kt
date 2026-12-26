@@ -74,6 +74,12 @@ class TagsPhoneTest {
         exists(tag) && runCatching { node(tag).assertTextEquals(text) }.isSuccess
     }
     private fun node(tag: String) = compose.onNodeWithTag(tag)
+
+    /** Add on a new tag's sheet, once it can be used: the tags are read first, for a name already taken. */
+    private fun addNewTag() {
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("new-tag-add").assertIsEnabled() }.isSuccess }
+        node("new-tag-add").performClick()
+    }
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
@@ -97,7 +103,7 @@ class TagsPhoneTest {
         node("sheet-title").assertTextEquals("New tag")
         node("new-tag-add").assertIsNotEnabled()
         node("new-tag-field").performTextInput("sewing")
-        node("new-tag-add").performClick()
+        addNewTag()
         waitGone("new-tag-field")
         waitFor("tag-row-0")
         node("kind-group-0").assertTextEquals("No kind")
@@ -109,7 +115,7 @@ class TagsPhoneTest {
         waitFor("new-tag-field")
         node("sheet-title").assertTextEquals("New sub-tag")
         node("new-tag-field").performTextInput("red skirt")
-        node("new-tag-add").performClick()
+        addNewTag()
         waitFor("subtag-row-0")
 
         val inv = session.app.inventory
@@ -127,6 +133,8 @@ class TagsPhoneTest {
         val s = session.search.state
         compose.waitUntil(timeoutMillis = 5_000) { s.value.filters.map { it.id } == listOf(sewing) && s.value.results.size == 2 }
         assertEquals(setOf("Pins", "Hem tape"), s.value.results.map { it.name }.toSet())
+        // Back clears the filter from when it is on the screen; before that it leaves the app.
+        waitFor("filter-tag")
 
         // Back from there shows the whole list, not the app closing (phone walk, 2026-12-06).
         back()
