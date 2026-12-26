@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -168,6 +169,7 @@ internal class FieldFocus {
 internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modifier, undoTip: String? = null) {
     val s = LocalStrings.current
     val undo = state.undo
+    SideEffect { model.drawn(state) }
     when {
         state.failure != null -> key(state.failures) {
             FailureBar(if (state.failure == ItemFailure.Change) s.itemSaveFailed else s.itemActionFailed, modifier)
@@ -333,7 +335,7 @@ internal fun ItemSections(
     }
     Column(section) {
         PhotoStrip(model, state.photos, item.name, addPhoto, anchor("item-photo-add"))
-        PhotoNotice(state.photoNotice, state.photoNotices, Modifier.padding(top = spaceToken("s")))
+        PhotoNotice(state.photoNotes, state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
         if (item.photoOutdated && state.photos.isNotEmpty()) {
             val many = state.photos.size > 1
             OutdatedLine(

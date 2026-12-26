@@ -61,6 +61,8 @@ import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.ui.fields.shown
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.Unseen
+import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.wrote
 
 /** A place inside this one, with what it holds through its tree (places.md decision 3). */
@@ -152,10 +154,11 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
- * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them.
+ * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them;
+ * [unseen] those among them that no draft keeps and the page has not shown yet.
  *
  * The photo view (camera.md decision 4): [viewingPhoto] while the photo shows full size, [deletingPhoto] while its
- * delete question shows. [photoNotice] while a photo could not be added, [photoNotices] counting them.
+ * delete question shows. [photoNotes] the photos that could not be added.
  *
  * Marks (camera.md decision 6): [marks] the photo's, drawn over it; [replacing] while the question before replacing a
  * photo with marks shows.
@@ -195,15 +198,18 @@ data class PlacePageState(
     val deletedHere: Boolean = false,
     val failed: Boolean = false,
     val failures: Int = 0,
+    val unseen: Unseen = Unseen(),
     val viewingPhoto: Boolean = false,
     val deletingPhoto: PhotoDelete? = null,
-    val photoNotice: PhotoAdded? = null,
-    val photoNotices: Int = 0,
+    val photoNotes: PhotoNotes = PhotoNotes(),
     val marks: List<Mark> = emptyList(),
     val replacing: PhotoReplace? = null,
 ) {
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
+
+    /** Whether any field holds a draft not saved yet. */
+    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
 
     /** Something shows over the page: a panel or sheet, a question, or the photo full size. */
     val covered: Boolean get() = sheet != null || deleting != null || viewingPhoto || replacing != null
@@ -388,7 +394,7 @@ class PlaceModel(
         }
         val seen = s.nameEdit.seen
         val same = trimmed == stored.name && seen == stored.name
-        if (!same && !write { app.inventory.renamePlace(placeId, trimmed, seen) }) return false
+        if (!same && !write(null) { app.inventory.renamePlace(placeId, trimmed, seen) }) return false
         _state.update {
             when {
                 // Typed into since, a draft that starts from what was saved; put back since (Esc), the next read shows that.
@@ -411,7 +417,7 @@ class PlaceModel(
         val draft = s.draftNotes
         val seen = s.notesEdit.seen
         val same = draft == stored.notes && seen == stored.notes
-        if (!same && !write { app.inventory.setPlaceNotes(placeId, draft, seen) }) return false
+        if (!same && !write(null) { app.inventory.setPlaceNotes(placeId, draft, seen) }) return false
         _state.update {
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
@@ -439,7 +445,7 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         var id: String? = null
-        if (!write { id = app.inventory.addPlace(trimmed, placeId) }) return null
+        if (!write("new place") { id = app.inventory.addPlace(trimmed, placeId) }) return null
         changed()
         return id
     }
@@ -449,7 +455,7 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         var id: String? = null
-        if (!write { id = app.inventory.addItem(trimmed, placeId) }) return null
+        if (!write("new item") { id = app.inventory.addItem(trimmed, placeId) }) return null
         changed()
         return id
     }
@@ -458,7 +464,7 @@ class PlaceModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        if (write { app.inventory.tagPlace(placeId, tagId) }) changed()
+        if (write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) }) changed()
         closeSheet()
     }
 
@@ -467,7 +473,7 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         endUndo()
-        val ok = write {
+        val ok = write("new tag ${trimmed.lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
             inventory.tagPlace(placeId, id)
@@ -480,7 +486,7 @@ class PlaceModel(
     suspend fun removeTag(tagId: String) {
         val s = _state.value
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
-        if (write { app.inventory.untagPlace(placeId, tagId) }) {
+        if (write("tag $tagId") { app.inventory.untagPlace(placeId, tagId) }) {
             offerUndo(ItemUndo.TagRemoved(tagId, label))
             changed()
         }
@@ -490,7 +496,7 @@ class PlaceModel(
     suspend fun undo() {
         val u = _state.value.undo ?: return
         endUndo()
-        if (!write { if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId) }) offerUndo(u)
+        if (!write("tag ${u.tagId}") { if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId) }) offerUndo(u)
     }
 
     private fun offerUndo(u: ItemUndo.TagRemoved) {
@@ -549,7 +555,7 @@ class PlaceModel(
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return false
         }
-        if (!write { app.fields.set(placeId, defId, input) }) return false
+        if (!write(null) { app.fields.set(placeId, defId, input) }) return false
         _state.update {
             when {
                 it.fieldDrafts[defId] != draft -> it
@@ -563,7 +569,7 @@ class PlaceModel(
 
     /** A checkbox field ticked or not. */
     suspend fun setCheck(defId: String, on: Boolean): Boolean {
-        if (!write { app.fields.set(placeId, defId, FieldInput.Check(on)) }) return false
+        if (!write("field $defId") { app.fields.set(placeId, defId, FieldInput.Check(on)) }) return false
         changed()
         return true
     }
@@ -574,7 +580,8 @@ class PlaceModel(
      */
     suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
-        val ok = write {
+        // One pick takes the place of the last; of several, each is a change of its own.
+        val ok = write(if (row.def.multi) "field $defId $optionId" else "field $defId") {
             val now = (app.fields.get(placeId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
             val next = when {
                 optionId in now -> now - optionId
@@ -589,13 +596,13 @@ class PlaceModel(
 
     /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
     suspend fun addField(defId: String) {
-        write { app.fields.attachToPlace(defId, placeId) }
+        write("add field $defId") { app.fields.attachToPlace(defId, placeId) }
         closeSheet()
     }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this place. */
     suspend fun addReady(preset: PresetDef) {
-        write { app.fields.attachToPlace(app.fields.definePreset(preset), placeId) }
+        write("add field ${preset.module} ${preset.key}") { app.fields.attachToPlace(app.fields.definePreset(preset), placeId) }
         closeSheet()
     }
 
@@ -699,7 +706,7 @@ class PlaceModel(
             refreshMove()
             return false
         }
-        _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
+        written(ok, "place")
         if (ok) {
             closeSheet()
             changed()
@@ -757,7 +764,7 @@ class PlaceModel(
     /** Still right, or It's outdated ([outdated]): the question goes, the answer is stored. */
     suspend fun answerPhoto(outdated: Boolean) {
         _state.update { it.copy(askPhoto = false) }
-        if (outdated) write { app.inventory.setPhotoOutdated(placeId, true) }
+        if (outdated) write("outdated") { app.inventory.setPhotoOutdated(placeId, true) }
     }
 
     // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
@@ -768,15 +775,14 @@ class PlaceModel(
      */
     suspend fun addPhotoFromPicker(): PhotoAdded {
         closeSheet()
+        val before = _state.value.photoNotes.count
         val result = intake?.fromPicker(null, placeId, _state.value.photo?.id) ?: PhotoAdded.Failed
-        _state.update {
-            when (result) {
-                PhotoAdded.Added, PhotoAdded.NothingPicked -> it.copy(photoNotice = null)
-                else -> it.copy(photoNotice = result, photoNotices = it.photoNotices + 1)
-            }
-        }
+        _state.update { it.copy(photoNotes = it.photoNotes.after(result, before, replacing = null)) }
         return result
     }
+
+    /** The line of the [number]th photo not added has been on the screen. */
+    fun photoNoticeShown(number: Int) = _state.update { it.copy(photoNotes = it.photoNotes.shown(number)) }
 
     /**
      * A new photo for the place ([via] the phone's sheet or the platform's picker). Replacing a photo that has marks
@@ -835,7 +841,7 @@ class PlaceModel(
 
     /** Still right on the outdated line: the mark goes without a new photo (R31). */
     suspend fun clearOutdated() {
-        write { app.inventory.setPhotoOutdated(placeId, false) }
+        write("outdated") { app.inventory.setPhotoOutdated(placeId, false) }
     }
 
     /** The photo full size. */
@@ -864,7 +870,7 @@ class PlaceModel(
         var asked: PhotoDelete? = null
         _state.update { asked = it.deletingPhoto; it.copy(deletingPhoto = null) }
         val photo = asked ?: return false
-        if (!write { app.photos.remove(photo.photoId) }) return false
+        if (!write("photo ${photo.photoId}") { app.photos.remove(photo.photoId) }) return false
         _state.update { if (it.photo?.id == photo.photoId) it.copy(photo = null, viewingPhoto = false, askPhoto = false) else it }
         return true
     }
@@ -896,14 +902,14 @@ class PlaceModel(
             if (shown == null) s else s.copy(deleting = null, typed = "")
         }
         val asked = shown ?: return false
-        val now = preview() ?: return false
+        val now = preview("delete") ?: return false
         if (now != asked) {
             _state.update { if (it.gone) it else it.copy(deleting = now, typed = "") }
             return false
         }
         deleting = true
         var refused = false
-        val ok = write {
+        val ok = write("delete") {
             try {
                 app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId))
             } catch (_: PlaceDeleteChanged) {
@@ -913,7 +919,7 @@ class PlaceModel(
         }
         if (refused) {
             deleting = false
-            val again = preview() ?: return false
+            val again = preview("delete") ?: return false
             _state.update { if (it.gone) it else it.copy(deleting = again, typed = "") }
             return false
         }
@@ -921,7 +927,8 @@ class PlaceModel(
         return ok
     }
 
-    private suspend fun preview(): PlaceDeletePreview? = try {
+    /** What deleting the place would do now; null when that cannot be read, the failure of [what] (see [write]). */
+    private suspend fun preview(what: String? = null): PlaceDeletePreview? = try {
         withContext(NonCancellable) {
             val inventory = app.inventory
             val place = inventory.getPlace(placeId) ?: return@withContext null
@@ -932,24 +939,29 @@ class PlaceModel(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        _state.update { it.copy(failed = true, failures = it.failures + 1) }
+        written(false, what)
         null
     }
 
     // ---- The page's life ----
 
+    /** The page has drawn [state]: with the failure line, and nothing over it, its failures have been seen. */
+    internal fun drawn(state: PlacePageState) {
+        if (!state.failed || state.covered) return
+        _state.update { s -> s.unseen.shown(state.failures).let { if (it === s.unseen) s else s.copy(unseen = it) } }
+    }
+
     /**
-     * What a closing page does first: waits for the saves under way, then saves the drafts. True when nothing failed
-     * meanwhile (the page may close).
+     * What a closing page does first: waits for the saves under way, then saves the drafts. False when a draft is still
+     * not saved, or a one-off change failed that the page has not shown: it is lost with the page, so it has to be said.
      */
     suspend fun finish(): Boolean {
-        val before = _state.value.failures
         saves.ended()
         if (_state.value.gone) return true
         commitName()
         commitNotes()
         _state.value.fieldDrafts.keys.toList().forEach { commitField(it) }
-        return _state.value.failures == before
+        return _state.value.let { it.gone || !it.edited && !it.unseen.any }
     }
 
     /**
@@ -975,11 +987,22 @@ class PlaceModel(
 
     fun close() = job.cancel()
 
-    /** One write, not cancelled with the page; false when it failed, which shows the failure line. */
-    private suspend fun write(block: suspend () -> Unit): Boolean {
-        val ok = wrote(block)
-        _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
-        return ok
+    /**
+     * One write, not cancelled with the page; false when it failed, which shows the failure line. [what] tells the same
+     * change asked for again from any other; it is null for a field's text, which stays in its field and is saved again
+     * as the page closes.
+     */
+    private suspend fun write(what: String?, block: suspend () -> Unit): Boolean = wrote(block).also { written(it, what) }
+
+    /** What a write leaves: the failure line, or none, save that of another one-off change that has not been shown yet. */
+    private fun written(ok: Boolean, what: String?) = _state.update {
+        val n = if (ok) it.failures else it.failures + 1
+        val unseen = when {
+            what == null -> it.unseen
+            ok -> it.unseen.done(what)
+            else -> it.unseen.failed(what, n)
+        }
+        it.copy(failed = !ok || unseen.any, failures = n, unseen = unseen)
     }
 }
 

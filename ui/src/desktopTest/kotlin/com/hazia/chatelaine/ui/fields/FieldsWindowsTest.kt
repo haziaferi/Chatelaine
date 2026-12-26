@@ -30,11 +30,13 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -57,7 +59,11 @@ class FieldsWindowsTest {
 
     private class Fixture(val app: LocalAppData, val session: AppSession)
 
-    private fun withSession(seed: suspend (LocalAppData) -> Unit = ::brandAndShirt, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+    private fun withSession(
+        seed: suspend (LocalAppData) -> Unit = ::brandAndShirt,
+        wrap: (LocalAppData) -> AppData = { it },
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
         val dir = testDir()
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,7 +73,7 @@ class FieldsWindowsTest {
                 seed(app)
             }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val session = AppSession(wrap(app), settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-settings")
@@ -269,6 +275,149 @@ class FieldsWindowsTest {
         onNodeWithTag("field-close").performClick()
         waitText("fields-refused-text", "“Size” keeps its name. There’s already a field called “Brand”.")
         assertEquals("Size", runBlocking { f.app.fields.getDef(size) }?.name)
+    }
+
+    /** Left for Settings instead of the list, which can no longer say it: the line is at the foot of Settings. */
+    @Test
+    fun aTakenNameLeftForSettingsIsSaidThere() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("fields-back").performClick()
+        waitText("late-failed-text", "“Size” keeps its name. There’s already a field called “Brand”.")
+        assertEquals(Route.Settings, f.session.nav.stack.value.last())
+        assertNull(f.session.fields.state.value.refused, "said once: not again on the list")
+        onNodeWithTag("late-failed-close").performClick()
+        waitGone("late-failed-text")
+    }
+
+    /** The field given another name since: the line that it keeps the old one goes by itself. */
+    @Test
+    fun aLateLineOnANameEndsWithTheNextRename() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("fields-back").performClick()
+        waitFor("late-failed-text")
+        onNodeWithTag("settings-fields").performScrollTo().performClick()
+        waitFor("fields-screen")
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Length")
+        onNodeWithTag("field-close").performClick()
+        waitGone("late-failed-text")
+        assertEquals("Length", runBlocking { f.app.fields.getDef(size) }?.name)
+    }
+
+    /** One the list has said is not said again on Settings. */
+    @Test
+    fun aTakenNameSeenOnTheListIsNotSaidAgain() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("field-close").performClick()
+        waitFor("fields-refused-text")
+        onNodeWithTag("fields-back").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+        waitForIdle()
+        runBlocking { f.session.fields.commitPage() } // its saves have ended
+        waitForIdle()
+        assertTrue(!exists("late-failed-text"))
+    }
+
+    /** The form closed while its field is being added goes back once: to the page it was opened from, not past it. */
+    @Test
+    fun closingTheFormWhileItsFieldIsAddedGoesBackOnce() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            runOnIdle {
+                f.session.nav.open(Route.Places)
+                f.session.fields.startNew(FieldOn.Place(shelf, "Shelf"))
+                f.session.nav.open(Route.Fields)
+            }
+            waitFor("field-name")
+            onNodeWithTag("field-name").performTextInput("Size")
+            onNodeWithTag("field-type-0").performScrollTo().performClick()
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            assertEquals(Route.Places, f.session.nav.stack.value.last())
+            slow.gate = null
+            gate.countDown()
+            runBlocking { f.session.fields.commitPage() } // its saves have ended
+            waitForIdle()
+            assertEquals(listOf(Route.Search, Route.Places), f.session.nav.stack.value)
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Size" })
+        }
+    }
+
+    /** The form closed while the name is still checked, and the name is taken: with no form to say it, the foot does. */
+    @Test
+    fun aNameTakenAfterTheFormWasClosedIsSaid() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "brand")
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            slow.gate = null
+            gate.countDown()
+            waitText("late-failed-text", "There’s already a field called “Brand”.")
+            assertEquals(listOf(Route.Search, Route.Places), f.session.nav.stack.value)
+        }
+    }
+
+    /** Places, then the new field's form for [on] with [name] and a type. */
+    private fun ComposeUiTest.newFieldFor(f: Fixture, on: FieldOn, name: String) {
+        runOnIdle {
+            f.session.nav.open(Route.Places)
+            f.session.fields.startNew(on)
+            f.session.nav.open(Route.Fields)
+        }
+        waitFor("field-name")
+        onNodeWithTag("field-name").performTextInput(name)
+        onNodeWithTag("field-type-0").performScrollTo().performClick()
+    }
+
+    /** A second form, opened while the first one's field is still being added, stays open with what is typed in it. */
+    @Test
+    fun aFieldAddedLateLeavesTheNextFormOpen() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "Size")
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "Colour")
+            slow.gate = null
+            gate.countDown()
+            runBlocking { f.session.fields.commitPage() } // its saves have ended
+            waitForIdle()
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Size" })
+            assertEquals(Route.Fields, f.session.nav.stack.value.last())
+            assertEquals("Colour", f.session.fields.state.value.draft?.name)
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Places }
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Colour" })
+        }
     }
 
     /** Decision 9: the question answered or the tag picker closed, the keys are the screen's again: Esc closes the pane. */

@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -534,6 +533,24 @@ class QuickAddWindowsTest {
         waitUntil(timeoutMillis = 10_000) { f.session.quickAddOpen.value == null }
         waitForIdle()
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value, "no reopen after a save that succeeded")
+    }
+
+    /** The phone's way: a failure seen on screen is no reason to come back; back ends the visit. */
+    @Test
+    fun aFailureSeenOnScreenDoesNotBringQuickAddBack() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitFor("save-failed-text")
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitUntil(timeoutMillis = 5_000) { f.session.quickAddOpen.value == null }
+        waitForIdle()
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        f.failing.failing = false
     }
 
     /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */

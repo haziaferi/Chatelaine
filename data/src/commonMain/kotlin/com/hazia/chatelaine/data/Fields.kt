@@ -4,6 +4,7 @@ import com.hazia.chatelaine.core.sync.Group
 import com.hazia.chatelaine.core.sync.Ids
 import com.hazia.chatelaine.core.sync.Row
 import com.hazia.chatelaine.core.sync.Stamp
+import com.hazia.chatelaine.data.sync.StagedStore
 import com.hazia.chatelaine.data.sync.readChunked
 
 /**
@@ -27,6 +28,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * A new field. [unit] is the number's usual unit, [multi] lets a choice list or a link take several, [monthYear]
      * shows a date as month and year, and [options] are the first choices of a choice list; each gets an id that stays
      * when it is renamed (R44, R122). A name another field has, case and outer spaces aside, throws [FieldNameTaken].
+     * It is put on [tagIds] and on [itemId] or [placeId] in the same write (R46): one of them gone, none is made.
      */
     @Suppress("LongParameterList")
     suspend fun define(
@@ -36,7 +38,13 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         multi: Boolean = false,
         options: List<String> = emptyList(),
         monthYear: Boolean = false,
-    ): String = create(Ids.new(), name, type, unit, multi, options, null, monthYear)
+        tagIds: List<String> = emptyList(),
+        itemId: String? = null,
+        placeId: String? = null,
+    ): String = create(
+        Ids.new(), name, type, unit, multi, options, null, monthYear,
+        tagIds.map(::onTag) + listOfNotNull(itemId?.let(::onItem), placeId?.let(::onPlace)),
+    )
 
     /**
      * The field R45's [preset] describes, with its choices, not yet attached anywhere: turning its module on does
@@ -60,6 +68,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         options: List<String>,
         preset: PresetDef?,
         monthYear: Boolean = false,
+        on: List<Aim> = emptyList(),
     ): String {
         val trimmed = name.trim()
         val unitName = unit?.trim()
@@ -78,7 +87,9 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         writes.write({
             fresh = preset == null || defs.def(id) == null
             if (preset == null) requireFreeName(trimmed, null)
+            on.forEach { it.exists() }
             mapOf(
+                FIELD_ATTACH to on.map { attachId(id, it.target) },
                 FIELD_DEF to if (fresh) listOf(id) else emptyList(),
                 FIELD_OPTION to if (fresh) optionIds else emptyList(),
             )
@@ -104,6 +115,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             choices.forEachIndexed { position, choice ->
                 writes.merger.created(store, choiceRow(optionIds[position], id, choice, position.toLong(), s))
             }
+            on.forEach { putOn(store, id, it) }
         }
         return id
     }
@@ -271,19 +283,15 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     /** Puts [defId] on every item that carries [tagId] or one of its sub-tags, including items tagged later. */
     suspend fun attachToTag(defId: String, tagId: String) =
-        attach(defId, "tag:$tagId", { requireNotNull(tags.tag(tagId)) { "no tag $tagId" } }) { it.copy(tagId = tagId) }
+        attach(defId, onTag(tagId))
 
     /** Puts [defId] on this one item. */
     suspend fun attachToItem(defId: String, itemId: String) =
-        attach(defId, "item:$itemId", { requireNotNull(items.item(itemId)) { "no item $itemId" } }) {
-            it.copy(itemId = itemId)
-        }
+        attach(defId, onItem(itemId))
 
     /** Puts [defId] on this one place (R46). */
     suspend fun attachToPlace(defId: String, placeId: String) =
-        attach(defId, "place:$placeId", { requireNotNull(places.place(placeId)) { "no place $placeId" } }) {
-            it.copy(placeId = placeId)
-        }
+        attach(defId, onPlace(placeId))
 
     /** Takes [defId] off [tagId] (fields.md decision 5); the values its items hold stay stored. */
     suspend fun detachFromTag(defId: String, tagId: String) = detach(attachId(defId, "tag:$tagId"))
@@ -335,31 +343,34 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
     suspend fun choicesInUse(defId: String): Set<String> =
         values.valuesOfDef(defId).mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
 
-    private suspend fun attach(defId: String, target: String, exists: suspend () -> Unit, aim: (Target) -> Target) {
-        val id = attachId(defId, target)
+    private suspend fun attach(defId: String, aim: Aim) {
         writes.write({
             requireNotNull(defs.def(defId)) { "no field $defId" }
-            exists()
-            mapOf(FIELD_ATTACH to listOf(id))
-        }) { store, _ ->
-            // Attached already, here or by another device: one row per pair.
-            if (store.row(id) != null) return@write
-            val t = aim(Target())
-            val row = FieldAttachEntity(
-                id, defId, t.tagId, t.itemId, t.wishId, t.everyItem, 0L, "", placeId = t.placeId,
-            ).toRow()
-            val s = writes.clock.tick()
-            writes.createDerived(store, Row(FIELD_ATTACH, id, row.groups.mapValues { (_, g) -> Group(s, g.values) }))
-        }
+            aim.exists()
+            mapOf(FIELD_ATTACH to listOf(attachId(defId, aim.target)))
+        }) { store, _ -> putOn(store, defId, aim) }
     }
 
-    private data class Target(
-        val tagId: String? = null,
-        val itemId: String? = null,
-        val placeId: String? = null,
-        val wishId: String? = null,
-        val everyItem: Boolean = false,
+    private fun putOn(store: StagedStore, defId: String, aim: Aim) {
+        val id = attachId(defId, aim.target)
+        // Attached already, here or by another device: one row per pair.
+        if (store.row(id) != null) return
+        val row = FieldAttachEntity(id, defId, aim.tagId, aim.itemId, null, false, 0L, "", placeId = aim.placeId).toRow()
+        val s = writes.clock.tick()
+        writes.createDerived(store, Row(FIELD_ATTACH, id, row.groups.mapValues { (_, g) -> Group(s, g.values) }))
+    }
+
+    /** What a field is put on: [target] names it in the row's id, and [exists] fails when it is not there. */
+    private class Aim(
+        val target: String, val tagId: String? = null, val itemId: String? = null, val placeId: String? = null,
+        val exists: suspend () -> Unit,
     )
+
+    private fun onTag(id: String) = Aim("tag:$id", tagId = id) { requireNotNull(tags.tag(id)) { "no tag $id" } }
+
+    private fun onItem(id: String) = Aim("item:$id", itemId = id) { requireNotNull(items.item(id)) { "no item $id" } }
+
+    private fun onPlace(id: String) = Aim("place:$id", placeId = id) { requireNotNull(places.place(id)) { "no place $id" } }
 
     /**
      * The fields on an item, each once, by name (R46): those attached to a tag the item carries or to any of that

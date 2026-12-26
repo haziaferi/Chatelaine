@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,7 +77,7 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.photo.Dark
-import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.photoFailedText
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import android.Manifest
 import android.content.Context
@@ -213,10 +214,11 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                 else if (state.storing || view is CameraView.Saving) Status(s.savingPhoto, Modifier.align(Alignment.BottomCenter))
             }
 
+            SideEffect { model.drawn(state) }
             state.failed?.let { failed ->
                 key(state.failures) {
                     FailureBar(
-                        if (failed == PhotoAdded.NotAPicture) s.photoNotAPicture else s.photoAddFailed,
+                        photoFailedText(s, failed),
                         Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                         textTag = "camera-failed-text", iconTag = "camera-failed-icon",
                     )

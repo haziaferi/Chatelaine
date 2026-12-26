@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.Drawn
+import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.wrote
 
 /** The smallest frame that counts as drawn, as a fraction of the photo's width and of its height: less is a tap. */
@@ -345,9 +347,23 @@ class RegionsModel(
 
     // ---- The screen's life ----
 
+    /** The writes asked for by [save]. */
+    private val saves = Saves(scope)
+
     /** Runs [block] (a write the screen asked for) in the session's scope, so it ends after the screen has gone. */
-    fun save(block: suspend RegionsModel.() -> Unit) {
-        scope.launch { block() }
+    fun save(block: suspend RegionsModel.() -> Unit) = saves.start { block() }
+
+    private val seen = Drawn()
+
+    /** The screen has drawn [state]: with the failure line, its failures have been seen. */
+    internal fun drawn(state: RegionsState) {
+        if (state.failed) seen.drawn(state.failures)
+    }
+
+    /** Once no write is under way: whether one failed that the screen, closed meanwhile, never showed. */
+    internal suspend fun lostWrite(): Boolean {
+        saves.ended()
+        return _state.value.let { !it.gone && it.failures > seen.count }
     }
 
     fun close() = job.cancel()
@@ -355,7 +371,8 @@ class RegionsModel(
     /** One write, not cancelled with the screen; false when it failed, which shows the failure line. */
     private suspend fun write(block: suspend () -> Unit): Boolean {
         val ok = wrote(block)
-        _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
+        // A failure not shown yet keeps its line, whatever is written after it.
+        _state.update { if (ok) it.copy(failed = it.failures > seen.count) else it.copy(failed = true, failures = it.failures + 1) }
         return ok
     }
 }

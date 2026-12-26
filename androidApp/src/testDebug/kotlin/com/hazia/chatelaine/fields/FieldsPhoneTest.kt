@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.fields
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,11 +19,18 @@ import com.hazia.chatelaine.MainActivity
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.fields.FieldOn
 import com.hazia.chatelaine.ui.nav.Route
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.isRoot
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import com.hazia.chatelaine.ui.theme.Tokens
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -160,6 +168,75 @@ class FieldsPhoneTest {
         node("settings-fields").performScrollTo().performClick()
         waitText("fields-title", "Fields")
         assertNull(session.fields.state.value.openId)
+    }
+
+    /** A taken name refused only after Fields was left too: at the foot of Settings, clear of the system's bar. */
+    @Test
+    fun aTakenNameLeftBehindIsSaidOnSettings() {
+        brandOnShirt()
+        val size = runBlocking { session.app.fields.define("Size", FieldType.TEXT) }
+        openFields()
+        compose.runOnUiThread { session.fields.open(size) }
+        waitFor("field-name")
+        node("field-name").performTextReplacement("Brand")
+        // Back to the list and back again, before the list could say it.
+        compose.runOnUiThread { session.fields.open(null); session.nav.back() }
+        waitText("late-failed-text", "“Size” keeps its name. There’s already a field called “Brand”.")
+        node("settings-screen").assertExists()
+        // The system's bar below (48 dp here) is kept clear of the line, once: the screen above it leaves no room for it too.
+        val bar = (48 * compose.density.density).toInt()
+        compose.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bar)).build()
+            compose.activity.window.decorView.dispatchApplyWindowInsets(insets.toWindowInsets()!!)
+        }
+        val whole = compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        val gap = Tokens.space.getValue("s").value * compose.density.density
+        compose.waitUntil(timeoutMillis = 5_000) { node("late-failed-close").fetchSemanticsNode().boundsInRoot.bottom <= whole - bar }
+        val close = node("late-failed-close").fetchSemanticsNode().boundsInRoot
+        assertTrue(close.bottom >= whole - bar - 3 * gap)
+        val settings = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("$settings ends at the line, $close", settings.bottom <= close.top && settings.bottom >= close.top - 3 * gap)
+        node("late-failed-close").assertHeightIsAtLeast(Tokens.size.getValue("target")).performClick()
+        waitGone("late-failed-text")
+    }
+
+    /** A new field that could not be saved is said in its sheet, which covers the foot; said there, it is not said again. */
+    @Test
+    fun aNewFieldNotSavedIsSaidInItsSheet() {
+        session
+        waitFor("quick-add")
+        // On an item that is gone: the field cannot be put on it.
+        compose.runOnUiThread { session.fields.startNew(FieldOn.Item("gone", "Shirt")); session.nav.open(Route.Fields) }
+        waitFor("field-name")
+        node("field-name").performTextInput("Size")
+        node("field-type-0").performScrollTo().performClick()
+        node("field-add-confirm").performScrollTo().performClick()
+        waitText("field-new-failed-text", "Couldn’t save this change. Try again.")
+        node("field-new-failed-text").assertIsDisplayed()
+        back()
+        waitGone("fields-screen")
+        runBlocking { session.fields.commitPage() } // left, and its saves have ended
+        compose.waitForIdle()
+        assertTrue(!exists("late-failed-text"))
+
+        // The next form starts without the line of the last one.
+        compose.runOnUiThread { session.fields.startNew(); session.nav.open(Route.Fields) }
+        waitFor("field-name")
+        compose.waitForIdle()
+        assertTrue(!exists("field-new-failed-text"))
+
+        // A new tag not made, behind its picker over the form: said by the form once the picker is closed.
+        node("field-tag-add").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { session.fields.state.value.tagPicking }
+        val before = session.fields.state.value.failures
+        compose.runOnUiThread { session.fields.launch { newTag(" ") } }
+        compose.waitUntil(timeoutMillis = 5_000) { session.fields.state.value.failures > before }
+        compose.waitForIdle()
+        assertTrue(session.fields.state.value.unseen.any)
+        back()
+        waitFor("field-new-failed-text")
+        compose.waitForIdle()
+        assertTrue(!session.fields.state.value.unseen.any)
     }
 
     /** Decision 4: "New field…" on the Item page's Add field; added, it is on the item and the page is back. */

@@ -175,7 +175,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
                     key(page) {
                         PlacePane(
                             page, pages.photoBytes, model::open, pages.openItem, { model.open(null) }, frame, paneFields,
-                            onMarkItems = { pages.openRegions(page.placeId) },
+                            onMarkItems = { pages.openRegions(page.placeId) }, covered = state.newOpen,
                         )
                     }
                 } else if (!state.empty) {

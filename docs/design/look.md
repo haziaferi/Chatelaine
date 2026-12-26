@@ -89,5 +89,27 @@ Sizes in sp (dp at the default text scale), one ratio (a major second's steps: 1
 
 The values live in `design/stage2/tokens.css` and `ui/.../theme/Tokens.kt`; `TokensTest` fails when they differ.
 
+## A failure after its screen has gone (2026-12-26)
+
+A failure shows on the screen it belongs to. One that comes as that screen is left, or after, is not lost with it, on
+Quick add, an item's, a place's or a field's page, the camera and the marking screen:
+
+- **Quick add and the Item page come back** with what was typed (`quick-add.md`, `item.md`).
+- **The rest is said at the foot of whatever screen is showing**, as the failure bar with a Close button
+  (`late-failed-text`, `late-failed-close`): a photo not added from an item's or a place's page or from the camera, a
+  place's or a field's change or a mark not saved, a field's name that is taken. The words are ones the app has
+  already: its own screen's, or for a place's change and a mark the line that names the place (`itemSaveFailedNamed`).
+- The bar sits under the screen, which gives it the room, so it covers nothing; at most `size-content` wide on Windows.
+  It stays until closed, as it is not about the screen above it; a taken name's also ends once that field has another
+  name or is deleted. More than one: one at a time, the oldest first.
+- On Windows Tab reaches Close from the screen's last control, and Esc there closes the line. Pressed with the mouse,
+  Close leaves the keys where they are: in a name being typed, or in an open question.
+- "Came as it was left" means that the screen had not shown it yet: not drawn, hidden behind another line, a sheet or a
+  question, or (a photo's line) not scrolled to. One it has shown is not said twice. Until then another change that is
+  saved does not take the line away; the same one does, asked for again and saved, as from a sheet still open
+  (for a photo: the same photo replaced).
+- Tags, Places' list and the trash are not covered: what fails there after they are left shows only when they are opened
+  again, in Places' list and the trash within ten seconds.
+
 The layout questions this workshop left open went to Search's design pass, which decided them
 (`docs/design/search.md`).

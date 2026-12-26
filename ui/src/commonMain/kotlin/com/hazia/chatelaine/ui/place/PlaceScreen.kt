@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -156,6 +157,7 @@ internal fun PlaceSections(
     anchor: (String) -> Modifier = { Modifier },
     onMarkItems: (() -> Unit)? = null,
     focus: FieldFocus = remember { FieldFocus() },
+    covered: Boolean = false,
 ) {
     val place = state.place ?: return
     val p = LocalPalette.current
@@ -231,7 +233,7 @@ internal fun PlaceSections(
                 modifier = anchor("place-photo-add"), icon = LineIcons.imageAdd,
             )
         }
-        PhotoNotice(state.photoNotice, state.photoNotices, Modifier.padding(top = spaceToken("s")))
+        PhotoNotice(state.photoNotes, covered || state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
         if (photo != null && place.photoOutdated) {
             OutdatedLine(
                 "place-flag",
@@ -713,6 +715,7 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
 @Composable
 internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {
     val undo = state.undo
+    SideEffect { model.drawn(state) }
     when {
         state.failed -> androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")

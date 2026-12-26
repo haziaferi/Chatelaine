@@ -4,6 +4,7 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.withSharedName
+import com.hazia.chatelaine.ui.Drawn
 import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
@@ -102,6 +103,16 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     /** The saves asked for by [submit]. */
     private val saves = Saves(scope)
 
+    private val seen = Drawn()
+
+    /** The failures the screen has shown: one more, and leaving it now would lose a name the person thinks is saved. */
+    internal val failuresSeen: Int get() = seen.count
+
+    /** The screen has drawn [state]: with the failure bar, its failures have been seen ([failuresSeen]). */
+    internal fun drawn(state: QuickAddState) {
+        if (state.failedName != null) seen.drawn(state.failures)
+    }
+
     /** Whether a [submit]ted save is still pending. */
     val savePending: Boolean get() = saves.any
 
@@ -139,7 +150,9 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
         val item = _state.value.added.firstOrNull { it.id == id }
         // Through submit the field was emptied already; what is in it now was typed since.
         _state.update { s ->
-            s.copy(lastAdd = item, failedName = null, text = if (!fromField && s.text == name) "" else s.text)
+            // Another name's failure not shown yet keeps its bar: this one being saved says nothing about it.
+            val failedName = s.failedName.takeIf { s.failures > seen.count && it != trimmed }
+            s.copy(lastAdd = item, failedName = failedName, text = if (!fromField && s.text == name) "" else s.text)
         }
         if (item != null) endUndoLater(item)
         return id

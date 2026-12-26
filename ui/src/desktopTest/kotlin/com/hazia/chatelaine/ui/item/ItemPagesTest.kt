@@ -176,6 +176,91 @@ class ItemPagesTest {
         app.failing = false
     }
 
+    /**
+     * A one-off action that failed as the page was left, before the page drew it: no draft keeps it, so the page comes
+     * back with its bar, though its notes were saved since (item.md, "A save that fails"). Left once more, it ends.
+     */
+    @Test
+    fun anActionThatFailedUnseenBringsThePageBackOnce() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val page = open(a)
+        app.failing = true
+        page.clearOutdated()
+        app.failing = false
+        page.editNotes("In the tin")
+        session.closeItemPage(a)
+        waitUntil("the page back") { session.itemPageSettles.value == 1 && session.openItemPage === page }
+        assertEquals(a, session.search.pane.value.openId)
+        assertEquals("In the tin", notes(a))
+        assertEquals(ItemFailure.Action, page.state.value.failure, "its bar says why")
+        page.drawn(page.state.value)
+        session.search.closePane()
+        session.closeItemPage(a)
+        waitUntil("ended") { session.itemPageSettles.value == 2 }
+        assertEquals(null, session.openItemPage)
+        assertTrue(unsaved().isEmpty())
+    }
+
+    /**
+     * The same with its notes not saved either: the notes are still in their field, the action is nowhere, so the bar is
+     * the action's, never the drafts' "It's not lost".
+     */
+    @Test
+    fun aLostActionIsSaidThoughADraftFailsToo() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val page = open(a)
+        app.failing = true
+        page.clearOutdated()
+        page.editNotes("In the tin")
+        session.closeItemPage(a)
+        waitUntil("the page back") { session.itemPageSettles.value == 1 && session.openItemPage === page }
+        assertEquals(ItemFailure.Action, page.state.value.failure)
+        assertEquals("In the tin", page.state.value.draftNotes)
+        app.failing = false
+        page.drawn(page.state.value)
+        session.search.closePane()
+        session.closeItemPage(a)
+        waitUntil("ended") { session.itemPageSettles.value == 2 }
+        assertEquals("In the tin", notes(a))
+        assertEquals(null, session.openItemPage)
+    }
+
+    /** Notes saved right after an action failed do not take its bar away before the page has drawn it. */
+    @Test
+    fun aSavedDraftDoesNotHideAnActionNotYetSeen() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val page = open(a)
+        app.failing = true
+        page.clearOutdated()
+        app.failing = false
+        page.editNotes("In the tin")
+        assertTrue(page.commitNotes())
+        assertEquals(ItemFailure.Action, page.state.value.failure)
+        page.drawn(page.state.value)
+        page.editNotes("In the box")
+        assertTrue(page.commitNotes())
+        assertEquals(null, page.state.value.failure)
+    }
+
+    /** A save under way that fails as the page is left, and goes through as the page ends, lost nothing: it ends. */
+    @Test
+    fun aDraftSavedAtTheSecondTryEndsThePage() = withSession {
+        val a = real.inventory.addItem("Pins")
+        val page = open(a)
+        page.editNotes("In the tin")
+        val failing = GatedApp.Gate(fail = true).also { app.gate = it }
+        page.save { commitNotes() }
+        failing.awaitEntered()
+        session.closeItemPage(a)
+        app.gate = null
+        failing.open.countDown()
+        waitUntil("ended") { session.itemPageSettles.value == 1 }
+        assertEquals(1, page.state.value.failures)
+        assertEquals("In the tin", notes(a))
+        assertEquals(null, session.openItemPage)
+        assertTrue(unsaved().isEmpty())
+    }
+
     /** Fix round 3 (C): a click on another item while a failing end settles: that item shows, the failed one waits. */
     @Test
     fun aClickDuringAFailingEndWins() = withSession {

@@ -18,7 +18,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,7 +81,7 @@ fun FieldsScreen(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean
     FieldsLayout(model, nav, openOwner)
     // Left (its route off the stack, not a rotation): nothing stays open, so the next visit starts at the list and a
     // new field begun from an item's page can't send a later one back there.
-    DisposableEffect(model) { onDispose { if (Route.Fields !in nav.stack.value) model.launch { leave() } } }
+    DisposableEffect(model) { onDispose { if (Route.Fields !in nav.stack.value) model.left() } }
 }
 
 @Composable
@@ -234,15 +236,22 @@ private fun WhereItGoes(tags: List<String>, onRemove: (Int) -> Unit, onAdd: () -
  * The new field's sheet (phone) or pane (Windows), decision 3: "On Bleach" when opened from a page; Name; Type, seven
  * rows folding into "Type · Choice list" with Change once one is picked; the type's settings; Where it goes; and Add
  * field, which does nothing while the name is empty or no type is picked. A name another field has is said under it.
- * [onAdded] hears the new field's id.
+ * [onAdded] hears the new field's id, if the form is still open then. With [failureHere] a failure is said over Add
+ * field: on the phone, whose sheet covers the screen's foot ([FieldsFoot]).
  */
 @Composable
-internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusRequester, onAdded: (String) -> Unit) {
+internal fun NewFieldBody(
+    model: FieldsModel, state: FieldsState, draft: FieldDraft, focus: FocusRequester, failureHere: Boolean, onAdded: (String) -> Unit,
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     val ready = draft.name.isNotBlank() && draft.type != null
-    val add: () -> Unit = { if (ready) model.launch { addField()?.let(onAdded) } }
+    val add: () -> Unit = {
+        // The form as it is now: closed before the save has begun, its field is added all the same.
+        val asked = model.state.value.draft
+        if (ready) model.launch { addField(asked)?.let(onAdded) }
+    }
     draft.on?.let { BasicText(s.onItem(it.name), Modifier.testTag("field-on-item").padding(bottom = spaceToken("s")), style = type("meta", p.sub)) }
     FieldLabel(s.fieldNameLabel, "field-name-label")
     SearchField(
@@ -250,7 +259,10 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
         label = s.fieldNameLabel,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     )
-    draft.nameTaken?.let { NameTaken(it) }
+    draft.nameTaken?.let {
+        if (!state.tagPicking) SideEffect { model.nameTakenShown() }
+        NameTaken(it)
+    }
     val picked = draft.type
     if (picked == null) {
         Caption(s.fieldTypeLabel, "field-type-label")
@@ -289,6 +301,17 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
     }
     if (draft.on == null) {
         WhereItGoes(draft.tags.map { it.name }, { model.takeOffDraftTag(draft.tags[it].id) }, model::openTagPicker)
+    }
+    // Its own failure, not one of the screen's from before it was opened.
+    if (failureHere && state.failed && draft.failure > 0) {
+        // Not seen behind the tag picker's sheet.
+        if (!state.tagPicking) SideEffect { model.formFailureShown(draft) }
+        key(draft.failure) {
+            FailureBar(
+                s.itemActionFailed, Modifier.padding(top = spaceToken("s")),
+                textTag = "field-new-failed-text", iconTag = "field-new-failed-icon", inline = true,
+            )
+        }
     }
     ActionButton(
         s.addField, add, testTag = "field-add-confirm", kind = ButtonKind.Primary, enabled = ready,
@@ -471,11 +494,15 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     }
 }
 
-/** The screen's foot: a write that failed; else a name not taken from a page left since ([FieldsState.refused]). */
+/**
+ * The screen's foot: a write that failed; else a name not taken from a page left since ([FieldsState.refused]). While a
+ * question or a sheet [covered] it, what it says does not count as seen.
+ */
 @Composable
-internal fun FieldsFoot(state: FieldsState, modifier: Modifier) {
+internal fun FieldsFoot(model: FieldsModel, state: FieldsState, modifier: Modifier, covered: Boolean = false) {
     val s = LocalStrings.current
     val refused = state.refused
+    if (!covered && !state.deleting && state.removing == null) SideEffect { model.drawn(state) }
     when {
         state.failed -> FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
         refused != null -> FailureBar(

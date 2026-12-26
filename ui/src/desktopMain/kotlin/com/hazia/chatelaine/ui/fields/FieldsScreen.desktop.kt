@@ -57,6 +57,7 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -77,7 +78,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val page = state.page
     // A new field begun on an item's pane belongs to it: finished or closed, the person is back there.
     val fromPage = draft?.on != null
-    val closeNew = { model.closeNew(); if (fromPage) nav.back() }
+    val closeNew: () -> Unit = { if (model.closeNew() && fromPage) nav.leave(Route.Fields) }
 
     // The screen holds the keys whenever the pane's own field is gone (opened, closed, or the new field added), so
     // Esc and Ctrl+N keep working after the focused field leaves.
@@ -138,7 +139,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                         FieldsList(state, model::open, state.openId)
                     }
                     FieldsFoot(
-                        state,
+                        model, state,
                         Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                     )
                 }
@@ -146,7 +147,11 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     draft != null -> FieldPane(s.newField, "field-new-title", closeNew, null, closeTag = "field-new-close") {
                         val focus = remember { FocusRequester() }
                         Box(Modifier.onFocusChanged { textFocused = it.hasFocus }) {
-                            Column { NewFieldBody(model, draft, focus) { id -> if (fromPage) nav.back() else model.open(id) } }
+                            Column {
+                                NewFieldBody(model, state, draft, focus, failureHere = false) { id ->
+                                    if (fromPage) nav.leave(Route.Fields) else model.open(id)
+                                }
+                            }
                         }
                     }
                     page != null -> key(page.def.id) {

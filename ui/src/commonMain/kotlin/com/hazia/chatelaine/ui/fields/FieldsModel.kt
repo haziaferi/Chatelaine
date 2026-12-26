@@ -16,8 +16,11 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.LateFailure
+import com.hazia.chatelaine.ui.LateFailures
 import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.ScreenReads
+import com.hazia.chatelaine.ui.Unseen
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.search.tagPath
@@ -25,16 +28,16 @@ import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** The units R44 offers a number, as chips (fields.md, `field-unit-N`). */
@@ -55,6 +58,8 @@ sealed interface FieldOn {
 /**
  * The new field's form (decision 3): its name, its [type] (null until one is picked), the type's settings, the tags it
  * goes on, and [on], the item or place it was opened from. [nameTaken] holds the other field's name after a refusal.
+ * [takenShown] once the form has shown it. [form] numbers the forms opened: what ends late is told from the form open
+ * since. [failure] is the number of the last failure of this form ([FieldsState.failures]).
  */
 data class FieldDraft(
     val name: String = "",
@@ -66,6 +71,9 @@ data class FieldDraft(
     val tags: List<Tag> = emptyList(),
     val on: FieldOn? = null,
     val nameTaken: String? = null,
+    val takenShown: Boolean = false,
+    val form: Int = 0,
+    val failure: Int = 0,
 )
 
 /**
@@ -110,7 +118,8 @@ data class FieldPage(
  * [tagPicking] while "+ Add tag" is open, filtered by [tagText] to [tagMatches], each labelled by its path in
  * [tagLabels]; [topTagNames] are the top-level tags' names, so a new tag is offered only under a name that is free.
  * [removing] while the question about a choice in use shows, [deleting] while the delete question shows. [refused] for a
- * while after a page was left with a name another field has.
+ * while after a page was left with a name another field has. [forms] counts the new field's forms opened. [failed] for a
+ * while after a write that failed, [failures] counting them; [unseen] those not shown yet.
  */
 data class FieldsState(
     val loading: Boolean = true,
@@ -129,6 +138,8 @@ data class FieldsState(
     val refused: RefusedName? = null,
     val failed: Boolean = false,
     val failures: Int = 0,
+    val unseen: Unseen = Unseen(),
+    val forms: Int = 0,
 ) {
     val own: Int get() = yours.size
     val presets: Int get() = inventory.size
@@ -137,13 +148,14 @@ data class FieldsState(
 /**
  * The Fields screen (R43–R46). The list and the open field are read while it is on screen ([reads]), again after every
  * change to fields, tags, items or places, here or on another device; a read that fails leaves the last state.
- * [strings] are the interface's: the presets are named in its language, and [refresh] reads the open page again when
- * that changes.
+ * [late] takes what failed as the screen was [left], or a form closed. [strings] are the interface's: the presets are
+ * named in its language, and [refresh] reads the open page again when that changes.
  */
 class FieldsModel(
     private val app: AppData,
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
+    private val late: LateFailures = LateFailures(),
     private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(FieldsState())
@@ -245,7 +257,7 @@ class FieldsModel(
      */
     fun open(defId: String?) {
         saveLeft()
-        _state.update {
+        changeForm {
             it.copy(openId = defId, page = null, draft = null, tagPicking = false, removing = null, deleting = false)
         }
         if (defId != null) scope.launch { guarded { readPage(defId) } }
@@ -256,12 +268,36 @@ class FieldsModel(
     /** Opens the new field's form; [on] is the item or place it was opened from (R46). */
     fun startNew(on: FieldOn? = null) {
         saveLeft()
-        _state.update {
-            it.copy(openId = null, page = null, draft = FieldDraft(on = on), tagPicking = false, removing = null, deleting = false)
+        changeForm {
+            val form = it.forms + 1
+            it.copy(
+                openId = null, page = null, draft = FieldDraft(on = on, form = form), forms = form,
+                tagPicking = false, removing = null, deleting = false,
+            )
         }
     }
 
-    fun closeNew() = _state.update { it.copy(draft = null, tagPicking = false) }
+    /** Closes the new field's form; false when it has closed by itself just now, its field added. */
+    fun closeNew(): Boolean = changeForm {
+        // The form has said its own failure: the list has nothing to add.
+        val said = it.draft != null && it.draft.failure == it.failures && !it.unseen.any
+        it.copy(draft = null, tagPicking = false, failed = it.failed && !said)
+    } != null
+
+    /** Ends the form that shows, if any, as [change] says, and returns it. A taken name it has not shown yet goes to [late]. */
+    private fun changeForm(change: (FieldsState) -> FieldsState): FieldDraft? {
+        val was = _state.getAndUpdate(change).draft
+        was?.nameTaken?.takeIf { !was.takenShown }?.let { late.say(LateFailure.NewFieldTaken(it)) }
+        return was
+    }
+
+    /** The form has drawn the line under its name ([FieldDraft.nameTaken]). */
+    internal fun nameTakenShown() = editDraft { if (it.nameTaken == null || it.takenShown) it else it.copy(takenShown = true) }
+
+    /** The form has drawn the line of its own failure ([FieldDraft.failure]). */
+    internal fun formFailureShown(draft: FieldDraft) {
+        if (shown { it.shownOnly(draft.failure) }) endFailure(draft.failure)
+    }
 
     private fun editDraft(change: (FieldDraft) -> FieldDraft) = _state.update { st -> st.draft?.let { st.copy(draft = change(it)) } ?: st }
 
@@ -286,61 +322,69 @@ class FieldsModel(
     fun setDraftMonthYear(on: Boolean) = editDraft { it.copy(monthYear = on) }
 
     /**
-     * Add field: makes it, puts it on its tags and on the item or place it was opened from, and returns its id. Does
-     * nothing (null) while the name is empty or no type is picked, or while a first tap still saves; a name another
-     * field has is refused, and said.
+     * Add field on the form [d]: makes the field, puts it on its tags and on the item or place it was opened from, closes
+     * the form and returns the field's id. Does nothing (null) while the name is empty or no type is picked, or on a
+     * second tap; a name another field has is refused, and said. The form closed meanwhile, the field is added all the
+     * same, but there is nothing left to go on from: null then too, and a form opened since stays as it is.
      */
-    suspend fun addField(): String? {
-        if (!adding.tryLock()) return null
+    suspend fun addField(d: FieldDraft? = _state.value.draft): String? {
+        if (d == null || d.form in added.getAndUpdate { it + d.form }) return null
+        var id: String? = null
         try {
-            return addDraft()
+            id = makeField(d)
         } finally {
-            adding.unlock()
+            if (id == null) added.update { it - d.form }
         }
+        if (id == null) return null
+        saved(newField(d))
+        val was = _state.getAndUpdate { if (it.showsForm(d)) it.copy(draft = null, tagPicking = false) else it }
+        return id.takeIf { was.showsForm(d) }
     }
 
-    /** Held while [addField] saves. */
-    private val adding = Mutex()
+    /** The forms whose field is being added, or is. */
+    private val added = MutableStateFlow<Set<Int>>(emptySet())
 
-    private suspend fun addDraft(): String? {
-        val d = _state.value.draft ?: return null
+    private fun newField(d: FieldDraft) = "new field ${d.form}"
+
+    private fun FieldsState.showsForm(d: FieldDraft) = draft?.form == d.form
+
+    /** [taken] is the name of another field already: said in the form [d], or once that is closed at the app's foot. */
+    private fun refusedNew(d: FieldDraft, taken: String) {
+        val was = _state.getAndUpdate { if (it.showsForm(d)) it.copy(draft = it.draft?.copy(nameTaken = taken, takenShown = false)) else it }
+        if (!was.showsForm(d)) late.say(LateFailure.NewFieldTaken(taken))
+    }
+
+    private suspend fun makeField(d: FieldDraft): String? {
         val name = d.name.trim()
         val type = d.type ?: return null
         if (name.isEmpty()) return null
         val choices = d.choices.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         takenBy(name, null)?.let { taken ->
-            editDraft { it.copy(nameTaken = taken) }
+            refusedNew(d, taken)
             return null
         }
-        val id = try {
+        return try {
             withContext(NonCancellable) {
-                val fields = app.fields
-                val id = fields.define(
+                app.fields.define(
                     name, type,
                     unit = d.unit.takeIf { type == FieldType.NUMBER },
                     multi = d.multi && (type == FieldType.CHOICE || type == FieldType.LINK),
                     options = if (type == FieldType.CHOICE) choices else emptyList(),
                     monthYear = d.monthYear && type == FieldType.DATE,
+                    tagIds = d.tags.map { it.id },
+                    itemId = (d.on as? FieldOn.Item)?.id,
+                    placeId = (d.on as? FieldOn.Place)?.id,
                 )
-                d.tags.forEach { fields.attachToTag(id, it.id) }
-                when (val on = d.on) {
-                    is FieldOn.Item -> fields.attachToItem(id, on.id)
-                    is FieldOn.Place -> fields.attachToPlace(id, on.id)
-                    null -> {}
-                }
-                id
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FieldNameTaken) {
-            editDraft { it.copy(nameTaken = e.taken) }
-            return null
+            refusedNew(d, e.taken)
+            null
         } catch (_: Exception) {
-            failed()
-            return null
+            if (_state.value.showsForm(d)) failed(newField(d)) else late.say(LateFailure.NotSaved(null))
+            null
         }
-        _state.update { it.copy(draft = null, tagPicking = false, failed = false) }
-        return id
     }
 
     // ---- a field's page (decisions 5–8) ----
@@ -361,11 +405,12 @@ class FieldsModel(
     private suspend fun saveName(page: FieldPage, left: Boolean = false) {
         fun here(change: (FieldPage) -> FieldPage) = editPage { if (it.def.id == page.def.id) change(it) else it }
         val name = page.name.trim()
+        val what = "name ${page.def.id}"
         if (name.isEmpty()) {
             here { it.copy(name = it.kept, nameTaken = null) }
-            return
+            return dropped(what)
         }
-        if (name == page.kept) return
+        if (name == page.kept) return dropped(what)
         fun taken(by: String) {
             // Not under a name typed since: this is not about that one.
             if (!left) here { if (it.name == page.name) it.copy(nameTaken = by) else it }
@@ -389,15 +434,18 @@ class FieldsModel(
                 // Not from what the page holds now: that may be another device's name, read while the write waited.
                 val shown = nameToEdit(page.def.copy(name = stored), strings())
                 here { now -> written(if (now.kept == page.kept) now.renamed(stored) else now, shown) }
-                // The field has another name now: the list no longer says that it keeps the old one.
+                // The field has another name now: nothing says any more that it keeps the old one.
                 _state.update { if (it.refused?.defId == page.def.id) it.copy(refused = null) else it }
+                late.renamed(page.def.id)
             }
+            saved(what)
         } catch (e: CancellationException) {
             throw e
         } catch (e: FieldNameTaken) {
+            dropped(what) // that it is taken is what there is to say
             taken(e.taken)
         } catch (_: Exception) {
-            failed()
+            failed(what)
         }
     }
 
@@ -438,6 +486,7 @@ class FieldsModel(
     /** Waits for the saves under way (a page just left), then saves what is typed on the open page (the app closing). */
     suspend fun commitPage() {
         saves.ended()
+        leaving.ended()
         savePage(_state.value.page ?: return)
     }
 
@@ -476,7 +525,7 @@ class FieldsModel(
         val trimmed = name.trim()
         if (page.choices.any { it.id == optionId && it.name == trimmed }) return true
         if (trimmed.isEmpty() || choiceTaken(page, trimmed, optionId)) return false
-        return write { app.fields.renameOption(page.def.id, optionId, trimmed) }
+        return write("choice $optionId") { app.fields.renameOption(page.def.id, optionId, trimmed) }
     }
 
     /** A choice's name as typed on its row; [commitChoice], or leaving the page, saves it. */
@@ -508,7 +557,7 @@ class FieldsModel(
         val page = _state.value.page ?: return
         val trimmed = name.trim()
         if (trimmed.isEmpty() || page.fixedChoices || choiceTaken(page, trimmed, null)) return
-        write { app.fields.addOption(page.def.id, trimmed) }
+        write("new choice ${page.def.id}") { app.fields.addOption(page.def.id, trimmed) }
     }
 
     private fun choiceTaken(page: FieldPage, name: String, exceptId: String?) =
@@ -517,10 +566,72 @@ class FieldsModel(
     /** The screen left (its route off the stack): what was being typed is saved, and nothing stays open for next time. */
     suspend fun leave() {
         val page = _state.value.page
-        _state.update {
+        changeForm {
             it.copy(openId = null, page = null, draft = null, tagPicking = false, tagText = "", removing = null, deleting = false)
         }
         page?.let { savePage(it, left = true) }
+    }
+
+    @Volatile
+    private var refusedSeen: RefusedName? = null
+
+    /** The time the failure line on the screen has left. */
+    @Volatile
+    private var failureTime: Job? = null
+
+    /**
+     * The screen has drawn the line of [state]: its failure, or the name that was refused, has been seen, and the time
+     * after which the line goes begins.
+     */
+    internal fun drawn(state: FieldsState) {
+        // One line at a time: a name refused meanwhile waits behind a failure's.
+        if (state.failed) {
+            if (shown { it.shown(state.failures) }) endFailure(state.failures)
+        } else if (state.refused !== refusedSeen) {
+            refusedSeen = state.refused
+            state.refused?.let(::endRefused)
+        }
+    }
+
+    /** Whether any of the failures not shown yet now has been: [left] says which are not. */
+    private fun shown(left: (Unseen) -> Unseen): Boolean {
+        val was = _state.getAndUpdate { s -> left(s.unseen).let { if (it === s.unseen) s else s.copy(unseen = it) } }.unseen
+        return left(was) !== was
+    }
+
+    private fun endFailure(number: Int) {
+        failureTime?.cancel()
+        failureTime = scope.launch {
+            delay(undoMillis)
+            // Only this line's time ends: a later one keeps its own, and one that something hides waits.
+            _state.update { if (it.failures == number) it.copy(failed = it.unseen.any) else it }
+        }
+    }
+
+    private fun endRefused(name: RefusedName) {
+        scope.launch {
+            delay(undoMillis)
+            _state.update { if (it.refused === name) it.copy(refused = null) else it }
+        }
+    }
+
+    /** What [left] says once the saves have ended. */
+    private val leaving = Saves(scope)
+
+    /**
+     * [leave], in the session's scope. What failed or was refused and was not shown, too late for the screen or hidden
+     * on it, goes to [late] instead, and is no longer the screen's to say.
+     */
+    fun left() {
+        launch { leave() }
+        leaving.start {
+            saves.ended()
+            val was = _state.getAndUpdate { st ->
+                st.copy(refused = st.refused?.takeIf { it === refusedSeen }, failed = st.failed && !st.unseen.any, unseen = Unseen())
+            }
+            if (was.unseen.any) late.say(LateFailure.NotSaved(null))
+            was.refused?.takeIf { it !== refusedSeen }?.let { late.say(LateFailure.NameTaken(it)) }
+        }
     }
 
     /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */
@@ -538,18 +649,18 @@ class FieldsModel(
 
     private suspend fun removeChoice(choice: ChoiceRow) {
         val page = _state.value.page ?: return
-        write { app.fields.removeOption(page.def.id, choice.id) }
+        write("choice ${choice.id}") { app.fields.removeOption(page.def.id, choice.id) }
     }
 
-    suspend fun setMulti(on: Boolean) = page { write { app.fields.setMulti(it, on) } }
+    suspend fun setMulti(on: Boolean) = page { write("several $it") { app.fields.setMulti(it, on) } }
 
-    suspend fun setUnit(unit: String?) = page { write { app.fields.setUnit(it, unit) } }
+    suspend fun setUnit(unit: String?) = page { write("unit $it") { app.fields.setUnit(it, unit) } }
 
-    suspend fun setMonthYear(on: Boolean) = page { write { app.fields.setMonthYear(it, on) } }
+    suspend fun setMonthYear(on: Boolean) = page { write("month and year $it") { app.fields.setMonthYear(it, on) } }
 
-    suspend fun setHidden(hidden: Boolean) = page { write { app.fields.setHidden(it, hidden) } }
+    suspend fun setHidden(hidden: Boolean) = page { write("hidden $it") { app.fields.setHidden(it, hidden) } }
 
-    suspend fun takeOffTag(tagId: String) = page { write { app.fields.detachFromTag(it, tagId) } }
+    suspend fun takeOffTag(tagId: String) = page { write("tag $it $tagId") { app.fields.detachFromTag(it, tagId) } }
 
     fun askDelete() = _state.update { st -> if (st.page?.preset == false) st.copy(deleting = true) else st }
 
@@ -559,8 +670,9 @@ class FieldsModel(
     suspend fun delete() {
         val page = _state.value.page ?: return
         _state.update { it.copy(deleting = false) }
-        if (write { app.fields.delete(page.def.id) }) {
+        if (write("delete ${page.def.id}") { app.fields.delete(page.def.id) }) {
             _state.update { if (it.openId == page.def.id) it.copy(openId = null, page = null) else it }
+            late.renamed(page.def.id)
         }
     }
 
@@ -607,14 +719,14 @@ class FieldsModel(
         val st = _state.value
         when {
             st.draft != null -> editDraft { d -> if (d.tags.any { it.id == tag.id }) d else d.copy(tags = d.tags + tag) }
-            st.page != null -> write { app.fields.attachToTag(st.page.def.id, tag.id) }
+            st.page != null -> write("tag ${st.page.def.id} ${tag.id}") { app.fields.attachToTag(st.page.def.id, tag.id) }
         }
     }
 
     /** "Add as a new tag": a top-level tag named [name], then as [pickTag]. */
     suspend fun newTag(name: String) {
         var made: Tag? = null
-        if (!write { made = app.inventory.getTag(app.inventory.addTag(name.trim())) }) return
+        if (!write(NEW_TAG) { made = app.inventory.getTag(app.inventory.addTag(name.trim())) }) return
         tags = emptyMap()
         made?.let { pickTag(it) }
     }
@@ -626,7 +738,9 @@ class FieldsModel(
     /** Runs [block] (a write the screen asked for) in the session's scope. */
     fun launch(block: suspend FieldsModel.() -> Unit) = saves.start { block() }
 
-    private suspend fun write(block: suspend () -> Unit): Boolean = wrote(block).also { if (!it) failed() }
+    /** One write; false when it failed, which shows. [what] tells the same change asked for again from any other. */
+    private suspend fun write(what: String, block: suspend () -> Unit): Boolean =
+        wrote(block).also { if (it) saved(what) else failed(what) }
 
     private suspend fun guarded(block: suspend () -> Unit) {
         try {
@@ -638,20 +752,28 @@ class FieldsModel(
         }
     }
 
-    private fun refused(name: RefusedName) {
-        _state.update { it.copy(refused = name) }
-        scope.launch {
-            delay(undoMillis)
-            // Only this notice's time ends; a later one keeps its own.
-            _state.update { if (it.refused === name) it.copy(refused = null) else it }
-        }
+    private fun refused(name: RefusedName) = _state.update { it.copy(refused = name) }
+
+    /** [what] is not saved. Its line shows until it has been on the screen for a while ([drawn]). */
+    private fun failed(what: String) = _state.update {
+        val n = it.failures + 1
+        // The form's own, or that of the tag picker over it.
+        val mine = it.draft?.takeIf { d -> what == newField(d) || what == NEW_TAG }
+        it.copy(failed = true, failures = n, unseen = it.unseen.failed(what, n), draft = mine?.copy(failure = n) ?: it.draft)
     }
 
-    private fun failed() {
-        val mine = _state.updateAndGet { it.copy(failed = true, failures = it.failures + 1) }.failures
-        scope.launch {
-            delay(undoMillis)
-            _state.update { if (it.failures == mine) it.copy(failed = false) else it }
-        }
+    /** [what] is saved: the failure line goes, unless it stands for another change that has not been shown yet. */
+    private fun saved(what: String) = _state.update { st ->
+        val unseen = st.unseen.done(what)
+        st.copy(unseen = unseen, failed = st.failed && unseen.any)
+    }
+
+    /** [what] is not asked for any more, nothing written: as [saved], but a line that has been shown keeps its time. */
+    private fun dropped(what: String) = _state.update { st ->
+        val unseen = st.unseen.done(what)
+        if (unseen === st.unseen) st else st.copy(unseen = unseen, failed = st.failed && unseen.any)
     }
 }
+
+/** The name of a new tag's write (`FieldsModel.newTag`): the tag picker's, over the form or a field's page. */
+private const val NEW_TAG = "new tag"

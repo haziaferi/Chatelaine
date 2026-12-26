@@ -524,6 +524,24 @@ class ItemWindowsTest {
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the blue tin" }
     }
 
+    /** A one-off action that failed, its bar seen, is no reason for the page to come back when it is closed. */
+    @Test
+    fun aFailedActionSeenOnThePageLetsItClose() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        val page = f.session.openItemPage!!
+        f.failing.failing = true
+        page.save { clearOutdated() }
+        waitText("save-failed-text", "Couldn’t save this change. Try again.")
+        f.failing.failing = false
+        onNodeWithTag("item-close").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.itemPageSettles.value == 1 }
+        waitForIdle()
+        assertEquals(null, f.session.search.pane.value.openId)
+        assertTrue(f.session.unsavedItems.value.isEmpty())
+        assertTrue(!f.session.itemPageClosing(id))
+    }
+
     /** Device walk: the text one types after opening an item by a click is added at the end of its name (W3). */
     @Test
     fun openingByAClickPutsTheCaretAtTheEnd() = withSession { f ->

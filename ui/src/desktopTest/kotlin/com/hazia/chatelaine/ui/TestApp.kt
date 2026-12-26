@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.ui
 
 import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -118,6 +119,27 @@ class GatedApp(private val real: AppData) : AppData by real {
             if (g?.fail ?: failing) throw IllegalStateException("a forced failure")
             return real.inventory
         }
+}
+
+/** [real], its fields failing while [failing]. */
+class FailingFields(private val real: AppData) : AppData by real {
+    @Volatile var failing = false
+    override val fields: Fields get() = if (failing) throw IllegalStateException("a forced failure") else real.fields
+}
+
+/** [real], its fields' uses waiting at [gate] while it is set: a slow write. */
+class SlowFields(private val real: AppData) : AppData by real {
+    private val entered = java.util.concurrent.Semaphore(0)
+
+    @Volatile var gate: java.util.concurrent.CountDownLatch? = null
+    override val fields: Fields
+        get() {
+            gate?.let { entered.release(); it.await() }
+            return real.fields
+        }
+
+    /** Waits until a use has reached a [gate]. */
+    fun awaitEntered() = check(entered.tryAcquire(5, java.util.concurrent.TimeUnit.SECONDS)) { "no use reached the gate" }
 }
 
 /**

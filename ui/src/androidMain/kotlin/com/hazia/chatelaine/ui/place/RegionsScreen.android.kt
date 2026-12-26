@@ -89,7 +89,8 @@ internal actual fun RegionsLayout(
                 RegionsPhoto(model, state, photoBytes, onOpenItem, wide = false, Modifier.heightIn(max = 420.dp), fill = false)
                 MarkedList(model, state, onOpenItem, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")))
             }
-            RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            // The picker's sheet has it while it is open: it covers this one.
+            if (!state.picking) RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             val selected = state.selectedMark
             if (selected != null && !state.picking) SelectedBar(model, selected, onOpenItem)
         }
@@ -133,6 +134,7 @@ private fun PickerSheet(model: RegionsModel, state: RegionsState) {
             ) {
                 PickerBody(model, state, focus)
             }
+            RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             PickerFoot { PickerConfirm(model, state) }
         }
     }

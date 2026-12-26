@@ -5,7 +5,9 @@ import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.FailingFields
 import com.hazia.chatelaine.ui.HookedApp
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -391,16 +393,6 @@ class FieldsModelTest {
             }
     }
 
-    /** [real], its fields' uses waiting at [gate] while it is set: a slow write. */
-    private class SlowFields(private val real: AppData) : AppData by real {
-        @Volatile var gate: CountDownLatch? = null
-        override val fields: Fields
-            get() {
-                gate?.await()
-                return real.fields
-            }
-    }
-
     /** Closing the app right after leaving a field's page waits for the name typed on it to be saved. */
     @Test
     fun closingWaitsForAPageJustLeft() = withApp { app, scope ->
@@ -477,6 +469,7 @@ class FieldsModelTest {
         val size = app.fields.define("Size", FieldType.TEXT)
         app.fields.define("Brand", FieldType.TEXT)
         val model = FieldsModel(app, scope, undoMillis = 1_500)
+        scope.launch { model.state.collect { model.drawn(it) } } // the list, showing it
         model.leaveNamed(size, "Brand")
         val first = model.state.await { it.refused != null }.refused
         delay(1_000)
@@ -487,6 +480,59 @@ class FieldsModelTest {
         // The first line had half a second left at most.
         val millis = (System.nanoTime() - since) / 1_000_000
         assertTrue(millis >= 1_000, "gone after $millis ms")
+    }
+
+    /** Refused while a sheet covers the list, a name waits: its time begins once the list shows it. */
+    @Test
+    fun aRefusedNameWaitsUntilTheListShowsIt() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope, undoMillis = 200)
+        model.leaveNamed(size, "Brand")
+        model.state.await { it.refused != null }
+        delay(600)
+        assertEquals("Brand", model.state.value.refused?.taken)
+        model.drawn(model.state.value)
+        model.state.await { it.refused == null }
+    }
+
+    /** The form's line ends with its time; one of the list's, hidden by the form all along, waits and has its own. */
+    @Test
+    fun theFormsLineDoesNotEndTheLists() = withApp { real, scope ->
+        val size = real.fields.define("Size", FieldType.TEXT)
+        val app = FailingFields(real)
+        val model = FieldsModel(app, scope, undoMillis = 300)
+        model.open(size)
+        model.state.await { it.page != null }
+        model.setName("Length")
+        app.failing = true
+        model.startNew()
+        model.state.await { it.failures == 1 }
+        model.setDraftName("Weight")
+        model.pickType(FieldType.TEXT)
+        assertNull(model.addField())
+        model.formFailureShown(model.state.value.draft!!)
+        delay(700)
+        model.closeNew()
+        assertTrue(model.state.value.failed)
+        model.drawn(model.state.value)
+        assertTrue(model.state.value.failed)
+        model.state.await { !it.failed }
+    }
+
+    /** On an item gone meanwhile the field cannot be put: none is left made, so Add field says the same again. */
+    @Test
+    fun aFieldThatCannotBePutOnItsItemIsNotMade() = withApp { app, scope ->
+        val model = FieldsModel(app, scope)
+        model.startNew(FieldOn.Item("gone", "Shirt"))
+        model.setDraftName("Size")
+        model.pickType(FieldType.TEXT)
+        repeat(2) {
+            assertNull(model.addField())
+            assertTrue(model.state.value.failed)
+            assertNull(model.state.value.draft?.nameTaken)
+        }
+        assertTrue(app.fields.allDefs().none { it.name == "Size" })
     }
 
     /** "There’s already a field called…" goes from under a name once that name is saved: the other field gave it up. */

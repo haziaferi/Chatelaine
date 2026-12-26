@@ -161,6 +161,7 @@ internal fun PlacePane(
     focus: FieldFocus,
     modifier: Modifier = Modifier,
     onMarkItems: () -> Unit = {},
+    covered: Boolean = false,
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -197,7 +198,9 @@ internal fun PlacePane(
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l")),
         ) {
-            PlaceSections(model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored, focus = focus)
+            PlaceSections(
+                model, state, photoBytes, onOpenPlace, onOpenItem, anchor = frame::anchored, focus = focus, covered = covered,
+            )
         }
         PlaceFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
     }

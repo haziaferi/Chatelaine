@@ -242,6 +242,25 @@ class CameraPhoneTest {
         assertTrue("dark icons again", darkIcons())
     }
 
+    /** A shot that could not be added is said on the review; seen there, it is not said again once the camera is closed. */
+    @Test
+    fun aRefusedShotIsSaidOnce() {
+        val route = Route.Camera(bleach(), null)
+        open(route)
+        waitFor("camera-shutter")
+        val model = session.camera(route)
+        model.shot("text, not a picture".toByteArray())
+        waitFor("camera-use")
+        node("camera-use").performClick()
+        waitFor("camera-failed-text")
+        back()
+        waitGone("camera-screen")
+        assertEquals(1, model.state.value.failures)
+        Thread.sleep(200) // the camera's own end has run
+        compose.waitForIdle()
+        assertFalse(exists("late-failed-text"))
+    }
+
     /** Turning the phone lays the screen out again without starting it anew, which would close the camera mid-shot. */
     @Test
     fun turningThePhoneKeepsTheActivity() {

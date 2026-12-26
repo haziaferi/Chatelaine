@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,6 +178,7 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
 internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: Modifier = Modifier, undoTip: String? = null) {
     val s = LocalStrings.current
     val undo = state.undo
+    SideEffect { model.drawn(state) }
     when {
         state.failed -> key(state.failures) {
             FailureBar(s.itemActionFailed, modifier, textTag = "regions-failed-text", iconTag = "regions-failed-icon")

@@ -7,13 +7,24 @@ import com.hazia.chatelaine.ui.trash.TrashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -22,6 +33,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import com.hazia.chatelaine.ui.camera.CameraScreen
+import com.hazia.chatelaine.ui.components.LocalKeysElsewhere
+import com.hazia.chatelaine.ui.components.sizeToken
+import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.item.ItemScreen
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.nav.Route
@@ -50,6 +64,8 @@ fun ChatelaineApp(session: AppSession) {
     val stack by session.nav.stack.collectAsState()
     val nav = session.nav
     val photoBytes = remember(session) { photoReader(session.app) }
+    // What failed as its screen was left has nowhere else to show: at the foot, under whatever screen is there.
+    val late = session.late.waiting.collectAsState().value.firstOrNull()
     // An item opens as its own page on the phone; on Windows in Search's pane (item.md W1), back on Search.
     val openItem: (String) -> Unit = { id ->
         if (itemOpensInPane) {
@@ -84,15 +100,21 @@ fun ChatelaineApp(session: AppSession) {
     }
     // The phone's camera (camera.md); Windows has none (R21), so its pages offer the file picker instead.
     val openCamera: ((Route.Camera) -> Unit)? = if (itemOpensInPane) null else { route -> nav.open(route) }
-    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(LocalNewField provides newField, LocalOpenCamera provides openCamera) {
+    val elsewhere = remember { mutableStateOf(false) }
+    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(
+        LocalNewField provides newField, LocalOpenCamera provides openCamera, LocalKeysElsewhere provides elsewhere,
+    ) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
-        Box(
+        Column(
             Modifier
                 .fillMaxSize()
                 .background(LocalPalette.current.bg)
                 // Reached when the screen did not take the Esc itself (a panel to close, a selection to clear).
                 .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
         ) {
+            // With the bar there, it and not the screen keeps clear of the system's bar (or the keyboard) below.
+            val foot = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (late != null) Modifier.consumeWindowInsets(foot) else Modifier)) {
             kept.SaveableStateProvider(pages.last()) { when (val top = stack.last()) {
                 Route.Search -> SearchScreen(session.search, nav, session, session, openPlace)
                 Route.QuickAdd -> {
@@ -158,6 +180,14 @@ fun ChatelaineApp(session: AppSession) {
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeCamera(model) } }
                 }
             } }
+            }
+            if (late != null) {
+                LateFailureBar(
+                    late, { session.late.close(late) },
+                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                )
+            }
         }
     } }
 }

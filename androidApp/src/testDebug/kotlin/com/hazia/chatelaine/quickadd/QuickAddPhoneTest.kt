@@ -207,6 +207,30 @@ class QuickAddPhoneTest {
         node("added-count").assertTextEquals("Added just now · 1")
     }
 
+    /** A failure whose bar was seen is no reason for Quick add to come back once it is left. */
+    @Test
+    fun aFailureSeenDoesNotBringQuickAddBack() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            waitFor("quick-add")
+            session.startQuickAdd(QuickAddModel(app, scope))
+            compose.runOnUiThread { session.nav.open(Route.QuickAdd) }
+            waitFor("quick-field")
+            node("quick-field").performTextInput("Thimble")
+            app.failing = true
+            node("quick-add-item").performClick()
+            waitFor("save-failed-text")
+            compose.runOnUiThread { session.nav.back() }
+            waitGone("quick-field")
+            compose.waitForIdle()
+            assertNull(session.quickAddOpen.value)
+            assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     /** Decision 12 on the phone: the name stays, the bar says "Tap Add", and Add tries again. */
     @Test
     fun aFailedSaveKeepsTheTextAndShowsTheBar() {

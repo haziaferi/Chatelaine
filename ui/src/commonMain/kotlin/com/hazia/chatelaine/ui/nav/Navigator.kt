@@ -64,4 +64,7 @@ class Navigator(start: Route = Route.Search) {
         }
         return popped
     }
+
+    /** Goes back one step from [route], if it is on top: two that ask at once go back once. */
+    fun leave(route: Route) = _stack.update { if (it.size > 1 && it.last() == route) it.dropLast(1) else it }
 }

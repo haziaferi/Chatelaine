@@ -3,6 +3,8 @@ package com.hazia.chatelaine.ui.camera
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.Drawn
+import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoIntake
 import kotlinx.coroutines.CancellationException
@@ -141,9 +143,24 @@ class CameraModel(
         return result
     }
 
+    /** The saves asked for by [save]. */
+    private val saves = Saves(scope)
+
     /** Runs [block] in the session's scope, so a photo being stored is stored even when the screen goes. */
-    fun save(block: suspend CameraModel.() -> Unit) {
-        scope.launch { block() }
+    fun save(block: suspend CameraModel.() -> Unit) = saves.start { block() }
+
+    private val seen = Drawn()
+
+    /** The screen has drawn [state]: its failure has been seen. */
+    internal fun drawn(state: CameraState) = seen.drawn(state.failures)
+
+    /**
+     * Once no save is under way: why a photo was not added, when the screen, closed meanwhile, never drew it. Also when
+     * another was added since and closed the camera: each add takes the failure before it away as it starts.
+     */
+    internal suspend fun unseenFailure(): PhotoAdded? {
+        saves.ended()
+        return _state.value.run { failed.takeIf { failures > seen.count } }
     }
 
     /** Ends the model's reads. */

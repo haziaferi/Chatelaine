@@ -59,6 +59,8 @@ import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.Unseen
+import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.wrote
 
 /**
@@ -123,7 +125,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * deleted anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what
  * the undo bar takes back. [failure] while the last write failed: a change kept in a field ([ItemFailure.Change]) or a
  * one-off action ([ItemFailure.Action]); its bar shows where the undo bar sits, and [failures] counts the failed writes,
- * so each one is announced anew. [loading] until the first read. [sheet] is the sheet or panel open over the page (kept
+ * so each one is announced anew; [unseen] the one-off actions among
+ * them that the page has not shown yet. [loading] until the first read. [sheet] is the sheet or panel open over the page (kept
  * here, so a rotation, or Windows' keys from Search, find it).
  *
  * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
@@ -135,7 +138,7 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * have arrived, [deviceId] this one.
  *
  * The photo view (camera.md decision 4): [viewing] the photo open full size, by its place in [photos]; [deletingPhoto]
- * while its delete question shows. [photoNotice] while a photo could not be added, [photoNotices] counting them.
+ * while its delete question shows. [photoNotes] the photos that could not be added.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -157,6 +160,7 @@ data class ItemPageState(
     val countEdit: FieldEdit<Pair<Long?, Boolean>> = FieldEdit(),
     val failure: ItemFailure? = null,
     val failures: Int = 0,
+    val unseen: Unseen = Unseen(),
     val path: List<Place> = emptyList(),
     val fields: List<FieldRow> = emptyList(),
     val fieldDrafts: Map<String, String> = emptyMap(),
@@ -175,8 +179,7 @@ data class ItemPageState(
     val deviceId: String = "",
     val viewing: Int? = null,
     val deletingPhoto: PhotoDelete? = null,
-    val photoNotice: PhotoAdded? = null,
-    val photoNotices: Int = 0,
+    val photoNotes: PhotoNotes = PhotoNotes(),
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -194,6 +197,9 @@ data class ItemPageState(
 
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
+
+    /** Something shows over the page: a panel or sheet, a question, or the photo full size. */
+    val covered: Boolean get() = sheet != null || confirmingDelete || viewing != null
 
     /** R30's state, as the Place section shows it. */
     val placeState: PlaceState
@@ -413,7 +419,7 @@ class ItemModel(
         }
         val seen = s.nameEdit.seen
         val same = trimmed == stored.name && seen == stored.name
-        if (!same && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) return false
+        if (!same && !saveDraft { app.inventory.rename(itemId, trimmed, seen) }) return false
         // Clean unless typed into since; what was saved is what any further edit starts from.
         _state.update {
             when {
@@ -437,7 +443,7 @@ class ItemModel(
         val draft = s.draftNotes
         val seen = s.notesEdit.seen
         val same = draft == stored.notes && seen == stored.notes
-        if (!same && !write(ItemFailure.Change) { app.inventory.setNotes(itemId, draft, seen) }) return false
+        if (!same && !saveDraft { app.inventory.setNotes(itemId, draft, seen) }) return false
         _state.update {
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
@@ -512,7 +518,7 @@ class ItemModel(
         val same = stored.count == count && stored.approx == about && seen == (stored.count to stored.approx)
         // A new count ends the undo bar (a split's would write the count from before the split over it).
         if (!same) endUndo()
-        if (!same && !write(ItemFailure.Change) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
+        if (!same && !saveDraft { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
@@ -549,7 +555,7 @@ class ItemModel(
         val about = on && count != null && count > 0
         if (stored.count == count && stored.approx == about) return true
         endUndo()
-        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, count, about, seen) }) return false
+        if (!act("quantity") { app.inventory.setQuantity(itemId, count, about, seen) }) return false
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
@@ -568,7 +574,7 @@ class ItemModel(
         val now = storedItem() ?: return false
         if (now.count == c && now.approx == about) return true
         endUndo()
-        if (!write(ItemFailure.Action) { app.inventory.setQuantity(itemId, c, about) }) return false
+        if (!act("quantity") { app.inventory.setQuantity(itemId, c, about) }) return false
         _state.update { it.copy(draftCount = c?.toString() ?: "", countEdit = FieldEdit(seen = c to about)) }
         changed()
         true
@@ -583,7 +589,7 @@ class ItemModel(
     suspend fun split(parts: Int): List<String> {
         val before = _state.value.item ?: return emptyList()
         var ids = emptyList<String>()
-        if (!write(ItemFailure.Action) { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
+        if (!act("split") { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
         offerUndo(ItemUndo.Split(before.name, parts, ids.drop(1), before.count, before.approx))
         return ids
     }
@@ -592,7 +598,7 @@ class ItemModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        if (write(ItemFailure.Action) { app.inventory.tag(listOf(itemId), tagId) }) changed()
+        if (act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }) changed()
     }
 
     /**
@@ -601,7 +607,7 @@ class ItemModel(
      */
     suspend fun addNewTag(name: String) {
         endUndo()
-        val done = write(ItemFailure.Action) {
+        val done = act("new tag ${name.trim().lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
@@ -613,7 +619,7 @@ class ItemModel(
     suspend fun removeTag(tagId: String) {
         val s = _state.value
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
-        if (write(ItemFailure.Action) { app.inventory.untag(listOf(itemId), tagId) }) {
+        if (act("tag $tagId") { app.inventory.untag(listOf(itemId), tagId) }) {
             offerUndo(ItemUndo.TagRemoved(tagId, label))
             changed()
         }
@@ -627,10 +633,10 @@ class ItemModel(
         val u = _state.value.undo ?: return
         endUndo()
         val done = when (u) {
-            is ItemUndo.TagRemoved -> write(ItemFailure.Action) {
+            is ItemUndo.TagRemoved -> act("tag ${u.tagId}") {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
             }
-            is ItemUndo.Split -> write(ItemFailure.Action) { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
+            is ItemUndo.Split -> act("undo split") { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
         if (!done) offerUndo(u)
     }
@@ -713,7 +719,7 @@ class ItemModel(
     suspend fun moveTo(placeId: String): Boolean {
         val item = _state.value.item ?: return false
         if (item.placeId == placeId && !item.away) return true
-        if (!write(ItemFailure.Action) { app.inventory.placeItem(itemId, placeId) }) return false
+        if (!act("place") { app.inventory.placeItem(itemId, placeId) }) return false
         changed()
         return true
     }
@@ -728,7 +734,7 @@ class ItemModel(
     private suspend fun setAway(away: Boolean): Boolean {
         val item = _state.value.item ?: return false
         if (away && item.placeId == null) return false
-        if (!write(ItemFailure.Action) { app.inventory.setAway(itemId, away) }) return false
+        if (!act("away") { app.inventory.setAway(itemId, away) }) return false
         changed()
         return true
     }
@@ -774,7 +780,7 @@ class ItemModel(
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return false
         }
-        if (!write(ItemFailure.Change) { app.fields.set(itemId, defId, input) }) return false
+        if (!saveDraft { app.fields.set(itemId, defId, input) }) return false
         _state.update {
             when {
                 it.fieldDrafts[defId] != draft -> it
@@ -795,7 +801,8 @@ class ItemModel(
      */
     suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
-        val ok = write(ItemFailure.Action) {
+        // One pick takes the place of the last; of several, each is a change of its own.
+        val ok = act(if (row.def.multi) "field $defId $optionId" else "field $defId") {
             val now = (app.fields.get(itemId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
             val next = when {
                 optionId in now -> now - optionId
@@ -809,7 +816,7 @@ class ItemModel(
     }
 
     private suspend fun setField(defId: String, input: FieldInput): Boolean {
-        if (!write(ItemFailure.Action) { app.fields.set(itemId, defId, input) }) return false
+        if (!act("field $defId") { app.fields.set(itemId, defId, input) }) return false
         changed()
         return true
     }
@@ -817,13 +824,13 @@ class ItemModel(
     /** "Add field": [defId] goes on this item. */
     suspend fun addField(defId: String) {
         closeSheet()
-        write(ItemFailure.Action) { app.fields.attachToItem(defId, itemId) }
+        act("add field $defId") { app.fields.attachToItem(defId, itemId) }
     }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this item. */
     suspend fun addReady(preset: PresetDef) {
         closeSheet()
-        write(ItemFailure.Action) { app.fields.attachToItem(app.fields.definePreset(preset), itemId) }
+        act("add field ${preset.module} ${preset.key}") { app.fields.attachToItem(app.fields.definePreset(preset), itemId) }
     }
 
     // ---- Photos (P11, P14, R31) ----
@@ -834,7 +841,7 @@ class ItemModel(
     /** The photo question's answer: "It’s outdated" marks the photos to retake; either way the question goes. */
     suspend fun answerPhoto(outdated: Boolean) {
         _state.update { it.copy(askPhoto = false) }
-        if (outdated) write(ItemFailure.Action) { app.inventory.setPhotoOutdated(itemId, true) }
+        if (outdated) act("outdated") { app.inventory.setPhotoOutdated(itemId, true) }
     }
 
     /**
@@ -844,9 +851,10 @@ class ItemModel(
      */
     suspend fun addPhotoFromPicker(replacing: String? = null): PhotoAdded {
         closeSheet()
+        val before = _state.value.photoNotes.count
         val result = intake?.fromPicker(itemId, null, replacing) ?: PhotoAdded.Failed
         if (result == PhotoAdded.Added && replacing != null) showNewest()
-        notePhoto(result)
+        _state.update { it.copy(photoNotes = it.photoNotes.after(result, before, replacing)) }
         return result
     }
 
@@ -861,17 +869,12 @@ class ItemModel(
         _state.update { if (it.viewing == null || photos.isEmpty()) it else it.copy(photos = photos, viewing = photos.lastIndex) }
     }
 
-    /** The notice for [result]: none for a photo added or nothing picked. */
-    private fun notePhoto(result: PhotoAdded) = _state.update {
-        when (result) {
-            PhotoAdded.Added, PhotoAdded.NothingPicked -> it.copy(photoNotice = null)
-            else -> it.copy(photoNotice = result, photoNotices = it.photoNotices + 1)
-        }
-    }
+    /** The line of the [number]th photo not added has been on the screen. */
+    fun photoNoticeShown(number: Int) = _state.update { it.copy(photoNotes = it.photoNotes.shown(number)) }
 
     /** Still right on the outdated line (camera.md decision 5): the mark goes without a new photo (R31). */
     suspend fun clearOutdated() {
-        write(ItemFailure.Action) { app.inventory.setPhotoOutdated(itemId, false) }
+        act("outdated") { app.inventory.setPhotoOutdated(itemId, false) }
     }
 
     // ---- The photo view (camera.md decision 4) ----
@@ -910,7 +913,7 @@ class ItemModel(
         var asked: PhotoDelete? = null
         _state.update { asked = it.deletingPhoto; it.copy(deletingPhoto = null) }
         val photo = asked ?: return false
-        if (!write(ItemFailure.Action) { app.photos.remove(photo.photoId) }) return false
+        if (!act("photo ${photo.photoId}") { app.photos.remove(photo.photoId) }) return false
         _state.update { s ->
             val left = s.photos.filter { it.id != photo.photoId }
             s.copy(photos = left, viewing = s.viewing?.let { v -> if (left.isEmpty()) null else v.coerceAtMost(left.lastIndex) })
@@ -1017,7 +1020,7 @@ class ItemModel(
         // Set before the write: the read that follows the delete may see the item gone before the write returns, and
         // must not call this page's own delete one on another device.
         deleting = true
-        if (write(ItemFailure.Action) { app.inventory.trashItem(itemId) }) markGone(deletedHere = true) else deleting = false
+        if (act("delete") { app.inventory.trashItem(itemId) }) markGone(deletedHere = true) else deleting = false
     }
 
     /** This page's delete is under way: an item seen gone meanwhile was deleted here. */
@@ -1029,20 +1032,26 @@ class ItemModel(
     /** Runs [block] (a save or an undo the page asked for) in the session's scope, so it ends after the page has gone. */
     fun save(block: suspend ItemModel.() -> Unit) = saves.start { block() }
 
+    /** The page has drawn [state]: with the bar of a one-off action, and nothing over it, that one has been seen. */
+    internal fun drawn(state: ItemPageState) {
+        if (state.failure != ItemFailure.Action || state.covered) return
+        _state.update { s -> s.unseen.shown(state.failures).let { if (it === s.unseen) s else s.copy(unseen = it) } }
+    }
+
     /**
-     * What a closing page does first: waits for the saves under way, then saves the drafts. True when nothing failed
-     * meanwhile (the page may close); false when a write failed: the page stays, with its bar and its drafts. A blank
-     * name is refused, not failed: the stored name stays, and the page may close.
+     * What a closing page does first: waits for the saves under way, then saves the drafts. True when the page may
+     * close; false when a draft is still not saved, or a one-off action failed that the page has not shown (no draft
+     * keeps it): the page stays, with its bar and its drafts. A blank name is refused, not failed: the stored name
+     * stays, and the page may close.
      */
     suspend fun finish(): Boolean {
-        val before = _state.value.failures
         saves.ended()
         if (_state.value.gone) return true
         commitName()
         commitNotes()
         commitCount()
         for (defId in _state.value.fieldDrafts.keys) commitField(defId)
-        return _state.value.failures == before
+        return _state.value.let { it.gone || !it.edited && !it.unseen.any }
     }
 
     /**
@@ -1063,13 +1072,33 @@ class ItemModel(
     /** Ends the page's reads and timers. Call after [finish]. */
     fun close() = job.cancel()
 
+    /** Saves a field's text: a failed save leaves it there, to be saved again. */
+    private suspend fun saveDraft(block: suspend () -> Unit) = write(null, block)
+
+    /** A one-off action, which nothing else holds: [what] tells the same one asked for again from any other. */
+    private suspend fun act(what: String, block: suspend () -> Unit) = write(what, block)
+
     /**
      * One write, not cancelled with the page; false when it failed (one transaction: nothing half done), which shows
-     * the failure bar and counts the failure; a write that succeeds takes the bar away.
+     * the failure bar and counts the failure; a write that succeeds takes the bar away. The bar of a one-off action not
+     * shown yet stays whatever else is written after it: a draft that fails too is still in its field.
      */
-    private suspend fun write(kind: ItemFailure, block: suspend () -> Unit): Boolean {
+    private suspend fun write(what: String?, block: suspend () -> Unit): Boolean {
         val ok = wrote(block)
-        _state.update { if (ok) it.copy(failure = null) else it.copy(failure = kind, failures = it.failures + 1) }
+        _state.update {
+            val n = if (ok) it.failures else it.failures + 1
+            val unseen = when {
+                what == null -> it.unseen
+                ok -> it.unseen.done(what)
+                else -> it.unseen.failed(what, n)
+            }
+            val failure = when {
+                unseen.any -> ItemFailure.Action
+                ok -> null
+                else -> ItemFailure.Change
+            }
+            it.copy(failure = failure, failures = n, unseen = unseen)
+        }
         return ok
     }
 }

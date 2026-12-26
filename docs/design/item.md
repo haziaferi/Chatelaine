@@ -161,6 +161,9 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
   `itemSaveFailedNamed` (or `itemSaveFailedMore`) with Open where its undo bar sits, drawn as the failure bar (warning
   icon and edge in `colour-error`, read out at once), not as the undo bar, with Open as the undo bar's button; Open takes the page up
   again with its drafts. Unsaved pages are kept until saved or the item is deleted; nothing is dropped.
+  A one-off action that failed a moment before the page was left, its bar not yet seen, brings the page back too; one
+  whose bar was seen does not. A photo that could not be added after the page was left is said at the foot of the
+  screen showing then (`look.md`, "A failure after its screen has gone"; 2026-12-26).
 - **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 
 ## Interactions

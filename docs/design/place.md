@@ -111,6 +111,10 @@ since its sheet offers "New field…" too; so on the Item page.
 "Add photo" (decision 12) is built with its sources: the camera and the gallery on the phone, the system's file window
 on Windows.
 
+A page left while a photo is being added or a change saved closes at once. What then fails is said at the foot of the
+screen showing (`look.md`, "A failure after its screen has gone"; 2026-12-26): the photo, or `itemSaveFailedNamed` with
+the place's name. Unlike an item's page, a place's does not come back, so what was typed is lost.
+
 ## Checks
 
 ```

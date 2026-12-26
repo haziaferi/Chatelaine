@@ -152,6 +152,10 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - **Pressed:** Flash, Gallery and Retake take the `colour-selected` fill; the shutter's disc shrinks on that fill, and
   stays so, taking no second tap, until its picture is there ("Taking the photo…"). While a photo is stored the still
   stays on screen with "Saving the photo…". A shot that cannot be written (the phone is full) says it failed.
+- **Closed while it saves** (2026-12-26), the camera goes at once and the photo is still added; one that cannot be is
+  said at the foot of the screen showing then (`look.md`, "A failure after its screen has gone"). Its shot is gone.
+- **A mark that could not be saved** (2026-12-26) is said in the phone's picker, over Mark it, as in Windows' side panel:
+  the picker covers the screen's foot. With the marking screen left meanwhile, it is said at the foot of the next one.
 - **The clock and battery** are light over the camera and the photo view, whatever the phone's theme.
 - **Turning the phone** lays the screen out again without starting it anew, which used to close the camera under a shot
   still being taken.

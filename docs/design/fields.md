@@ -117,7 +117,19 @@ Build notes (Task 15):
   under the name; on a page already left, on the list, where a failed write shows ("“Size” keeps its name. There’s
   already a field called “Brand”." / "«Taglia» mantiene il suo nome. C’è già un campo chiamato «Marca».").
   Under the name it has the warning icon, as Tags' taken name, and is announced (2026-12-25).
-  Either line goes once the field has another name (2026-12-26).
+  Either line goes once the field has another name (2026-12-26). With Fields left too, it is said at the foot of the
+  screen showing then, as is a change that could not be saved (`look.md`, "A failure after its screen has gone").
+- A new field begun on an item's or a place's page goes back to it once, also when the form is closed while the field
+  is still being added; it is added then too, and a form opened since stays open (2026-12-26). If its name turns out to be
+  taken, that is said at the foot of the screen showing then, as is a field that could not be saved.
+- On the phone, a new field that could not be saved is said in its sheet, over Add field (`field-new-failed-text`): the
+  sheet covers the screen's foot, where the line is otherwise (2026-12-26). It is only ever about this form: the next one
+  starts without it.
+- The list's line, a failed write's or a refused name's, goes after its ten seconds on the screen: hidden by a sheet or a
+  question, it waits (2026-12-26).
+- A new field is made and put on its tags and on the item or place it was begun on in one write (2026-12-26): with one of
+  them gone for good meanwhile, no field is made, and Add field says that it could not be saved each time. On an item
+  moved to the trash meanwhile it is made, and is there if the item is restored.
 - A check row ("Hide this field") is one control with its state, and every row shows the focus ring (2026-12-25).
 - The counts (the list's rows, a choice's, the two questions') leave out items in the trash.
 - On Windows the screen takes the keys again whenever the pane's own field goes, so Esc and Ctrl+N keep working after

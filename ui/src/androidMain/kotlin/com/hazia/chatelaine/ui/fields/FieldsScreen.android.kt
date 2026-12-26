@@ -40,6 +40,7 @@ import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -57,7 +58,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val draft = state.draft
     // A new field begun on an item's page belongs to it: finished or closed, the person is back there.
     val fromPage = draft?.on != null
-    val closeNew = { model.closeNew(); if (fromPage) nav.back() }
+    val closeNew: () -> Unit = { if (model.closeNew() && fromPage) nav.leave(Route.Fields) }
     SystemBack(enabled = state.tagPicking) { model.closeTagPicker() }
     SystemBack(enabled = !state.tagPicking && draft != null) { closeNew() }
     SystemBack(enabled = draft == null && state.openId != null && !state.tagPicking) {
@@ -95,7 +96,10 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     else if (state.openId == null) FieldsList(state, model::open)
                 }
             }
-            FieldsFoot(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            FieldsFoot(
+                model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                covered = draft != null || state.tagPicking,
+            )
             if (state.openId == null) {
                 Row(
                     Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
@@ -110,7 +114,9 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
         if (draft != null) {
             val focus = remember { FocusRequester() }
             Sheet(s.newField, closeNew, titleTag = "field-new-title") {
-                NewFieldBody(model, draft, focus) { id -> if (fromPage) nav.back() else model.open(id) }
+                NewFieldBody(model, state, draft, focus, failureHere = true) { id ->
+                    if (fromPage) nav.leave(Route.Fields) else model.open(id)
+                }
             }
         }
         if (state.tagPicking) {

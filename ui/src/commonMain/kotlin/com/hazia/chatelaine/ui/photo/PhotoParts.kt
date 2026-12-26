@@ -19,12 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -44,6 +50,7 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -107,15 +114,54 @@ internal fun OutdatedLine(
     }
 }
 
-/** A photo not added (the file not a picture, or a failure): the page's failure line, a new one for each ([count]). */
+/** What a photo not added says: the file is not a picture, or it failed. */
+internal fun photoFailedText(s: Strings, result: PhotoAdded): String =
+    if (result == PhotoAdded.NotAPicture) s.photoNotAPicture else s.photoAddFailed
+
+/**
+ * The photos an item's or a place's page could not add: [notice] what its line under the photos says of the last one
+ * (null: no line), [count] how many there were, and [unseen] those that have not been on the screen yet, by their
+ * number: the page left, they are said at the foot of the screen showing then (look.md).
+ */
+data class PhotoNotes(val notice: PhotoAdded? = null, val count: Int = 0, val unseen: Map<Int, MissedPhoto> = emptyMap()) {
+
+    /**
+     * After an add, in the place of the photo [replacing] or of none, that ended as [result], [before] of them having
+     * failed when it began. One added, or nothing picked, ends the line of the one before, once seen; one added also
+     * says all there is to say of those for the same photo that had failed when it began: it is the next try.
+     */
+    internal fun after(result: PhotoAdded, before: Int, replacing: String?): PhotoNotes {
+        if (result != PhotoAdded.Added && result != PhotoAdded.NothingPicked) {
+            return PhotoNotes(result, count + 1, unseen + (count + 1 to MissedPhoto(result, replacing)))
+        }
+        val left = if (result != PhotoAdded.Added) unseen
+        else unseen.filter { (number, missed) -> number > before || missed.replacing != replacing }
+        return copy(notice = notice.takeIf { count in left }, unseen = left)
+    }
+
+    /** The [number]th's line has been on the screen. */
+    internal fun shown(number: Int): PhotoNotes = if (number in unseen) copy(unseen = unseen - number) else this
+}
+
+/** Why a photo was not added, and the photo it was to replace, if any. */
+data class MissedPhoto(val result: PhotoAdded, val replacing: String?)
+
+/**
+ * A photo not added (the file not a picture, or a failure): the page's failure line, a new one for each. [onShown]
+ * hears its number once it is on the screen: scrolled to, and with nothing over the page ([covered]).
+ */
 @Composable
-internal fun PhotoNotice(notice: PhotoAdded?, count: Int, modifier: Modifier = Modifier) {
-    if (notice == null || notice == PhotoAdded.Added || notice == PhotoAdded.NothingPicked) return
+internal fun PhotoNotice(notes: PhotoNotes, covered: Boolean, onShown: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val notice = notes.notice ?: return
     val s = LocalStrings.current
-    key(count) {
+    key(notes.count) {
+        var inView by remember { mutableStateOf(false) }
+        if (inView && !covered) LaunchedEffect(Unit) { onShown(notes.count) }
         FailureBar(
-            if (notice == PhotoAdded.NotAPicture) s.photoNotAPicture else s.photoAddFailed,
-            modifier.testTag("photo-notice"), textTag = "photo-notice-text", iconTag = "photo-notice-icon", inline = true,
+            photoFailedText(s, notice),
+            // The part of it inside the window and the page's scroll: all of its height, or it cannot be read.
+            modifier.testTag("photo-notice").onGloballyPositioned { inView = it.boundsInWindow().height >= it.size.height - 1 },
+            textTag = "photo-notice-text", iconTag = "photo-notice-icon", inline = true,
         )
     }
 }
