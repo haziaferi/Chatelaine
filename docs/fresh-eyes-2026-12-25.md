@@ -30,6 +30,7 @@ Branch `stage3/fresh-eyes-2026-12-25`, on top of stage 3's gate branch. Each fix
 | F. Checks | `098029e` | CI also runs on Windows, and fails when the database changes without a new version, when Android lint finds something new, when the phone app asks for internet access, or when `THIRD_PARTY.md` names a file that is not there. The sizes of stage 3's screens are tested; that found the path links under a place's name narrower than 40 dp |
 | G. Records | `cb48f9b` | Evidence lines, citations, design records and the purpose map brought up to date |
 | Last review | `a0ab650` | what a review of the whole branch found: a name or a field saved while you were still typing came back over a newer one from the other device; a photo that arrived after its record stayed "On its way" until the page was opened again; a pull request could rewrite the file of a database version already in use. Using the real Windows app then showed four more: on an item's page, Add field opened a panel with room for one row and a half; after a pick there, Tab started again from the top of the window; an item opened from a place did not put the cursor in its name; and with items selected in Search, it did not show at all |
+| Italian | `3ef2573` | the Italian of the app and of this page was read again with a proofreading skill for Italian, by four readers and four checkers. 21 texts were wrong or said something else: "0 hanno «vestiti», altri 2 tramite le sue sottoetichette" for a tag that only sub-tags carry, "e a un altro" without saying what, "con il suo tipo" for a sub-tag that takes the kind of its parent, two names for what happens to a deleted house's places. The Italian proposed in entries 2, 43, 48, 49, 51, 79, 81 and 117 was corrected too. Correct texts that sound translated wait in entry 7 |
 
 ## Needs a decision
 
@@ -56,40 +57,95 @@ The gate of stage 3 needs these. Four need real work: link fields (1), the photo
 - Goes with 2.
 
 **4. Search's hint is cut off** (R18; small)
-- Now: The hint in Search's field, "Trova oggetti, etichette o posti", is wider than the field on most phones at the normal text size, so its end is cut on the first screen you see. On a narrow phone (about 360 dp wide) the Italian hint fits, because the long button "Nuovo oggetto" now goes under the field there. The English button is shorter and stays beside the field, so the English hint is cut only on those narrow phones.
-- **Default:** A shorter hint, "Cerca oggetti, posti…" / "Search items, places…". A screen reader keeps the full sentence.
-- Instead: Only "Cerca" / "Search": it fits at any text size, but no longer says that Search finds tags and places too.
+- Now: The hint in Search's field, "Cerca oggetti, etichette o posti", is wider than the field on most phones at the normal text size, so its end is cut on the first screen you see. On a narrow phone (about 360 dp wide) the Italian hint fits, because the long button "Nuovo oggetto" now goes under the field there. The English button is shorter and stays beside the field, so the English hint is cut only on those narrow phones.
+- **Default:** A shorter hint, "Cerca oggetti, posti…" / "Find items, places…". A screen reader keeps the full sentence.
+- Instead: Only "Cerca" / "Find": it fits at any text size, but no longer says that Search finds tags and places too.
 
 **5. Italian words for a thing in use** (R30, R18; small)
 - Now: The button that takes an item out of its place reads "Porta via", and the item then reads "Portato via". In Italian this sounds like carried off for good, while R30 means in use and coming back. It is also masculine beside "Forbici".
 - **Default:** Use "Prendi" for the button and "In uso" for the state; "Rimetti a posto" stays. The English words stay.
-- Instead: "Tira fuori" and "Fuori": closer to the English words, but "Fuori" can also be read as outdoors.
+- Instead: "Tira fuori" and "Fuori": closer to the English words, but "Fuori" can also be read as outdoors. "Tira fuori" with "In uso" is a third way, if "Prendi" makes you think of shopping.
 
 **6. "Tipo luogo", and "Luoghi" beside "Posti"** (R37, R38, R32; small)
 - Now: A tag of the kind "Tipo luogo" reads "Tipo: Tipo luogo". On the Places screen the two headings are "Luoghi" and "Posti", which mean the same in Italian, so nothing says that the first one is for whole houses.
 - **Default:** (a) Call the kind "Ambiente". (b) Call the first heading "Case e altri luoghi", and let a site's page say "Un luogo a sé".
 - Instead: For (b), "Case e terreni": shorter, but it sounds like a property listing and leaves out a garden.
 
-**7. Italian labels that sound translated** (R18; small)
-- Now: Some Italian labels are clear but sound translated. "Quanti" stands over "Latte", "Più scelte" reads as "more choices", and a screen reader reads the ✕ of a selection as "Annulla la selezione", while "Annulla" everywhere else means Undo. One sentence is wrong grammar: "Ripristinandone uno torna attuale ovunque".
-- **Default:** Change the lines in this table in one pass. Strike any line you do not like; the others do not depend on it.
-- Instead: Correct only the last line, the wrong grammar, and keep the rest: nothing new to get used to, but the odd labels stay.
+**7. Italian texts that sound translated** (R18; small)
+- Now: All the Italian was read again on 2026-12-26 with a proofreading skill for Italian: four readers, then four checkers. What was wrong is corrected already (see Fixed). The 61 lines below are correct, but an Italian would not say them like that: "Un oggetto ha bisogno di un nome" is "An item needs a name" word for word. 43 of them are on design pages you approved, so they wait for you; for the other 18 (7.12, 7.19 to 7.25 and 7.52 to 7.61) those pages have only the English.
+- **Default:** Change the lines in this table in one pass. Strike any line you do not like, by its number; only 7.49, 7.50 and 7.51 go together, since they use the same word.
+- Instead: Name only the lines you want: less to get used to, but the other odd ones stay.
+- Three questions of taste, left as they are unless you say otherwise. (a) A photo is "superata"; would "non è più attuale" be clearer? (b) "1 dic" and "alle 01:05", or "1º dic" and "all’01:05"? (c) After a move, Search asks with "Da rifare" where the two pages say "È superata": is it fine to have two names for one answer?
 
-| Now | Becomes |
-|---|---|
-| Quanti | Quantità |
-| (Quanti: 2) | (Quantità: 2) |
-| Annulla la selezione | Deseleziona tutto |
-| Aggiungi il primo per nome con Nuovo oggetto. | Aggiungi il primo con Nuovo oggetto: basta il nome. |
-| Aggiungi oggetti per nome | Aggiungi oggetti: basta il nome |
-| Più scelte | Scelta multipla |
-| Casella | Casella di spunta |
-| Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla. | Scrivi per trovarne uno in un altro posto. Se lo segni, si sposta qui; puoi annullare. |
-| poi se ne vanno per sempre. | poi spariscono per sempre. |
-| e torna intero se lo ripristini. | e torna com’era se lo ripristini. |
-| Il suo segno se ne va con lei; segna di nuovo l’oggetto su quella nuova. | Il suo segno viene tolto; segna di nuovo l’oggetto sulla foto nuova. |
-| I suoi 2 segni se ne vanno con lei; segna di nuovo gli oggetti su quella nuova. | I suoi 2 segni vengono tolti; segna di nuovo gli oggetti sulla foto nuova. |
-| Ripristinandone uno torna attuale ovunque. | Se ne ripristini uno, torna attuale su tutti i dispositivi. |
+| Line | Now | Becomes |
+|---|---|---|
+| | **Search and New item** | |
+| 7.1 | Annulla la selezione | Deseleziona tutto |
+| 7.2 | Aggiungi il primo per nome con Nuovo oggetto. | Aggiungi il primo con Nuovo oggetto: basta il nome. |
+| 7.3 | La ricerca guarda nei nomi degli oggetti, nelle etichette e nei posti. | La ricerca comprende i nomi degli oggetti, le etichette e i posti. |
+| 7.4 | Il file dei dati è stato sostituito dopo un danno. | Il file dei dati si è danneggiato ed è stato sostituito. |
+| 7.5 | Aggiungi oggetti per nome | Aggiungi oggetti: basta il nome |
+| 7.6 | I nuovi oggetti finiscono in Senza posto finché non hanno un posto. | I nuovi oggetti restano in Senza posto finché non hanno un posto. |
+| | **Item and Trash** | |
+| 7.7 | Quanti | Quantità |
+| 7.8 | Ne risultano 2 oggetti da 1 (Quanti: 2). | La quantità è 2, quindi ne risultano 2 oggetti. |
+| 7.9 | 2 oggetti da 1 | 2 oggetti |
+| 7.10 | Un oggetto ha bisogno di un nome. | L’oggetto deve avere un nome. |
+| 7.11 | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. | Resta nel cestino per 30 giorni, su questo dispositivo e sugli altri con cui si sincronizza, poi viene eliminato per sempre. Se lo ripristini prima, torna com’era. |
+| 7.12 | poi se ne vanno per sempre. | poi spariscono per sempre. |
+| | **Places and photos** | |
+| 7.13 | Un posto ha bisogno di un nome. | Il posto deve avere un nome. |
+| 7.14 | La foto, le etichette, le note e i campi spariscono. | Del posto eliminato spariscono foto, etichette, note e campi. |
+| 7.15 | Posti dentro / Oggetti dentro | Posti qui dentro / Oggetti qui dentro |
+| 7.16 | Posto qui / Oggetto qui | Nuovo posto qui / Nuovo oggetto qui |
+| 7.17 | ora | attuale |
+| 7.18 | «È superata» la segna da rifare. | Con «È superata» la foto viene segnata come da rifare. |
+| 7.19 | Sostituiscila con un file quando puoi. | Sostituiscila con una nuova da un file quando puoi. |
+| 7.20 | Il suo segno se ne va con lei; segna di nuovo l’oggetto su quella nuova. / I suoi 2 segni se ne vanno con lei; segna di nuovo gli oggetti su quella nuova. | Il suo segno viene tolto; rifallo sulla foto nuova. / I suoi 2 segni vengono tolti; rifalli sulla foto nuova. |
+| 7.21 | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. | Traccia un riquadro attorno a un oggetto, poi scegli qual è. |
+| 7.22 | doppio clic per aprire il suo oggetto | doppio clic per aprire l’oggetto |
+| 7.23 | Se lo segni qui, si sposta qui, con Annulla. | Se lo segni, si sposta qui; puoi annullare. |
+| 7.24 | Segno su Forbici tolto | Tolto il segno su «Forbici» |
+| 7.25 | Torna al posto | Torna alla pagina del posto |
+| | **Tags** | |
+| 7.26 | Tipo: Nessun tipo | Tipo: nessuno |
+| 7.27 | Mostra il suo oggetto / Mostra i suoi 2 oggetti | Mostra l’oggetto / Mostra 2 oggetti |
+| 7.28 | La sua sottoetichetta «gonna» sale sotto «vestiti». | La sua sottoetichetta «gonna» passa sotto «vestiti». |
+| 7.29 | La sua sottoetichetta «rosso» sale sotto «vestiti» e diventa «rosso (pittura)»… | La sua sottoetichetta «rosso» passa sotto «vestiti» e diventa «rosso (pittura)»… |
+| 7.30 | Le sue 3 sottoetichette salgono sotto «vestiti»; … | Le sue 3 sottoetichette passano sotto «vestiti»; … |
+| 7.31 | …, perché sale anche «rosso». | …, perché si sposta anche un’altra sottoetichetta «rosso». |
+| 7.32 | ; nient’altro cambia. | ; non cambia nient’altro. |
+| 7.33 | «vestiti» ora ha il tipo Funzione | «vestiti» ora è di tipo Funzione |
+| 7.34 | «vestiti» ora non ha tipo | «vestiti» ora è senza tipo |
+| | **Settings** | |
+| 7.35 | Torna a Cerca | Torna alla ricerca |
+| 7.36 | Sincronizzato il 7 dic, 18:05 | Sincronizzato il 7 dic alle 18:05 |
+| 7.37 | Ultimo backup 8 dic, 18:05 · i nuovi aspettano | Ultimo backup l’8 dic alle 18:05 · i nuovi aspettano |
+| 7.38 | Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella. | Scegli quella che un programma come Syncthing tiene sincronizzata tra i tuoi dispositivi: servirà a condividere gli oggetti. |
+| 7.39 | Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7. | Scegli dove salvare i backup: l’app ne fa uno al giorno e tiene gli ultimi 7. |
+| 7.40 | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. | La cartella che hai scelto non si può aprire. Controlla che l’app possa usarla, o scegline un’altra. |
+| 7.41 | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. | Questa cartella è dentro quella di sincronizzazione. Per i backup scegline una che non sia lì dentro. |
+| 7.42 | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. | Questa cartella è dentro quella dei backup. Per la sincronizzazione scegline una che non sia lì dentro. |
+| 7.43 | La cartella di sincronizzazione si trova in questo percorso. | Questa cartella contiene quella di sincronizzazione. |
+| 7.44 | La cartella dei backup si trova in questo percorso. | Questa cartella contiene quella dei backup. |
+| 7.45 | Questo backup è più recente dell’orologio del dispositivo. | Questo backup ha una data successiva a quella del dispositivo. |
+| 7.46 | Nascondi questa nota | Nascondi questo avviso |
+| 7.47 | Un backup riporta i tuoi oggetti | Recupera i tuoi oggetti da un backup |
+| 7.48 | Fino ad allora i backup aspettano | Nel frattempo i backup aspettano |
+| 7.49 | Gli oggetti vengono riletti | I tuoi oggetti stanno tornando |
+| 7.50 | I backup ripartono da ciò che questo dispositivo ha ora; le modifiche di prima che arrivano più tardi vengono comunque rilette. | I backup ripartono da ciò che questo dispositivo ha ora. Se le modifiche di prima arrivano più tardi, vengono comunque recuperate. |
+| 7.51 | Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. | L’app fa un backup al giorno e tiene gli ultimi 7, quindi entro una settimana quelli di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque recuperate. |
+| | **Fields** | |
+| 7.52 | Più scelte | Selezione multipla |
+| 7.53 | Casella | Casella di spunta |
+| 7.54 | Testo · sulle etichette vestiti, pittura | Testo · sulle etichette vestiti e pittura |
+| 7.55 | Non ancora su niente | Non ancora usato |
+| 7.56 | usata 0 volte | non usata |
+| 7.57 | Mostrata come | Formato |
+| 7.58 | Mostrato | Visibilità |
+| 7.59 | I campi nascosti tengono i loro valori ma non si vedono | I campi nascosti conservano i valori, ma non si vedono |
+| 7.60 | aperto il | data di apertura |
+| 7.61 | È usata 1 volta e viene tolta da lì. | È usata in un solo oggetto o posto e viene tolta anche da lì. |
 
 **8. Texts that promise things not built yet** (R45, R152; small)
 - Now: Emptying the trash says "What you paid for them stays in your prices", but the app records no prices before stage 10. The page of "Expiry date" says the expiring-soon view needs it, and that view does not exist yet either. You approved both texts, but nobody noted that they would show stages too early.
@@ -664,7 +720,7 @@ The rules here contradict the app, each other or the record. Nothing you use tod
 
 **116. Built-in names that change with the language** (R82). R82 names tag kinds and starter place names as the built-in names that follow the language. The preset fields (such as expiry date), the ready-made ones (such as brand) and the built-in units do so too since this pass. → Name them in R82.
 
-**117. "It holds no values" when only the trash does** (R152). Deleting a field says "It holds no values" when the only items that have one are in the trash. If you then restore such an item, its value is gone. → In that case say: "Only items in the trash have a value." / "Solo oggetti nel cestino hanno un valore." This one is a small change in the app, not only in a rule.
+**117. "It holds no values" when only the trash does** (R152). Deleting a field says "It holds no values" when the only items that have one are in the trash. If you then restore such an item, its value is gone. → In that case say: "Only items in the trash have a value." / "Contiene valori solo per oggetti nel cestino." This one is a small change in the app, not only in a rule.
 
 **118. Four reference apps were walked, not seven** (R91, R100). R91 speaks of the walked reference apps as if all seven had been walked, and so does R100's stage 0 row. The purpose map did too, until this pass. Four were walked; the other three were only read as source code. R91 also leaves out one step of the recall score: a scenario an app cannot do counts against it. Without that step two of the other apps change places, but Chatelaine's three plans keep their order and stay above all of them. → Say it as it was done. This needs no new scoring; 45 and 138 do.
 
@@ -723,6 +779,7 @@ The rules here contradict the app, each other or the record. Nothing you use tod
 
 - Anything that needs a real phone or a person: the camera, TalkBack's voice, the time a sync takes on the phone, the system's file window on Windows, and how the recognition models behave. The walks in `docs/evidence/stage3-walk.md` cover the first four.
 - The Windows app was used on made-up data on 2026-12-26, in Italian and in English, with mouse and keyboard: adding, renaming, moving and deleting an item, its count, tag, date and web link, Places, Fields, Settings, the trash, and closing with a note half typed. Not tried there: photos, marking them, the two folders, and the web link's Open, which starts the browser (tests cover it).
+- No person has read the Italian yet: `docs/design/sentences.md` was proofread by the readers named under Fixed, and still waits for the owner.
 - Section 10 of `SPEC.md` (Shopping) was read for contradictions only.
 - The usual second sweep, which goes through the repository in small pieces, was not run: the readers covered the same ground with whole files.
 - The scorers and the working mockups, which stay outside the repository; the approved pages are in `design/`.

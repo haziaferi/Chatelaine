@@ -147,7 +147,7 @@ Do the photos of %s still show them? (2: "A and B"; 3: "A, B and C"; more: "of %
 Becomes:
 
 ````text
-Do the photos of %s still show what’s in them? (1: "Does the photo of A still show what’s in it?"; 2: "A and B"; 3: "A, B and C"; more: "of %d places"). Italian: Le foto di %s sono ancora giuste? (1: "La foto di A è ancora giusta?"; more: "di %d posti")
+Do the photos of %s still show what’s in them? (1: "Does the photo of A still show what’s in it?"; 2: "A and B"; 3: "A, B and C"; more: "of %d places"). Italian: Le foto di %s sono ancora giuste? (1: "La foto di A è ancora giusta?"; more: "di %d posti"); for one place the answer is singular too: "È ancora giusta"
 ````
 
 ## 3. Closing Search's photo question
@@ -167,7 +167,7 @@ A ✕ closes the question without an answer: no flag changes, and it is not aske
 Now:
 
 ````text
-Trova oggetti, etichette o posti
+Cerca oggetti, etichette o posti
 ````
 
 Becomes:
@@ -187,7 +187,7 @@ Find items, tags or places
 Becomes:
 
 ````text
-Search items, places…
+Find items, places…
 ````
 
 **docs/design-register.md, Refinement pass, entry removed once decided**
@@ -195,7 +195,7 @@ Search items, places…
 Now:
 
 ````text
-- **Italian placeholder too long.** Search's placeholder is "Trova oggetti, etichette o posti" since stage 3, and the
+- **Italian placeholder too long.** Search's placeholder is "Cerca oggetti, etichette o posti" since stage 3, and the
   phone's field cuts it at the normal text size, not only at large ones (Task 9's device walk; 2026-12-25). A copy
   decision, with a proposed wording in `docs/fresh-eyes-2026-12-25.md`.
 ````
@@ -290,37 +290,9 @@ Becomes:
 | `aSite` | A site | Un luogo a sé |
 ````
 
-## 7. Italian labels that sound translated
+## 7. Italian texts that sound translated
 
-**ItStrings.kt `quantityLabel` (docs/design/item.md Strings)**
-
-Now:
-
-````text
-Quanti
-````
-
-Becomes:
-
-````text
-Quantità
-````
-
-**ItStrings.kt `splitMakesCounted` (docs/design/item.md Strings)**
-
-Now:
-
-````text
-(Quanti: $n)
-````
-
-Becomes:
-
-````text
-(Quantità: $n)
-````
-
-**ItStrings.kt `clearSelection` (docs/design/search.md Strings)**
+**Line 1 · ItStrings.kt `clearSelection` (docs/design/search.md Strings)**
 
 Now:
 
@@ -334,7 +306,7 @@ Becomes:
 Deseleziona tutto
 ````
 
-**ItStrings.kt `emptyItemsBody` (docs/design/search.md Strings)**
+**Line 2 · ItStrings.kt `emptyItemsBody` (docs/design/search.md Strings)**
 
 Now:
 
@@ -348,7 +320,35 @@ Becomes:
 Aggiungi il primo con Nuovo oggetto: basta il nome.
 ````
 
-**ItStrings.kt `quickEmptyTitle` (docs/design/quick-add.md Strings)**
+**Line 3 · ItStrings.kt `emptyResultsBody` (docs/design/search.md Strings)**
+
+Now:
+
+````text
+La ricerca guarda nei nomi degli oggetti, nelle etichette e nei posti.
+````
+
+Becomes:
+
+````text
+La ricerca comprende i nomi degli oggetti, le etichette e i posti.
+````
+
+**Line 4 · ItStrings.kt `recoveryPointer` (docs/design/search.md Strings)**
+
+Now:
+
+````text
+Il file dei dati è stato sostituito dopo un danno.
+````
+
+Becomes:
+
+````text
+Il file dei dati si è danneggiato ed è stato sostituito.
+````
+
+**Line 5 · ItStrings.kt `quickEmptyTitle` (docs/design/quick-add.md Strings)**
 
 Now:
 
@@ -362,49 +362,91 @@ Becomes:
 Aggiungi oggetti: basta il nome
 ````
 
-**ItStrings.kt `severalPicks`**
+**Line 6 · ItStrings.kt `quickEmptyBody`, `quickEmptyBodyWindows` (docs/design/quick-add.md Strings)**
 
 Now:
 
 ````text
-Più scelte
+I nuovi oggetti finiscono in Senza posto finché non hanno un posto.
 ````
 
 Becomes:
 
 ````text
-Scelta multipla
+I nuovi oggetti restano in Senza posto finché non hanno un posto.
 ````
 
-**ItStrings.kt `fieldTypes`, checkbox**
+**Line 7 · ItStrings.kt `quantityLabel` (docs/design/item.md Strings)**
 
 Now:
 
 ````text
-Casella
+Quanti
 ````
 
 Becomes:
 
 ````text
-Casella di spunta
+Quantità
 ````
 
-**ItStrings.kt `otherItemsHint`**
+**Line 8 · ItStrings.kt `splitMakesCounted` (docs/design/item.md Strings)**
 
 Now:
 
 ````text
-Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla.
+Ne risultano $n oggetti da 1 (Quanti: $n).
 ````
 
 Becomes:
 
 ````text
-Scrivi per trovarne uno in un altro posto. Se lo segni, si sposta qui; puoi annullare.
+La quantità è $n, quindi ne risultano $n oggetti.
 ````
 
-**ItStrings.kt `trashWhy`**
+**Line 9 · ItStrings.kt `splitMakes` (docs/design/item.md Strings)**
+
+Now:
+
+````text
+$n oggetti da 1
+````
+
+Becomes:
+
+````text
+$n oggetti
+````
+
+**Line 10 · ItStrings.kt `nameNeeded` (docs/design/item.md Strings)**
+
+Now:
+
+````text
+Un oggetto ha bisogno di un nome.
+````
+
+Becomes:
+
+````text
+L’oggetto deve avere un nome.
+````
+
+**Line 11 · ItStrings.kt `deleteToTrashBody` (docs/design/item.md Strings)**
+
+Now:
+
+````text
+Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre.
+````
+
+Becomes:
+
+````text
+Resta nel cestino per 30 giorni, su questo dispositivo e sugli altri con cui si sincronizza, poi viene eliminato per sempre. Se lo ripristini prima, torna com’era.
+````
+
+**Line 12 · ItStrings.kt `trashWhy`**
 
 Now:
 
@@ -418,21 +460,133 @@ Becomes:
 poi spariscono per sempre.
 ````
 
-**ItStrings.kt `deleteToTrashBody` (docs/design/item.md Strings)**
+**Line 13 · ItStrings.kt `placeNameNeeded` (docs/design/place.md Strings)**
 
 Now:
 
 ````text
-e torna intero se lo ripristini.
+Un posto ha bisogno di un nome.
 ````
 
 Becomes:
 
 ````text
-e torna com’era se lo ripristini.
+Il posto deve avere un nome.
 ````
 
-**ItStrings.kt `replacePhotoBody`, one mark**
+**Line 14 · ItStrings.kt `deletePlaceBody`, `deleteTopPlaceBody` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+La foto, le etichette, le note e i campi spariscono.
+````
+
+Becomes:
+
+````text
+Del posto eliminato spariscono foto, etichette, note e campi.
+````
+
+**Line 15 · ItStrings.kt `placesInside`, `itemsInside` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+Posti dentro
+````
+
+Becomes:
+
+````text
+Posti qui dentro
+````
+
+**Line 15 · ItStrings.kt `placesInside`, `itemsInside` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+Oggetti dentro
+````
+
+Becomes:
+
+````text
+Oggetti qui dentro
+````
+
+**Line 16 · ItStrings.kt `placeHere`, `itemHere` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+Posto qui
+````
+
+Becomes:
+
+````text
+Nuovo posto qui
+````
+
+**Line 16 · ItStrings.kt `placeHere`, `itemHere` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+Oggetto qui
+````
+
+Becomes:
+
+````text
+Nuovo oggetto qui
+````
+
+**Line 17 · ItStrings.kt `now` (docs/design/place.md, docs/design/tags.md Strings)**
+
+Now:
+
+````text
+ora
+````
+
+Becomes:
+
+````text
+attuale
+````
+
+**Line 18 · ItStrings.kt `outdatedHint` (docs/design/place.md Strings)**
+
+Now:
+
+````text
+"«${itsOutdated(many)}» " + if (many) "le segna da rifare." else "la segna da rifare."
+````
+
+Becomes:
+
+````text
+"Con «${itsOutdated(many)}» " + if (many) "le foto vengono segnate come da rifare." else "la foto viene segnata come da rifare."
+````
+
+**Line 19 · ItStrings.kt `photoOutdatedLineDesk`**
+
+Now:
+
+````text
+Sostituiscila con un file quando puoi.
+````
+
+Becomes:
+
+````text
+Sostituiscila con una nuova da un file quando puoi.
+````
+
+**Line 20 · ItStrings.kt `replacePhotoBody`**
 
 Now:
 
@@ -443,10 +597,10 @@ Il suo segno se ne va con lei; segna di nuovo l’oggetto su quella nuova.
 Becomes:
 
 ````text
-Il suo segno viene tolto; segna di nuovo l’oggetto sulla foto nuova.
+Il suo segno viene tolto; rifallo sulla foto nuova.
 ````
 
-**ItStrings.kt `replacePhotoBody`, several marks**
+**Line 20 · ItStrings.kt `replacePhotoBody`**
 
 Now:
 
@@ -457,21 +611,595 @@ I suoi $marks segni se ne vanno con lei; segna di nuovo gli oggetti su quella nu
 Becomes:
 
 ````text
-I suoi $marks segni vengono tolti; segna di nuovo gli oggetti sulla foto nuova.
+I suoi $marks segni vengono tolti; rifalli sulla foto nuova.
 ````
 
-**ItStrings.kt `earlierWhyOwn` (docs/design/item.md Strings)**
+**Line 21 · ItStrings.kt `markHint`, `markHintDesk`**
 
 Now:
 
 ````text
-Ripristinandone uno torna attuale ovunque.
+Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto.
 ````
 
 Becomes:
 
 ````text
-Se ne ripristini uno, torna attuale su tutti i dispositivi.
+Traccia un riquadro attorno a un oggetto, poi scegli qual è.
+````
+
+**Line 22 · ItStrings.kt `markHintDesk`**
+
+Now:
+
+````text
+doppio clic per aprire il suo oggetto
+````
+
+Becomes:
+
+````text
+doppio clic per aprire l’oggetto
+````
+
+**Line 23 · ItStrings.kt `otherItemsHint`**
+
+Now:
+
+````text
+Se lo segni qui, si sposta qui, con Annulla.
+````
+
+Becomes:
+
+````text
+Se lo segni, si sposta qui; puoi annullare.
+````
+
+**Line 24 · ItStrings.kt `markRemoved`**
+
+Now:
+
+````text
+Segno su $name tolto
+````
+
+Becomes:
+
+````text
+Tolto il segno su «$name»
+````
+
+**Line 25 · ItStrings.kt `backToPlace`**
+
+Now:
+
+````text
+Torna al posto
+````
+
+Becomes:
+
+````text
+Torna alla pagina del posto
+````
+
+**Line 26 · ItStrings.kt `kindIs` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+"Tipo: $kind"
+````
+
+Becomes:
+
+````text
+if (kind == kindNone) "Tipo: nessuno" else "Tipo: $kind"
+````
+
+**Line 27 · ItStrings.kt `showItems` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+if (n == 1) "Mostra il suo oggetto" else "Mostra i suoi $n oggetti"
+````
+
+Becomes:
+
+````text
+if (n == 1) "Mostra l’oggetto" else "Mostra $n oggetti"
+````
+
+**Line 28 · ItStrings.kt `deleteTagSubsUnder` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+«$first» sale sotto «$parent».
+````
+
+Becomes:
+
+````text
+«$first» passa sotto «$parent».
+````
+
+**Line 28 · ItStrings.kt `deleteTagSubsUnder` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+sottoetichette salgono sotto «$parent».
+````
+
+Becomes:
+
+````text
+sottoetichette passano sotto «$parent».
+````
+
+**Line 29 · ItStrings.kt `deleteTagRenamed` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+"La sua sottoetichetta «${rename.name}» sale " + (if (parent == null) "al primo livello" else "sotto «$parent»")
+````
+
+Becomes:
+
+````text
+"La sua sottoetichetta «${rename.name}» " + (if (parent == null) "sale al primo livello" else "passa sotto «$parent»")
+````
+
+**Line 30 · ItStrings.kt `deleteTagSubsRenamed` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+"Le sue $n sottoetichette salgono " + (if (parent == null) "al primo livello" else "sotto «$parent»")
+````
+
+Becomes:
+
+````text
+"Le sue $n sottoetichette " + (if (parent == null) "salgono al primo livello" else "passano sotto «$parent»")
+````
+
+**Line 31 · ItStrings.kt `because` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+perché sale anche «${r.clash}»
+````
+
+Becomes:
+
+````text
+perché si sposta anche un’altra sottoetichetta «${r.clash}»
+````
+
+**Line 32 · ItStrings.kt `deleteTagLoses` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+; nient’altro cambia.
+````
+
+Becomes:
+
+````text
+; non cambia nient’altro.
+````
+
+**Line 33 · ItStrings.kt `tagKindSet` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+«$tag» ora ha il tipo $kind
+````
+
+Becomes:
+
+````text
+«$tag» ora è di tipo $kind
+````
+
+**Line 34 · ItStrings.kt `tagKindCleared` (docs/design/tags.md Strings)**
+
+Now:
+
+````text
+«$tag» ora non ha tipo
+````
+
+Becomes:
+
+````text
+«$tag» ora è senza tipo
+````
+
+**Line 35 · ItStrings.kt `backToSearch` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Torna a Cerca
+````
+
+Becomes:
+
+````text
+Torna alla ricerca
+````
+
+**Line 36 · ItStrings.kt `relative` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+"${il(m.date)}${shortDate(m.date, m.month, m.hour, m.minute)}"
+````
+
+Becomes:
+
+````text
+"${il(m.date)}${m.date} ${months[m.month - 1]} alle ${m.clock()}"
+````
+
+**Line 37 · ItStrings.kt `lastBackupHeld` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Ultimo backup $at · i nuovi aspettano
+````
+
+Becomes:
+
+````text
+Ultimo backup ${relative(m)} · i nuovi aspettano
+````
+
+**Line 38 · ItStrings.kt `syncNone` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella.
+````
+
+Becomes:
+
+````text
+Scegli quella che un programma come Syncthing tiene sincronizzata tra i tuoi dispositivi: servirà a condividere gli oggetti.
+````
+
+**Line 39 · ItStrings.kt `backupNone` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7.
+````
+
+Becomes:
+
+````text
+Scegli dove salvare i backup: l’app ne fa uno al giorno e tiene gli ultimi 7.
+````
+
+**Line 40 · ItStrings.kt `pickFolderFailed` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla.
+````
+
+Becomes:
+
+````text
+La cartella che hai scelto non si può aprire. Controlla che l’app possa usarla, o scegline un’altra.
+````
+
+**Line 41 · ItStrings.kt `insideSyncFolder` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup.
+````
+
+Becomes:
+
+````text
+Questa cartella è dentro quella di sincronizzazione. Per i backup scegline una che non sia lì dentro.
+````
+
+**Line 42 · ItStrings.kt `insideBackupFolder` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione.
+````
+
+Becomes:
+
+````text
+Questa cartella è dentro quella dei backup. Per la sincronizzazione scegline una che non sia lì dentro.
+````
+
+**Line 43 · ItStrings.kt `holdsSyncFolder` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+La cartella di sincronizzazione si trova in questo percorso.
+````
+
+Becomes:
+
+````text
+Questa cartella contiene quella di sincronizzazione.
+````
+
+**Line 44 · ItStrings.kt `holdsBackupFolder` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+La cartella dei backup si trova in questo percorso.
+````
+
+Becomes:
+
+````text
+Questa cartella contiene quella dei backup.
+````
+
+**Line 45 · ItStrings.kt `restoreClockBehind` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Questo backup è più recente dell’orologio del dispositivo.
+````
+
+Becomes:
+
+````text
+Questo backup ha una data successiva a quella del dispositivo.
+````
+
+**Line 46 · ItStrings.kt `hideNote` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Nascondi questa nota
+````
+
+Becomes:
+
+````text
+Nascondi questo avviso
+````
+
+**Line 47 · ItStrings.kt `noticeNoSyncTitle` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Un backup riporta i tuoi oggetti
+````
+
+Becomes:
+
+````text
+Recupera i tuoi oggetti da un backup
+````
+
+**Line 48 · ItStrings.kt `noticeSyncBody` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Fino ad allora i backup aspettano
+````
+
+Becomes:
+
+````text
+Nel frattempo i backup aspettano
+````
+
+**Line 49 · ItStrings.kt `noticeSyncTitle` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Gli oggetti vengono riletti
+````
+
+Becomes:
+
+````text
+I tuoi oggetti stanno tornando
+````
+
+**Line 50 · ItStrings.kt `noticeDoneBody` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+ha ora; le modifiche di prima che arrivano più tardi vengono comunque rilette.
+````
+
+Becomes:
+
+````text
+ha ora. Se le modifiche di prima arrivano più tardi, vengono comunque recuperate.
+````
+
+**Line 51 · ItStrings.kt `startBackupsBody` (docs/design/settings.md Strings)**
+
+Now:
+
+````text
+Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette.
+````
+
+Becomes:
+
+````text
+L’app fa un backup al giorno e tiene gli ultimi 7, quindi entro una settimana quelli di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque recuperate.
+````
+
+**Line 52 · ItStrings.kt `severalPicks`**
+
+Now:
+
+````text
+Più scelte
+````
+
+Becomes:
+
+````text
+Selezione multipla
+````
+
+**Line 53 · ItStrings.kt `fieldTypes`**
+
+Now:
+
+````text
+Casella
+````
+
+Becomes:
+
+````text
+Casella di spunta
+````
+
+**Line 54 · ItStrings.kt `fieldWhere`**
+
+Now:
+
+````text
+sulle etichette ${tags.joinToString(", ")}
+````
+
+Becomes:
+
+````text
+sulle etichette ${tags.dropLast(1).joinToString(", ")} ${and(tags.last())} ${tags.last()}
+````
+
+**Line 55 · ItStrings.kt `fieldWhere`**
+
+Now:
+
+````text
+Non ancora su niente
+````
+
+Becomes:
+
+````text
+Non ancora usato
+````
+
+**Line 56 · ItStrings.kt `choiceCount`**
+
+Now:
+
+````text
+if (n == 1) "usata 1 volta" else "usata $n volte"
+````
+
+Becomes:
+
+````text
+if (n == 0) "non usata" else if (n == 1) "usata 1 volta" else "usata $n volte"
+````
+
+**Line 57 · ItStrings.kt `shownAs`**
+
+Now:
+
+````text
+Mostrata come
+````
+
+Becomes:
+
+````text
+Formato
+````
+
+**Line 58 · ItStrings.kt `shownHeading`**
+
+Now:
+
+````text
+Mostrato
+````
+
+Becomes:
+
+````text
+Visibilità
+````
+
+**Line 59 · ItStrings.kt `hideFieldWhy`**
+
+Now:
+
+````text
+I campi nascosti tengono i loro valori ma non si vedono
+````
+
+Becomes:
+
+````text
+I campi nascosti conservano i valori, ma non si vedono
+````
+
+**Line 60 · ItStrings.kt `presetName`**
+
+Now:
+
+````text
+aperto il
+````
+
+Becomes:
+
+````text
+data di apertura
+````
+
+**Line 61 · ItStrings.kt `removeChoiceBody`**
+
+Now:
+
+````text
+È usata 1 volta e viene tolta da lì.
+````
+
+Becomes:
+
+````text
+È usata in un solo oggetto o posto e viene tolta anche da lì.
 ````
 
 ## 8. Texts that promise things not built yet
@@ -571,7 +1299,7 @@ It comes with Inventory: you can hide it, not delete it.
 Now:
 
 ````text
-La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo.
+Questo campo serve alla vista In scadenza di Inventario: non si può eliminare finché Inventario è attivo.
 ````
 
 Becomes:
@@ -1898,13 +2626,13 @@ Becomes:
 Now:
 
 ````text
-«%s» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare.
+«%s» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse etichette. Dopo si può annullare.
 ````
 
 Becomes:
 
 ````text
-«%s» si divide in oggetti separati da 1, ognuno con il suo nome, il suo posto, le sue note, le sue etichette e i suoi campi. Dopo si può annullare.
+«%s» si divide in oggetti separati, uno per pezzo, tutti con nome, posto, note, etichette e campi uguali. Dopo si può annullare.
 ````
 
 ## 44. When "photo first, then name" is built
@@ -2191,7 +2919,7 @@ New:
 New:
 
 ````text
-| `addedTag` | Added “%1$s” to %2$d items | Aggiunta «%1$s» a %2$d oggetti |
+| `addedTag` | Added “%1$s” to %2$d items (1: "to 1 item") | Aggiunta l’etichetta «%1$s» a %2$d oggetti (1: "a 1 oggetto") |
 ````
 
 ## 49. Seeing and putting back what is out
@@ -2210,7 +2938,7 @@ New:
 
 ````text
 | `filterTakenOut` | Taken out · %d | In uso · %d |
-| `putBackMany` | Put back %d items (1: "Put back 1 item") | %d oggetti rimessi a posto (1: "1 oggetto rimesso a posto") |
+| `putBackMany` | Put back %d items (1: "Put back 1 item") | Rimessi a posto %d oggetti (1: "Rimesso a posto 1 oggetto") |
 ````
 
 ## 50. Changing "A separate site" later
@@ -2307,18 +3035,18 @@ Becomes:
 "Search looks in names, tags, places, notes and fields."
 ````
 
-**(a) ItStrings.kt, `emptyResultsBody`**
+**(a) ItStrings.kt, `emptyResultsBody`; the text as line 7.3 leaves it, or today's if you strike that line**
 
 Now:
 
 ````text
-La ricerca guarda nei nomi degli oggetti, nelle etichette e nei posti.
+La ricerca comprende i nomi degli oggetti, le etichette e i posti.
 ````
 
 Becomes:
 
 ````text
-La ricerca guarda nei nomi, nelle etichette, nei posti, nelle note e nei campi.
+La ricerca comprende nomi, etichette, posti, note e campi.
 ````
 
 ## 52. Italian singular and plural in Search
@@ -3621,18 +4349,32 @@ Becomes:
 an eighth daily backup leaves seven; a day on which nothing changed makes no backup.
 ````
 
-**docs/design/settings.md, Strings**
+**docs/design/settings.md, Strings, `backupNone`, English**
 
 Now:
 
 ````text
-| `backupNone` | No folder yet. Pick one, and a backup is made there each day; the last 7 are kept. | Ancora nessuna cartella. Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7. |
+Pick one, and a backup is made there each day; the last 7 are kept.
 ````
 
 Becomes:
 
 ````text
-| `backupNone` | No folder yet. Pick one, and a backup is made there each day something changed; the last 7 are kept. | Ancora nessuna cartella. Scegline una: vi si fa un backup ogni giorno in cui qualcosa è cambiato e si tengono gli ultimi 7. |
+Pick one, and a backup is made there each day something changed; the last 7 are kept.
+````
+
+**ItStrings.kt `backupNone`; the text as line 7.39 leaves it, or today's if you strike that line**
+
+Now:
+
+````text
+l’app ne fa uno al giorno e tiene gli ultimi 7.
+````
+
+Becomes:
+
+````text
+l’app ne fa uno al giorno, se qualcosa è cambiato, e tiene gli ultimi 7.
 ````
 
 **docs/design/settings.md, Strings**
@@ -3699,18 +4441,18 @@ Becomes:
 With one a day at most and the last 7 kept, the backups from before the damage are replaced after 7 new ones.
 ````
 
-**docs/design/settings.md, Strings, `startBackupsBody`, Italian**
+**ItStrings.kt `startBackupsBody`; the text as line 7.51 leaves it, or today's if you strike that line**
 
 Now:
 
 ````text
-Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti.
+L’app fa un backup al giorno e tiene gli ultimi 7, quindi entro una settimana quelli di prima del danno vengono sostituiti.
 ````
 
 Becomes:
 
 ````text
-Con al massimo uno al giorno e gli ultimi 7 conservati, i backup di prima del danno vengono sostituiti dopo 7 nuovi.
+L’app fa al massimo un backup al giorno e tiene gli ultimi 7: dopo 7 nuovi, quelli di prima del danno non ci sono più.
 ````
 
 ## 80. A stage for manual export and roll back
@@ -3774,7 +4516,7 @@ A change stamped two days ahead of this device's clock is not applied and Settin
 New:
 
 ````text
-| `syncClockBehind` (under the sync folder's row, while changes wait) | Some changes are dated ahead of this device’s clock, so they wait. Check the date and time on your devices. | Alcune modifiche hanno una data più avanti dell’orologio di questo dispositivo, quindi aspettano. Controlla data e ora sui tuoi dispositivi. |
+| `syncClockBehind` (under the sync folder's row, while changes wait) | Some changes are dated ahead of this device’s clock, so they wait. Check the date and time on your devices. | Alcune modifiche hanno una data successiva a quella di questo dispositivo, quindi aspettano. Controlla data e ora sui tuoi dispositivi. |
 ````
 
 ## 82. A restore near day 30 can be lost
@@ -5095,7 +5837,7 @@ built-in names such as tag kinds, starter place names, units, and preset and rea
 New:
 
 ````text
-| `deleteFieldBodyTrash` | Only items in the trash have a value. This can't be undone. | Solo oggetti nel cestino hanno un valore. Non si può annullare. |
+| `deleteFieldBodyTrash` | Only items in the trash have a value. This can't be undone. | Contiene valori solo per oggetti nel cestino. Non si può annullare. |
 ````
 
 ## 118. Four reference apps were walked, not seven
