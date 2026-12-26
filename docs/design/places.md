@@ -37,7 +37,7 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | `new-place-where` | what the new place is | type `meta`, `colour-sub` | same |
 | `new-place-add` | place/add-new, the primary | Search's primary (fill `colour-accent`) | same |
 | `empty-title`, `empty-body` | no places yet | type `title` / `body` | same, in the list area |
-| `place-pane-empty` | the pane with nothing open | — | type `meta`, `colour-sub`, centred |
+| `place-pane-empty` | the pane with nothing open | — | type `meta`, `colour-sub`, at the top left (as built) |
 
 ## Strings
 

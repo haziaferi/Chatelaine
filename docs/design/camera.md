@@ -58,7 +58,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 
 ## Strings
 
-Italian follows when the screens are built (Tasks 17, 18), reviewed with their walk.
+The Italian of every line here is in `docs/design/sentences.md`, which a test holds to the app.
 
 | Key | English |
 |---|---|
@@ -66,7 +66,7 @@ Italian follows when the screens are built (Tasks 17, 18), reviewed with their w
 | `flashOff`, `flashOn` | Flash off · Flash on |
 | `gallery` | Gallery |
 | `retake`, `usePhoto` | Retake · Use photo |
-| `takingPhoto`, `savingPhoto` (2026-12-25) | Taking the photo… · Saving the photo… (Scatto in corso… · Salvataggio della foto…) |
+| `takingPhoto`, `savingPhoto` (2026-12-25) | Taking the photo… · Saving the photo… |
 | `cameraOffTitle`, `cameraOffBody` | The camera is off for Chatelaine · To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
 | `openSettings` | Open settings |
 | `photoCount` | %1$s · %2$d of %3$d |
@@ -119,14 +119,12 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - Drawing a frame, or picking one on the photo, from the keyboard on Windows (v1: the mouse draws and selects; Tab
   reaches the Marked list, where a row opens its item and ✕ removes its mark).
 
-## For the build
+## As built
 
-- Removing a mark needs `Inventory.removeRegion(regionId)` and its undo a re-add with the same box; neither exists
-  yet (Task 18). Deleting a photo already takes its regions with it (`removePhoto`).
+- Removing a mark is `Inventory.removeRegion(regionId)`; its undo adds the region again with the same box. Deleting a
+  photo takes its regions with it (`removePhoto`).
 - "Marked once" counts an item's regions on this photo; marking an item from another place moves it (`moveItem`)
   and its Undo moves it back; "Make and mark it" makes the item in this place, then adds the region, as one step.
-- The photo view (`item/photo-open`), Delete photo… and the outdated line with Still right come with the camera's
-  build (Task 17); marking, its picker and the Place page's frames with Task 18.
 - Android's own photo picker only, never the Play services backport (R16).
 - Replacing a place's photo that has marks asks first, as deleting it does: "Replace this photo? Its 3 marks go with
   it; mark the items again on the new one." Replace photo / Keep it (Task 18, when marks can be made). Until then a

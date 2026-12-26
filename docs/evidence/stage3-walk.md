@@ -60,11 +60,12 @@ Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, ov
 | A mark removed, then Undo (R41) | it goes, then comes back | |
 | An item's photo from the gallery; then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
 | "It's outdated" again, then New photo (R31) | the new photo clears the line | |
-| Settings → Fields → New field, once for each type; put them on an item and on the cabinet; fill in each (R44) | every type can be filled in on both, the checkbox and the choice on the place too | |
+| Settings → Fields → New field, once for each type; put them on an item and on the cabinet; fill in each (R44) | every type can be filled in on both, the checkbox and the choice on the place too. The link cannot yet: no screen fills one in (`docs/fresh-eyes-2026-12-25.md`) | |
 | A date as month and year; a choice renamed, left with Back (R44) | the date shows as month and year; the new name is kept | |
 | A backup restored on cleared app data, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with the newest one (R44) | every field value and photo it holds is back | |
 | An item deleted, then restored from Settings → Trash; another deleted, then Empty trash; a place deleted (R152) | the first is back in its place; the second is gone; the place asks for the word, and its items go to the place that held it | |
 | An item's name changed twice, then the first name restored from Earlier values (R52) | both earlier names are listed; the first is back | |
+| Settings → Sync now, with the walk's photos already in the folder (R51) | nothing hangs; the seconds it takes are written here, since no sync was timed on the phone yet | |
 | The camera in the phone's light theme, the shutter pressed twice quickly (R41) | the clock and battery can be read; the shutter shows it is working and takes one photo | |
 | TalkBack on: Search with a few items selected, then Add tag; a place's Delete… with its typed word; an item's Notes and How many with something in them | nothing behind the sheet or the question is read; each button says what it acts on; **the text already in a field is read out, not only its label** (if it is not, say so: the fix is known and waits for this) | |
 | The phone's largest text size, in Italian: Search with items selected, a delete question, the camera, a field's page | every label is whole and every button can be reached | |

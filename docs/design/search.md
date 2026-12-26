@@ -66,7 +66,8 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | `unsaved-text`, `unsaved-icon`, `unsaved-open` | an Item page closed unsaved; item/open | the undo bar's place: the failure bar (as above) with Open, the undo bar's button (type `action`, height `size-target`) | same |
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
-| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same || `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
+| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
+| `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
 
 On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's. Built so on the phone on 2026-12-25
 (`ButtonFlow`; `FIELD_MIN`): until then the toolbar cut "Aggiungi etichetta" short, and the field could shrink under 176.
@@ -142,7 +143,7 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `searchTitle` | Search | Cerca |
 | `navTags` | Tags | Etichette |
 | `navSettings` | Settings | Impostazioni |
-| `searchPlaceholder` (stage 3: "Find items, tags or places"; Italian with Task 14) | Find items or tags | Trova oggetti o etichette |
+| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette") | Find items, tags or places | Trova oggetti, etichette o posti |
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
@@ -178,7 +179,8 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
-| `keyEscape` (Windows tooltip) | Esc | Esc || `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
+| `keyEscape` (Windows tooltip) | Esc | Esc |
+| `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
 
 ## Stage 3 additions (round B, approved 2026-12-14)

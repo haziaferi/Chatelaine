@@ -39,7 +39,7 @@ Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data lay
 
 ## Strings
 
-Italian follows when the screen is built (Task 14), reviewed with its walk.
+The Italian of every line here is in `docs/design/sentences.md`, which a test holds to the app.
 
 | Key | English |
 |---|---|
@@ -57,8 +57,8 @@ Italian follows when the screen is built (Task 14), reviewed with its walk.
 | `trashEmptyTitle` | The trash is empty |
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
 
-Italian with the build (Task 14): Cestino · Mancano %d giorni · Ripristina · Ripristinato «%s» in %s · Svuota il cestino… ·
-Svuotare il cestino? · Tienili · Il cestino è vuoto.
+With a sync folder, an item past its 30 days leaves the list at once, and is deleted for good after the next sync: by
+then an undo or a restore made on the other device has arrived (build).
 
 ## Checks
 

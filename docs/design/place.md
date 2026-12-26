@@ -46,7 +46,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-where`, `place-path`, `place-path-N` | where it is; a part of the path (place/up) | path type `meta`, links underlined, height `size-target-min` | same |
 | `place-move` | place/move | outlined button with the arrow-right icon, height `size-target` | same |
 | `place-photo` | the photo | 16:9, `radius-control`, full width less the gutters | same, in the pane |
-| `place-photo-mark` | place/photo-mark | over the photo's lower-left corner, `space-s` in, height `size-target`, fill `colour-bg`, edge `colour-edge` | round C (decision 5) |
+| `place-photo-mark` | place/photo-mark | outlined button under the photo, height `size-target` (decision 5) | in the pane's command row, before Delete… |
 | `place-photo-add` | place/photo-add | outlined button with the add-image icon | same; opens the file picker |
 | `photo-add-camera`, `photo-add-gallery` | photo/camera, photo/gallery (phone) | rows in Search's sheet, height `size-target`, camera and image icons | — |
 | `place-child-<name>`, `place-child-add` | place/open; place/new-place | Places' row; outlined button with plus | same |
@@ -108,8 +108,8 @@ Singular and plural parts of the delete bodies follow `placeCount` (`docs/design
 A tag taken off has the Item page's undo bar ("Removed “damp” · Undo", 10 s or until the next tag is added; 2026-12-25,
 build): the same button does the same on both pages (R96). "Add field" stays when every field is on the place already,
 since its sheet offers "New field…" too; so on the Item page.
-"Add photo" (decision 12) is built with its two sources in Task 17 of the stage 3 plan, where the gallery, the Windows
-file picker and the desktop shrink are made; until then a place with no photo shows nothing in the photo's slot.
+"Add photo" (decision 12) is built with its sources: the camera and the gallery on the phone, the system's file window
+on Windows.
 
 ## Checks
 
@@ -128,4 +128,3 @@ after Search's filter chip) is a false pairing: the question is about the photo.
 ## For the refinement pass
 
 - "Add items" and "Move items here" on this page (decision 15).
-- Mark items as a strip under the photo instead of over it, if the button hides too much of real photos.

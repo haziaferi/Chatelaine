@@ -62,8 +62,6 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `restore-failed` | a picked file that is not a backup | the failure message: warning icon and edge in `colour-error`, text in ink, `role="alert"`, under the note's text | same |
 | `start-backups-title`, `-body`, `-keep`, `-confirm` | the question (decision 4) | the Item page's dialog | the Item page's Windows dialog |
 
-Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Windows' column) and
-`start-backups-dialog` (the question's surface).
 | `sync-heading`, `backup-heading`, `language-heading` | section headings | type `meta-strong`, `colour-sub` | same |
 | `sync-none`, `backup-none` | what the folder is for, before one is picked | type `meta`, `colour-sub` | same |
 | `sync-folder`, `backup-folder` (`-name`, `-when`) | the folder: icon, its name, when it last synced or backed up | row `size-target` min, rule `colour-rule`; type `name` and `meta` | same |
@@ -76,6 +74,9 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `language-N` | language/pick, a check on the current one | pick rows | same, `size-panel` wide |
 | `items-heading` | the section "Items" (decision 16) | as `language-heading` | same |
 | `settings-fields`, `settings-trash` (`-name`, `-meta`) | nav/fields, nav/trash | a row, height `size-target` at least: name type `name`, meta type `meta` `colour-sub`, chevron | same |
+
+Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Windows' column) and
+`start-backups-dialog` (the question's surface).
 
 `folder/pick` and `folder/clear` are one purpose in each section, told apart by the section, as a row's controls are
 (R96).

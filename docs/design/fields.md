@@ -58,7 +58,7 @@ stage 10), the other modules' presets (stage 10), the link field's picker (R44, 
 
 ## Strings
 
-Italian follows when the screen is built (Task 15), reviewed with its walk.
+The Italian of every line here is in `docs/design/sentences.md`, which a test holds to the app. The keys are the code's.
 
 | Key | English |
 |---|---|
@@ -71,22 +71,22 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 | `fieldNameTaken` (build) | There's already a field called “%s”. |
 | `fieldHidden` | %s · Hidden |
 | `newField` | New field |
-| `fieldName` | Name |
-| `fieldType` | Type |
+| `fieldNameLabel` | Name |
+| `fieldTypeLabel` | Type |
 | `fieldTypes` | Text · Number · Date · Choice list · Checkbox · Link to an item or place · Web link |
 | `fieldTypeFolded` | Type · %s |
 | `change` | Change |
 | `fieldTypeFixed` | %s · the type can't be changed |
-| `choices`, `addChoice`, `severalPicks` | Choices · Add choice · Several picks |
+| `choicesLabel`, `addChoice`, `severalPicks` | Choices · Add choice · Several picks |
 | `choiceCount` | used %d times / used once |
-| `unit`, `unitNone`, `unitOther` | Unit · none · Other… (units as R44: g, kg, ml, l, pieces, packs, cm, months) |
+| `unitLabel`, `unitNone` | Unit · none (units as R44: g, kg, ml, l, pieces, packs, cm, months) |
 | `shownAs`, `fullDate`, `monthYear` | Shown as · Full date · Month and year |
 | `whereItGoes`, `addTag`, `notOnTagYet` | Where it goes · Add tag · Not on any tag yet. |
 | `addedFromItemPage` | Added to single items or places, from their page. |
 | `takeOffTag` (a11y) | Take it off %s |
 | `onItem` | On %s |
 | `addField` | Add field |
-| `shown`, `hideField`, `hideFieldWhy` | Shown · Hide this field · Hidden fields keep their values but are not shown on item pages. |
+| `shownHeading`, `hideField`, `hideFieldWhy` | Shown · Hide this field · Hidden fields keep their values but are not shown on item pages. |
 | `presetOnSingleItems` | Added to single items or places, from their page. On %d items and %d places now. (a zero part left out; none: "Not on any now.") |
 | `presetKept` | Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on. |
 | `removeChoiceTitle`, `removeChoiceBody` | Remove “%s”? · It is used %d times, and goes from everywhere. (1: "It is used once, and goes from there."; only in the trash: "Only items in the trash use it. Restored, they come back without it.") |
@@ -95,10 +95,6 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its %d values are deleted. This can't be undone. (1: "Its one value is deleted."; 0: "It holds no values.") · Delete field |
 | `newFieldMore` (build) | New field… (the last row of an item's or a place's Add field) |
 | `pickField` (build, Windows) | Pick a field to see it here. (the pane while no field is open) |
-
-Italian with the build (Task 15): Campi · I tuoi campi · Inventario · Nuovo campo · Tipo · %s · il tipo non si può
-cambiare · Elenco di scelte · Mostrata come · Mese e anno · Dove va · Nascondi questo campo · Elimina campo… ·
-Eliminare il campo «%s»? The full sentences, with their singulars, are in `docs/design/sentences.md`.
 
 Names and values in the interface's language (2026-12-25, build; R82):
 - **Presets and ready-made fields** read in it ("Data di scadenza", "Marca") until the person renames them; a name is

@@ -818,7 +818,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | link to an item or place | one or several, set per field |
 | web link | an address that opens in the browser when tapped |
 
-**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. A field of each type, filled in on an item and on a place, comes back the same from a backup: `StageGateTest.everyFieldTypeSurvivesExportAndImport`, 2026-12-19. Not checked yet: wishes (stage 10), and the month-and-year form on the Item page's date entry.
+**Evidence:** The Fields screen (`docs/design/fields.md`, from Settings) makes a field of each type on a tag, from an item's page and from a place's page, with its choices, unit and date form, and renames a choice in place: `FieldsTest`, `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. A field of each type, filled in on an item and on a place, comes back the same from a backup: `StageGateTest.everyFieldTypeSurvivesExportAndImport`, 2026-12-19. The month and year on an item's and a place's page, and a web link that opens: `FieldTextTest`, `PlaceWindowsTest.aWebLinkOpensInTheBrowser`, 2026-12-25. Not built: a link field can be made, but no screen fills it in; a unit typed by the user. Not checked yet: wishes (stage 10).
 
 **Acceptance:** A field of each type can be created on an item, a place and a wish, filled in, and survives export and import. A date saved as a month and year shows as a month and year. A renamed choice keeps its id. Ticking a wish as bought keeps its fields on the new item.
 
@@ -849,7 +849,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Shopping | category | choice list, one pick, from the user's category list; shown only while the savings export is on (R125) | every item and wish while Shopping is on |
 | Shopping | may need a bag | checkbox (R146) | single items and wishes, added when one is created, edited or bulk-edited |
 
-**Evidence:** Inventory's three presets are listed under "Inventory" on the Fields screen, renamed and hidden there, and offer no delete: `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. The other modules' presets come with their modules.
+**Evidence:** Inventory's three presets are listed under "Inventory" on the Fields screen, renamed and hidden there, and offer no delete: `FieldsModelTest`, `FieldsWindowsTest`, `FieldsPhoneTest`, 2026-12-14. The ready-made brand, model and purchase date, offered and not on anything until picked: `ItemSecondPassTest.aReadyMadeFieldIsMadeWhenPicked`, `PlaceWindowsTest.aReadyMadeFieldGoesOnAPlace`, 2026-12-25. The other modules' presets come with their modules.
 
 **Acceptance:** With each module on, its presets appear on the items carrying the tag in their row or one of its sub-tags, on every item and wish, or can be added to single items and wishes, as the row says. The bag mark can be added to several wishes in one bulk edit and appears only on those. A renamed counting unit choice still counts stock as before, and the counting unit and laundry offer no choice to add or remove. A preset that a view of its module needs offers no delete while the module is on. The new-field picker offers brand, model and purchase date, and none is on an item until the user adds it.
 
@@ -925,6 +925,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** A database that fails to open is kept, never deleted automatically.
 
+**Evidence:** Built: `StageGateTest.corruptedDatabaseIsKept`, `DatabaseRecoveryTest`, and on Android `KeepFileOnCorruptionDriverTest`, 2026-12-26.
+
 **Acceptance:** In stage 1's round-trip tests, a corrupted database is kept, not deleted (R100).
 
 **Since:** 2026-11-22 · owner · own words
@@ -934,6 +936,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 **Rule:** The phone and the PC share one inventory through two-way sync over a folder, kept in step by a file-sync tool such as Syncthing. Each device appends its changes as small files in the folder, and reads and merges the other device's.
 
 **Why:** There is no server (R15), the earlier app's proven sync engine is reused (R58), and a file-sync tool works on the home network without an account.
+
+**Evidence:** Two devices in one folder: `StageGateTest.twoDeviceSyncWithConflicts`, `LocalAppDataTest.twoDevicesSyncThroughAFolder`; on the real phone and PC, 2026-11-26 (`docs/evidence/stage1-sync.md`).
 
 **Acceptance:** Two-device sync with conflicts passes stage 1's round-trip tests (R100).
 
@@ -965,6 +969,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Why:** File sync corrupts live databases.
 
+**Evidence:** `FolderSyncTest.noDatabaseFileIsEverInTheFolder`, 2026-12-26.
+
 **Acceptance:** After any stage 1 sync test, the sync folder holds no database file.
 
 **Since:** 2026-11-22 · owner · own words
@@ -972,6 +978,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 ### D-R54 · Conflicting edits
 
 **Rule:** When both devices edited the same field, the later edit wins. The overwritten value stays in history, so it can be restored.
+
+**Evidence:** `StageGateTest.twoDeviceSyncWithConflicts`, `FolderSyncTest.sameFieldEditedOnBothLaterWinsLoserKept`; on the real phone and PC, 2026-11-26 (`docs/evidence/stage1-sync.md`).
 
 **Acceptance:** In stage 1's two-device sync test with conflicts (R100), the later edit wins and the overwritten value can be restored from history.
 
@@ -992,6 +1000,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 ### D-R56 · Photos in the sync folder
 
 **Rule:** Photos travel as files in the same folder, named by a SHA-256 hash of their content, under `blobs/` (R58); each photo record points to its hash.
+
+**Evidence:** `BlobSyncTest`, 2026-12-26. Not checked yet: a photo between the real phone and PC (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** After a sync, each photo is in the folder as a file named by its content hash, and the other device shows it.
 
@@ -1039,7 +1049,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Purge registry | permanent: purged rows are recorded for good, since time-limited tombstones let deleted rows come back |
 | Recovered database | takes a new device id and reads its old id's folder files as a peer's |
 
-**Evidence:** Review of the earlier app, 2026-10-28.
+**Evidence:** Adopted after a review of the earlier app, 2026-10-28. Built, one test per lesson: `LessonsTest.replayedVersionNoNewerThanBaseIsIgnored` and `LessonsTest.purgedRowNeverComesBack`, `BackupRulesTest.deviceTransferLeavesOutTheDeviceIdAndLocalSettings`, `FolderSyncTest.exportReadsTheOutbox`, `LocalAppDataTest.recoveredDeviceGetsBackItsOldItems`, 2026-12-26.
 
 **Acceptance:** One test per lesson: a replayed old version is ignored; the device-id file is excluded from Android Auto Backup; export reads the outbox; a purged row never comes back; a recovered database takes a new device id and gets its old items back from its old id's files.
 
@@ -1062,6 +1072,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Automatic backup | once a day; the last 7 are kept |
 | Manual export | the same format, to a folder the user picks |
 
+**Evidence:** The backup and its restore: `BackupTest`, among them `exportThenImportGivesTheSameInventory`, `sevenBackupsAreKept` and `twoDevicesInOneFolderEachKeepTheirOwnSeven`; once a day and again after a failure: `BackupWorkerTest`, `DesktopBackupLoopTest`, 2026-12-26. Not built: the manual export.
+
 **Acceptance:** Export → import passes stage 1's round-trip tests (R100); an eighth daily backup leaves seven.
 
 **Since:** 2026-12-03 · owner · agreed rewording
@@ -1079,7 +1091,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Restore | merges by stamps: edits newer than the backup survive on both devices |
 | Roll back to a backup | a separate, deliberate action, recorded as a change; the state it replaced stays in history |
 
-**Evidence:** The earlier app built only a settings backup, so full-backup merge and the rollback action are new (review of the earlier app, 2026-10-28).
+**Evidence:** `BackupTest.restoreKeepsEditsNewerThanTheBackup`, `BackupTest.rollBackIsAChangeAndCanBeUndone`, 2026-12-26; a restore on the real phone, 2026-12-07 (`docs/evidence/stage2-walk.md`). Not built: any screen for a roll back, and a restore while the data file is sound (Settings offers it only after a damaged one).
 
 **Acceptance:** Restoring a backup on one device keeps every edit made after the backup, on both devices. Rolling back is a separate action that adds a history entry, and the replaced state can be restored.
 
@@ -1129,7 +1141,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** An optional on-device language model makes tag suggestions. Its target phones are those of R65.
 
-**Evidence:** Not checked: stage 0 holds timing the small language model against R65 on the target phones (R100), and the source records no result.
+**Evidence:** Tried in stage 0 on the Snapdragon 845 phone only: Qwen3-0.6B broke the asked format or, held to it, took 6 to 27 s and picked the first tags in the list (`docs/evidence/stage0-recognition.md`). Not checked: any language model on the target phones, which stage 0 was to time (R100).
 
 **Acceptance:** The model measurably improves a scenario, as stage 9's gate requires (R100).
 
@@ -1494,7 +1506,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** The same element reads and acts the same on every screen, on the phone and on Windows; controls at the same level keep the same size and place among the screens of one platform (R14).
 
-**Evidence:** Stage 2's accepted exceptions: 16 look-alike pairs (Item W5, 12; Tags W6, 2, and A10, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`). Stages 2 and 3 checked together on 2026-12-15, 224 pages: look-alikes 90, each a pair a design record accepts, and size outliers 54, all mark frames, sized by what they stand for (`docs/design/camera.md`); the list is in `docs/evidence/stage3-walk.md`. The stage 3 screens have no size tests yet.
+**Evidence:** Stage 2's accepted exceptions: 16 look-alike pairs (Item W5, 12; Tags W6, 2, and A10, 2) and 1 size outlier (Quick add decision 9). The checks run on the approved mockups (`design/stage2`); the built sizes are held to them by `TokensTest` and the size tests. Not checked in CI: the render and check tools are local (`tools/render_screens.py`, `tools/check_screens.py`). Stages 2 and 3 checked together on 2026-12-15, 224 pages: look-alikes 90, each a pair a design record accepts, and size outliers 54, all mark frames, sized by what they stand for (`docs/design/camera.md`); the list is in `docs/evidence/stage3-walk.md`. The stage 3 screens: `SizesPhoneTest`, `SizesWindowsTest`, 2026-12-26.
 
 **Acceptance:** Run on every screen's render, the look-alike check finds no two elements with different purposes that look alike, except pairs a screen's design record accepts as inherent, and the size check finds same-purpose elements the same size across phases and across the screens of one platform, except outliers a design record accepts.
 
@@ -2145,7 +2157,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 | 10 Modules | the modules of R97, each designed with the owner first, and their screens confirmed in the purpose map (R90); the expiry views, expiring soon and the expiration timeline (R153); notifications by module, expiry included (R99); the price-comparison library (R119) and the savings export (R98); the homepage, last (R84) | each module passes its own scenarios, to be written with the owner; R114 and R115 pass | R114, R115 |
 | 11 Later | lending; app lock; NFC; lock-screen surface; rediscover prompt; free-drawing map editor; F-Droid build | each gets its own decision first | — |
 
-**Evidence:** Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`). Stage 3 is open: R09, the move part of R11 and R44 pass in tests, and its walks are not done (`docs/evidence/stage3-walk.md`).
+**Evidence:** Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`). Stage 3 is open: R09 and the move part of R11 pass in tests, R44 does not yet (link fields, see there), and its walks are not done (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Each stage closes only when its done-when holds and, from stage 2 on, after a walk on a real device: the phone, and the Windows PC when the stage changes a Windows screen.
 
@@ -2192,7 +2204,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 | Single objects (R06) | the right name among the first three suggestions in at least 4 of 5 photos |
 | Crowded boxes (R08) | at least a third of the items found, and correction quick enough for the rest |
 
-**Evidence:** Stage 0 spike, 2026-10-28 to 2026-10-30 (`docs/evidence/stage0-recognition.md`): by the owner's blind marks no offline recogniser met the bar, and the cloud models with the tightened instructions cleared it widely.
+**Evidence:** Stage 0 spike, 2026-10-28 to 2026-10-30 (`docs/evidence/stage0-recognition.md`): by the owner's blind marks no offline recogniser met the bar. The cloud models with the tightened instructions cleared its two naming rows widely on the 16 photos they were given; their time per photo and their stability were not recorded.
 
 **Acceptance:** The bar is met on both target phones, as stage 4's gate requires (R100).
 
