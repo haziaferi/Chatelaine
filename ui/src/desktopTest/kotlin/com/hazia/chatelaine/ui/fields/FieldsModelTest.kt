@@ -14,15 +14,21 @@ import com.hazia.chatelaine.ui.withApp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.runBlocking
 
 /** The Fields screen (docs/design/fields.md, R43–R46), through the model it draws. */
 class FieldsModelTest {
@@ -416,6 +422,40 @@ class FieldsModelTest {
         closing.await()
         assertTrue(waited, "the name was still being saved")
         assertEquals("Maker", app.fields.getDef(brand)!!.name)
+    }
+
+    /**
+     * Decision 5: a page left with a name another field has: the list says so, also when the save has ended before the
+     * page has closed. The thread that leaves it is held here until then, as a busy computer may hold it.
+     */
+    @Test
+    fun aTakenNameLeftIsSaidHoweverSoonItsSaveEnds() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val ways = listOf<Pair<String, FieldsModel.() -> Unit>>(
+            "closed" to { open(null) }, "another opened" to { open(brand) }, "a new field begun" to { startNew() },
+        )
+        for ((way, goOn) in ways) {
+            val leaving = AtomicReference<Thread>()
+            var model: FieldsModel? = null
+            val held = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    Dispatchers.Default.dispatch(context, block)
+                    if (leaving.compareAndSet(Thread.currentThread(), null)) {
+                        runBlocking { model!!.state.await { it.refused != null || it.page?.nameTaken != null } }
+                    }
+                }
+            }
+            model = FieldsModel(app, scope + held)
+            model.open(size)
+            model.state.await { it.page?.def?.id == size }
+            model.setName("Brand")
+            leaving.set(Thread.currentThread())
+            model.goOn()
+            assertEquals(RefusedName("Size", "Brand"), model.state.value.refused, way)
+            assertNull(leaving.get(), way)
+            assertEquals("Size", app.fields.getDef(size)?.name, way)
+        }
     }
 
     /** Decision 2: the list counts the items the page lists: one in the trash is in neither. */

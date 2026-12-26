@@ -351,8 +351,11 @@ class FieldsModel(
         saveName(_state.value.page ?: return)
     }
 
-    /** Saves the name typed on [page], which may have closed since: what it says shows only while that page is open. */
-    private suspend fun saveName(page: FieldPage) {
+    /**
+     * Saves the name typed on [page]. A taken one is said on the page while it is open, else on the list; for a page
+     * [left], always on the list, as the save may end before the page has closed.
+     */
+    private suspend fun saveName(page: FieldPage, left: Boolean = false) {
         fun here(change: (FieldPage) -> FieldPage) = editPage { if (it.def.id == page.def.id) change(it) else it }
         val name = page.name.trim()
         if (name.isEmpty()) {
@@ -361,8 +364,8 @@ class FieldsModel(
         }
         if (name == page.kept) return
         fun taken(by: String) {
-            here { it.copy(nameTaken = by) }
-            if (_state.value.page?.def?.id != page.def.id) refused(RefusedName(fieldName(page.def, strings()), by))
+            if (!left) here { it.copy(nameTaken = by) }
+            if (left || _state.value.page?.def?.id != page.def.id) refused(RefusedName(fieldName(page.def, strings()), by))
         }
         takenBy(name, page.def.id)?.let { return taken(it) }
         // A preset called by its built-in name again, in any language, is stored as the app named it, so it goes on
@@ -413,12 +416,12 @@ class FieldsModel(
     /** The page is left: what was being typed on it is read now, before another takes its place, and saved. */
     private fun saveLeft() {
         val page = _state.value.page ?: return
-        if (page.name.trim() != page.kept || page.choiceDrafts.isNotEmpty()) launch { savePage(page) }
+        if (page.name.trim() != page.kept || page.choiceDrafts.isNotEmpty()) launch { savePage(page, left = true) }
     }
 
-    /** While the person is still [typing], a choice's text with a space at its end stays as typed. */
-    private suspend fun savePage(page: FieldPage, typing: Boolean = false) {
-        saveName(page)
+    /** While the person is still [typing], a choice's text with a space at its end stays as typed. [left]: as [saveName]. */
+    private suspend fun savePage(page: FieldPage, typing: Boolean = false, left: Boolean = false) {
+        saveName(page, left)
         page.choiceDrafts.forEach { (id, text) ->
             if (saveChoice(page, id, text)) endChoice(page, id, text, saved = true, typing)
         }
@@ -509,7 +512,7 @@ class FieldsModel(
         _state.update {
             it.copy(openId = null, page = null, draft = null, tagPicking = false, tagText = "", removing = null, deleting = false)
         }
-        page?.let { savePage(it) }
+        page?.let { savePage(it, left = true) }
     }
 
     /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */
