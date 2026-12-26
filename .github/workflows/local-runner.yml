@@ -1,0 +1,152 @@
+name: local-runner
+
+# The checks of publish-check.yml, build.yml and codeql.yml on a PC of the owner's (README.md, "Checks on your own PC").
+# Started by hand only, which takes write access: the repository is public, so do not add another trigger, and do not name
+# this runner in another workflow. That alone does not keep a fork's pull request off the PC: README.md says what does.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scan:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git config user.email "ci@users.noreply.github.com"
+      - run: python tools/publish_check.py . --history
+      - run: python tools/third_party_check.py .
+
+  # Both jobs of build.yml: its Windows job runs two of these tasks on Windows, as this one does.
+  build:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          git merge-base --is-ancestor origin/main HEAD ||
+            echo "::warning::This branch lacks commits of main. GitHub checks a pull request as merged; this run does not."
+      # As in build.yml: a schema file, once on main, stays as it is.
+      - run: git diff --exit-code --no-renames --diff-filter=MD origin/main...HEAD -- data/schemas
+      # What the runner keeps between runs: its own copy of the Android SDK, and Gradle's folder.
+      - run: |
+          sdk="$RUNNER_TOOL_CACHE/android-sdk"
+          if [ ! -d "$sdk/platforms" ]; then
+            echo "::error::No Android SDK in the runner's _work/_tool/android-sdk (README.md, Checks on your own PC)"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TOOL_CACHE/gradle-home" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      # The tasks are those of build.yml's Gradle lines, its Windows job's too; a line written in another way fails here.
+      # Two at once: the PC is in use meanwhile.
+      - run: |
+          lines=$(grep -v '^ *#' .github/workflows/build.yml | grep gradlew)
+          tasks=$(sed -nE 's#^ *(- )?run: \.[/\\]gradlew(\.bat)? --no-daemon ##p' <<< "$lines")
+          if [ -z "$tasks" ] || [ "$(wc -l <<< "$tasks")" != "$(wc -l <<< "$lines")" ]; then
+            echo "::error::A Gradle line of build.yml is not read here"
+            exit 1
+          fi
+          ./gradlew.bat --no-daemon --max-workers=2 $tasks
+      - run: git add -N data/schemas && git diff --exit-code -- data/schemas
+
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: python
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+    env:
+      # Windows may refuse scripts to the runner's account, and CodeQL reads workflow files with one: allowed for this
+      # job's processes only.
+      PSExecutionPolicyPreference: RemoteSigned
+      # A runner's Python may come without the `py` launcher that CodeQL looks for.
+      CODEQL_EXTRACTOR_PYTHON_OPTION_PYTHON_EXECUTABLE_NAME: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.build-mode == 'manual'
+        run: |
+          sdk="$RUNNER_TOOL_CACHE/android-sdk"
+          if [ ! -d "$sdk/platforms" ]; then
+            echo "::error::No Android SDK in the runner's _work/_tool/android-sdk (README.md, Checks on your own PC)"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TOOL_CACHE/gradle-home" >> "$GITHUB_ENV"
+      - if: matrix.build-mode == 'manual'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: matrix.build-mode == 'manual'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      # The tasks are those of codeql.yml's Gradle line, read in the same way.
+      - if: matrix.build-mode == 'manual'
+        run: |
+          lines=$(grep -v '^ *#' .github/workflows/codeql.yml | grep gradlew)
+          tasks=$(sed -nE 's#^ *(- )?run: \./gradlew --no-daemon --no-build-cache ##p' <<< "$lines")
+          if [ -z "$tasks" ] || [ "$(wc -l <<< "$tasks")" != "$(wc -l <<< "$lines")" ]; then
+            echo "::error::A Gradle line of codeql.yml is not read here"
+            exit 1
+          fi
+          ./gradlew.bat --no-daemon --max-workers=2 --no-build-cache $tasks
+      # Not sent to the repository's alerts, which are codeql.yml's: listed here, and any result fails the job.
+      - id: analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+      - env:
+          RESULTS: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          python - <<'PY'
+          import glob, json, os, sys
+          files = glob.glob(os.path.join(os.environ["RESULTS"], "*.sarif"))
+          runs = [run for f in files for run in json.load(open(f, encoding="utf-8"))["runs"]]
+          if not runs:
+              sys.exit("no results file")
+          found = [x for run in runs for x in run.get("results", [])]
+          for x in found:
+              at = x["locations"][0]["physicalLocation"]
+              print(x["ruleId"], at["artifactLocation"]["uri"], at.get("region", {}).get("startLine"), x["message"]["text"])
+          print(len(found), "results")
+          sys.exit(1 if found else 0)
+          PY
