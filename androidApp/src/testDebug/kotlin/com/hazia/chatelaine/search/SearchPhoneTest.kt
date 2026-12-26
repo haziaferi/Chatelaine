@@ -173,11 +173,12 @@ class SearchPhoneTest {
             inv.setQuantity(items.single { it.name == "Pins" }.id, 3, approx = true)
             inv.setQuantity(items.single { it.name == "Hammer" }.id, 12, approx = false)
         }
-        // Shown "≈3" and "×12"; a reader gets the count in words (the shown form: ComponentsTest).
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodes(hasText("sewing · about 3")).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNode(hasText("12")).assertExists()
+        // Shown "≈3" and "×12"; a reader gets the count in words (the shown form: ComponentsTest). Two writes: the list
+        // can show the first before it has read the second.
+        fun waitText(text: String) =
+            compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        waitText("sewing · about 3")
+        waitText("12")
         // search.md S5: "Not placed" is the row's place line now, not part of the tags line.
         assertTrue(compose.onAllNodes(hasText("Not placed"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
