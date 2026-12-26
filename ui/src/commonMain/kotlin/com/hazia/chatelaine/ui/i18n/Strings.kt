@@ -341,6 +341,7 @@ interface Strings {
      * files there, so the likely cause is a full storage; the app tries again when it is opened again.
      */
     val databaseUnopenablePhone: String
+
     // ---- Places and the Place page (docs/design/places.md, docs/design/place.md) ----
 
     val navPlaces: String
@@ -443,13 +444,17 @@ interface Strings {
     /** The delete question's body: to the trash (P12, R152). */
     val deleteToTrashBody: String
 
-    // Stage 3, round B: Search's additions (search.md S1-S6) and the trash (trash.md).
+    // ---- Moving several items, from Search (docs/design/search.md S1-S6) ----
+
     val moveMany: String
     fun moveManyTitle(n: Int): String
     fun movedMany(n: Int, place: String): String
     fun photosStillRight(names: List<String>, count: Int): String
     val retakeThem: String
     val colPlace: String
+
+    // ---- The trash (docs/design/trash.md) ----
+
     val navTrash: String
     fun trashSummary(n: Int): String
     val trashWhy: String
@@ -464,7 +469,8 @@ interface Strings {
     val emptyTrash: String
     val trashEmptyTitle: String
 
-    // Stage 3, round B: the Fields screen (fields.md).
+    // ---- The Fields screen (docs/design/fields.md) ----
+
     val navFields: String
     fun fieldsCount(own: Int, presets: Int): String
     val fieldsYours: String
@@ -506,7 +512,7 @@ interface Strings {
     fun fieldDate(day: Int?, month: Int, year: Int): String
     /** An empty date field's hint: how a date can be typed. */
     fun dateHint(monthYear: Boolean): String
-    /** Opens a web link field's address in the browser, and the same for TalkBack and Narrator with the field's name. */
+    /** Opens a web link field's address in the browser, and for a screen reader the same with the field's name. */
     val openLink: String
     fun openLinkOf(field: String): String
     fun takeOffTag(name: String): String

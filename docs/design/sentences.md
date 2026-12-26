@@ -1,7 +1,8 @@
 # Sentences
 
-Every sentence the app builds from a count, a date, a name or a list, in both languages, for proofreading.
-`SentencesTest` compares this page with the app; after a change of wording, copy `ui/build/sentences.md` here.
+Every text of the app in both languages, for proofreading: first the sentences built from a count, a date, a
+name or a list, then the fixed texts, by screen. `SentencesTest` compares this page with the app; after a change
+of wording, copy `ui/build/sentences.md` here.
 
 | Text | Italiano | English |
 |---|---|---|
@@ -274,3 +275,289 @@ Every sentence the app builds from a count, a date, a name or a list, in both la
 | `movedHere` | Spostato qui: «Forbici» | Moved Scissors here |
 | `replacePhotoBody` (1) | Il suo segno se ne va con lei; segna di nuovo l’oggetto su quella nuova. | Its mark goes with it; mark the item again on the new one. |
 | `replacePhotoBody` (2) | I suoi 2 segni se ne vanno con lei; segna di nuovo gli oggetti su quella nuova. | Its 2 marks go with it; mark the items again on the new one. |
+
+## Fixed texts
+
+| Text | Italiano | English |
+|---|---|---|
+| **Search and results, with the selection toolbar** | | |
+| `searchTitle` | Cerca | Search |
+| `navTags` | Etichette | Tags |
+| `navSettings` | Impostazioni | Settings |
+| `searchPlaceholder` | Trova oggetti, etichette o posti | Find items, tags or places |
+| `newItem` | Nuovo oggetto | New item |
+| `notPlaced` | senza posto | not placed |
+| `notPlacedLabel` | Senza posto | Not placed |
+| `clearSelection` | Annulla la selezione | Clear selection |
+| `tagAdd` | Aggiungi etichetta | Add tag |
+| `tagRemove` | Togli etichetta | Remove tag |
+| `tagsOnSelected` | Etichette degli oggetti selezionati | Tags on the selected items |
+| `tagName` | Nome dell’etichetta | Tag name |
+| `tagsHeading` | Etichette | Tags |
+| `itemsHeading` | Oggetti | Items |
+| `undo` | Annulla | Undo |
+| `close` | Chiudi | Close |
+| `emptyItemsTitle` | Ancora nessun oggetto | No items yet |
+| `emptyItemsBody` | Aggiungi il primo per nome con Nuovo oggetto. | Add your first one by name with New item. |
+| `emptyResultsBody` | La ricerca guarda nei nomi degli oggetti, nelle etichette e nei posti. | Search looks in item names, tags and places. |
+| `clearSearch` | Cancella la ricerca | Clear search |
+| `emptyUnplacedTitle` | Ogni cosa ha il suo posto | Everything has a place |
+| `emptyUnplacedBody` | Qui compaiono i nuovi oggetti senza posto. | New items without a place show up here. |
+| `recoveryPointer` | Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni. | Your data file was replaced after damage. Details are in Settings. |
+| `colName` | Nome | Name |
+| `colTags` | Etichette | Tags |
+| `keyFind` | Ctrl+F | Ctrl+F |
+| `keySelectAll` | Ctrl+A | Ctrl+A |
+| `keyEscape` | Esc | Esc |
+| **Quick add** | | |
+| `quickAddTitle` | Nuovo oggetto | New item |
+| `itemName` | Nome dell’oggetto | Item name |
+| `add` | Aggiungi | Add |
+| `quickEmptyTitle` | Aggiungi oggetti per nome | Add items by name |
+| `quickEmptyBody` | Tocca Aggiungi dopo ogni nome. I nuovi oggetti finiscono in Senza posto finché non hanno un posto. | Tap Add after each name. New items go to Not placed until they have a place. |
+| `quickEmptyBodyWindows` | Premi Invio dopo ogni nome. I nuovi oggetti finiscono in Senza posto finché non hanno un posto. | Press Enter after each name. New items go to Not placed until they have a place. |
+| `sameName` | un altro oggetto ha questo nome | another item has this name |
+| `keyNew` | Ctrl+N | Ctrl+N |
+| `keyUndo` | Ctrl+Z | Ctrl+Z |
+| **The Item page** | | |
+| `itemTitle` | Oggetto | Item |
+| `back` | Indietro | Back |
+| `nameLabel` | Nome | Name |
+| `quantityLabel` | Quanti | How many |
+| `tagsLabel` | Etichette | Tags |
+| `notesLabel` | Note | Notes |
+| `earlierValues` | Valori precedenti | Earlier values |
+| `oneLess` | Uno in meno | One less |
+| `oneMore` | Uno in più | One more |
+| `about` | Circa | About |
+| `splitItem` | Dividi in oggetti separati | Split into separate items |
+| `splitItemWindows` | Dividi in oggetti… | Split into items… |
+| `splitFewer` | Un oggetto in meno | One item fewer |
+| `splitMore` | Un oggetto in più | One item more |
+| `splitCountLabel` | Quanti oggetti | How many items |
+| `earlierNames` | Nomi precedenti | Earlier names |
+| `earlierNotes` | Note precedenti | Earlier notes |
+| `earlierCounts` | Quantità precedenti | Earlier counts |
+| `itemSaveFailed` | Non è stato possibile salvare questa modifica. Non è andata perduta. Riprova. | Couldn’t save this change. It’s not lost. Try again. |
+| `itemActionFailed` | Non è stato possibile salvare questa modifica. Riprova. | Couldn’t save this change. Try again. |
+| `openItem` | Apri | Open |
+| `restore` | Ripristina | Restore |
+| `deleteItem` | Elimina oggetto | Delete item |
+| `deleteItemWindows` | Elimina… | Delete… |
+| `keepIt` | Tienilo | Keep it |
+| `keepTag` | Tienila | Keep it |
+| `delete` | Elimina | Delete |
+| `deletedElsewhere` | Questo oggetto è stato eliminato su un altro dispositivo. | This item was deleted on another device. |
+| `keySplit` | Ctrl+Maiusc+S | Ctrl+Shift+S |
+| `keyDelete` | Canc | Delete |
+| **Tags** | | |
+| `tagsTitle` | Etichette | Tags |
+| `kindNone` | Nessun tipo | No kind |
+| `newTag` | Nuova etichetta | New tag |
+| `editKinds` | Modifica i tipi | Edit kinds |
+| `addKind` | Aggiungi un tipo | Add a kind |
+| `tagTopLevel` | Primo livello | Top level |
+| `noItemsYet` | Nessun oggetto ha ancora questa etichetta. | No items carry it yet. |
+| `addItems` | Aggiungi oggetti… | Add items… |
+| `leaveTitle` | Uscire senza salvare? | Leave without saving? |
+| `keepPicking` | Resta qui | Keep picking |
+| `leave` | Esci | Leave |
+| `selectionCleared` | Selezione azzerata | Selection cleared |
+| `subTags` | Sottoetichette | Sub-tags |
+| `noneYet` | Ancora nessuna. | None yet. |
+| `newSubTag` | Nuova sottoetichetta | New sub-tag |
+| `rename` | Rinomina | Rename |
+| `moveUnder` | Sposta sotto… | Move under… |
+| `deleteTag` | Elimina etichetta | Delete tag |
+| `deleteTagWindows` | Elimina… | Delete… |
+| `findTag` | Trova un’etichetta | Find a tag |
+| `now` | ora | now |
+| `name` | Nome | Name |
+| `newTagWhere` | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. | A top-level tag, with no kind. Move it or give it a kind from its page. |
+| `newKindTitle` | Nuovo tipo | New kind |
+| `save` | Salva | Save |
+| `cantUndo` | Non si può annullare. | This can’t be undone. |
+| `remove` | Rimuovi | Remove |
+| `keyNewTag` | Ctrl+N | Ctrl+N |
+| `keyRename` | F2 | F2 |
+| `keyMove` | Ctrl+M | Ctrl+M |
+| `keyUp` | Alt+Freccia sinistra | Alt+Left |
+| **Settings and the recovery note** | | |
+| `settingsTitle` | Impostazioni | Settings |
+| `backToSearch` | Torna a Cerca | Back to Search |
+| `syncFolder` | Cartella di sincronizzazione | Sync folder |
+| `syncNone` | Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella. | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. |
+| `syncing` | Sincronizzazione in corso… | Syncing… |
+| `syncFailed` | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. |
+| `backupFailed` | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. |
+| `pickFolderFailed` | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. | That folder can’t be opened. Pick another one, or check that the app may use it. |
+| `sameAsSyncFolder` | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. | This is the sync folder. Pick another folder for backups. |
+| `sameAsBackupFolder` | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. | This is the backup folder. Pick another folder for syncing. |
+| `insideSyncFolder` | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. | This folder is inside the sync folder. Pick one outside it for backups. |
+| `holdsSyncFolder` | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup. | The sync folder and the backup folder need to be separate. The sync folder is on this path. Pick a different one for backups. |
+| `insideBackupFolder` | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. | This folder is inside the backup folder. Pick one outside it for syncing. |
+| `holdsBackupFolder` | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione. | The sync folder and the backup folder need to be separate. The backup folder is on this path. Pick a different one for syncing. |
+| `pickFolder` | Scegli una cartella | Pick a folder |
+| `changeFolder` | Cambia cartella | Change folder |
+| `stopSyncing` | Interrompi la sincronizzazione | Stop syncing |
+| `backupFolder` | Cartella dei backup | Backup folder |
+| `backupNone` | Ancora nessuna cartella. Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7. | No folder yet. Pick one, and a backup is made there each day; the last 7 are kept. |
+| `backupWhy` | Un backup al giorno; si tengono gli ultimi 7. | One backup a day; the last 7 are kept. |
+| `stopBackups` | Interrompi i backup | Stop backups |
+| `language` | Lingua | Language |
+| `noticeSyncTitle` | Gli oggetti vengono riletti | Your items are being read back |
+| `noticeSyncBody` | Gli oggetti tornano man mano che vengono letti dalla cartella di sincronizzazione. Fino ad allora i backup aspettano, per non sostituire quelli buoni. | Your items come back as they’re read from the sync folder. Until then, backups wait, so they don’t replace good ones. |
+| `noticeNoSyncTitle` | Un backup riporta i tuoi oggetti | A backup brings your items back |
+| `noticeNoSyncBody` | Ripristina un backup, o scegli la cartella di sincronizzazione degli altri dispositivi. Fino ad allora i backup aspettano, per non sostituire quelli buoni. | Restore a backup, or pick the sync folder your other devices use. Until then, backups wait, so they don’t replace good ones. |
+| `noticeDoneTitle` | I backup riprendono | Backups go on |
+| `restoreBackup` | Ripristina un backup… | Restore a backup… |
+| `startBackupsNow` | Avvia subito i backup… | Start backups now… |
+| `hideNote` | Nascondi questa nota | Hide this note |
+| `restoring` | Ripristino in corso… | Restoring… |
+| `restoreFailed` | Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro. | The backup couldn’t be read. Try the same file again, or another one. |
+| `restoreClockBehind` | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. | This backup is newer than the device’s clock. Check the date and time, then try again. |
+| `startBackupsTitle` | Avviare subito i backup? | Start backups now? |
+| `keepWaiting` | Aspetta | Keep waiting |
+| `startBackups` | Avvia i backup | Start backups |
+| **Windows: a second start while the app is open** | | |
+| `alreadyOpen` | Chatelaine è già aperta. | Chatelaine is already open. |
+| `databaseUnopenablePhone` | Chatelaine non è riuscita ad aprire i suoi dati. Non è stato eliminato nulla. Libera un po’ di spazio, poi riapri Chatelaine. | Chatelaine couldn’t open its data. Nothing was deleted. Free some storage space, then open Chatelaine again. |
+| **Places and the Place page** | | |
+| `navPlaces` | Posti | Places |
+| `placesTitle` | Posti | Places |
+| `sitesHeading` | Luoghi | Sites |
+| `placesHeading` | Posti | Places |
+| `newPlace` | Nuovo posto | New place |
+| `newPlaceName` | Nome | Name |
+| `newPlaceSite` | Un luogo a sé (un’altra casa, un giardino, un orto) | A separate site (another house, a garden, an allotment) |
+| `addPlace` | Aggiungi posto | Add place |
+| `noPlacesTitle` | Ancora nessun posto | No places yet |
+| `noPlacesBody` | Per iniziare aggiungi una stanza, un armadio o la tua casa. | Add a room, a cupboard or your home to start. |
+| `pickPlace` | Scegli un posto per vedere cosa contiene. | Pick a place to see what it holds. |
+| `placeTitle` | Posto | Place |
+| `whereItIs` | Dove si trova | Where it is |
+| `placeInPrefix` | In | In |
+| `topLevel` | Primo livello | Top level |
+| `aSite` | Un luogo | A site |
+| `movePlace` | Sposta posto… | Move place… |
+| `addPhoto` | Aggiungi foto | Add photo |
+| `addPhotoTitle` | Aggiungi una foto | Add a photo |
+| `openCamera` | Apri la fotocamera | Open camera |
+| `addFromGallery` | Aggiungi dalla galleria | Add from gallery |
+| `markItems` | Segna oggetti | Mark items |
+| `placesInside` | Posti dentro | Places inside |
+| `itemsInside` | Oggetti dentro | Items inside |
+| `noneInside` | Ancora nessuno. | None yet. |
+| `placeHere` | Posto qui | Place here |
+| `itemHere` | Oggetto qui | Item here |
+| `findPlace` | Cerca un posto | Find a place |
+| `thisPlace` | Questo posto | This place |
+| `insideThisPlace` | È dentro questo posto | It’s inside this place |
+| `moveHere` | Sposta qui | Move here |
+| `deletePlace` | Elimina posto… | Delete place… |
+| `deletePlaceWindows` | Elimina… | Delete… |
+| `deleteWord` | ELIMINA | DELETE |
+| `deletePlaceConfirm` | Elimina posto | Delete place |
+| `deleteTagConfirm` | Elimina etichetta | Delete tag |
+| `placeDeletedElsewhere` | Questo posto è stato eliminato su un altro dispositivo. | This place was deleted on another device. |
+| `fieldsLabel` | Campi | Fields |
+| `addField` | Aggiungi campo | Add field |
+| `fieldGroupDates` | Date | Dates |
+| `fieldGroupReady` | Già pronti | Ready-made |
+| `photoOnItsWay` | In arrivo | On its way |
+| `placeLabel` | Posto | Place |
+| `move` | Sposta… | Move… |
+| `takeOut` | Porta via | Take out |
+| `putBack` | Rimetti a posto | Put back |
+| `placeIt` | Mettilo in un posto… | Place it… |
+| `takenOut` | Portato via | Taken out |
+| `inItsPlace` | Al suo posto | In its place |
+| `earlierPlaces` | Posti precedenti | Earlier places |
+| `allPlaces` | Tutti i posti | All places |
+| `earlierWhyOwn` | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. |
+| `earlierTags` | Etichette precedenti | Earlier tags |
+| `deviceThisPhone` | Questo telefono | This phone |
+| `deviceThisPc` | Questo PC | This PC |
+| `devicePhone` | Telefono | Phone |
+| `devicePc` | PC Windows | Windows PC |
+| `deviceOther` | Un altro dispositivo | Another device |
+| `deleteToTrashBody` | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. |
+| **Moving several items, from Search** | | |
+| `moveMany` | Sposta… | Move… |
+| `retakeThem` | Da rifare | Retake them |
+| `colPlace` | Posto | Place |
+| **The trash** | | |
+| `navTrash` | Cestino | Trash |
+| `trashWhy` | Gli oggetti eliminati restano qui 30 giorni, poi se ne vanno per sempre. | Deleted items stay here for 30 days, then go for good. |
+| `emptyTrashAction` | Svuota il cestino… | Empty trash… |
+| `emptyTrashTitle` | Svuotare il cestino? | Empty the trash? |
+| `keepThem` | Tienili | Keep them |
+| `emptyTrash` | Svuota il cestino | Empty trash |
+| `trashEmptyTitle` | Il cestino è vuoto | The trash is empty |
+| **The Fields screen** | | |
+| `navFields` | Campi | Fields |
+| `fieldsYours` | I tuoi campi | Your fields |
+| `fieldsInventory` | Inventario | Inventory |
+| `newField` | Nuovo campo | New field |
+| `newFieldMore` | Nuovo campo… | New field… |
+| `fieldNameLabel` | Nome | Name |
+| `fieldTypeLabel` | Tipo | Type |
+| `fieldTypes` | Testo · Numero · Data · Elenco di scelte · Casella · Collegamento a un oggetto o posto · Link web | Text · Number · Date · Choice list · Checkbox · Link to an item or place · Web link |
+| `change` | Cambia | Change |
+| `choicesLabel` | Scelte | Choices |
+| `addChoice` | Aggiungi scelta | Add choice |
+| `severalPicks` | Più scelte | Several picks |
+| `unitLabel` | Unità | Unit |
+| `unitNone` | nessuna | none |
+| `shownAs` | Mostrata come | Shown as |
+| `fullDate` | Data completa | Full date |
+| `monthYear` | Mese e anno | Month and year |
+| `whereItGoes` | Dove va | Where it goes |
+| `notOnTagYet` | Non è ancora su nessuna etichetta. | Not on any tag yet. |
+| `addedFromItemPage` | Aggiunto a singoli oggetti o posti, dalla loro pagina. | Added to single items or places, from their page. |
+| `decimalMark` | , | . |
+| `openLink` | Apri | Open |
+| `shownHeading` | Mostrato | Shown |
+| `hideField` | Nascondi questo campo | Hide this field |
+| `hideFieldWhy` | I campi nascosti tengono i loro valori ma non si vedono nelle pagine degli oggetti. | Hidden fields keep their values but are not shown on item pages. |
+| `presetKept` | La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo. | Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on. |
+| `deleteFieldAction` | Elimina campo… | Delete field… |
+| `deleteField` | Elimina campo | Delete field |
+| `pickField` | Scegli un campo per vederlo qui. | Pick a field to see it here. |
+| **The camera and a photo opened** | | |
+| `flashOff` | Flash spento | Flash off |
+| `flashOn` | Flash acceso | Flash on |
+| `gallery` | Galleria | Gallery |
+| `retake` | Rifai | Retake |
+| `usePhoto` | Usa la foto | Use photo |
+| `closeCamera` | Chiudi la fotocamera | Close the camera |
+| `takePhoto` | Scatta la foto | Take the photo |
+| `takingPhoto` | Scatto in corso… | Taking the photo… |
+| `savingPhoto` | Salvataggio della foto… | Saving the photo… |
+| `cameraOffTitle` | La fotocamera è disattivata per Chatelaine | The camera is off for Chatelaine |
+| `cameraOffBody` | Per scattare foto qui, consenti l’uso della fotocamera nelle impostazioni del telefono. Puoi comunque aggiungere una foto dalla galleria. | To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
+| `openSettings` | Apri le impostazioni | Open settings |
+| `deletePhotoAction` | Elimina foto… | Delete photo… |
+| `deletePhotoTitle` | Eliminare questa foto? | Delete this photo? |
+| `deletePhoto` | Elimina foto | Delete photo |
+| `photoOutdatedLineDesk` | Foto segnata come superata. Sostituiscila con un file quando puoi. | Photo marked outdated. Replace it from a file when you can. |
+| `newPhoto` | Nuova foto | New photo |
+| `replacePhoto` | Sostituisci… | Replace… |
+| `addPhotoFile` | Aggiungi una foto… | Add a photo… |
+| `photoNotAPicture` | Quel file non è un’immagine: non è stato aggiunto niente. | That file isn’t a picture, so nothing was added. |
+| `photoAddFailed` | Non è stato possibile aggiungere la foto. Riprova. | Couldn’t add the photo. Try again. |
+| **Marking items on a place's photo** | | |
+| `markHint` | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. Tocca un riquadro per selezionarlo. | Drag a frame around a thing, then pick its item. Tap a frame to select it. |
+| `markHintDesk` | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. Fai clic su un riquadro per selezionarlo, doppio clic per aprire il suo oggetto; Canc toglie il segno selezionato. | Drag a frame around a thing, then pick its item. Click a frame to select it, double-click to open its item; Delete removes the selected mark. |
+| `whichItem` | Quale oggetto è? | Which item is this? |
+| `findAnItem` | Trova un oggetto | Find an item |
+| `inThisPlace` | In questo posto | In this place |
+| `otherItems` | Altri oggetti | Other items |
+| `otherItemsHint` | Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla. | Type to find one from another place. Marking it here moves it here, with Undo. |
+| `markIt` | Segna | Mark it |
+| `makeAndMarkIt` | Crea e segna | Make and mark it |
+| `removeMark` | Togli il segno | Remove mark |
+| `newFrame` | Nuovo riquadro | New frame |
+| `backToPlace` | Torna al posto | Back to the place |
+| `replacePhotoTitle` | Sostituire questa foto? | Replace this photo? |
+| `replacePhotoConfirm` | Sostituisci la foto | Replace photo |

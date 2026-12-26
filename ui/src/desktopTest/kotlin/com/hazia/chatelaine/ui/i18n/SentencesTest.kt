@@ -6,8 +6,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Every sentence the app builds from a count, a day, a name or a list, in both languages, as docs/design/sentences.md
- * writes it: the page to proofread, since a wrong article, gender or plural shows only once the number is filled in.
+ * Every text of the app in both languages, as docs/design/sentences.md writes it: the page to proofread. First the
+ * sentences built from a count, a day, a name or a list, since a wrong article, gender or plural shows only once the
+ * number is filled in; then the fixed ones, in the order [Strings] has them, by screen.
  * After a change of wording the test fails and leaves the new page in ui/build/sentences.md, to read and copy over.
  */
 class SentencesTest {
@@ -266,6 +267,24 @@ class SentencesTest {
         "| `${row.name}`$case | " + listOf(AppLanguage.IT, AppLanguage.EN).joinToString(" | ") { l ->
             row.text(stringsFor(l), words.getValue(l)).toString().trim()
         } + " |"
+    } + FIXED_HEAD.lines().let { listOf("") + it } + fixed()
+
+    /** The fixed texts, under the heading of their screen. */
+    private fun fixed(): List<String> {
+        val source = File("src/commonMain/kotlin/com/hazia/chatelaine/ui/i18n/Strings.kt").readLines()
+        var screen = ""
+        return source.flatMap { line ->
+            HEADING.find(line)?.let { screen = it.groupValues[1] }
+            val name = FIXED.find(line)?.groupValues?.get(1) ?: return@flatMap emptyList()
+            val get = Strings::class.java.getMethod("get" + name.replaceFirstChar { it.uppercase() })
+            val texts = listOf(AppLanguage.IT, AppLanguage.EN).map { l ->
+                val text = get.invoke(stringsFor(l))
+                if (text is List<*>) text.joinToString(" · ") else text.toString()
+            }
+            val heading = screen.takeIf { it.isNotEmpty() }?.let { listOf("| **$it** | | |") }.orEmpty()
+            screen = ""
+            heading + "| `$name` | ${texts.joinToString(" | ")} |"
+        }
     }
 
     /** Each sentence reads as the page the owner proofreads has it. */
@@ -290,11 +309,23 @@ class SentencesTest {
         val PAGE_HEAD = """
             # Sentences
 
-            Every sentence the app builds from a count, a date, a name or a list, in both languages, for proofreading.
-            `SentencesTest` compares this page with the app; after a change of wording, copy `ui/build/sentences.md` here.
+            Every text of the app in both languages, for proofreading: first the sentences built from a count, a date, a
+            name or a list, then the fixed texts, by screen. `SentencesTest` compares this page with the app; after a change
+            of wording, copy `ui/build/sentences.md` here.
 
             | Text | Italiano | English |
             |---|---|---|
         """.trimIndent()
+
+        val FIXED_HEAD = """
+            ## Fixed texts
+
+            | Text | Italiano | English |
+            |---|---|---|
+        """.trimIndent()
+
+        /** "// ---- Tags (docs/design/tags.md) ----": the screen. */
+        val HEADING = Regex("""^ {4}// -{4} (.+?)(?: \(.*)? -{4}$""")
+        val FIXED = Regex("""^ {4}val (\w+): """)
     }
 }

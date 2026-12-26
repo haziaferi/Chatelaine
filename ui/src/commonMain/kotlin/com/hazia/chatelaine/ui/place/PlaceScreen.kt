@@ -101,6 +101,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.hazia.chatelaine.ui.fields.webAddress
 import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.item.FieldFocus
+import androidx.compose.foundation.layout.sizeIn
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
@@ -336,7 +337,7 @@ internal fun PlaceSections(
 }
 
 /**
- * A part of a place's path (`place-path-N`, `item-place-path-N`, place/up): `meta`, underlined, `size-target-min` tall;
+ * A part of a place's path (`place-path-N`, `item-place-path-N`, place/up): `meta`, underlined, `size-target-min` at least both ways;
  * [strong] in `meta-strong` (the Item page's last part, its own place).
  */
 @Composable
@@ -344,7 +345,8 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.testTag(testTag).heightIn(min = sizeToken("target-min")).focusRing(source, shapeToken("control"))
+        Modifier.testTag(testTag).sizeIn(minWidth = sizeToken("target-min"), minHeight = sizeToken("target-min"))
+            .focusRing(source, shapeToken("control"))
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterStart,
