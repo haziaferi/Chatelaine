@@ -27,8 +27,8 @@ of wording, copy `ui/build/sentences.md` here.
 | `removeTagTitle` (2) | Togli un’etichetta da 2 oggetti | Remove a tag from 2 items |
 | `onCount` (1 of 3) | su 1 di 3 | on 1 of 3 |
 | `addAsNewTag` | Aggiungi «vestiti» come nuova etichetta | Add “clothes” as a new tag |
-| `removedTag` (1) | Tolta «vestiti» da 1 oggetto | Removed “clothes” from 1 item |
-| `removedTag` (2) | Tolta «vestiti» da 2 oggetti | Removed “clothes” from 2 items |
+| `removedTag` (1) | Tolta l’etichetta «vestiti» da 1 oggetto | Removed “clothes” from 1 item |
+| `removedTag` (2) | Tolta l’etichetta «vestiti» da 2 oggetti | Removed “clothes” from 2 items |
 | `emptyResultsTitle` | Nessun risultato per «Forbici» | Nothing matches “Scissors” |
 | `addedCount` (1) | Aggiunti ora · 1 | Added just now · 1 |
 | `addedCount` (2) | Aggiunti ora · 2 | Added just now · 2 |
@@ -43,19 +43,20 @@ of wording, copy `ui/build/sentences.md` here.
 | `photosStillRight` (2) | Le foto di Forbici e Spugne sono ancora giuste? | Do the photos of Scissors and Sponges still show them? |
 | `photosStillRight` (3) | Le foto di Forbici, Spugne e Candeggina sono ancora giuste? | Do the photos of Scissors, Sponges and Bleach still show them? |
 | `photosStillRight` (4) | Le foto dei 4 oggetti spostati sono ancora giuste? | Do the photos of 4 moved items still show them? |
+| `photosStillRight` (2, the last with an E) | Le foto di Forbici ed Elastici sono ancora giuste? | Do the photos of Scissors and Elastic bands still show them? |
 | `nameNeeded` | Un oggetto ha bisogno di un nome. Resta «Forbici». | An item needs a name. “Scissors” is kept. |
 | `removeTagNamed` | Togli vestiti | Remove clothes |
 | `tagRemovedOne` | Tolta l’etichetta «vestiti» | Removed “clothes” |
 | `splitTitle` | Dividi «Forbici» | Split “Scissors” |
-| `splitWhy` | «Forbici» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. | “Scissors” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. |
+| `splitWhy` | «Forbici» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse etichette. Dopo si può annullare. | “Scissors” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. |
 | `splitMakesCounted` (2) | Ne risultano 2 oggetti da 1 (Quanti: 2). | Makes 2 items of 1 (How many is 2). |
 | `splitMakes` (2) | 2 oggetti da 1 | 2 items of 1 |
 | `splitConfirm` (2) | Crea 2 oggetti | Make 2 items |
 | `splitDone` (2) | Diviso «Forbici» in 2 oggetti | Split “Scissors” into 2 items |
 | `earlierNow` | Ora: «Forbici» | Now: “Scissors” |
 | `itemSaveFailedNamed` | Non è stato possibile salvare le modifiche a «Forbici». | Couldn’t save changes to “Scissors”. |
-| `itemSaveFailedMore` (1) | Non è stato possibile salvare le modifiche a «Forbici» e a un altro. | Couldn’t save changes to “Scissors” and 1 more. |
-| `itemSaveFailedMore` (2) | Non è stato possibile salvare le modifiche a «Forbici» e ad altri 2. | Couldn’t save changes to “Scissors” and 2 more. |
+| `itemSaveFailedMore` (1) | Non è stato possibile salvare le modifiche a «Forbici» e a un altro oggetto. | Couldn’t save changes to “Scissors” and 1 more. |
+| `itemSaveFailedMore` (2) | Non è stato possibile salvare le modifiche a «Forbici» e ad altri 2 oggetti. | Couldn’t save changes to “Scissors” and 2 more. |
 | `shortDate` (8 Dec) | 8 dic, 18:05 | 8 Dec, 18:05 |
 | `shortDateYear` (8 Dec) | 8 dic 2026, 18:05 | 8 Dec 2026, 18:05 |
 | `valueFromDevice` | Questo PC, 8 dic 2026, 18:05 | This PC, 8 Dec 2026, 18:05 |
@@ -75,9 +76,11 @@ of wording, copy `ui/build/sentences.md` here.
 | `tagUnder` | Sotto vestiti | Under clothes |
 | `showItems` (1) | Mostra il suo oggetto | Show its item |
 | `showItems` (2) | Mostra i suoi 2 oggetti | Show its 2 items |
-| `tagCount` (1, none more) | 1 ha «vestiti» | 1 carries “clothes” |
-| `tagCount` (2, 1 more) | 2 hanno «vestiti», un altro tramite le sue sottoetichette | 2 carry “clothes”, 1 more through its sub-tags |
-| `tagCount` (2, 2 more) | 2 hanno «vestiti», altri 2 tramite le sue sottoetichette | 2 carry “clothes”, 2 more through its sub-tags |
+| `tagCount` (1, none more) | 1 oggetto ha «vestiti» | 1 carries “clothes” |
+| `tagCount` (none, 1 through a sub-tag) | 1 oggetto ha «vestiti» solo tramite una sottoetichetta | 0 carry “clothes”, 1 more through its sub-tags |
+| `tagCount` (none, 2 through sub-tags) | 2 oggetti hanno «vestiti» solo tramite una sottoetichetta | 0 carry “clothes”, 2 more through its sub-tags |
+| `tagCount` (2, 1 more) | 2 oggetti hanno «vestiti», un altro solo tramite una sottoetichetta | 2 carry “clothes”, 1 more through its sub-tags |
+| `tagCount` (2, 2 more) | 2 oggetti hanno «vestiti», altri 2 solo tramite una sottoetichetta | 2 carry “clothes”, 2 more through its sub-tags |
 | `addItemsTitle` | Aggiungi oggetti a «vestiti» | Add items to “clothes” |
 | `pickedCount` (0) | Spunta gli oggetti da etichettare | Tick the items to tag |
 | `pickedCount` (1 to add) | 1 scelto | 1 picked |
@@ -93,11 +96,12 @@ of wording, copy `ui/build/sentences.md` here.
 | `leaveBody` (1 to take off) | Le modifiche su 1 oggetto non verranno salvate: «vestiti» resta com’era. | Your changes to 1 item won’t be saved: “clothes” stays as it was. |
 | `leaveBody` (1 and 1) | Le modifiche su 2 oggetti non verranno salvate: «vestiti» resta com’era. | Your changes to 2 items won’t be saved: “clothes” stays as it was. |
 | `kindIs` | Tipo: Funzione | Kind: Function |
+| `kindIs` (no kind) | Tipo: Nessun tipo | Kind: No kind |
 | `moveTitle` | Sposta «vestiti» sotto… | Move “clothes” under… |
-| `moveWhy` | «vestiti» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte. | “clothes” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. |
+| `moveWhy` | «vestiti» e le sue sottoetichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco. | “clothes” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. |
 | `hasChildNamed` | ha già «vestiti» | has a “clothes” |
 | `kindTitle` | Tipo di «vestiti» | Kind of “clothes” |
-| `newSubTagWhere` | Sotto «vestiti», con il suo tipo. | Under “clothes”, with its kind. |
+| `newSubTagWhere` | Sotto «vestiti», con lo stesso tipo. | Under “clothes”, with its kind. |
 | `tagTakenTop` | Esiste già un’etichetta di primo livello «vestiti». | A top-level tag called “clothes” exists already. |
 | `tagTakenUnder` | «vestiti» ha già una sottoetichetta «gonna rossa». | “clothes” has a sub-tag called “red skirt” already. |
 | `renameTagTitle` | Rinomina «vestiti» | Rename “clothes” |
@@ -164,7 +168,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `placeCount` (0) | Vuoto | Empty |
 | `placeCount` (1 item, 1 place) | 1 oggetto · 1 posto | 1 item · 1 place |
 | `placeCount` (2 items, 2 places) | 2 oggetti · 2 posti | 2 items · 2 places |
-| `newPlaceWhere` (a place) | Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina. | A top-level place. Move it into another from its page. |
+| `newPlaceWhere` (a place) | Un posto di primo livello. Dalla sua pagina puoi spostarlo dentro un altro. | A top-level place. Move it into another from its page. |
 | `newPlaceWhere` (a site) | Un luogo a sé: non sta dentro nessun altro. | A separate site: it is not inside any other. |
 | `movePlaceTitle` | Sposta «Bagno» in… | Move “Bathroom” to… |
 | `deletePlaceTitle` | Eliminare «Bagno»? | Delete “Bathroom”? |
@@ -173,15 +177,15 @@ of wording, copy `ui/build/sentences.md` here.
 | `deletePlaceBody` (1 item, 1 place) | Il suo contenuto (1 oggetto e 1 posto) passa in Bagno. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item and 1 place, with what they hold, move up to Bathroom. Its photo, tags, notes and fields go. This can’t be undone. |
 | `deletePlaceBody` (2 items, 2 places) | Il suo contenuto (2 oggetti e 2 posti) passa in Bagno. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 items and 2 places, with what they hold, move up to Bathroom. Its photo, tags, notes and fields go. This can’t be undone. |
 | `deleteSiteBody` (0) | La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteSiteBody` (1 item) | Il suo oggetto resta senza posto. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteSiteBody` (1 item, 1 place) | Il suo oggetto resta senza posto; il suo posto resta, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced; its 1 place stays, with no site above it. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteSiteBody` (2 items, 2 places) | I suoi 2 oggetti restano senza posto; i suoi 2 posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 items become unplaced; its 2 places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteSiteBody` (2 places) | I suoi 2 posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteSiteBody` (1 item) | 1 oggetto resta senza posto. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteSiteBody` (1 item, 1 place) | 1 oggetto resta senza posto; 1 posto passa al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced; its 1 place stays, with no site above it. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteSiteBody` (2 items, 2 places) | 2 oggetti restano senza posto; 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 items become unplaced; its 2 places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteSiteBody` (2 places) | 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. |
 | `deleteTopPlaceBody` (0) | La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteTopPlaceBody` (1 place) | Il suo posto passa al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 place moves to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteTopPlaceBody` (2 places) | I suoi 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteTopPlaceBody` (1 item, 1 place) | Il suo oggetto resta senza posto; il suo posto passa al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced; its 1 place moves to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
-| `deleteTopPlaceBody` (2 items, 2 places) | I suoi 2 oggetti restano senza posto; i suoi 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 items become unplaced; its 2 places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteTopPlaceBody` (1 place) | 1 posto passa al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 place moves to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteTopPlaceBody` (2 places) | 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteTopPlaceBody` (1 item, 1 place) | 1 oggetto resta senza posto; 1 posto passa al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 1 item becomes unplaced; its 1 place moves to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
+| `deleteTopPlaceBody` (2 items, 2 places) | 2 oggetti restano senza posto; 2 posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. | Its 2 items become unplaced; its 2 places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. |
 | `placeNameNeeded` | Un posto ha bisogno di un nome. Resta «Bagno». | A place needs a name. “Bathroom” is kept. |
 | `typeWord` | Scrivi ELIMINA per procedere. | Type DELETE to go ahead. |
 | `photoAsk` (one) | La foto di Forbici è ancora giusta? | Does the photo of Scissors still show it? |
@@ -209,6 +213,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `fieldWhere` (nothing) | Testo · Non ancora su niente | Text · Not on anything yet |
 | `fieldWhere` (1 tag) | Testo · sull’etichetta vestiti | Text · on the tag clothes |
 | `fieldWhere` (1 tag, 2 items) | Testo · sull’etichetta vestiti e su 2 oggetti | Text · on the tag clothes and 2 items |
+| `fieldWhere` (2 tags) | Testo · sulle etichette vestiti, pittura | Text · on the tags clothes, paint |
 | `fieldWhere` (2 tags, 1 item, 1 place) | Testo · sulle etichette vestiti, pittura, su 1 oggetto e su 1 posto | Text · on the tags clothes, paint, 1 item and 1 place |
 | `fieldWhere` (2 places) | Testo · su 2 posti | Text · on 2 places |
 | `fieldNameTaken` | C’è già un campo chiamato «Marca». | There’s already a field called “Brand”. |
@@ -239,13 +244,13 @@ of wording, copy `ui/build/sentences.md` here.
 | `dateHint` (a day) | gg/mm/aaaa | dd/mm/yyyy |
 | `dateHint` (a month) | mm/aaaa | mm/yyyy |
 | `openLinkOf` | Apri Marca | Open Brand |
-| `takeOffTag` | Toglilo da vestiti | Take it off clothes |
+| `takeOffTag` | Togli il campo dall’etichetta vestiti | Take it off clothes |
 | `onItem` | Su Forbici | On Scissors |
-| `presetOnSingleItems` (0) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su nessuno. | Added to single items or places, from their page. Not on any now. |
-| `presetOnSingleItems` (1 item) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su 1 oggetto. | Added to single items or places, from their page. On 1 item now. |
-| `presetOnSingleItems` (2 items, 1 place) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su 2 oggetti e 1 posto. | Added to single items or places, from their page. On 2 items and 1 place now. |
-| `presetOnSingleItems` (2 places) | Aggiunto a singoli oggetti o posti, dalla loro pagina. Ora su 2 posti. | Added to single items or places, from their page. On 2 places now. |
-| `removeChoiceTitle` | Rimuovere «rosso»? | Remove “red”? |
+| `presetOnSingleItems` (0) | Si aggiunge a singoli oggetti o posti, dalla loro pagina. Ora non è su nessuno. | Added to single items or places, from their page. Not on any now. |
+| `presetOnSingleItems` (1 item) | Si aggiunge a singoli oggetti o posti, dalla loro pagina. Ora è su 1 oggetto. | Added to single items or places, from their page. On 1 item now. |
+| `presetOnSingleItems` (2 items, 1 place) | Si aggiunge a singoli oggetti o posti, dalla loro pagina. Ora è su 2 oggetti e 1 posto. | Added to single items or places, from their page. On 2 items and 1 place now. |
+| `presetOnSingleItems` (2 places) | Si aggiunge a singoli oggetti o posti, dalla loro pagina. Ora è su 2 posti. | Added to single items or places, from their page. On 2 places now. |
+| `removeChoiceTitle` | Rimuovere la scelta «rosso»? | Remove “red”? |
 | `removeChoiceBody` (0) | La usano solo oggetti nel cestino. Se li ripristini, tornano senza. | Only items in the trash use it. Restored, they come back without it. |
 | `removeChoiceBody` (1) | È usata 1 volta e viene tolta da lì. | It is used once, and goes from there. |
 | `removeChoiceBody` (2) | È usata 2 volte e viene tolta ovunque. | It is used 2 times, and goes from everywhere. |
@@ -264,12 +269,13 @@ of wording, copy `ui/build/sentences.md` here.
 | `markItemsOf` | Segna oggetti · Bagno | Mark items · Bathroom |
 | `markedCount` (1) | Segnati (1) | Marked (1) |
 | `markedCount` (2) | Segnati (2) | Marked (2) |
-| `notMarkedYet` | Non ancora segnati: Forbici, Spugne. | Not marked yet: Scissors, Sponges. |
+| `notMarkedYet` (1) | Ancora senza segno: Forbici. | Not marked yet: Scissors. |
+| `notMarkedYet` (2) | Ancora senza segno: Forbici, Spugne. | Not marked yet: Scissors, Sponges. |
 | `markedTimes` (1) | segnato una volta | marked once |
 | `markedTimes` (2) | segnato 2 volte | marked 2 times |
 | `noItemCalled` | Nessun oggetto chiamato «Forbici» | No item called “Scissors” |
 | `newItemNamed` | Nuovo oggetto «Forbici» | New item “Scissors” |
-| `madeHere` | Creato qui, in Bagno | Made here, in Bathroom |
+| `madeHere` | Verrà creato qui, in Bagno | Made here, in Bathroom |
 | `removeMarkOn` | Togli il segno su Forbici | Remove the mark on Scissors |
 | `markRemoved` | Segno su Forbici tolto | Mark on Scissors removed |
 | `movedHere` | Spostato qui: «Forbici» | Moved Scissors here |
@@ -284,7 +290,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `searchTitle` | Cerca | Search |
 | `navTags` | Etichette | Tags |
 | `navSettings` | Impostazioni | Settings |
-| `searchPlaceholder` | Trova oggetti, etichette o posti | Find items, tags or places |
+| `searchPlaceholder` | Cerca oggetti, etichette o posti | Find items, tags or places |
 | `newItem` | Nuovo oggetto | New item |
 | `notPlaced` | senza posto | not placed |
 | `notPlacedLabel` | Senza posto | Not placed |
@@ -370,7 +376,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `moveUnder` | Sposta sotto… | Move under… |
 | `deleteTag` | Elimina etichetta | Delete tag |
 | `deleteTagWindows` | Elimina… | Delete… |
-| `findTag` | Trova un’etichetta | Find a tag |
+| `findTag` | Cerca un’etichetta | Find a tag |
 | `now` | ora | now |
 | `name` | Nome | Name |
 | `newTagWhere` | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. | A top-level tag, with no kind. Move it or give it a kind from its page. |
@@ -389,7 +395,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `syncNone` | Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella. | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. |
 | `syncing` | Sincronizzazione in corso… | Syncing… |
 | `syncFailed` | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. |
-| `backupFailed` | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. |
+| `backupFailed` | Non è stato possibile salvare l’ultimo backup. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. |
 | `pickFolderFailed` | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. | That folder can’t be opened. Pick another one, or check that the app may use it. |
 | `sameAsSyncFolder` | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. | This is the sync folder. Pick another folder for backups. |
 | `sameAsBackupFolder` | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. | This is the backup folder. Pick another folder for syncing. |
@@ -474,7 +480,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `inItsPlace` | Al suo posto | In its place |
 | `earlierPlaces` | Posti precedenti | Earlier places |
 | `allPlaces` | Tutti i posti | All places |
-| `earlierWhyOwn` | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. |
+| `earlierWhyOwn` | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. |
 | `earlierTags` | Etichette precedenti | Earlier tags |
 | `deviceThisPhone` | Questo telefono | This phone |
 | `deviceThisPc` | Questo PC | This PC |
@@ -520,7 +526,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `shownHeading` | Mostrato | Shown |
 | `hideField` | Nascondi questo campo | Hide this field |
 | `hideFieldWhy` | I campi nascosti tengono i loro valori ma non si vedono nelle pagine degli oggetti. | Hidden fields keep their values but are not shown on item pages. |
-| `presetKept` | La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo. | Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on. |
+| `presetKept` | Questo campo serve alla vista In scadenza di Inventario: non si può eliminare finché Inventario è attivo. | Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on. |
 | `deleteFieldAction` | Elimina campo… | Delete field… |
 | `deleteField` | Elimina campo | Delete field |
 | `pickField` | Scegli un campo per vederlo qui. | Pick a field to see it here. |
@@ -550,7 +556,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `markHint` | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. Tocca un riquadro per selezionarlo. | Drag a frame around a thing, then pick its item. Tap a frame to select it. |
 | `markHintDesk` | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. Fai clic su un riquadro per selezionarlo, doppio clic per aprire il suo oggetto; Canc toglie il segno selezionato. | Drag a frame around a thing, then pick its item. Click a frame to select it, double-click to open its item; Delete removes the selected mark. |
 | `whichItem` | Quale oggetto è? | Which item is this? |
-| `findAnItem` | Trova un oggetto | Find an item |
+| `findAnItem` | Cerca un oggetto | Find an item |
 | `inThisPlace` | In questo posto | In this place |
 | `otherItems` | Altri oggetti | Other items |
 | `otherItemsHint` | Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla. | Type to find one from another place. Marking it here moves it here, with Undo. |

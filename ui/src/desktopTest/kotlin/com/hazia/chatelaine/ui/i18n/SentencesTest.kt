@@ -17,19 +17,19 @@ class SentencesTest {
     private class Words(
         val item: String, val items: List<String>, val place: String, val inner: String, val tag: String, val sub: String,
         val subs: List<String>, val other: String, val kind: String, val field: String, val fields: List<String>, val type: String,
-        val word: String,
+        val word: String, val itemWithE: String,
     )
 
     private val words = mapOf(
         AppLanguage.IT to Words(
             "Forbici", listOf("Forbici", "Spugne", "Candeggina", "Batterie"), "Bagno", "Casa › Bagno › Mobiletto", "vestiti",
             "gonna rossa", listOf("rosso", "lana"), "pittura", "Funzione", "Marca", listOf("Taglia", "Colore", "Materiale", "Stagione"),
-            "Testo", "ELIMINA",
+            "Testo", "ELIMINA", "Elastici",
         ),
         AppLanguage.EN to Words(
             "Scissors", listOf("Scissors", "Sponges", "Bleach", "Batteries"), "Bathroom", "Home › Bathroom › Cabinet", "clothes",
             "red skirt", listOf("red", "wool"), "paint", "Function", "Brand", listOf("Size", "Colour", "Material", "Season"),
-            "Text", "DELETE",
+            "Text", "DELETE", "Elastic bands",
         ),
     )
 
@@ -66,6 +66,7 @@ class SentencesTest {
         counts("moveManyTitle", 1, 2) { _, n -> moveManyTitle(n) },
         counts("movedMany", 1, 2) { w, n -> movedMany(n, w.place) },
         counts("photosStillRight", 1, 2, 3, 4) { w, n -> photosStillRight(w.items.take(n), n) },
+        one("photosStillRight", "2, the last with an E") { photosStillRight(listOf(it.item, it.itemWithE), 2) },
         // The Item page.
         one("nameNeeded") { nameNeeded(it.item) },
         one("removeTagNamed") { removeTagNamed(it.tag) },
@@ -97,6 +98,8 @@ class SentencesTest {
         one("tagUnder") { tagUnder(it.tag) },
         counts("showItems", 1, 2) { _, n -> showItems(n) },
         one("tagCount", "1, none more") { tagCount(1, it.tag, 0) },
+        one("tagCount", "none, 1 through a sub-tag") { tagCount(0, it.tag, 1) },
+        one("tagCount", "none, 2 through sub-tags") { tagCount(0, it.tag, 2) },
         one("tagCount", "2, 1 more") { tagCount(2, it.tag, 1) },
         one("tagCount", "2, 2 more") { tagCount(2, it.tag, 2) },
         one("addItemsTitle") { addItemsTitle(it.tag) },
@@ -114,6 +117,7 @@ class SentencesTest {
         one("leaveBody", "1 to take off") { leaveBody(0, 1, it.tag) },
         one("leaveBody", "1 and 1") { leaveBody(1, 1, it.tag) },
         one("kindIs") { kindIs(it.kind) },
+        one("kindIs", "no kind") { kindIs(kindNone) },
         one("moveTitle") { moveTitle(it.tag) },
         one("moveWhy") { moveWhy(it.tag) },
         one("hasChildNamed") { hasChildNamed(it.tag) },
@@ -212,6 +216,7 @@ class SentencesTest {
         one("fieldWhere", "nothing") { fieldWhere(it.type, emptyList(), 0, 0) },
         one("fieldWhere", "1 tag") { fieldWhere(it.type, listOf(it.tag), 0, 0) },
         one("fieldWhere", "1 tag, 2 items") { fieldWhere(it.type, listOf(it.tag), 2, 0) },
+        one("fieldWhere", "2 tags") { fieldWhere(it.type, listOf(it.tag, it.other), 0, 0) },
         one("fieldWhere", "2 tags, 1 item, 1 place") { fieldWhere(it.type, listOf(it.tag, it.other), 1, 1) },
         one("fieldWhere", "2 places") { fieldWhere(it.type, emptyList(), 0, 2) },
         one("fieldNameTaken") { fieldNameTaken(it.field) },
@@ -251,7 +256,8 @@ class SentencesTest {
         one("photoOutdatedAddDesk", "several") { photoOutdatedAddDesk(true) },
         one("markItemsOf") { markItemsOf(it.place) },
         counts("markedCount", 1, 2) { _, n -> markedCount(n) },
-        one("notMarkedYet") { notMarkedYet(it.items.take(2).joinToString(", ")) },
+        one("notMarkedYet", "1") { notMarkedYet(it.item) },
+        one("notMarkedYet", "2") { notMarkedYet(it.items.take(2).joinToString(", ")) },
         counts("markedTimes", 1, 2) { _, n -> markedTimes(n) },
         one("noItemCalled") { noItemCalled(it.item) },
         one("newItemNamed") { newItemNamed(it.item) },

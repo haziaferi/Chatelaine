@@ -13,7 +13,7 @@ object ItStrings : Strings {
     override val searchTitle = "Cerca"
     override val navTags = "Etichette"
     override val navSettings = "Impostazioni"
-    override val searchPlaceholder = "Trova oggetti, etichette o posti"
+    override val searchPlaceholder = "Cerca oggetti, etichette o posti"
     override val newItem = "Nuovo oggetto"
     override fun filterNotPlaced(n: Int) = "Senza posto · $n"
     override val notPlaced = "senza posto"
@@ -35,7 +35,7 @@ object ItStrings : Strings {
     override fun addAsNewTag(text: String) = "Aggiungi «$text» come nuova etichetta"
     override val tagsHeading = "Etichette"
     override val itemsHeading = "Oggetti"
-    override fun removedTag(tag: String, n: Int) = "Tolta «$tag» da ${items(n)}"
+    override fun removedTag(tag: String, n: Int) = "Tolta l’etichetta «$tag» da ${items(n)}"
     override val undo = "Annulla"
     override val close = "Chiudi"
     override val emptyItemsTitle = "Ancora nessun oggetto"
@@ -84,8 +84,8 @@ object ItStrings : Strings {
     override val splitItemWindows = "Dividi in oggetti…"
     override fun splitTitle(name: String) = "Dividi «$name»"
     override fun splitWhy(name: String) =
-        "«$name» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. " +
-            "Dopo si può annullare."
+        "«$name» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse " +
+            "etichette. Dopo si può annullare."
     override fun splitMakesCounted(n: Int) = "Ne risultano $n oggetti da 1 (Quanti: $n)."
     override fun splitMakes(n: Int) = "$n oggetti da 1"
     override val splitFewer = "Un oggetto in meno"
@@ -101,7 +101,7 @@ object ItStrings : Strings {
     override val itemActionFailed = "Non è stato possibile salvare questa modifica. Riprova."
     override fun itemSaveFailedNamed(name: String) = "Non è stato possibile salvare le modifiche a «$name»."
     override fun itemSaveFailedMore(name: String, more: Int) =
-        "Non è stato possibile salvare le modifiche a «$name» " + (if (more == 1) "e a un altro." else "e ad altri $more.")
+        "Non è stato possibile salvare le modifiche a «$name» " + (if (more == 1) "e a un altro oggetto." else "e ad altri $more oggetti.")
     override val openItem = "Apri"
     private val months = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
     override fun shortDate(day: Int, month: Int, hour: Int, minute: Int) =
@@ -142,11 +142,13 @@ object ItStrings : Strings {
     override fun tagUnder(path: String) = "Sotto $path"
     override fun showItems(n: Int) = if (n == 1) "Mostra il suo oggetto" else "Mostra i suoi $n oggetti"
     override fun tagCount(n: Int, tag: String, more: Int): String {
-        val own = if (n == 1) "1 ha «$tag»" else "$n hanno «$tag»"
+        val through = "solo tramite una sottoetichetta"
+        if (n == 0 && more > 0) return "${items(more)} ${if (more == 1) "ha" else "hanno"} «$tag» $through"
+        val own = if (n == 1) "1 oggetto ha «$tag»" else "$n oggetti hanno «$tag»"
         return when (more) {
             0 -> own
-            1 -> "$own, un altro tramite le sue sottoetichette"
-            else -> "$own, altri $more tramite le sue sottoetichette"
+            1 -> "$own, un altro $through"
+            else -> "$own, altri $more $through"
         }
     }
     override val noItemsYet = "Nessun oggetto ha ancora questa etichetta."
@@ -184,15 +186,15 @@ object ItStrings : Strings {
     override val deleteTagWindows = "Elimina…"
     override fun moveTitle(tag: String) = "Sposta «$tag» sotto…"
     override fun moveWhy(tag: String) =
-        "«$tag» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte."
-    override val findTag = "Trova un’etichetta"
+        "«$tag» e le sue sottoetichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco."
+    override val findTag = "Cerca un’etichetta"
     override val now = "ora"
     override fun hasChildNamed(tag: String) = "ha già «$tag»"
     override fun kindTitle(tag: String) = "Tipo di «$tag»"
     override val name = "Nome"
     override val newTagWhere =
         "Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo."
-    override fun newSubTagWhere(parent: String) = "Sotto «$parent», con il suo tipo."
+    override fun newSubTagWhere(parent: String) = "Sotto «$parent», con lo stesso tipo."
     override fun tagTakenTop(tag: String) = "Esiste già un’etichetta di primo livello «$tag»."
     override fun tagTakenUnder(parent: String, tag: String) = "«$parent» ha già una sottoetichetta «$tag»."
     override fun renameTagTitle(tag: String) = "Rinomina «$tag»"
@@ -270,8 +272,8 @@ object ItStrings : Strings {
         "L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo " +
             "con Cambia cartella."
     override val backupFailed =
-        "L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con " +
-            "Cambia cartella."
+        "Non è stato possibile salvare l’ultimo backup. Controlla che la cartella ci sia ancora, o sceglila di nuovo " +
+            "con Cambia cartella."
     override val pickFolderFailed = "Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla."
     override val sameAsSyncFolder = "Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup."
     override val sameAsBackupFolder = "Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione."
@@ -367,7 +369,7 @@ object ItStrings : Strings {
     override val newPlaceSite = "Un luogo a sé (un’altra casa, un giardino, un orto)"
     override fun newPlaceWhere(site: Boolean) =
         if (site) "Un luogo a sé: non sta dentro nessun altro."
-        else "Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina."
+        else "Un posto di primo livello. Dalla sua pagina puoi spostarlo dentro un altro."
     override val addPlace = "Aggiungi posto"
     override val noPlacesTitle = "Ancora nessun posto"
     override val noPlacesBody = "Per iniziare aggiungi una stanza, un armadio o la tua casa."
@@ -406,37 +408,14 @@ object ItStrings : Strings {
     }
     override fun deleteTopPlaceBody(items: Int, places: Int): String {
         val parts = listOfNotNull(
-            items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },
-            places.takeIf { it > 0 }?.let {
-                val first = items == 0
-                when {
-                    it == 1 && first -> "Il suo posto passa al primo livello"
-                    it == 1 -> "il suo posto passa al primo livello"
-                    first -> "I suoi $it posti passano al primo livello"
-                    else -> "i suoi $it posti passano al primo livello"
-                }
-            },
+            items.takeIf { it > 0 }?.let { if (it == 1) "1 oggetto resta senza posto" else "$it oggetti restano senza posto" },
+            places.takeIf { it > 0 }?.let { if (it == 1) "1 posto passa al primo livello" else "$it posti passano al primo livello" },
         )
         val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
         return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
     }
     override fun placeNameNeeded(name: String) = "Un posto ha bisogno di un nome. Resta «$name»."
-    override fun deleteSiteBody(items: Int, places: Int): String {
-        val parts = listOfNotNull(
-            items.takeIf { it > 0 }?.let { if (it == 1) "Il suo oggetto resta senza posto" else "I suoi $it oggetti restano senza posto" },
-            places.takeIf { it > 0 }?.let {
-                val first = items == 0
-                when {
-                    it == 1 && first -> "Il suo posto resta, senza un luogo sopra"
-                    it == 1 -> "il suo posto resta, senza un luogo sopra"
-                    first -> "I suoi $it posti restano, senza un luogo sopra"
-                    else -> "i suoi $it posti restano, senza un luogo sopra"
-                }
-            },
-        )
-        val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
-        return first + "La foto, le etichette, le note e i campi spariscono. Non si può annullare."
-    }
+    override fun deleteSiteBody(items: Int, places: Int) = deleteTopPlaceBody(items, places)
     override fun typeWord(word: String) = "Scrivi $word per procedere."
     override val deleteWord = "ELIMINA"
     override val deletePlaceConfirm = "Elimina posto"
@@ -464,7 +443,7 @@ object ItStrings : Strings {
     override val inItsPlace = "Al suo posto"
     override val earlierPlaces = "Posti precedenti"
     override val allPlaces = "Tutti i posti"
-    override val earlierWhyOwn = "I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque."
+    override val earlierWhyOwn = "I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi."
     override val earlierTags = "Etichette precedenti"
     override val deviceThisPhone = "Questo telefono"
     override val deviceThisPc = "Questo PC"
@@ -479,9 +458,11 @@ object ItStrings : Strings {
     override val moveMany = "Sposta…"
     override fun moveManyTitle(n: Int) = if (n == 1) "Sposta 1 oggetto in…" else "Sposta $n oggetti in…"
     override fun movedMany(n: Int, place: String) = if (n == 1) "Spostato 1 oggetto in $place" else "Spostati $n oggetti in $place"
+    /** "e" before the last name of a list, "ed" before one that starts with that vowel. */
+    private fun and(next: String) = if (next.take(1).lowercase() in listOf("e", "è", "é")) "ed" else "e"
     override fun photosStillRight(names: List<String>, count: Int): String = when {
         names.size == 1 -> "Le foto di ${names[0]} sono ancora giuste?"
-        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} e ${names.last()} sono ancora giuste?"
+        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} ${and(names.last())} ${names.last()} sono ancora giuste?"
         else -> "Le foto dei $count oggetti spostati sono ancora giuste?"
     }
     override val retakeThem = "Da rifare"
@@ -547,7 +528,7 @@ object ItStrings : Strings {
     override val whereItGoes = "Dove va"
     override val notOnTagYet = "Non è ancora su nessuna etichetta."
     override val addedFromItemPage = "Aggiunto a singoli oggetti o posti, dalla loro pagina."
-    override fun takeOffTag(name: String) = "Toglilo da $name"
+    override fun takeOffTag(name: String) = "Togli il campo dall’etichetta $name"
     override fun onItem(name: String) = "Su $name"
     override val shownHeading = "Mostrato"
     override val hideField = "Nascondi questo campo"
@@ -557,7 +538,8 @@ object ItStrings : Strings {
             items.takeIf { it > 0 }?.let { items(it) },
             places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
         )
-        return "$addedFromItemPage Ora su " + if (on.isEmpty()) "nessuno." else "${on.joinToString(" e ")}."
+        return "Si aggiunge a singoli oggetti o posti, dalla loro pagina. " +
+            if (on.isEmpty()) "Ora non è su nessuno." else "Ora è su ${on.joinToString(" e ")}."
     }
     override fun presetName(key: String): String? = when (key) {
         "expiry_date" -> "data di scadenza"
@@ -580,8 +562,8 @@ object ItStrings : Strings {
     override fun dateHint(monthYear: Boolean) = if (monthYear) "mm/aaaa" else "gg/mm/aaaa"
     override val openLink = "Apri"
     override fun openLinkOf(field: String) = "Apri $field"
-    override val presetKept = "La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo."
-    override fun removeChoiceTitle(name: String) = "Rimuovere «$name»?"
+    override val presetKept = "Questo campo serve alla vista In scadenza di Inventario: non si può eliminare finché Inventario è attivo."
+    override fun removeChoiceTitle(name: String) = "Rimuovere la scelta «$name»?"
     override fun removeChoiceBody(n: Int) =
         when (n) {
             0 -> "La usano solo oggetti nel cestino. Se li ripristini, tornano senza."
@@ -638,16 +620,16 @@ object ItStrings : Strings {
     override val markHintDesk = "Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. Fai clic su un riquadro per " +
         "selezionarlo, doppio clic per aprire il suo oggetto; Canc toglie il segno selezionato."
     override fun markedCount(n: Int) = "Segnati ($n)"
-    override fun notMarkedYet(names: String) = "Non ancora segnati: $names."
+    override fun notMarkedYet(names: String) = "Ancora senza segno: $names."
     override val whichItem = "Quale oggetto è?"
-    override val findAnItem = "Trova un oggetto"
+    override val findAnItem = "Cerca un oggetto"
     override val inThisPlace = "In questo posto"
     override val otherItems = "Altri oggetti"
     override val otherItemsHint = "Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla."
     override fun markedTimes(n: Int) = if (n == 1) "segnato una volta" else "segnato $n volte"
     override fun noItemCalled(name: String) = "Nessun oggetto chiamato «$name»"
     override fun newItemNamed(name: String) = "Nuovo oggetto «$name»"
-    override fun madeHere(place: String) = "Creato qui, in $place"
+    override fun madeHere(place: String) = "Verrà creato qui, in $place"
     override val markIt = "Segna"
     override val makeAndMarkIt = "Crea e segna"
     override val removeMark = "Togli il segno"

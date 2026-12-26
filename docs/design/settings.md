@@ -92,7 +92,7 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `lastSyncedAt` (with a failure) | Last synced %s (as `syncedAt`: "today, 10:42", "yesterday, 18:05"); never: "Not synced yet" | Ultima sincronizzazione %s ("oggi alle 10:42", "ieri alle 18:05"); mai: "Non ancora sincronizzato" |
 | `syncing` | Syncing… (the folder's line while a sync runs) | Sincronizzazione in corso… |
 | `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
-| `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
+| `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | Non è stato possibile salvare l’ultimo backup. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
 | `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
 | `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |

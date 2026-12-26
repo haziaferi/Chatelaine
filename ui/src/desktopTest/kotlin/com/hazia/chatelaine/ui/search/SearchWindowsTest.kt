@@ -273,7 +273,7 @@ class SearchWindowsTest {
         runBlocking { f.session.settings.update { it.copy(language = "it") } }
         // The record's Italian text, at once and without a restart.
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasText("Trova oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasText("Cerca oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag("top-title").assertTextEquals("Cerca")
     }

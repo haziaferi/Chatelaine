@@ -141,7 +141,7 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 
 - **Results under place headings (boxorg).** Search shows one flat list with the place on each row (round B, S5);
   grouping results by place stays an idea for later.
-- **Italian placeholder too long.** Search's placeholder is "Trova oggetti, etichette o posti" since stage 3, and the
+- **Italian placeholder too long.** Search's placeholder is "Cerca oggetti, etichette o posti" since stage 3, and the
   phone's field cuts it at the normal text size, not only at large ones (Task 9's device walk; 2026-12-25). A copy
   decision, with a proposed wording in `docs/fresh-eyes-2026-12-25.md`.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
@@ -149,7 +149,8 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
 - **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
   "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
-  wording without the 0, such as "2 through its sub-tags".
+  wording without the 0, such as "2 carry “sewing” only through a sub-tag"; the Italian says that since 2026-12-26
+  ("2 oggetti hanno «sewing» solo tramite una sottoetichetta").
 - **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
   "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
   (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";

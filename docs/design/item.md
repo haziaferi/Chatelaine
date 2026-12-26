@@ -108,7 +108,7 @@ number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 | `splitItem` (phone) | Split into separate items | Dividi in oggetti separati |
 | `splitItemWindows` | Split into items… | Dividi in oggetti… |
 | `splitTitle` | Split “%s” | Dividi «%s» |
-| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. |
+| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse etichette. Dopo si può annullare. |
 | `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Ne risultano %d oggetti da 1 (Quanti: %d). |
 | `splitMakes` | %d items of 1 | %d oggetti da 1 |
 | `splitFewer`, `splitMore` (a11y) | One item fewer / One item more | Un oggetto in meno / Un oggetto in più |
@@ -117,7 +117,7 @@ number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 | `splitDone` | Split “%s” into %d items | Diviso «%s» in %d oggetti |
 | `earlierNames`, `earlierNotes`, `earlierCounts` | Earlier names / Earlier notes / Earlier counts | Nomi precedenti / Note precedenti / Quantità precedenti |
 | `earlierNow` | Now: “%s” | Ora: «%s» |
-| `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. |
 | `valueFrom` (owner, 2026-12-02: the value's own time, not when it was replaced) | from %s | del %s |
 | `restore` | Restore | Ripristina |
 | `deleteItem` (phone) | Delete item | Elimina oggetto |
@@ -233,7 +233,7 @@ exist; everything above stands unless a row here changes it.
 | `photoOnItsWay` | On its way | In arrivo |
 | `earlierPlaces` | Earlier places | Posti precedenti |
 | `allPlaces` | All places | Tutti i posti |
-| `earlierWhyOwn` | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `earlierWhyOwn` | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. |
 | `deviceThisPhone`, `deviceThisPc` | This phone / This PC | Questo telefono / Questo PC |
 | `devicePhone`, `devicePc` | Phone / Windows PC | Telefono / PC Windows |
 | `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |

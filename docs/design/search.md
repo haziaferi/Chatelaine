@@ -143,7 +143,7 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `searchTitle` | Search | Cerca |
 | `navTags` | Tags | Etichette |
 | `navSettings` | Settings | Impostazioni |
-| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette") | Find items, tags or places | Trova oggetti, etichette o posti |
+| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette") | Find items, tags or places | Cerca oggetti, etichette o posti |
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
@@ -164,7 +164,7 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `addAsNewTag` | Add “%s” as a new tag | Aggiungi «%s» come nuova etichetta |
 | `tagsHeading` | Tags | Etichette |
 | `itemsHeading` | Items | Oggetti |
-| `removedTag` | Removed “%1$s” from %2$d items | Tolta «%1$s» da %2$d oggetti |
+| `removedTag` | Removed “%1$s” from %2$d items | Tolta l’etichetta «%1$s» da %2$d oggetti |
 | `selectionCleared` | Selection cleared | Selezione azzerata |
 | `undo` | Undo | Annulla |
 | `close` (a11y) | Close | Chiudi |

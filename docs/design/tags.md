@@ -98,7 +98,7 @@ taken-name messages).
 | `tagTopLevel` | Top level | Primo livello |
 | `tagUnder` | Under %s (the parent's path, unquoted) | Sotto %s |
 | `showItems` | Show its %d items (1: "Show its item") | Mostra i suoi %d oggetti (1: "Mostra il suo oggetto") |
-| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d hanno «%s», altri %d tramite le sue sottoetichette (senza: "%d hanno «%s»"; 1: "1 ha «%s»", "un altro") |
+| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d oggetti hanno «%s», altri %d solo tramite una sottoetichetta (none through a sub-tag: "%d oggetti hanno «%s»"; none of its own: "%d oggetti hanno «%s» solo tramite una sottoetichetta"; 1: "1 oggetto ha «%s»", "un altro") |
 | `noItemsYet` | No items carry it yet. | Nessun oggetto ha ancora questa etichetta. |
 | `subTags` | Sub-tags | Sottoetichette |
 | `noneYet` | None yet. | Ancora nessuna. |
@@ -109,14 +109,14 @@ taken-name messages).
 | `deleteTag` (phone) | Delete tag | Elimina etichetta |
 | `deleteTagWindows` | Delete… | Elimina… |
 | `moveTitle` | Move “%s” under… | Sposta «%s» sotto… |
-| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte. |
-| `findTag` | Find a tag | Trova un’etichetta |
+| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco. |
+| `findTag` | Find a tag | Cerca un’etichetta |
 | `now` | now | ora |
 | `hasChildNamed` | has a “%s” | ha già «%s» |
 | `kindTitle` | Kind of “%s” | Tipo di «%s» |
 | `name` | Name | Nome |
 | `newTagWhere` | A top-level tag, with no kind. Move it or give it a kind from its page. | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. |
-| `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con il suo tipo. |
+| `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con lo stesso tipo. |
 | `tagTakenTop` | A top-level tag called “%s” exists already. | Esiste già un’etichetta di primo livello «%s». |
 | `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sottoetichetta «%s». |
 | `add` | Add | Aggiungi |

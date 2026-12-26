@@ -269,8 +269,8 @@ class ItemModelTest {
     @Test
     fun italianFailureLineForOneMoreItem() {
         val it = com.hazia.chatelaine.ui.i18n.ItStrings
-        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e a un altro.", it.itemSaveFailedMore("Pins", 1))
-        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e ad altri 2.", it.itemSaveFailedMore("Pins", 2))
+        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e a un altro oggetto.", it.itemSaveFailedMore("Pins", 1))
+        assertEquals("Non è stato possibile salvare le modifiche a «Pins» e ad altri 2 oggetti.", it.itemSaveFailedMore("Pins", 2))
         // An item is masculine, a tag (etichetta) feminine.
         assertEquals("Tienilo", it.keepIt)
         assertEquals("Tienila", it.keepTag)

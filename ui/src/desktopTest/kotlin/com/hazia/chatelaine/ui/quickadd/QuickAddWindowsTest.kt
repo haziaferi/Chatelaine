@@ -112,6 +112,10 @@ class QuickAddWindowsTest {
         waitFor("quick-field")
     }
 
+    /** Waits until Search has read its [n] results: Ctrl+A before that finds nothing to select. */
+    private fun ComposeUiTest.waitResults(f: Fixture, n: Int) =
+        waitUntil(timeoutMillis = 5_000) { f.session.search.state.value.results.size == n }
+
     /** Types [name] in the field and presses Enter; waits for its row. */
     private fun ComposeUiTest.addByEnter(name: String) {
         onNodeWithTag("quick-field").performTextInput(name)
@@ -579,6 +583,7 @@ class QuickAddWindowsTest {
     @Test
     fun ctrlAFromQuickAddsCloseSelectsTheResults() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitResults(f, 6)
         onNodeWithTag("quick-close").requestFocus()
         ctrl(Key.A, "quick-close")
         waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 6 }
@@ -587,6 +592,7 @@ class QuickAddWindowsTest {
     @Test
     fun ctrlAInQuickAddsFieldSelectsNoResults() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitResults(f, 6)
         onNodeWithTag("quick-field").performTextInput("Thimble")
         ctrl(Key.A, "quick-field")
         waitForIdle()

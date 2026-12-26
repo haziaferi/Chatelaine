@@ -89,8 +89,8 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `deletePlaceWindows` | Delete… | Elimina… |
 | `deletePlaceTitle` | Delete “%s”? | Eliminare «%s»? |
 | `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | Il suo contenuto (%d oggetti e %d posti) passa in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
-| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
-| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti passano al primo livello. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: "1 oggetto resta senza posto", "1 posto passa al primo livello"). La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: as `deleteSiteBody`). La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
 | `placeNameNeeded` | A place needs a name. “%s” is kept. | Un posto ha bisogno di un nome. Resta «%s». |
 | `typeWord` | Type %s to go ahead. | Scrivi %s per procedere. |
 | `deleteWord` | DELETE | ELIMINA |

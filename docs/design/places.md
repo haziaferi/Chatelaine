@@ -51,7 +51,7 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | `newPlace` | New place | Nuovo posto |
 | `newPlaceName` | Name | Nome |
 | `newPlaceSite` | A separate site (another house, a garden, an allotment) | Un luogo a sé (un’altra casa, un giardino, un orto) |
-| `newPlaceWhere` | A top-level place. Move it into another from its page. (a site: "A separate site: it is not inside any other.") | Un posto di primo livello. Puoi spostarlo in un altro dalla sua pagina. (a site: "Un luogo a sé: non sta dentro nessun altro.") |
+| `newPlaceWhere` | A top-level place. Move it into another from its page. (a site: "A separate site: it is not inside any other.") | Un posto di primo livello. Dalla sua pagina puoi spostarlo dentro un altro. (a site: "Un luogo a sé: non sta dentro nessun altro.") |
 | `addPlace` | Add place | Aggiungi posto |
 | `noPlacesTitle` | No places yet | Ancora nessun posto |
 | `noPlacesBody` | Add a room, a cupboard or your home to start. | Per iniziare aggiungi una stanza, un armadio o la tua casa. |
