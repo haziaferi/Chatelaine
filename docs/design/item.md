@@ -66,7 +66,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `item-split` | item/split | full-width outlined button with the split icon | ghost button in the header's second row, "Split into items…", tooltip Ctrl+Shift+S |
 | `item-delete` | item/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" first in the header's second row, tooltip Delete |
 | `sheet-title`, `sheet-close` | Search's bottom sheet | as Search | — (Search's panel: `pop-title`, `pop-close`) |
-| `item-panel` | Windows: the panel Split, Earlier values and Add tag open in the pane | — | Search's panel, `size-panel`, under what opened it, down to the pane's bottom gutter at most |
+| `item-panel` | Windows: the panel Split, Earlier values, Add tag, Move… and Add field open in the pane | — | Search's panel, `size-panel`, under what opened it, down to the pane's bottom gutter at most; with less room there than a title, a heading and three rows take, it opens higher, that much above the gutter (2026-12-26: Add field, the pane's last button, showed one row and a half) |
 | `split-why`, `split-makes` | what a split does | type `meta` / `body` | same, in Search's panel |
 | `split-less`, `split-count`, `split-more` | the picker for an item with no count | − field + as How many (the field 72 wide) | same |
 | `split-confirm` | split/confirm, the sheet's primary | Search's primary (fill `colour-accent`) | same |

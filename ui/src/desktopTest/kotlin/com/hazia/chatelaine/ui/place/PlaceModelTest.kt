@@ -384,6 +384,38 @@ class PlaceModelTest {
         watched.close()
     }
 
+    /** As the Item page's: what was saved while typing went on does not return over a newer one (R54). */
+    @Test
+    fun whatWasSavedWhileTypingDoesNotReturnOverANewerOne() = twoDevices { a, b, folder, scope ->
+        for (typed in listOf("Top shelf", "Top ")) {
+            val id = a.inventory.addPlace("Shelf of ${typed.length}")
+            val height = a.fields.define("Height of ${typed.length}", FieldType.NUMBER, unit = "cm")
+            a.fields.attachToPlace(height, id)
+            a.sync(folder)
+            b.sync(folder)
+            val m = PlaceModel(a, id, scope)
+            m.state.await { it.fields.size == 1 }
+            m.editName(typed)
+            m.editField(height, "1")
+            m.saveDrafts()
+            a.sync(folder)
+            b.sync(folder)
+            assertEquals(typed.trim(), b.inventory.getPlace(id)?.name)
+            b.inventory.renamePlace(id, "Highest shelf")
+            b.fields.set(id, height, FieldInput.Number(2.0, "cm"))
+            b.sync(folder)
+            a.sync(folder)
+            m.state.await { it.place?.name == "Highest shelf" && it.fields.single().value == FieldInput.Number(2.0, "cm") }
+            assertEquals("Highest shelf", m.state.value.draftName)
+            assertEquals(emptyMap(), m.state.value.fieldDrafts)
+            assertTrue(m.finish())
+            assertEquals("Highest shelf", a.inventory.getPlace(id)?.name)
+            assertEquals(FieldInput.Number(2.0, "cm"), a.fields.get(id, height))
+            m.close()
+            a.inventory.renamePlace(id, "Done ${typed.length}")
+        }
+    }
+
     /** Two devices on one sync folder, and a real scope; everything closed afterwards. */
     private fun twoDevices(block: suspend (LocalAppData, LocalAppData, DirectorySyncFolder, CoroutineScope) -> Unit) = runBlocking {
         val dirA = testDir()
@@ -400,6 +432,25 @@ class PlaceModelTest {
             b.close()
             listOf(dirA, dirB, shared).forEach { it.deleteRecursively() }
         }
+    }
+
+    /** As the Item page's: Esc while the save is being written shows the name that was stored. */
+    @Test
+    fun escDuringASaveShowsWhatWasSaved() = withApp { real, scope ->
+        val id = real.inventory.addPlace("Shelf")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { !it.loading }
+        m.editName("Top shelf")
+        val gate = GatedApp.Gate(fail = false).also { app.gate = it }
+        val saving = scope.async { m.commitName() }
+        gate.awaitEntered()
+        app.gate = null
+        m.revertName()
+        gate.open.countDown()
+        saving.await()
+        assertEquals("Top shelf", m.state.await { it.place?.name == "Top shelf" }.draftName)
+        m.close()
     }
 
     /** Two quick taps on Add in Item here make one item; a failed one gives the name back, the sheet open. */

@@ -12,6 +12,8 @@ import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.withApp
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,6 +22,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The Fields screen (docs/design/fields.md, R43–R46), through the model it draws. */
 class FieldsModelTest {
@@ -266,6 +269,122 @@ class FieldsModelTest {
         assertEquals(listOf("Crimson"), app.fields.options(shelf).map { it.name })
     }
 
+    /** The same for a choice left with a space at its end, which stays as typed after the save. */
+    @Test
+    fun aSavedChoiceLeftAsTypedDoesNotReturnOverANewerOne() = withApp { app, scope ->
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Red"))
+        val hooked = HookedApp(app)
+        val model = FieldsModel(hooked, scope).also { it.reads.shown() }
+        model.state.await { it.yours.size == 1 }
+        model.open(shelf)
+        val red = model.state.await { it.page?.choices?.size == 1 }.page!!.choices.single()
+        model.setChoice(red.id, "Dark ")
+        model.saveDrafts()
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Dark") }
+        assertEquals("Dark ", model.state.value.page!!.choiceDrafts[red.id])
+
+        app.fields.renameOption(shelf, red.id, "Crimson") // as a sync brings it
+        model.state.await { st -> st.page?.choices?.map { it.name } == listOf("Crimson") }
+        assertEquals(emptyMap(), model.state.value.page!!.choiceDrafts)
+        model.leave()
+        assertEquals(listOf("Crimson"), app.fields.options(shelf).map { it.name })
+
+        // With another page on top nothing is read, and the save itself is known.
+        model.open(shelf)
+        model.state.await { it.page?.choices?.size == 1 }
+        model.setChoice(red.id, "Pale ")
+        model.reads.hidden()
+        hooked.following.await { it == 0 }
+        model.saveDrafts()
+        app.fields.renameOption(shelf, red.id, "White")
+        model.saveDrafts()
+        assertEquals(listOf("White"), app.fields.options(shelf).map { it.name })
+    }
+
+    /** A field's name saved once, with another page on top of it, is not saved again over a newer one (R54). */
+    @Test
+    fun aSavedNameDoesNotReturnOverANewerOne() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val hooked = HookedApp(app)
+        val model = FieldsModel(hooked, scope).also { it.reads.shown() }
+        model.state.await { it.yours.size == 1 }
+        model.open(size)
+        model.state.await { it.page != null }
+        model.setName("Sizes")
+        model.reads.hidden()
+        hooked.following.await { it == 0 }
+        model.saveDrafts()
+        assertEquals("Sizes", app.fields.getDef(size)!!.name)
+
+        app.fields.rename(size, "Measure") // as a sync brings it
+        model.saveDrafts()
+        assertEquals("Measure", app.fields.getDef(size)!!.name)
+
+        // Back on the screen the newer name shows, and leaving saves nothing over it.
+        model.reads.shown()
+        model.state.await { it.page?.name == "Measure" }
+        model.leave()
+        assertEquals("Measure", app.fields.getDef(size)!!.name)
+    }
+
+    /** A name saved while it is being typed stays as typed, through the read that follows the save. */
+    @Test
+    fun saveDraftsLeavesTheSpaceOfANameBeingTyped() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val model = FieldsModel(app, scope).also { it.reads.shown() }
+        model.state.await { it.yours.size == 1 }
+        model.open(size)
+        model.state.await { it.page != null }
+        model.setName("Sizes ")
+        model.saveDrafts()
+        assertEquals("Sizes", app.fields.getDef(size)!!.name)
+        model.state.await { it.page?.def?.name == "Sizes" }
+        delay(200)
+        assertEquals("Sizes ", model.state.value.page!!.name)
+
+        app.fields.rename(size, "Measure")
+        model.state.await { it.page?.name == "Measure" }
+        model.leave()
+        assertEquals("Measure", app.fields.getDef(size)!!.name)
+    }
+
+    /** A field left and opened again while its name is still being saved shows the new name, and keeps it. */
+    @Test
+    fun aFieldOpenedAgainWhileItsNameIsSavedShowsTheNewOne() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val held = HeldFields(app)
+        val model = FieldsModel(held, scope)
+        model.open(size)
+        model.state.await { it.page != null }
+        model.setName("Sizes")
+        val before = held.uses.get()
+        held.holdAt = before + 2 // the check for a name in use passes, the write waits
+        model.open(null)
+        assertTrue(held.reached.await(5, TimeUnit.SECONDS))
+        model.open(size)
+        assertEquals("Size", model.state.await { it.page != null }.page!!.name)
+        held.go.countDown()
+        model.commitPage()
+        assertEquals("Sizes", model.state.value.page!!.name)
+        assertEquals("Sizes", app.fields.getDef(size)!!.name)
+    }
+
+    /** [real], the use of its fields with the number [holdAt] held until [go]. */
+    private class HeldFields(private val real: AppData) : AppData by real {
+        val uses = AtomicInteger()
+        @Volatile var holdAt = 0
+        val reached = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        override val fields: Fields
+            get() {
+                if (uses.incrementAndGet() == holdAt) {
+                    reached.countDown()
+                    go.await()
+                }
+                return real.fields
+            }
+    }
+
     /** [real], its fields' uses waiting at [gate] while it is set: a slow write. */
     private class SlowFields(private val real: AppData) : AppData by real {
         @Volatile var gate: CountDownLatch? = null
@@ -345,6 +464,69 @@ class FieldsModelTest {
         model.setName("Data di scadenza")
         model.commitName()
         model.state.await { it.page?.def?.name == "expiry date" }
+    }
+
+    /**
+     * Its own name typed in another case or language is saved as the app's, and the box shows it as the app writes it:
+     * nothing is left to save over a newer name from another device.
+     */
+    @Test
+    fun aPresetGivenItsNameBackInAnotherFormIsSaved() {
+        for ((strings, typed, shown) in listOf(
+            Triple(EnStrings, "expiry date ", "Expiry date "), Triple(ItStrings, "Expiry date", "Data di scadenza"),
+        )) withApp { app, scope ->
+            app.fields.ensureInventoryPresets()
+            val expiry = app.fields.allDefs().first { it.presetKey == "expiry_date" }.id
+            app.fields.rename(expiry, "Best before")
+            val model = FieldsModel(app, scope) { strings }
+            model.open(expiry)
+            model.state.await { it.page?.def?.name == "Best before" }
+            model.setName(typed)
+            model.commitName()
+            assertEquals("expiry date", app.fields.getDef(expiry)!!.name)
+            assertEquals(shown, model.state.value.page!!.name)
+            model.reads.shown()
+            app.fields.rename(expiry, "Use by")
+            assertEquals("Use by", model.state.await { it.page?.def?.name == "Use by" }.page!!.name)
+            model.commitPage()
+            assertEquals("Use by", app.fields.getDef(expiry)!!.name)
+        }
+    }
+
+    /** So is one that never had another name: the box follows, and the space of a name still being typed stays. */
+    @Test
+    fun aPresetsOwnNameBeingTypedKeepsItsSpace() = withApp { app, scope ->
+        app.fields.ensureInventoryPresets()
+        val expiry = app.fields.allDefs().first { it.presetKey == "expiry_date" }.id
+        val model = FieldsModel(app, scope) { EnStrings }
+        model.open(expiry)
+        model.state.await { it.page != null }
+        model.setName("expiry date ")
+        model.saveDrafts()
+        assertEquals("Expiry date ", model.state.value.page!!.name)
+        assertEquals("expiry date", app.fields.getDef(expiry)!!.name)
+    }
+
+    /** Another device's name, read while the save waits for its turn, does not show in place of the one then saved. */
+    @Test
+    fun aNameReadWhileTheSaveWaitsDoesNotShowOverIt() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val held = HeldFields(app)
+        val model = FieldsModel(held, scope)
+        model.open(size)
+        model.state.await { it.page != null }
+        model.setName("Length")
+        held.holdAt = held.uses.get() + 2 // the check for a name in use passes, the write waits
+        val saving = scope.launch { model.commitName() }
+        assertTrue(held.reached.await(5, TimeUnit.SECONDS))
+        app.fields.rename(size, "Width")
+        model.reads.shown()
+        model.state.await { it.page?.kept == "Width" }
+        model.reads.hidden()
+        held.go.countDown()
+        saving.join()
+        assertEquals("Length", model.state.value.page!!.name)
+        assertEquals("Length", app.fields.getDef(size)!!.name)
     }
 
     /** A name is taken in the language it is read in, and in the other one: "marca" and "brand" are one field. */

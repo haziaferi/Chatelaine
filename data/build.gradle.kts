@@ -66,6 +66,11 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// MigrationTest starts from the first version's file. Only that one: the build itself writes the latest.
+tasks.withType<Test>().configureEach {
+    inputs.file("schemas/com.hazia.chatelaine.data.ChatelaineDatabase/1.json").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // The schema file is written beside the tasks' own outputs, so a result taken from the build cache would leave it as it
 // was, and CI's check that the schema is committed (build.yml) would compare the old file with itself.
 tasks.matching { it.name == "kspKotlinDesktop" || it.name == "kspAndroidMain" }.configureEach {

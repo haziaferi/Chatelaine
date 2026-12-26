@@ -157,6 +157,26 @@ class BlobSyncTest {
         override fun read(name: String): ByteArray? = inner.read(name).also { reads++ }
     }
 
+    /** A photo still arriving as the folder was listed, and whole a moment later, is not written over by the same bytes. */
+    @Test
+    fun aPhotoListedWhileItArrivesIsNotWrittenAgain() = two(6) { a, b ->
+        syncthing.now = day
+        val hash = a.addPhoto(a.device.create("lamp"), bytes)
+        a.exchange()
+        a.device.export()
+        syncthing.session("A", "B")
+        b.device.import()
+        val listedShort = object : SyncFolder by b.folder {
+            override fun sizes(dir: String): Map<String, Long?> = b.folder.sizes(dir).mapValues { 3L }
+        }
+        val sync = BlobSync(b.device.db, listedShort, b.store) { syncthing.now }
+        runBlocking { sync.exchange() }
+        assertEquals(listOf(hash), b.store.list())
+        assertEquals(emptyList(), b.folder.replaced, "just fetched")
+        runBlocking { sync.exchange() }
+        assertEquals(emptyList(), b.folder.replaced, "held already")
+    }
+
     @Test
     fun damagedOrMismatchedFileIsNotStored() = two(4) { a, b ->
         syncthing.now = day

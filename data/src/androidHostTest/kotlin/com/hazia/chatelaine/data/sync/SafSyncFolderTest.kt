@@ -55,6 +55,7 @@ class SafSyncFolderTest {
 
     @After fun tearDown() {
         StubDocumentsProvider.onCall = {}
+        StubDocumentsProvider.twins = emptyMap()
     }
 
     private fun folder() = SafSyncFolder(RuntimeEnvironment.getApplication(), tree)
@@ -181,6 +182,16 @@ class SafSyncFolderTest {
         File(dir, "devices/A/.tmp-old-log-000000.jsonl").writeBytes(new)
         assertContentEquals(old, folder().read(path))
         assertEquals(listOf("log-000000.jsonl"), onDisk("devices/A"))
+    }
+
+    /** Of two documents of one name (a cloud drive's folder can hold them), the lengths listed are of the one that is read. */
+    @Test
+    fun sizesAreOfTheDocumentThatIsRead() {
+        folder().replace(path, new)
+        File(tmp.root, "older").writeBytes(old)
+        StubDocumentsProvider.twins = mapOf("tree-1/devices/A" to ("log-000000.jsonl" to "older"))
+        assertContentEquals(new, folder().read(path))
+        assertEquals(mapOf<String, Long?>("log-000000.jsonl" to new.size.toLong()), folder().sizes("devices/A"))
     }
 
     /** Each listing of [block]'s provider calls, by the directory listed. */

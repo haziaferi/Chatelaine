@@ -463,6 +463,60 @@ class ItemModelTest {
         assertEquals("new", b.inventory.getItem(id)?.name)
     }
 
+    /**
+     * What was saved while typing went on is no draft any more: a newer value from the other device shows, and leaving
+     * the page does not write the old one over it (R54).
+     */
+    @Test
+    fun whatWasSavedWhileTypingDoesNotReturnOverANewerOne() = twoDevices { a, b, folder, scope ->
+        for (typed in listOf("Blue pins", "Blue ")) {
+            val id = a.inventory.addItem("Pins")
+            val weight = a.fields.define("Weight of ${typed.length}", FieldType.NUMBER, unit = "kg")
+            a.fields.attachToItem(weight, id)
+            a.sync(folder)
+            b.sync(folder)
+            val m = page(a, id, scope)
+            m.state.await { it.fields.size == 1 }
+            m.editName(typed)
+            m.editField(weight, "1")
+            m.saveDrafts()
+            a.sync(folder)
+            b.sync(folder)
+            assertEquals(typed.trim(), b.inventory.getItem(id)?.name)
+            b.inventory.rename(id, "Dressmaker pins")
+            b.fields.set(id, weight, FieldInput.Number(2.0, "kg"))
+            b.sync(folder)
+            a.sync(folder)
+            m.state.await { it.item?.name == "Dressmaker pins" && it.fields.single().value == FieldInput.Number(2.0, "kg") }
+            assertEquals("Dressmaker pins", m.state.value.draftName)
+            assertEquals(emptyMap(), m.state.value.fieldDrafts)
+            assertTrue(m.finish())
+            assertEquals("Dressmaker pins", a.inventory.getItem(id)?.name)
+            assertEquals(FieldInput.Number(2.0, "kg"), a.fields.get(id, weight))
+            m.close()
+        }
+    }
+
+    /** Typing goes on after such a save: the draft is one again, and stays over what syncs in, as before it. */
+    @Test
+    fun typingOnAfterASaveIsADraftAgain() = twoDevices { a, b, folder, scope ->
+        val id = a.inventory.addItem("Pins")
+        a.sync(folder)
+        b.sync(folder)
+        val m = page(a, id, scope)
+        m.editName("Blue")
+        m.saveDrafts()
+        m.editName("Blue pins")
+        a.sync(folder)
+        b.sync(folder)
+        b.inventory.rename(id, "Dressmaker pins")
+        b.sync(folder)
+        a.sync(folder)
+        assertEquals("Blue pins", m.state.await { it.item?.name == "Dressmaker pins" }.draftName)
+        assertTrue(m.finish())
+        assertEquals("Blue pins", a.inventory.getItem(id)?.name)
+    }
+
     /** The page's saves outlive it: a draft is saved as the page closes. */
     @Test
     fun closingThePageSavesTheDrafts() = withApp { app, scope ->
@@ -551,6 +605,23 @@ class ItemModelTest {
         assertTrue(s.nameEdit.dirty)
         assertTrue(m.commitName())
         assertEquals("Pins two", real.inventory.getItem(id)?.name)
+    }
+
+    /** Esc while the save it comes too late for is being written: the page shows the name that was stored. */
+    @Test
+    fun escDuringASaveShowsWhatWasSaved() = withApp { real, scope ->
+        val app = GatedApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editName("Blue pins")
+        val gate = GatedApp.Gate(fail = false).also { app.gate = it }
+        val saving = scope.launch { m.commitName() }
+        gate.awaitEntered()
+        app.gate = null
+        m.revertName()
+        gate.open.countDown()
+        saving.join()
+        assertEquals("Blue pins", m.state.await { it.item?.name == "Blue pins" }.draftName)
     }
 
     /** Fix N4: − and + step from the field's value; a failed step keeps the attempted count in the field, to retry. */

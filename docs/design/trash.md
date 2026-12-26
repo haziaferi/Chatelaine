@@ -58,7 +58,8 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
 
 With a sync folder, an item past its 30 days leaves the list at once, and is deleted for good after the next sync: by
-then an undo or a restore made on the other device has arrived (build).
+then an undo or a restore made on the other device has arrived (build). With no sync folder, it leaves the list at once
+too, and is deleted for good when the app next starts or the trash is next opened (build).
 
 ## Checks
 

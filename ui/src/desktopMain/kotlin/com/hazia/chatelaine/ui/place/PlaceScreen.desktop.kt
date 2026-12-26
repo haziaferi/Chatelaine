@@ -130,7 +130,7 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
         // so a dirty name, notes or field draft is the focused field's.
         e.key == Key.Escape && fieldFocused && st.nameEdit.dirty -> { model.revertName(); true }
         e.key == Key.Escape && fieldFocused && st.notesEdit.dirty -> { model.revertNotes(); true }
-        e.key == Key.Escape && fieldFocused && st.fieldDrafts.isNotEmpty() -> { model.revertFields(); true }
+        e.key == Key.Escape && fieldFocused && model.revertFields() -> true
         e.key == Key.Escape -> { onClose(); true }
         // Inside a text field, the field's own undo takes Ctrl+Z.
         e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && !fieldFocused && st.undo != null -> {

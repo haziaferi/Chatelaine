@@ -210,16 +210,21 @@ class FieldsModel(
         _state.update { st ->
             if (st.openId != defId) return@update st
             val old = st.page?.takeIf { it.def.id == defId }
+            val stored = choices.associate { it.id to it.name }
+            val shown = old?.choices.orEmpty().associate { it.id to it.name }
             val kept = nameToEdit(def, strings())
             st.copy(
                 page = FieldPage(
                     def = def,
-                    // A name being typed stays as typed; a rename from elsewhere shows while nothing is typed here.
-                    name = if (old != null && old.name.trim() != old.kept) old.name else kept,
+                    // A name being typed stays as typed, one saved meanwhile too; a rename from elsewhere shows while
+                    // nothing is typed here that is not saved.
+                    name = if (old != null && (old.name.trim() != old.kept || old.name.trim() == kept)) old.name else kept,
                     kept = kept,
                     nameTaken = old?.nameTaken,
                     choices = choices,
-                    choiceDrafts = old?.choiceDrafts.orEmpty().filterKeys { id -> choices.any { it.id == id } },
+                    // So with a choice's: one saved as typed goes when another name has come in since.
+                    choiceDrafts = old?.choiceDrafts.orEmpty()
+                        .filter { (id, text) -> id in stored && (shown[id] != text.trim() || stored[id] == text.trim()) },
                     fixedChoices = fixed,
                     tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
                     singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
@@ -365,8 +370,17 @@ class FieldsModel(
         val preset = Presets.of(page.def.presetModule, page.def.presetKey)
         val stored = preset?.takeIf { p -> presetNames(p.key, p.name).any { it.equals(name, ignoreCase = true) } }?.name ?: name
         try {
-            if (stored == page.def.name) here { it.copy(name = it.kept, nameTaken = null) }
-            else withContext(NonCancellable) { app.fields.rename(page.def.id, stored) }
+            // The box shows the name as the app writes it, a space at its end kept, unless it was typed into since.
+            fun written(now: FieldPage, shown: String) =
+                if (now.name != page.name || name == shown) now
+                else now.copy(name = shown + page.name.substring(page.name.trimEnd().length), nameTaken = null)
+            if (stored == page.def.name) here { now -> written(now, now.kept) }
+            else {
+                withContext(NonCancellable) { app.fields.rename(page.def.id, stored) }
+                // Not from what the page holds now: that may be another device's name, read while the write waited.
+                val shown = nameToEdit(page.def.copy(name = stored), strings())
+                here { now -> written(if (now.kept == page.kept) now.renamed(stored) else now, shown) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FieldNameTaken) {
@@ -374,6 +388,16 @@ class FieldsModel(
         } catch (_: Exception) {
             failed()
         }
+    }
+
+    /**
+     * The page once its field is saved as [stored]: known here at once, as with another screen on top of this one nothing
+     * is read. A name with nothing typed over it (the page left and opened again meanwhile) shows the new one.
+     */
+    private fun FieldPage.renamed(stored: String): FieldPage {
+        val def = def.copy(name = stored)
+        val shown = nameToEdit(def, strings())
+        return copy(def = def, name = if (name == kept) shown else name, kept = shown)
     }
 
     /** The name, as shown, of the field other than [exceptId] that is called [name] in any language; null when none is. */
@@ -396,7 +420,7 @@ class FieldsModel(
     private suspend fun savePage(page: FieldPage, typing: Boolean = false) {
         saveName(page)
         page.choiceDrafts.forEach { (id, text) ->
-            if (saveChoice(page, id, text) && !(typing && text != text.trim())) endChoice(page, id, text, saved = true)
+            if (saveChoice(page, id, text)) endChoice(page, id, text, saved = true, typing)
         }
     }
 
@@ -454,12 +478,17 @@ class FieldsModel(
         endChoice(page, optionId, text, saveChoice(page, optionId, text))
     }
 
-    /** The typed name [text] of a choice of [page] is done with, unless typed into since; [saved]: the row shows it. */
-    private fun endChoice(page: FieldPage, optionId: String, text: String, saved: Boolean) = editPage { now ->
-        if (now.def.id != page.def.id || now.choiceDrafts[optionId] != text) return@editPage now
+    /**
+     * The typed name [text] of a choice of [page] is done with, unless typed into since, or left as typed with a space at
+     * its end while [typing] goes on; [saved]: the row's name is that one now, unless a read has brought another.
+     */
+    private fun endChoice(page: FieldPage, optionId: String, text: String, saved: Boolean, typing: Boolean = false) = editPage { now ->
+        if (now.def.id != page.def.id) return@editPage now
+        val was = page.choices.firstOrNull { it.id == optionId }?.name
+        val done = now.choiceDrafts[optionId] == text && !(typing && text != text.trim())
         now.copy(
-            choiceDrafts = now.choiceDrafts - optionId,
-            choices = if (saved) now.choices.map { if (it.id == optionId) it.copy(name = text.trim()) else it } else now.choices,
+            choiceDrafts = if (done) now.choiceDrafts - optionId else now.choiceDrafts,
+            choices = if (saved) now.choices.map { if (it.id == optionId && it.name == was) it.copy(name = text.trim()) else it } else now.choices,
         )
     }
 

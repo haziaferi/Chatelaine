@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -116,8 +117,17 @@ internal fun ItemPane(
     val loaded = state.item != null
 
     LaunchedEffect(focusName, loaded) { if (focusName >= 0 && loaded) nameFocus.requestFocus() }
-    // As a panel opens, its first control takes the focus; as it closes, the keys come back to the pane.
-    LaunchedEffect(sheet) { if (sheet != null) panelFocus.requestFocus() }
+    // As a panel opens, its first control takes the focus; as it closes, by a pick too, the keys it had come back to
+    // the pane. Not when they had gone elsewhere, as to Search's field.
+    var panelHasKeys by remember { mutableStateOf(false) }
+    LaunchedEffect(sheet) {
+        if (sheet != null) {
+            panelFocus.requestFocus()
+        } else {
+            if (panelHasKeys && !state.confirmingDelete && state.viewing == null) paneFocus.requestFocus()
+            panelHasKeys = false
+        }
+    }
 
     fun closeSheet() {
         model.closeSheet()
@@ -263,12 +273,14 @@ internal fun ItemPane(
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
             val x = (origin.width - gutter - with(density) { panelWidth.toPx() }).coerceAtLeast(0f)
-            // Just under its anchor, moved up when its title and three rows would not fit above the pane's bottom gutter.
-            val least = with(density) { (sizeToken("target") * 4).toPx() }
+            // Just under its anchor and down to the pane's bottom gutter at most, the content scrolling inside. With less
+            // room there than its title, a heading and three rows take, it opens that much above the gutter, whatever it
+            // holds: it stays put while what is typed in it changes its list.
+            val lowest = origin.height - gutter
             val below = under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }
-            val y = min(below, origin.height - gutter - least).coerceAtLeast(0f)
-            // Down to the pane's bottom gutter at most; the content scrolls inside.
-            val room = with(density) { (origin.height - y - gutter).coerceAtLeast(0f).toDp() }
+            val least = with(density) { (sizeToken("target") * PANEL_LEAST_ROWS).toPx() }
+            val y = min(below, lowest - least).coerceAtLeast(0f)
+            val room = with(density) { (lowest - y).coerceAtLeast(0f).toDp() }
             Panel(
                 title = sheetTitle(s, sheet, state.item?.name.orEmpty()),
                 onClose = ::closeSheet,
@@ -276,6 +288,8 @@ internal fun ItemPane(
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                     .heightIn(max = room)
                     .testTag("item-panel")
+                    // A pick closes the sheet before the panel, and the focus with it, goes: that loss does not count.
+                    .onFocusChanged { if (it.hasFocus) panelHasKeys = true else if (model.state.value.sheet != null) panelHasKeys = false }
                     .semantics { paneTitle = sheetTitle(s, sheet, state.item?.name.orEmpty()) }
                     // Clicks on the panel stay on it.
                     .pointerInput(Unit) { detectTapGestures { } },
@@ -301,6 +315,9 @@ internal fun ItemPane(
         }
     }
 }
+
+/** What a panel always has the height for, in rows: its title and padding (two), a heading and three rows. */
+private const val PANEL_LEAST_ROWS = 6
 
 /**
  * The photo view's keys on Windows (camera.md decision 4): Esc closes its delete question, then the view; ← and →

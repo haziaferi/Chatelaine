@@ -182,8 +182,9 @@ actual fun SearchScreen(
     val count = sel.selected.size
     // search.md S2: as selecting starts the open item's pane closes; an item opened while selecting (a click, Enter,
     // the arrows: decision 11) shows again. [hiddenAt] is the pane's opening count when selecting started.
-    var hiddenAt by remember { mutableStateOf(-1) }
-    LaunchedEffect(selecting) { hiddenAt = if (selecting) model.pane.value.opened else -1 }
+    // Kept while another screen shows, so that one opened from there counts as opened while selecting too.
+    var hiddenAt by rememberSaveable { mutableStateOf(-1) }
+    LaunchedEffect(selecting) { if (!selecting) hiddenAt = -1 else if (hiddenAt < 0) hiddenAt = model.pane.value.opened }
     val itemHidden = selecting && (hiddenAt < 0 || pane.opened == hiddenAt)
     // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None

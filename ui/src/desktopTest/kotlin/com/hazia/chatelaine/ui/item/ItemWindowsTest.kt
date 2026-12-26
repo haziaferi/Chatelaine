@@ -642,6 +642,84 @@ class ItemWindowsTest {
         assertEquals(com.hazia.chatelaine.data.FieldInput.Text("Acme"), runBlocking { f.app.fields.get(pinsId(f), brand) })
     }
 
+    /** Add field is the pane's last button: its panel moves up until its first heading and three rows show. */
+    @Test
+    fun theAddFieldPanelShowsThreeRows() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-pick-2")
+        val panel = onNodeWithTag("item-panel").getUnclippedBoundsInRoot()
+        val pane = onNodeWithTag("item-pane").getUnclippedBoundsInRoot()
+        val third = onNodeWithTag("field-pick-2").getUnclippedBoundsInRoot()
+        assertTrue(panel.top >= pane.top && panel.bottom <= pane.bottom, "the panel is at ${panel.top}..${panel.bottom}")
+        assertTrue(third.bottom <= panel.bottom, "the third row ends at ${third.bottom}, the panel at ${panel.bottom}")
+    }
+
+    /** A panel opened low in the pane stays where it is while what is typed in it changes its list. */
+    @Test
+    fun aPanelStaysPutWhileYouType() = withSession(seed = { app ->
+        withPlaces(app)
+        for (n in listOf("kitchen", "paper", "tools", "winter")) app.inventory.addTag(n)
+        for (n in 1..4) app.inventory.addPlace("Shelf $n")
+    }, height = androidx.compose.ui.unit.Dp(560f)) {
+        openPins()
+        for ((button, field, rows) in listOf(
+            Triple("item-move", "move-field", "move-3"), Triple("item-tag-add", "pop-field", "pick-3"),
+        )) {
+            onNodeWithTag(button).performScrollTo().performClick()
+            waitFor(rows)
+            waitForIdle()
+            val top = onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top
+            onNodeWithTag(field).performTextInput("zzz")
+            waitGone(rows)
+            waitForIdle()
+            assertEquals(top, onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top, button)
+            onNodeWithTag("pop-close").performClick()
+            waitGone("item-panel")
+        }
+    }
+
+    /** Esc in Search's field closes the open panel and leaves the cursor in the field. */
+    @Test
+    fun escInSearchsFieldKeepsTheCursorThere() = withSession {
+        openPins()
+        onNodeWithTag("item-tag-add").performScrollTo().performClick()
+        waitFocused("pop-field")
+        ctrl(Key.F, "pop-field")
+        waitFocused("search-field")
+        keys("search-field") { pressKey(Key.Escape) }
+        waitGone("item-panel")
+        waitForIdle()
+        assertTrue(focused("search-field"))
+    }
+
+    /** W1: a pick that closes its panel gives the keys back to the pane, as ✕ does, not to the whole window. */
+    @Test
+    fun aPickGivesTheKeysBackToThePane() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-pick-0")
+        onNodeWithTag("field-pick-0").performScrollTo().performClick()
+        waitFor("field-0-label")
+        waitForIdle()
+        assertTrue(focused("item-pane"))
+
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-0").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitGone("item-panel")
+        waitForIdle()
+        assertTrue(focused("item-pane"))
+    }
+
+    /** A row with no tags and no count has nothing there for a screen reader: no pause for an empty text. */
+    @Test
+    fun aRowWithoutTagsReadsNoEmptyText() = withSession {
+        val row = onNodeWithTag(rowOf("Tape measure")).fetchSemanticsNode()
+        assertEquals(listOf("Tape measure", "Not placed"), row.config[SemanticsProperties.Text].map { it.text })
+    }
+
     /** P15's page: Move here stays at the panel's foot, under the places that scroll, however many there are. */
     @Test
     fun moveHereStaysInViewWithManyPlaces() = withSession(seed = { app ->

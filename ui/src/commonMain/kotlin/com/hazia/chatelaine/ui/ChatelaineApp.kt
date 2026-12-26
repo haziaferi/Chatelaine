@@ -53,7 +53,7 @@ fun ChatelaineApp(session: AppSession) {
     // An item opens as its own page on the phone; on Windows in Search's pane (item.md W1), back on Search.
     val openItem: (String) -> Unit = { id ->
         if (itemOpensInPane) {
-            session.search.showInPane(id)
+            session.search.showInPane(id, focusName = true)
             while (nav.stack.value.last() != Route.Search) if (!nav.back()) break
         } else {
             nav.open(Route.Item(id))

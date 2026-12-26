@@ -146,8 +146,8 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
 /**
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
- * [fields] its fields and [addable] what Add field offers. [draftName] and [draftNotes] with their edits, as the
- * Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
+ * [fields] its fields and [addable] what Add field offers. [draftName], [draftNotes], [fieldDrafts] and [fieldSaves], as
+ * the Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
  * [undo] what the undo bar offers to take back, as the Item page's: a tag taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
@@ -171,6 +171,7 @@ data class PlacePageState(
     val allTags: List<Tag> = emptyList(),
     val fields: List<FieldRow> = emptyList(),
     val fieldDrafts: Map<String, String> = emptyMap(),
+    val fieldSaves: Map<String, FieldSave> = emptyMap(),
     val addable: AddableFields = AddableFields(),
     val draftName: String = "",
     val draftNotes: String = "",
@@ -299,6 +300,7 @@ class PlaceModel(
         val marks = regions.mapNotNull { r -> names[r.itemId]?.let { Mark(r.id, r.itemId, it, FrameBox(r.x, r.y, r.w, r.h)) } }
         _state.update { s ->
             if (s.gone) return@update s
+            val saves = standing(s.fieldSaves, rows)
             s.copy(
                 loading = false,
                 place = place,
@@ -309,9 +311,11 @@ class PlaceModel(
                 tagLabels = tags.map { it.second },
                 allTags = tree.values.toList(),
                 fields = rows,
+                fieldDrafts = s.fieldDrafts.filterKeys { it !in s.fieldSaves || it in saves },
+                fieldSaves = saves,
                 addable = addable,
-                draftName = if (s.nameEdit.dirty) s.draftName else place.name,
-                nameEdit = if (s.nameEdit.dirty) s.nameEdit else FieldEdit(seen = place.name),
+                draftName = if (s.nameEdit.keeps(place.name)) s.draftName else place.name,
+                nameEdit = s.nameEdit.read(place.name),
                 draftNotes = if (s.notesEdit.dirty) s.draftNotes else place.notes,
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = place.notes),
                 photo = photo,
@@ -365,7 +369,11 @@ class PlaceModel(
      */
     suspend fun commitName(typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
-        if (!s.nameEdit.dirty) return true
+        if (!s.nameEdit.dirty) {
+            // Saved as it was typed: a space at its end goes now.
+            if (!typing) _state.update { if (it.nameEdit.dirty) it else it.copy(draftName = it.nameEdit.seen ?: it.draftName) }
+            return true
+        }
         val stored = s.place ?: return false
         val draft = s.draftName
         val trimmed = draft.trim()
@@ -382,8 +390,12 @@ class PlaceModel(
         val same = trimmed == stored.name && seen == stored.name
         if (!same && !write { app.inventory.renamePlace(placeId, trimmed, seen) }) return false
         _state.update {
-            if (it.draftName == draft && !typing) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
-            else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
+            when {
+                // Typed into since, a draft that starts from what was saved; put back since (Esc), the next read shows that.
+                it.draftName != draft -> if (it.nameEdit.dirty) it.copy(nameEdit = it.nameEdit.copy(seen = trimmed)) else it
+                typing -> it.copy(nameEdit = FieldEdit(seen = trimmed, before = stored.name))
+                else -> it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            }
         }
         if (!same) changed()
         true
@@ -498,10 +510,21 @@ class PlaceModel(
 
     // ---- Fields (R44–R46) ----
 
-    fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
+    fun editField(defId: String, text: String) =
+        _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text), fieldSaves = it.fieldSaves - defId) }
 
-    /** Esc in a typed field: its draft goes (a field saves as it loses the focus, so the drafts are the focused one's). */
-    fun revertFields() = _state.update { it.copy(fieldDrafts = emptyMap()) }
+    /**
+     * Esc in a typed field: its draft goes (a field saves as it loses the focus, so the drafts are the focused one's).
+     * False when there was nothing to put back, or only what is saved already.
+     */
+    fun revertFields(): Boolean {
+        var had = false
+        _state.update { s ->
+            had = s.fieldDrafts.keys.any { it !in s.fieldSaves }
+            s.copy(fieldDrafts = emptyMap(), fieldSaves = emptyMap())
+        }
+        return had
+    }
 
     /**
      * Saves a typed field (leaving it, or Enter), read as the interface's language writes it ([parse]). A value that does
@@ -512,6 +535,11 @@ class PlaceModel(
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
+        if (defId in s.fieldSaves) {
+            // Saved as it was typed: the stored value, or a newer one, shows from now on.
+            if (!typing) _state.update { if (defId in it.fieldSaves) it.copy(fieldDrafts = it.fieldDrafts - defId, fieldSaves = it.fieldSaves - defId) else it }
+            return true
+        }
         if (row == null || draft == row.shown(strings())) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return true
@@ -522,7 +550,13 @@ class PlaceModel(
             return false
         }
         if (!write { app.fields.set(placeId, defId, input) }) return false
-        if (!typing) _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        _state.update {
+            when {
+                it.fieldDrafts[defId] != draft -> it
+                typing -> it.copy(fieldSaves = it.fieldSaves + (defId to FieldSave(input, before = row.value)))
+                else -> it.copy(fieldDrafts = it.fieldDrafts - defId)
+            }
+        }
         if (input != row.value) changed()
         true
     }
@@ -1010,6 +1044,25 @@ internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>, s: Str
     val text = drafts.getValue(id)
     text.isNotBlank() && fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) } != null
 }
+
+/**
+ * A typed field saved as it stands while typing went on: the [value] saved, and the one [before] it, which a read begun
+ * earlier may still bring. Typing on makes it a draft again.
+ */
+data class FieldSave(val value: FieldInput, val before: FieldInput?)
+
+/** Of [saves], by field, those a read that brings [rows] leaves standing: another value has come in over the others. */
+internal fun standing(saves: Map<String, FieldSave>, rows: List<FieldRow>): Map<String, FieldSave> =
+    if (saves.isEmpty()) saves
+    else buildMap {
+        for ((id, save) in saves) {
+            val row = rows.firstOrNull { it.def.id == id }
+            when {
+                row == null || row.value == save.before -> put(id, save)
+                row.value == save.value -> put(id, FieldSave(save.value, before = save.value))
+            }
+        }
+    }
 
 /** The row of the field [def] on [ownerId], with its value and, for a choice list, its options. */
 internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef): FieldRow {

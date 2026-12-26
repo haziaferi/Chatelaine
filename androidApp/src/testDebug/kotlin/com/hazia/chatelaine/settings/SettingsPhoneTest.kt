@@ -246,8 +246,18 @@ class SettingsPhoneTest {
         fun settled() = runBlocking {
             session.sync.status.value.let { it.lastDoneMillis != null && !it.running } && session.app.pendingExport() == 0
         }
-        compose.waitUntil(timeoutMillis = 10_000) { settled() }
-        val before = files.rounds
+        // This device's own record is written as the session opens, and its sync may come right after the first one: only
+        // half a second with no round tells that none is left.
+        var before = files.rounds
+        var since = System.currentTimeMillis()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            val known = runBlocking { session.app.deviceId in session.app.devices.kinds() }
+            if (!known || !settled() || files.rounds != before) {
+                before = files.rounds
+                since = System.currentTimeMillis()
+            }
+            System.currentTimeMillis() - since >= 500
+        }
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)

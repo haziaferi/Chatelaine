@@ -134,6 +134,41 @@ class PlaceWindowsTest {
         waitText("place-path", "A site")
     }
 
+    /** item.md W3: an item opened by a click here too has the cursor in Name. */
+    @Test
+    fun anItemOpenedFromAPlaceHasTheCursorInItsName() = withBathroom {
+        onNodeWithTag("place-item-0").performClick()
+        waitText("item-name", "Towel")
+        waitForIdle()
+        onNodeWithTag("item-name").assertIsFocused()
+    }
+
+    /**
+     * search.md decision 11: with items selected in Search, the open item's pane stays closed after a visit to another
+     * screen, and an item opened from there shows at once.
+     */
+    @Test
+    fun anItemOpenedFromAPlaceShowsWhileSelecting() = withBathroom { f ->
+        fun toSearch() { runOnIdle { f.session.nav.back() }; waitFor("row-1") }
+        toSearch()
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        f.session.search.selection.selectAll(f.app.inventory.items().map { it.id })
+        waitGone("item-name")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-item-0")
+        toSearch()
+        waitForIdle()
+        assertTrue(!exists("item-name"))
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-item-0")
+        onNodeWithTag("place-item-0").performClick()
+        waitText("item-name", "Towel")
+        waitForIdle()
+        onNodeWithTag("item-name").assertIsFocused()
+        assertEquals(2, f.session.search.selection.state.value.selected.size)
+    }
+
     /** Decision 7: Move place… greys the place's own subtree; Move here waits for a pick; the path follows. */
     @Test
     fun aMoveRefusesItsOwnSubtree() = withBathroom {

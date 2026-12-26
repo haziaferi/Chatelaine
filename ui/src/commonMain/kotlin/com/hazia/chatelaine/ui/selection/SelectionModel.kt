@@ -278,14 +278,28 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         }
     }
 
+    /** Whether the move picker is open: its places are read after each change ([refresh]). */
+    @Volatile
+    private var moveOpen = false
+
     /** Every place, for the move picker: read as it opens and after each change until it closes ([closeMove]), else null. */
     @Volatile
     private var movePlaces: Map<String, Place>? = null
 
     /** The move picker opens: every place as a tree, nothing picked (search.md S2, the Item page's picker). */
     fun openMove() {
+        moveOpen = true
         _state.update { it.copy(moveText = "", movePick = null) }
         scope.launch { readMovePlaces() }
+    }
+
+    /**
+     * The move picker is on screen: once [openMove] has opened it, or drawn anew while it is open (the phone's theme
+     * changed), its text and pick as they were.
+     */
+    fun followMove() {
+        moveOpen = true
+        if (movePlaces == null) scope.launch { readMovePlaces() }
     }
 
     /** What is typed filters the places read; before the first read lands, or after one that failed, they are read. */
@@ -298,6 +312,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     /** The move picker left the screen: its places are not followed any more. */
     fun closeMove() {
+        moveOpen = false
         movePlaces = null
     }
 
@@ -316,6 +331,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         } catch (_: Exception) {
             return
         }
+        // Closed while this read was under way.
+        if (!moveOpen) return
         movePlaces = all
         showMoveRows(all)
     }
@@ -439,7 +456,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
             if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, tagNames = names, pickLabels = labels) else it
         }
         // A place that came or went while the move picker shows.
-        if (movePlaces != null) readMovePlaces()
+        if (moveOpen) readMovePlaces()
     }
 
     private companion object {

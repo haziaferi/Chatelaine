@@ -20,10 +20,12 @@ import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.ui.place.FieldRow
+import com.hazia.chatelaine.ui.place.FieldSave
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.savable
+import com.hazia.chatelaine.ui.place.standing
 import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoDelete
@@ -100,9 +102,17 @@ enum class PlaceState { Unplaced, Placed, Away }
 
 /**
  * A field being edited: while [dirty], its draft is kept over synced values; [seen] is the stored value it is edited
- * from (a synced value it never showed goes to history on saving, `Inventory.rename`'s `seen`).
+ * from (a synced value it never showed goes to history on saving, `Inventory.rename`'s `seen`). After a save made while
+ * the person was still typing it is not dirty, and [before] is the value that save replaced: a read begun earlier may
+ * still bring it.
  */
-data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
+data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val before: T? = null) {
+    /** Whether a read that brings [stored] leaves the field's text: a draft, or the text saved as it was typed. */
+    fun keeps(stored: T): Boolean = dirty || stored == seen || stored == before
+
+    /** The edit after a read that brings [stored]. */
+    fun read(stored: T): FieldEdit<T> = if (dirty || stored != seen && stored == before) this else FieldEdit(seen = stored)
+}
 
 /**
  * What the Item page shows (docs/design/item.md). [item] is the item as stored (the last one read, kept once it is
@@ -117,7 +127,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null)
  * here, so a rotation, or Windows' keys from Search, find it).
  *
  * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
- * those being typed, [fieldsEarlier] those with earlier values, and [addable] what Add field offers. [photos] oldest
+ * those being typed ([fieldSaves] those of them saved as they stand, while typing went on), [fieldsEarlier] those with
+ * earlier values, and [addable] what Add field offers. [photos] oldest
  * first, [askPhoto] while the photo question shows. The
  * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
  * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
@@ -149,6 +160,7 @@ data class ItemPageState(
     val path: List<Place> = emptyList(),
     val fields: List<FieldRow> = emptyList(),
     val fieldDrafts: Map<String, String> = emptyMap(),
+    val fieldSaves: Map<String, FieldSave> = emptyMap(),
     val fieldsEarlier: Set<String> = emptySet(),
     val addable: AddableFields = AddableFields(),
     val photos: List<PhotoRef> = emptyList(),
@@ -181,7 +193,7 @@ data class ItemPageState(
     val splitsIntoCount: Boolean get() = item.let { it != null && it.count != null && !it.approx }
 
     /** Whether any field holds a draft not saved yet. */
-    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.isNotEmpty()
+    val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
 
     /** R30's state, as the Place section shows it. */
     val placeState: PlaceState
@@ -298,11 +310,12 @@ class ItemModel(
         val devices = app.devices.kinds()
         _state.update { s ->
             if (s.gone) return@update s
+            val saves = standing(s.fieldSaves, rows)
             // A field not being edited takes the stored value, and is edited from it next.
             s.copy(
                 item = item,
-                draftName = if (s.nameEdit.dirty) s.draftName else item.name,
-                nameEdit = if (s.nameEdit.dirty) s.nameEdit else FieldEdit(seen = item.name),
+                draftName = if (s.nameEdit.keeps(item.name)) s.draftName else item.name,
+                nameEdit = s.nameEdit.read(item.name),
                 draftNotes = if (s.notesEdit.dirty) s.draftNotes else item.notes,
                 notesEdit = if (s.notesEdit.dirty) s.notesEdit else FieldEdit(seen = item.notes),
                 draftCount = if (s.countEdit.dirty) s.draftCount else item.countText(),
@@ -313,6 +326,8 @@ class ItemModel(
                 loading = false,
                 path = path,
                 fields = rows,
+                fieldDrafts = s.fieldDrafts.filterKeys { it !in s.fieldSaves || it in saves },
+                fieldSaves = saves,
                 fieldsEarlier = fieldsEarlier,
                 addable = addable,
                 photos = photos,
@@ -350,7 +365,7 @@ class ItemModel(
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
-                fieldDrafts = emptyMap(), viewing = null, deletingPhoto = null,
+                fieldDrafts = emptyMap(), fieldSaves = emptyMap(), viewing = null, deletingPhoto = null,
             )
             if (_state.compareAndSet(s, next)) {
                 onGone(next)
@@ -379,7 +394,11 @@ class ItemModel(
      */
     suspend fun commitName(typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
-        if (!s.nameEdit.dirty) return true
+        if (!s.nameEdit.dirty) {
+            // Saved as it was typed: a space at its end goes now.
+            if (!typing) _state.update { if (it.nameEdit.dirty) it else it.copy(draftName = it.nameEdit.seen ?: it.draftName) }
+            return true
+        }
         val stored = s.item ?: return false
         val draft = s.draftName
         val trimmed = draft.trim()
@@ -397,8 +416,12 @@ class ItemModel(
         if (!same && !write(ItemFailure.Change) { app.inventory.rename(itemId, trimmed, seen) }) return false
         // Clean unless typed into since; what was saved is what any further edit starts from.
         _state.update {
-            if (it.draftName == draft && !typing) it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
-            else it.copy(nameEdit = it.nameEdit.copy(seen = trimmed))
+            when {
+                // Typed into since, a draft that starts from what was saved; put back since (Esc), the next read shows that.
+                it.draftName != draft -> if (it.nameEdit.dirty) it.copy(nameEdit = it.nameEdit.copy(seen = trimmed)) else it
+                typing -> it.copy(nameEdit = FieldEdit(seen = trimmed, before = stored.name))
+                else -> it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
+            }
         }
         if (!same) changed()
         true
@@ -712,15 +735,19 @@ class ItemModel(
 
     // ---- Fields (P10, R43–R46) ----
 
-    fun editField(defId: String, text: String) = _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text)) }
+    fun editField(defId: String, text: String) =
+        _state.update { it.copy(fieldDrafts = it.fieldDrafts + (defId to text), fieldSaves = it.fieldSaves - defId) }
 
     /**
      * Esc in a typed field (W2): its draft goes, the stored value shows again. A field saves as it loses the focus, so
-     * the drafts are the focused field's. False when there was nothing to put back.
+     * the drafts are the focused field's. False when there was nothing to put back, or only what is saved already.
      */
     fun revertFields(): Boolean {
         var had = false
-        _state.update { had = it.fieldDrafts.isNotEmpty(); it.copy(fieldDrafts = emptyMap()) }
+        _state.update { s ->
+            had = s.fieldDrafts.keys.any { it !in s.fieldSaves }
+            s.copy(fieldDrafts = emptyMap(), fieldSaves = emptyMap())
+        }
         return had
     }
 
@@ -733,6 +760,11 @@ class ItemModel(
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
+        if (defId in s.fieldSaves) {
+            // Saved as it was typed: the stored value, or a newer one, shows from now on.
+            if (!typing) _state.update { if (defId in it.fieldSaves) it.copy(fieldDrafts = it.fieldDrafts - defId, fieldSaves = it.fieldSaves - defId) else it }
+            return true
+        }
         if (row == null || draft == row.shown(strings())) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
             return true
@@ -743,7 +775,13 @@ class ItemModel(
             return false
         }
         if (!write(ItemFailure.Change) { app.fields.set(itemId, defId, input) }) return false
-        if (!typing) _state.update { if (it.fieldDrafts[defId] == draft) it.copy(fieldDrafts = it.fieldDrafts - defId) else it }
+        _state.update {
+            when {
+                it.fieldDrafts[defId] != draft -> it
+                typing -> it.copy(fieldSaves = it.fieldSaves + (defId to FieldSave(input, before = row.value)))
+                else -> it.copy(fieldDrafts = it.fieldDrafts - defId)
+            }
+        }
         if (input != row.value) changed()
         true
     }
@@ -904,12 +942,12 @@ class ItemModel(
     suspend fun restore(lost: EarlierValue): Boolean {
         _state.update {
             when (lost.group) {
-                ItemGroup.NAME.key -> it.copy(nameEdit = it.nameEdit.copy(dirty = false))
+                ItemGroup.NAME.key -> it.copy(nameEdit = FieldEdit())
                 ItemGroup.NOTES.key -> it.copy(notesEdit = it.notesEdit.copy(dirty = false))
                 ItemGroup.QUANTITY.key -> it.copy(countEdit = it.countEdit.copy(dirty = false))
                 else -> {
                     val defId = (lost.values["defId"] as? String)
-                    if (defId != null) it.copy(fieldDrafts = it.fieldDrafts - defId) else it
+                    if (defId != null) it.copy(fieldDrafts = it.fieldDrafts - defId, fieldSaves = it.fieldSaves - defId) else it
                 }
             }
         }

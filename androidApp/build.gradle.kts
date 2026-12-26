@@ -47,6 +47,11 @@ android {
     }
 }
 
+// BackupRulesTest reads this file: a change to it alone runs the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.file("build.gradle.kts").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // R16: no Google Play services or Firebase reach the app, through any library.
 val noGoogleServices by tasks.registering {
     val classpaths = listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").map { configurations.named(it) }

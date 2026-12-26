@@ -32,8 +32,12 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
 
     override fun list(dir: String): List<String> = listed(dir).map { it.name }
 
-    /** One listing for all: [size] lists the directory again for each file it is asked about. */
-    override fun sizes(dir: String): Map<String, Long?> = listed(dir).associate { it.name to if (it.isDir) null else it.size }
+    /**
+     * One listing for all: [size] lists the directory again for each file it is asked about. Of two documents of one name
+     * the first counts, as for [read] and [size].
+     */
+    override fun sizes(dir: String): Map<String, Long?> =
+        listed(dir).distinctBy { it.name }.associate { it.name to if (it.isDir) null else it.size }
 
     private fun listed(dir: String): List<SafTree.Doc> {
         val id = docs.dir(segments(dir), create = false) ?: return emptyList()

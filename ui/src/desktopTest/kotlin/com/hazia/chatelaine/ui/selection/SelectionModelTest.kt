@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.search.SearchModel
@@ -692,5 +693,45 @@ class SelectionModelTest {
         m.setMoveText("")
         inv.addPlace("Attic")
         m.state.await { it.moveRows.size == 3 }
+    }
+
+    /** The picker drawn anew while it is open (the phone's theme changed) follows the places again, and keeps its pick. */
+    @Test
+    fun theMovePickerDrawnAgainFollowsPlacesAgain() = withApp { app, scope ->
+        val cellar = app.inventory.addPlace("Cellar")
+        val pins = app.inventory.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveRows.size == 1 }
+        m.pickMove(cellar)
+        m.closeMove()
+        m.followMove()
+        delay(200)
+        app.inventory.addPlace("Attic")
+        m.state.await { it.moveRows.size == 2 }
+        assertEquals(cellar, m.state.value.movePick)
+    }
+
+    /** A read still under way as the picker closes does not start following the places again. */
+    @Test
+    fun aMovePickerClosedWhileItReadsFollowsNothing() = withApp { real, scope ->
+        real.inventory.addPlace("Cellar")
+        val pins = real.inventory.addItem("Pins")
+        val app = GatedApp(real)
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        delay(300) // the reads the selection caused are over
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        m.openMove()
+        gate.awaitEntered()
+        m.closeMove()
+        app.gate = null
+        gate.open.countDown()
+        delay(300)
+        real.inventory.addPlace("Attic")
+        delay(300)
+        assertTrue(m.state.value.moveRows.none { it.place.name == "Attic" }, "the places were read for a closed picker")
     }
 }

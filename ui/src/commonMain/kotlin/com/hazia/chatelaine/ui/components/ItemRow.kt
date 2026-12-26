@@ -78,9 +78,13 @@ fun ItemRow(
             .joinToString(" · ")
     val meta = metaWith(count?.let { countShown(it, approx) })
     // "≈3" would be read out as a symbol: the line's text for a reader says "about 3" (the row merges it after the
-    // name, as with any meta line).
+    // name, as with any meta line). An empty line, which the Windows grid still lays out, says nothing.
     val spoken = count?.let { metaWith(s.countSpoken(it, approx)) }
-    val metaSemantics = if (spoken != null) Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) } else Modifier
+    val metaSemantics = when {
+        spoken != null -> Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }
+        meta.isEmpty() -> Modifier.clearAndSetSemantics { }
+        else -> Modifier
+    }
     val placeText = place?.let {
         when {
             it.away -> s.takenOut

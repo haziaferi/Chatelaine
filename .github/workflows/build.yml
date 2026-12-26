@@ -20,6 +20,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request is built as merged; the commit before that merge is what it is compared with below.
+          fetch-depth: 2
+      # A schema file, once on main, stays as it is: with the entities changed under an old version number, an installed
+      # app would not open its database (R49, R50). A new version adds a file.
+      - if: github.event_name == 'pull_request'
+        run: git diff --exit-code --no-renames --diff-filter=MD HEAD^1 HEAD -- data/schemas
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -33,8 +39,8 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-
       - run: ./gradlew --no-daemon :core:desktopTest :data:desktopTest :data:testAndroidHostTest :ui:desktopTest :androidApp:testDebugUnitTest :desktopApp:test :androidApp:assembleDebug :desktopApp:jar :androidApp:lintDebug :androidApp:noGoogleServices :androidApp:noInternetPermission
-      # The build writes the database schema of the code it compiles. A difference, or a file not committed, means an
-      # entity changed without a new schema version, and an installed app would not open its database (R49, R50).
+      # The build writes the database schema of the code it compiles: a difference, or a file not committed, means the
+      # committed schema is not the code's.
       - run: git add -N data/schemas && git diff --exit-code -- data/schemas
 
   # The file rules that only Windows has: an open file cannot be renamed or replaced, and names ignore case.

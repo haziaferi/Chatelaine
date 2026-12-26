@@ -13,7 +13,7 @@ import com.hazia.chatelaine.data.sync.TEMP_PREFIX
  * - **Publish**: every referenced file held here undamaged and missing from the folder (or there with another size)
  *   is written there; so a referenced file collected or damaged in the folder comes back from any device holding it.
  * - **Fetch**: every referenced file this device lacks is read from the folder, and kept only when it hashes to its
- *   name.
+ *   name; `onStored` hears of each one as it is stored.
  * - **Collect**: the folder's copy goes once this device has seen it unreferenced for 30 days, so a photo whose row
  *   arrives up to 30 days after its file is not left without it. This device's copy goes once no photo names it, for
  *   as long. Syncthing's conflict copies go at once: a file's name is its bytes' hash, so the copy is the same file or
@@ -26,6 +26,7 @@ internal class BlobSync(
     db: ChatelaineDatabase,
     private val folder: SyncFolder,
     private val store: BlobStore,
+    private val onStored: () -> Unit = {},
     private val wallMillis: () -> Long,
 ) {
     private val photos = db.photoDao()
@@ -47,10 +48,12 @@ internal class BlobSync(
             if (sha256Hex(bytes) != name) continue
             store.write(name, bytes)
             held += name
+            onStored()
         }
         for (name in referenced intersect held) {
             val size = store.size(name) ?: continue
-            if (name in inFolder && (sizes[name] ?: folder.size("$BLOBS/$name")) == size) continue
+            // One listed with another size may have been arriving still: asked again before it is written over.
+            if (name in inFolder && (sizes[name] == size || folder.size("$BLOBS/$name") == size)) continue
             val bytes = store.read(name) ?: continue
             if (sha256Hex(bytes) != name) {
                 store.delete(name)

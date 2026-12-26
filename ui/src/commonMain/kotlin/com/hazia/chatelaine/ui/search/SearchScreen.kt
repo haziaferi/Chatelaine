@@ -215,7 +215,10 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
 internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, focusModifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val p = LocalPalette.current
-    DisposableEffect(selection) { onDispose { selection.closeMove() } }
+    DisposableEffect(selection) {
+        selection.followMove()
+        onDispose { selection.closeMove() }
+    }
     SearchField(
         state.moveText, selection::setMoveText, focusModifier, testTag = "move-field", placeholder = s.findPlace,
         icon = LineIcons.find, label = s.findPlace,

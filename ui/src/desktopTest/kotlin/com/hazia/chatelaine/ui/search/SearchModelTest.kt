@@ -45,7 +45,9 @@ class SearchModelTest {
         val watch = scope.launch { model.state.collect { synchronized(seen) { seen += it } } }
 
         // On a busy PC the second keystroke can come after the pause, which says nothing about it: typed again then.
+        var tries = 0
         do {
+            check(++tries <= 20) { "the PC was too slow to type twice within the pause" }
             model.setText("")
             model.state.await { it.resultsText == "" && it.results.size == 3 }
             synchronized(seen) { seen.clear() }
