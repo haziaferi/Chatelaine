@@ -6,12 +6,6 @@ import com.hazia.chatelaine.data.ASK_GROUPS
 import com.hazia.chatelaine.data.ChatelaineDatabase
 import com.hazia.chatelaine.data.KEEP_LOSER_GROUPS
 import com.hazia.chatelaine.data.LocalWrites
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -252,8 +246,3 @@ internal fun completeLines(bytes: ByteArray, from: Int): List<Line> {
     }
     return lines
 }
-
-/** Runs [action] once [touches] has been quiet for [quietMillis], so a burst of writes makes one export. */
-@OptIn(FlowPreview::class)
-internal fun CoroutineScope.exportAfterQuiet(touches: Flow<Unit>, quietMillis: Long, action: suspend () -> Unit): Job =
-    launch { touches.debounce(quietMillis).collect { action() } }

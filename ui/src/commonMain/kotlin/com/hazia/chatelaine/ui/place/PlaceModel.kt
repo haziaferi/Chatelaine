@@ -60,6 +60,8 @@ import com.hazia.chatelaine.ui.fields.addableFields
 import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.ui.fields.shown
 import com.hazia.chatelaine.data.PresetDef
+import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.wrote
 
 /** A place inside this one, with what it holds through its tree (places.md decision 3). */
 data class InsideRow(val place: Place, val count: PlaceCount)
@@ -235,10 +237,10 @@ class PlaceModel(
     val state: StateFlow<PlacePageState> = _state.asStateFlow()
 
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
-    private val saves = Mutex()
+    private val saving = Mutex()
 
-    /** Saves asked for by [save] and not ended yet. */
-    private val pending = MutableStateFlow(0)
+    /** The saves asked for by [save]. */
+    private val saves = Saves(scope)
 
     /** Every place, as the page last read them: what the move picker lists and what is typed in it filters. */
     @Volatile
@@ -361,7 +363,7 @@ class PlaceModel(
      * Saves the name (Enter, leaving the field or the page); a blank name is refused and the stored one comes back. While
      * the person is still [typing], what is typed stays as typed.
      */
-    suspend fun commitName(typing: Boolean = false): Boolean = saves.withLock {
+    suspend fun commitName(typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
         if (!s.nameEdit.dirty) return true
         val stored = s.place ?: return false
@@ -390,7 +392,7 @@ class PlaceModel(
     fun editNotes(text: String) = _state.update { it.copy(draftNotes = text, notesEdit = it.notesEdit.copy(dirty = true)) }
 
     /** Saves the notes (leaving the field or the page); a failed save keeps the draft. */
-    suspend fun commitNotes(): Boolean = saves.withLock {
+    suspend fun commitNotes(): Boolean = saving.withLock {
         val s = _state.value
         if (!s.notesEdit.dirty) return true
         val stored = s.place ?: return false
@@ -506,7 +508,7 @@ class PlaceModel(
      * not read as its type is put back; false then, or when the write failed. While the person is still [typing], what is
      * typed stays as typed.
      */
-    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saves.withLock {
+    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
@@ -536,7 +538,7 @@ class PlaceModel(
      * A choice field's [optionId] picked, or unpicked; a field that takes one pick holds only the last one picked. The
      * picks are read from the store, not the page: two quick taps would otherwise both start from the same picks.
      */
-    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saves.withLock {
+    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
         val ok = write {
             val now = (app.fields.get(placeId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
@@ -908,7 +910,7 @@ class PlaceModel(
      */
     suspend fun finish(): Boolean {
         val before = _state.value.failures
-        pending.first { it == 0 }
+        saves.ended()
         if (_state.value.gone) return true
         commitName()
         commitNotes()
@@ -930,17 +932,7 @@ class PlaceModel(
     }
 
     /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */
-    fun save(block: suspend PlaceModel.() -> Unit) {
-        // Counted before it starts, so a close asked for right after waits for it.
-        pending.update { it + 1 }
-        scope.launch {
-            try {
-                block()
-            } finally {
-                pending.update { it - 1 }
-            }
-        }
-    }
+    fun save(block: suspend PlaceModel.() -> Unit) = saves.start { block() }
 
     /** Runs [block] in the page's own scope (ended by [close]). */
     fun launch(block: suspend PlaceModel.() -> Unit) {
@@ -951,14 +943,7 @@ class PlaceModel(
 
     /** One write, not cancelled with the page; false when it failed, which shows the failure line. */
     private suspend fun write(block: suspend () -> Unit): Boolean {
-        val ok = try {
-            withContext(NonCancellable) { block() }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
+        val ok = wrote(block)
         _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
         return ok
     }

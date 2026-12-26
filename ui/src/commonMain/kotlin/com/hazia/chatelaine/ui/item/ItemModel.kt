@@ -56,6 +56,8 @@ import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.wrote
 
 /**
  * The item's field groups whose earlier values the page offers (R52, R54); [key] is the data's. The Place section's
@@ -244,14 +246,14 @@ class ItemModel(
     private var pickerJob: Job? = null
 
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
-    private val saves = Mutex()
+    private val saving = Mutex()
 
     /** The places the item was in before, newest first, by id: read as the move picker opens and as the page reads again. */
     @Volatile
     private var movedFrom: List<String> = emptyList()
 
-    /** Saves asked for by [save] and not ended yet. */
-    private val pending = MutableStateFlow(0)
+    /** The saves asked for by [save]. */
+    private val saves = Saves(scope)
 
     init {
         own.launch {
@@ -375,7 +377,7 @@ class ItemModel(
      * saved: true. A save that fails keeps the draft for the next try: false. While the person is still [typing], what
      * is typed stays as typed: only what is saved has the spaces around it taken off.
      */
-    suspend fun commitName(typing: Boolean = false): Boolean = saves.withLock {
+    suspend fun commitName(typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
         if (!s.nameEdit.dirty) return true
         val stored = s.item ?: return false
@@ -405,7 +407,7 @@ class ItemModel(
     fun editNotes(text: String) = _state.update { it.copy(draftNotes = text, notesEdit = it.notesEdit.copy(dirty = true)) }
 
     /** Saves the notes being edited (leaving the field or the page); a failed save keeps the draft. */
-    suspend fun commitNotes(): Boolean = saves.withLock {
+    suspend fun commitNotes(): Boolean = saving.withLock {
         val s = _state.value
         if (!s.notesEdit.dirty) return true
         val stored = s.item ?: return false
@@ -461,7 +463,7 @@ class ItemModel(
      * Saves the count typed (the keyboard's action key or Enter, leaving the field or the page): empty is not counted;
      * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
      */
-    suspend fun commitCount(): Boolean = saves.withLock { saveCount() }
+    suspend fun commitCount(): Boolean = saving.withLock { saveCount() }
 
     /**
      * The item as it is stored now, for what is counted from it: the page may not have read the last tap's save yet, and
@@ -475,7 +477,7 @@ class ItemModel(
         _state.value.item
     }
 
-    /** [commitCount]'s save, under [saves]. */
+    /** [commitCount]'s save, under [saving]. */
     private suspend fun saveCount(): Boolean {
         val s = _state.value
         if (!s.countEdit.dirty) return true
@@ -501,7 +503,7 @@ class ItemModel(
      * stored, − stopping at 0. The field shows the new count, saved as a typed count is; a failed save keeps it there,
      * to try again.
      */
-    suspend fun stepCount(delta: Int): Boolean = saves.withLock {
+    suspend fun stepCount(delta: Int): Boolean = saving.withLock {
         if (_state.value.item == null) return false
         val stored = storedItem() ?: return false
         _state.update {
@@ -513,7 +515,7 @@ class ItemModel(
     }
 
     /** About on or off (decision 3), for the count the field holds; About needs a number above 0. */
-    suspend fun setAbout(on: Boolean): Boolean = saves.withLock {
+    suspend fun setAbout(on: Boolean): Boolean = saving.withLock {
         if (_state.value.item == null) return false
         val stored = storedItem() ?: return false
         val s = _state.value
@@ -536,7 +538,7 @@ class ItemModel(
      * Sets how many to [count] and About at once, the field's typed count dropped for it (the field then follows the
      * store). About needs a number above 0, so it goes off at 0 or with no number.
      */
-    suspend fun setQuantity(count: Long?, approx: Boolean): Boolean = saves.withLock {
+    suspend fun setQuantity(count: Long?, approx: Boolean): Boolean = saving.withLock {
         val c = count?.coerceAtLeast(0)
         val about = approx && c != null && c > 0
         if (_state.value.item == null) return false
@@ -727,7 +729,7 @@ class ItemModel(
      * not read as its type is put back; false then, or when the write failed. While the person is still [typing], what is
      * typed stays as typed.
      */
-    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saves.withLock {
+    suspend fun commitField(defId: String, typing: Boolean = false): Boolean = saving.withLock {
         val s = _state.value
         val draft = s.fieldDrafts[defId] ?: return true
         val row = s.fields.firstOrNull { it.def.id == defId }
@@ -753,7 +755,7 @@ class ItemModel(
      * A choice field's [optionId] picked, or unpicked; a field that takes one pick holds only the last one picked. The
      * picks are read from the store, not the page: two quick taps would otherwise both start from the same picks.
      */
-    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saves.withLock {
+    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
         val ok = write(ItemFailure.Action) {
             val now = (app.fields.get(itemId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
@@ -987,17 +989,7 @@ class ItemModel(
     // ---- The page's life ----
 
     /** Runs [block] (a save or an undo the page asked for) in the session's scope, so it ends after the page has gone. */
-    fun save(block: suspend ItemModel.() -> Unit) {
-        // Counted before it starts, so a close asked for right after waits for it.
-        pending.update { it + 1 }
-        scope.launch {
-            try {
-                block()
-            } finally {
-                pending.update { it - 1 }
-            }
-        }
-    }
+    fun save(block: suspend ItemModel.() -> Unit) = saves.start { block() }
 
     /**
      * What a closing page does first: waits for the saves under way, then saves the drafts. True when nothing failed
@@ -1006,7 +998,7 @@ class ItemModel(
      */
     suspend fun finish(): Boolean {
         val before = _state.value.failures
-        pending.first { it == 0 }
+        saves.ended()
         if (_state.value.gone) return true
         commitName()
         commitNotes()
@@ -1038,14 +1030,7 @@ class ItemModel(
      * the failure bar and counts the failure; a write that succeeds takes the bar away.
      */
     private suspend fun write(kind: ItemFailure, block: suspend () -> Unit): Boolean {
-        val ok = try {
-            withContext(NonCancellable) { block() }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
+        val ok = wrote(block)
         _state.update { if (ok) it.copy(failure = null) else it.copy(failure = kind, failures = it.failures + 1) }
         return ok
     }

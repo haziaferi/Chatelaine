@@ -38,18 +38,16 @@ import java.io.File
 
 /**
  * The unopenable database files kept beside [dbFile] (R50): the names in its folder that start with
- * `<name>.unopenable`, sorted. What the recovery notice and the device id renewal key on.
+ * `<name>.unopenable`, sorted. What the recovery notice keys on. Null when the folder could not be listed (gone,
+ * unreadable): "none" told from "unknown".
  */
-fun keptFilesBeside(dbFile: File): List<String> = keptFileRecordsBeside(dbFile).map { it.name }
-
-/** As [keptFilesBeside], or null when the folder could not be listed (gone, unreadable): "none" told from "unknown". */
 fun keptFilesBesideOrNull(dbFile: File): List<String>? {
     val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
     val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) } ?: return null
     return files.map { it.name }.sorted()
 }
 
-/** [keptFilesBeside] with each file's size and time, as the device id renewal tells one kept file from another. */
+/** [keptFilesBesideOrNull] with each file's size and time, as the device id renewal tells one kept file from another. */
 fun keptFileRecordsBeside(dbFile: File): List<KeptFile> {
     val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
     val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) }.orEmpty()

@@ -105,6 +105,8 @@ class FieldsWindowsTest {
         waitFor("settings-fields")
         onNodeWithTag("settings-fields").performScrollTo().performClick()
         waitFor("fields-screen")
+        // The list is read once the screen is open.
+        waitFor("field-row-0")
     }
 
     /** Decisions 1 and 2: Settings' "Fields" with its count; the two sections, each row with what and where. */
@@ -125,7 +127,6 @@ class FieldsWindowsTest {
     @Test
     fun aFieldOpensInThePaneAndIsDeleted() = withSession { f ->
         openFields()
-        waitFor("field-row-0")
         onNodeWithTag("field-row-0").performClick()
         waitFor("field-pane")
         waitText("field-pane-title", "Brand")
@@ -274,7 +275,6 @@ class FieldsWindowsTest {
     @Test
     fun theKeysWorkAfterAQuestionAndThePicker() = withSession {
         openFields()
-        waitFor("field-row-0")
         onNodeWithTag("field-row-0").performClick()
         waitFor("field-pane")
         onNodeWithTag("field-delete").performClick()

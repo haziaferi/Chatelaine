@@ -14,7 +14,6 @@ import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,9 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.wrote
 
 /** The smallest frame that counts as drawn, as a fraction of the photo's width and of its height: less is a tap. */
 const val MIN_FRAME = 0.03
@@ -355,14 +354,7 @@ class RegionsModel(
 
     /** One write, not cancelled with the screen; false when it failed, which shows the failure line. */
     private suspend fun write(block: suspend () -> Unit): Boolean {
-        val ok = try {
-            withContext(NonCancellable) { block() }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
+        val ok = wrote(block)
         _state.update { if (ok) it.copy(failed = false) else it.copy(failed = true, failures = it.failures + 1) }
         return ok
     }

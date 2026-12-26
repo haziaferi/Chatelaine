@@ -16,11 +16,13 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -147,7 +149,7 @@ class FieldsModel(
     private var tags: Map<String, Tag> = emptyMap()
 
     /** Saves asked for by [launch] and not ended yet. */
-    private val pending = MutableStateFlow(0)
+    private val saves = Saves(scope)
 
     /** The list and the open field, read while the screen is on screen. */
     internal val reads =
@@ -400,7 +402,7 @@ class FieldsModel(
 
     /** Waits for the saves under way (a page just left), then saves what is typed on the open page (the app closing). */
     suspend fun commitPage() {
-        pending.first { it == 0 }
+        saves.ended()
         savePage(_state.value.page ?: return)
     }
 
@@ -409,7 +411,7 @@ class FieldsModel(
      * focus): a name blank for now is left.
      */
     suspend fun saveDrafts() {
-        pending.first { it == 0 }
+        saves.ended()
         val page = _state.value.page ?: return
         savePage(page.copy(name = page.name.ifBlank { page.kept }), typing = true)
     }
@@ -582,28 +584,9 @@ class FieldsModel(
     // ---- writes ----
 
     /** Runs [block] (a write the screen asked for) in the session's scope. */
-    fun launch(block: suspend FieldsModel.() -> Unit) {
-        // Counted before it starts, so an app closed right after waits for it ([commitPage]).
-        pending.update { it + 1 }
-        scope.launch {
-            try {
-                block()
-            } finally {
-                pending.update { it - 1 }
-            }
-        }
-    }
+    fun launch(block: suspend FieldsModel.() -> Unit) = saves.start { block() }
 
-    private suspend fun write(block: suspend () -> Unit): Boolean =
-        try {
-            withContext(NonCancellable) { block() }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed()
-            false
-        }
+    private suspend fun write(block: suspend () -> Unit): Boolean = wrote(block).also { if (!it) failed() }
 
     private suspend fun guarded(block: suspend () -> Unit) {
         try {

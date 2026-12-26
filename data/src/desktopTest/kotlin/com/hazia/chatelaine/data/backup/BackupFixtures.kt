@@ -4,7 +4,6 @@ import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.SYNCED_TABLES
-import com.hazia.chatelaine.data.blob.Blobs
 import com.hazia.chatelaine.data.blob.MemoryBlobStore
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.data.sync.World
@@ -14,13 +13,20 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import com.hazia.chatelaine.data.Photos
+import com.hazia.chatelaine.data.blob.sha256Hex
+import com.hazia.chatelaine.data.io.bytesSource
 
 /** A device of [world] with its photo files in memory, and the [Backup] over both; [recovered] as for [World.Device]. */
 internal class Phone(world: World, name: String, recovered: Boolean = false) {
     val device = world.Device(name, recovered = recovered)
     val store = MemoryBlobStore()
-    val blobs = Blobs(device.db, store)
+    private val photos = Photos(device.db, device.inventory, store)
     val backup = Backup(device.db, store, device.clock, ZipBackup, wallMillis = { world.syncthing.now })
+
+    /** Adds [picture] to an item or a place as the app does; the photo's id. Its file is named by [sha256Hex]. */
+    suspend fun addPhoto(itemId: String?, placeId: String?, picture: ByteArray): String =
+        photos.add(itemId, placeId, bytesSource(picture))
 }
 
 private fun <T> run(block: suspend () -> T): T = runBlocking { block() }
@@ -37,11 +43,11 @@ internal fun assertExportImportRoundTrip(world: World, target: SyncFolder) {
     val items = run { (1..20).map { inv.addItem("item $it") } }
     val places = run { (1..5).map { inv.addPlace("place $it") } }
     val tags = run { (1..6).map { inv.addTag("tag $it") } }
-    val pictures = (1..3).map { n -> a.blobs.add(ByteArray(100) { b -> (b * n).toByte() }) }
+    val pictures = (1..3).map { n -> ByteArray(100) { b -> (b * n).toByte() } }
     run {
         inv.tag(items.take(5), tags[0])
         inv.tagPlace(places[0], tags[1])
-        val photos = pictures.mapIndexed { i, hash -> inv.addPhoto(if (i < 2) items[i] else null, if (i < 2) null else places[0], hash) }
+        val photos = pictures.mapIndexed { i, p -> a.addPhoto(if (i < 2) items[i] else null, if (i < 2) null else places[0], p) }
         inv.addRegion(photos[0], 0.1, 0.1, 0.2, 0.2, items[0])
         a.device.fields.define("colour", FieldType.CHOICE, options = listOf("red", "blue"))
         val def = a.device.fields.define("size", FieldType.TEXT)
@@ -66,5 +72,5 @@ internal fun assertExportImportRoundTrip(world: World, target: SyncFolder) {
         assertTrue(mine.isNotEmpty(), "the workload left $table empty")
         assertEquals(mine, b.device.rows(table), "table $table differs")
     }
-    for (hash in pictures) assertEquals(a.store.read(hash)!!.toList(), b.store.read(hash)?.toList(), "the photo $hash")
+    for (p in pictures) assertEquals(p.toList(), b.store.read(sha256Hex(p))?.toList(), "the photo ${sha256Hex(p)}")
 }

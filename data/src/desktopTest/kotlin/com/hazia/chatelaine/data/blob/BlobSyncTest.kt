@@ -1,5 +1,7 @@
 package com.hazia.chatelaine.data.blob
 
+import com.hazia.chatelaine.data.Photos
+import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.data.sync.World
 import kotlinx.coroutines.runBlocking
@@ -25,14 +27,13 @@ class BlobSyncTest {
     /** A device with its own stored files and the exchange that carries them. */
     private inner class Peer(val device: World.Device, world: World) {
         val store = MemoryBlobStore()
-        val blobs = Blobs(device.db, store)
+        private val photos = Photos(device.db, device.inventory, store)
         val folder = CountingFolder(world.syncthing.folder(device.name))
         val sync = BlobSync(device.db, folder, store) { world.syncthing.now }
         fun exchange() = runBlocking { sync.exchange() }
         fun addPhoto(itemId: String, bytes: ByteArray): String = runBlocking {
-            val hash = blobs.add(bytes)
-            device.inventory.addPhoto(itemId, null, hash)
-            hash
+            photos.add(itemId, null, bytesSource(bytes))
+            sha256Hex(bytes)
         }
     }
 
@@ -75,7 +76,7 @@ class BlobSyncTest {
         assertEquals(setOf("blobs/$hash"), blobPaths("B"))
         assertContentEquals(bytes, syncthing.folder("B").read("blobs/$hash"))
         assertEquals(hash, runBlocking { b.device.db.photoDao().photosOfItem(item) }.single().hash)
-        assertContentEquals(bytes, runBlocking { b.blobs.read(hash) })
+        assertContentEquals(bytes, b.store.read(hash))
     }
 
     @Test
@@ -134,7 +135,7 @@ class BlobSyncTest {
         assertEquals(emptySet(), blobPaths("B"))
         assertEquals(emptyList(), a.store.list())
         assertEquals(emptyList(), b.store.list())
-        assertNull(runBlocking { a.blobs.read(hash) })
+        assertNull(a.store.read(hash))
     }
 
     @Test
@@ -172,6 +173,6 @@ class BlobSyncTest {
 
         // The device holding it undamaged puts it back, and then it arrives.
         settleWithFiles(listOf(a, b))
-        assertContentEquals(bytes, runBlocking { b.blobs.read(hash) })
+        assertContentEquals(bytes, b.store.read(hash))
     }
 }

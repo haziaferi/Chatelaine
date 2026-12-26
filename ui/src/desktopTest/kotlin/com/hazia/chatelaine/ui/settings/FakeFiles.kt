@@ -46,19 +46,19 @@ class FakeFiles : PlatformFiles {
 
     override fun folder(ref: String): SyncFolder {
         if (ref in unreadable) return Unreadable(ref)
-        val dir = DirectorySyncFolder(File(ref).toPath())
-        return object : SyncFolder by dir {
-            override fun list(dir2: String): List<String> {
-                if (dir2.isNotEmpty()) held()
-                return dir.list(dir2)
+        val real = DirectorySyncFolder(File(ref).toPath())
+        return object : SyncFolder by real {
+            override fun list(dir: String): List<String> {
+                if (dir.isNotEmpty()) held()
+                return real.list(dir)
             }
 
-            override fun sizes(dir2: String): Map<String, Long?> = list(dir2).associateWith { null }
+            override fun sizes(dir: String): Map<String, Long?> = list(dir).associateWith { null }
 
             override fun replace(path: String, bytes: ByteArray) {
                 held()
                 if (ref in writeFails) throw IOException("$ref refuses writes")
-                dir.replace(path, bytes)
+                real.replace(path, bytes)
             }
         }
     }

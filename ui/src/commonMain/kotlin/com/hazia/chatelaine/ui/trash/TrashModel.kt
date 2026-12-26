@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.TrashChanged
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -155,15 +156,10 @@ class TrashModel(
         scope.launch { block() }
     }
 
-    private suspend fun write(block: suspend () -> Unit): Boolean = try {
-        withContext(NonCancellable) { block() }
-        _state.update { it.copy(failed = false) }
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        failed()
-        false
+    private suspend fun write(block: suspend () -> Unit): Boolean {
+        val ok = wrote(block)
+        if (ok) _state.update { it.copy(failed = false) } else failed()
+        return ok
     }
 
     private fun show(notice: Restored) {
