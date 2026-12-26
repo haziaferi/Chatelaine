@@ -31,6 +31,8 @@ Branch `stage3/fresh-eyes-2026-12-25`, on top of stage 3's gate branch. Each fix
 | G. Records | `cb48f9b` | Evidence lines, citations, design records and the purpose map brought up to date |
 | Last review | `a0ab650` | what a review of the whole branch found: a name or a field saved while you were still typing came back over a newer one from the other device; a photo that arrived after its record stayed "On its way" until the page was opened again; a pull request could rewrite the file of a database version already in use. Using the real Windows app then showed four more: on an item's page, Add field opened a panel with room for one row and a half; after a pick there, Tab started again from the top of the window; an item opened from a place did not put the cursor in its name; and with items selected in Search, it did not show at all |
 | Italian | `3ef2573` | the Italian of the app and of this page was read again with a proofreading skill for Italian, by four readers and four checkers. 21 texts were wrong or said something else: "0 hanno «vestiti», altri 2 tramite le sue sottoetichette" for a tag that only sub-tags carry, "e a un altro" without saying what, "con il suo tipo" for a sub-tag that takes the kind of its parent, two names for what happens to a deleted house's places. The Italian proposed in entries 2, 43, 48, 49, 51, 79, 81 and 117 was corrected too. Correct texts that sound translated wait in entry 7 |
+| A failure in CI | `dfc03f6` | a field's page left with a name another field has: on a busy computer the list could say nothing about it. One of the tests failed once in CI for this |
+| Your answers, and the same messages | `3905d48` | "Obsoleta" and "Da aggiornare" (entry 7); the line "“Size” keeps its name" goes once the field has another name, and lasts its whole time when the same name is refused twice; "There’s already a field called…" no longer stays under a name that was saved |
 
 ## Needs a decision
 
@@ -75,7 +77,7 @@ The gate of stage 3 needs these. Four need real work: link fields (1), the photo
 - Now: All the Italian was read again on 2026-12-26 with a proofreading skill for Italian: four readers, then four checkers. What was wrong is corrected already (see Fixed). The 61 lines below are correct, but an Italian would not say them like that: "Un oggetto ha bisogno di un nome" is "An item needs a name" word for word. 43 of them are on design pages you approved, so they wait for you; for the other 18 (7.12, 7.19 to 7.25 and 7.52 to 7.61) those pages have only the English.
 - **Default:** Change the lines in this table in one pass. Strike any line you do not like, by its number; only 7.49, 7.50 and 7.51 go together, since they use the same word.
 - Instead: Name only the lines you want: less to get used to, but the other odd ones stay.
-- Three questions of taste, left as they are unless you say otherwise. (a) A photo is "superata"; would "non è più attuale" be clearer? (b) "1 dic" and "alle 01:05", or "1º dic" and "all’01:05"? (c) After a move, Search asks with "Da rifare" where the two pages say "È superata": is it fine to have two names for one answer?
+- Three questions of taste were yours to answer, and you did on 2026-12-26: a photo is "obsoleta", no longer "superata"; dates and times stay as "1 dic" and "alle 01:05"; the pages answer "Obsoleta", and Search, after a move, "Da aggiornare" instead of "Da rifare". The app has them already.
 
 | Line | Now | Becomes |
 |---|---|---|
@@ -99,7 +101,7 @@ The gate of stage 3 needs these. Four need real work: link fields (1), the photo
 | 7.15 | Posti dentro / Oggetti dentro | Posti qui dentro / Oggetti qui dentro |
 | 7.16 | Posto qui / Oggetto qui | Nuovo posto qui / Nuovo oggetto qui |
 | 7.17 | ora | attuale |
-| 7.18 | «È superata» la segna da rifare. | Con «È superata» la foto viene segnata come da rifare. |
+| 7.18 | «Obsoleta» la segna da aggiornare. | Con «Obsoleta» la foto viene segnata come da aggiornare. |
 | 7.19 | Sostituiscila con un file quando puoi. | Sostituiscila con una nuova da un file quando puoi. |
 | 7.20 | Il suo segno se ne va con lei; segna di nuovo l’oggetto su quella nuova. / I suoi 2 segni se ne vanno con lei; segna di nuovo gli oggetti su quella nuova. | Il suo segno viene tolto; rifallo sulla foto nuova. / I suoi 2 segni vengono tolti; rifalli sulla foto nuova. |
 | 7.21 | Traccia un riquadro attorno a una cosa, poi scegli il suo oggetto. | Traccia un riquadro attorno a un oggetto, poi scegli qual è. |
@@ -763,6 +765,20 @@ The rules here contradict the app, each other or the record. Nothing you use tod
 **137. Three references in the shopping rules are wrong** (R121, R149, R123). Three small texts do not match what they point at. R130 cites R121 for price differences between two stores, but R121 speaks only of the price paid against the saved price. R149 cites R37 for "several tags", which R34 says, and R123 lists the form of the ids as not checked, while R58 fixes it. → Correct the three texts. Nothing changes in the app.
 
 **138. The savings category belongs on the Item page** (R125, R126). The purpose map puts "give items and wishes a savings category" on Settings. R125 makes the category a field of each item and wish, and the map's own data says "item editor, shopping list". Stage 10 would look for it on the wrong screen. → Move it to the Item page, then score the map again and write its page again with the tool. You approved both rows on 2026-11-25, so this needs your yes.
+
+## Found late, not fixed
+
+Found on 2026-12-26, while the failure in CI was looked into. Two readers read the code for each; none was tried in the running app. All are older than the fixes above. In the first five, something fails or is refused just as you leave a screen, and nothing tells you.
+
+- **Quick add.** A save that fails in the instant between going back and Quick add closing: the name you typed is lost. `docs/design/quick-add.md` says that Quick add opens again with the name.
+- **Item page.** "Take out", a tag removed or a checkbox that fails in the same instant: the page does not come back, though `docs/design/item.md` says it does.
+- **Photos.** A photo that cannot be added after you have left the item's or the place's page: a picture from a slow network folder, or a full disk.
+- **Camera.** "Use photo", then the camera closed while it says that it is saving: if the save fails, the picture is lost.
+- **Fields, on Windows.** A name another field has, then the arrow back to Settings: the line that says why the name was not taken is on the Fields list, which is no longer there.
+- **New field from an item or a place.** The form closed while the field is being added: the app goes back twice, so you leave the item too, and the field is added. Nothing has to fail for this one.
+
+- **Default:** fix them together in one small change. The first two do what their pages promise already; the next three say it at the foot of the screen you have come back to; the last goes back once.
+- Instead: leave them until after stage 3's walks: all but the last need a failed save or a name already used, at the moment you leave.
 
 ## `tools/publish_check.py` (shared copy: reported, not changed)
 

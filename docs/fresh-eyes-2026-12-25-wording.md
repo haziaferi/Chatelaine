@@ -563,13 +563,13 @@ attuale
 Now:
 
 ````text
-"«${itsOutdated(many)}» " + if (many) "le segna da rifare." else "la segna da rifare."
+"«${itsOutdated(many)}» " + if (many) "le segna da aggiornare." else "la segna da aggiornare."
 ````
 
 Becomes:
 
 ````text
-"Con «${itsOutdated(many)}» " + if (many) "le foto vengono segnate come da rifare." else "la foto viene segnata come da rifare."
+"Con «${itsOutdated(many)}» " + if (many) "le foto vengono segnate come da aggiornare." else "la foto viene segnata come da aggiornare."
 ````
 
 **Line 19 · ItStrings.kt `photoOutdatedLineDesk`**
