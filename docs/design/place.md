@@ -98,9 +98,9 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `photoAskOne` | Does the photo of %s still show it? | La foto di %s è ancora giusta? |
 | `photoAskMany` | Do the photos of %s still show it? | Le foto di %s sono ancora giuste? |
 | `stillRight` | Still right | È ancora giusta (several: Sono ancora giuste) |
-| `itsOutdated` | It’s outdated | È superata (several: Sono superate) |
-| `outdatedHintOne` | “It’s outdated” marks it to retake. | «È superata» la segna da rifare. |
-| `outdatedHintMany` | “It’s outdated” marks them to retake. | «Sono superate» le segna da rifare. |
+| `itsOutdated` | It’s outdated | Obsoleta (several: Obsolete) |
+| `outdatedHintOne` | “It’s outdated” marks it to retake. | «Obsoleta» la segna da aggiornare. |
+| `outdatedHintMany` | “It’s outdated” marks them to retake. | «Obsolete» le segna da aggiornare. |
 | `placeDeletedElsewhere` | This place was deleted on another device. | Questo posto è stato eliminato su un altro dispositivo. |
 
 Singular and plural parts of the delete bodies follow `placeCount` (`docs/design/places.md`); a part at zero is left out.

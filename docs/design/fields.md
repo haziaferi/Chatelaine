@@ -117,6 +117,7 @@ Build notes (Task 15):
   under the name; on a page already left, on the list, where a failed write shows ("“Size” keeps its name. There’s
   already a field called “Brand”." / "«Taglia» mantiene il suo nome. C’è già un campo chiamato «Marca».").
   Under the name it has the warning icon, as Tags' taken name, and is announced (2026-12-25).
+  Either line goes once the field has another name (2026-12-26).
 - A check row ("Hide this field") is one control with its state, and every row shows the focus ring (2026-12-25).
 - The counts (the list's rows, a choice's, the two questions') leave out items in the trash.
 - On Windows the screen takes the keys again whenever the pane's own field goes, so Esc and Ctrl+N keep working after

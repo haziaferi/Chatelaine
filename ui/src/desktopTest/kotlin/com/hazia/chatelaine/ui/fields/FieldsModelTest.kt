@@ -452,10 +452,86 @@ class FieldsModelTest {
             model.setName("Brand")
             leaving.set(Thread.currentThread())
             model.goOn()
-            assertEquals(RefusedName("Size", "Brand"), model.state.value.refused, way)
+            assertEquals("Size" to "Brand", model.state.value.refused?.let { it.name to it.taken }, way)
             assertNull(leaving.get(), way)
             assertEquals("Size", app.fields.getDef(size)?.name, way)
         }
+    }
+
+    /** The list's line on a name not taken goes once its field has another name: it would no longer be true. */
+    @Test
+    fun aFreeNameAfterATakenOneEndsTheLine() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope)
+        model.leaveNamed(size, "Brand")
+        model.state.await { it.refused != null }
+        model.leaveNamed(size, "Large")
+        model.state.await { it.refused == null }
+        assertEquals("Large", app.fields.getDef(size)?.name)
+    }
+
+    /** The same name refused twice in a row: the second line has its whole time, not what was left of the first's. */
+    @Test
+    fun theSameNameRefusedAgainIsSaidForItsWholeTime() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope, undoMillis = 1_500)
+        model.leaveNamed(size, "Brand")
+        val first = model.state.await { it.refused != null }.refused
+        delay(1_000)
+        model.leaveNamed(size, "Brand")
+        model.state.await { it.refused != null && it.refused !== first }
+        val since = System.nanoTime()
+        model.state.await { it.refused == null }
+        // The first line had half a second left at most.
+        val millis = (System.nanoTime() - since) / 1_000_000
+        assertTrue(millis >= 1_000, "gone after $millis ms")
+    }
+
+    /** "There’s already a field called…" goes from under a name once that name is saved: the other field gave it up. */
+    @Test
+    fun aNameFreedSinceIsSavedAndNothingSaysItIsTaken() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        val model = FieldsModel(app, scope)
+        model.open(size)
+        model.state.await { it.page?.def?.id == size }
+        model.setName("Brand")
+        model.commitName()
+        assertEquals("Brand", model.state.value.page?.nameTaken)
+        app.fields.rename(brand, "Maker")
+        model.commitName()
+        assertEquals("Brand", app.fields.getDef(size)?.name)
+        assertNull(model.state.value.page?.nameTaken)
+    }
+
+    /** A name typed over while the one before it was looked up: what is said is not about the new one. */
+    @Test
+    fun aRefusalOfANameTypedOverIsNotSaid() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        app.fields.define("Brand", FieldType.TEXT)
+        val slow = SlowFields(app)
+        val model = FieldsModel(slow, scope)
+        model.open(size)
+        model.state.await { it.page?.def?.id == size }
+        model.setName("Brand")
+        val gate = CountDownLatch(1)
+        slow.gate = gate
+        val saving = async(Dispatchers.IO) { model.commitName() }
+        delay(200)
+        model.setName("Brands")
+        gate.countDown()
+        saving.await()
+        assertNull(model.state.value.page?.nameTaken)
+    }
+
+    /** Opens [defId], types [name] and leaves the page. */
+    private suspend fun FieldsModel.leaveNamed(defId: String, name: String) {
+        open(defId)
+        state.await { it.page?.def?.id == defId }
+        setName(name)
+        open(null)
     }
 
     /** Decision 2: the list counts the items the page lists: one in the trash is in neither. */

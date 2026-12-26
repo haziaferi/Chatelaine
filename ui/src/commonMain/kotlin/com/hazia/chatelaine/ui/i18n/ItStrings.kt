@@ -423,8 +423,8 @@ object ItStrings : Strings {
     override fun photoAsk(name: String, many: Boolean) =
         if (many) "Le foto di $name sono ancora giuste?" else "La foto di $name è ancora giusta?"
     override fun stillRight(many: Boolean) = if (many) "Sono ancora giuste" else "È ancora giusta"
-    override fun itsOutdated(many: Boolean) = if (many) "Sono superate" else "È superata"
-    override fun outdatedHint(many: Boolean) = "«${itsOutdated(many)}» " + if (many) "le segna da rifare." else "la segna da rifare."
+    override fun itsOutdated(many: Boolean) = if (many) "Obsolete" else "Obsoleta"
+    override fun outdatedHint(many: Boolean) = "«${itsOutdated(many)}» " + if (many) "le segna da aggiornare." else "la segna da aggiornare."
     override val placeDeletedElsewhere = "Questo posto è stato eliminato su un altro dispositivo."
     override val fieldsLabel = "Campi"
     override val addField = "Aggiungi campo"
@@ -465,7 +465,7 @@ object ItStrings : Strings {
         names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} ${and(names.last())} ${names.last()} sono ancora giuste?"
         else -> "Le foto dei $count oggetti spostati sono ancora giuste?"
     }
-    override val retakeThem = "Da rifare"
+    override val retakeThem = "Da aggiornare"
     override val colPlace = "Posto"
     override val navTrash = "Cestino"
     override fun trashSummary(n: Int) = when (n) {
@@ -604,11 +604,11 @@ object ItStrings : Strings {
     }
     override val deletePhoto = "Elimina foto"
     override fun photoOutdatedLine(many: Boolean) =
-        if (many) "Foto segnate come superate. Scattane una nuova quando puoi."
-        else "Foto segnata come superata. Scattane una nuova quando puoi."
-    override val photoOutdatedLineDesk = "Foto segnata come superata. Sostituiscila con un file quando puoi."
+        if (many) "Foto segnate come obsolete. Scattane una nuova quando puoi."
+        else "Foto segnata come obsoleta. Scattane una nuova quando puoi."
+    override val photoOutdatedLineDesk = "Foto segnata come obsoleta. Sostituiscila con un file quando puoi."
     override fun photoOutdatedAddDesk(many: Boolean) =
-        (if (many) "Foto segnate come superate." else "Foto segnata come superata.") + " Aggiungine una nuova da un file quando puoi."
+        (if (many) "Foto segnate come obsolete." else "Foto segnata come obsoleta.") + " Aggiungine una nuova da un file quando puoi."
     override val newPhoto = "Nuova foto"
     override val replacePhoto = "Sostituisci…"
     override val addPhotoFile = "Aggiungi una foto…"

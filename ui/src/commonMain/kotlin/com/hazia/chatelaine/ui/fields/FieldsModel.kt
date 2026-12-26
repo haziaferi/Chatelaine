@@ -68,8 +68,11 @@ data class FieldDraft(
     val nameTaken: String? = null,
 )
 
-/** A page left with a name that is [taken]: the field keeps its own [name], and the list says so. */
-data class RefusedName(val name: String, val taken: String)
+/**
+ * A page of the field [defId] left with a name that is [taken]: the field keeps its own [name], and the list says so.
+ * Not a data class: the same name refused again is a new notice, with its own time.
+ */
+class RefusedName(val defId: String, val name: String, val taken: String)
 
 /**
  * A choice on a field's page with how many items and places have it picked (decision 7); [inUse] also when only items in
@@ -364,8 +367,9 @@ class FieldsModel(
         }
         if (name == page.kept) return
         fun taken(by: String) {
-            if (!left) here { it.copy(nameTaken = by) }
-            if (left || _state.value.page?.def?.id != page.def.id) refused(RefusedName(fieldName(page.def, strings()), by))
+            // Not under a name typed since: this is not about that one.
+            if (!left) here { if (it.name == page.name) it.copy(nameTaken = by) else it }
+            if (left || _state.value.page?.def?.id != page.def.id) refused(RefusedName(page.def.id, fieldName(page.def, strings()), by))
         }
         takenBy(name, page.def.id)?.let { return taken(it) }
         // A preset called by its built-in name again, in any language, is stored as the app named it, so it goes on
@@ -374,15 +378,19 @@ class FieldsModel(
         val stored = preset?.takeIf { p -> presetNames(p.key, p.name).any { it.equals(name, ignoreCase = true) } }?.name ?: name
         try {
             // The box shows the name as the app writes it, a space at its end kept, unless it was typed into since.
-            fun written(now: FieldPage, shown: String) =
-                if (now.name != page.name || name == shown) now
-                else now.copy(name = shown + page.name.substring(page.name.trimEnd().length), nameTaken = null)
+            fun written(now: FieldPage, shown: String) = when {
+                now.name != page.name -> now
+                name == shown -> now.copy(nameTaken = null)
+                else -> now.copy(name = shown + page.name.substring(page.name.trimEnd().length), nameTaken = null)
+            }
             if (stored == page.def.name) here { now -> written(now, now.kept) }
             else {
                 withContext(NonCancellable) { app.fields.rename(page.def.id, stored) }
                 // Not from what the page holds now: that may be another device's name, read while the write waited.
                 val shown = nameToEdit(page.def.copy(name = stored), strings())
                 here { now -> written(if (now.kept == page.kept) now.renamed(stored) else now, shown) }
+                // The field has another name now: the list no longer says that it keeps the old one.
+                _state.update { if (it.refused?.defId == page.def.id) it.copy(refused = null) else it }
             }
         } catch (e: CancellationException) {
             throw e

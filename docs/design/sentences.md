@@ -190,12 +190,12 @@ of wording, copy `ui/build/sentences.md` here.
 | `typeWord` | Scrivi ELIMINA per procedere. | Type DELETE to go ahead. |
 | `photoAsk` (one) | La foto di Forbici è ancora giusta? | Does the photo of Scissors still show it? |
 | `stillRight` (one) | È ancora giusta | Still right |
-| `itsOutdated` (one) | È superata | It’s outdated |
-| `outdatedHint` (one) | «È superata» la segna da rifare. | “It’s outdated” marks it to retake. |
+| `itsOutdated` (one) | Obsoleta | It’s outdated |
+| `outdatedHint` (one) | «Obsoleta» la segna da aggiornare. | “It’s outdated” marks it to retake. |
 | `photoAsk` (several) | Le foto di Forbici sono ancora giuste? | Do the photos of Scissors still show it? |
 | `stillRight` (several) | Sono ancora giuste | Still right |
-| `itsOutdated` (several) | Sono superate | It’s outdated |
-| `outdatedHint` (several) | «Sono superate» le segna da rifare. | “It’s outdated” marks them to retake. |
+| `itsOutdated` (several) | Obsolete | It’s outdated |
+| `outdatedHint` (several) | «Obsolete» le segna da aggiornare. | “It’s outdated” marks them to retake. |
 | `trashSummary` (0) | Vuoto | Empty |
 | `trashSummary` (1) | 1 oggetto · eliminato per sempre dopo 30 giorni | 1 item · deleted for good after 30 days |
 | `trashSummary` (2) | 2 oggetti · eliminati per sempre dopo 30 giorni | 2 items · deleted for good after 30 days |
@@ -262,10 +262,10 @@ of wording, copy `ui/build/sentences.md` here.
 | `deletePhotoBody` (0) | Sparisce da Bagno per sempre. Non si può annullare. | It goes from Bathroom for good. This can’t be undone. |
 | `deletePhotoBody` (1) | Sparisce da Bagno per sempre, con il suo segno. L’oggetto resta. Non si può annullare. | It goes from Bathroom for good, with its mark. The item stays. This can’t be undone. |
 | `deletePhotoBody` (2) | Sparisce da Bagno per sempre, con i suoi 2 segni. Gli oggetti restano. Non si può annullare. | It goes from Bathroom for good, with its 2 marks. The items stay. This can’t be undone. |
-| `photoOutdatedLine` (one) | Foto segnata come superata. Scattane una nuova quando puoi. | Photo marked outdated. Take a new one when you can. |
-| `photoOutdatedLine` (several) | Foto segnate come superate. Scattane una nuova quando puoi. | Photos marked outdated. Take a new one when you can. |
-| `photoOutdatedAddDesk` (one) | Foto segnata come superata. Aggiungine una nuova da un file quando puoi. | Photo marked outdated. Add a new one from a file when you can. |
-| `photoOutdatedAddDesk` (several) | Foto segnate come superate. Aggiungine una nuova da un file quando puoi. | Photos marked outdated. Add a new one from a file when you can. |
+| `photoOutdatedLine` (one) | Foto segnata come obsoleta. Scattane una nuova quando puoi. | Photo marked outdated. Take a new one when you can. |
+| `photoOutdatedLine` (several) | Foto segnate come obsolete. Scattane una nuova quando puoi. | Photos marked outdated. Take a new one when you can. |
+| `photoOutdatedAddDesk` (one) | Foto segnata come obsoleta. Aggiungine una nuova da un file quando puoi. | Photo marked outdated. Add a new one from a file when you can. |
+| `photoOutdatedAddDesk` (several) | Foto segnate come obsolete. Aggiungine una nuova da un file quando puoi. | Photos marked outdated. Add a new one from a file when you can. |
 | `markItemsOf` | Segna oggetti · Bagno | Mark items · Bathroom |
 | `markedCount` (1) | Segnati (1) | Marked (1) |
 | `markedCount` (2) | Segnati (2) | Marked (2) |
@@ -490,7 +490,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `deleteToTrashBody` | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. |
 | **Moving several items, from Search** | | |
 | `moveMany` | Sposta… | Move… |
-| `retakeThem` | Da rifare | Retake them |
+| `retakeThem` | Da aggiornare | Retake them |
 | `colPlace` | Posto | Place |
 | **The trash** | | |
 | `navTrash` | Cestino | Trash |
@@ -546,7 +546,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `deletePhotoAction` | Elimina foto… | Delete photo… |
 | `deletePhotoTitle` | Eliminare questa foto? | Delete this photo? |
 | `deletePhoto` | Elimina foto | Delete photo |
-| `photoOutdatedLineDesk` | Foto segnata come superata. Sostituiscila con un file quando puoi. | Photo marked outdated. Replace it from a file when you can. |
+| `photoOutdatedLineDesk` | Foto segnata come obsoleta. Sostituiscila con un file quando puoi. | Photo marked outdated. Replace it from a file when you can. |
 | `newPhoto` | Nuova foto | New photo |
 | `replacePhoto` | Sostituisci… | Replace… |
 | `addPhotoFile` | Aggiungi una foto… | Add a photo… |
