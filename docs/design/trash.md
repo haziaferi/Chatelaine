@@ -22,7 +22,7 @@ Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data lay
 | 3 | Restoring | the item comes back whole (photos, tags, fields, place). Its place, or where that place's items went when it was deleted meanwhile (R152), or unplaced when there is none. The notice where the undo bar sits: "Bleach is back in Cabinet under the sink" or "Bleach is back, not placed (its place was deleted)", with "Open" (opens the item). No Undo: deleting it again is one step from its page |
 | 4 | Emptying | "Empty trash…" under the list (phone and Windows) asks "Empty the trash?" / "4 items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone." Keep them (focused) / Empty trash. No typed word |
 | 5 | Nothing in the trash | "The trash is empty" / "Deleted items stay here for 30 days, then go for good." "Empty trash…" is not shown |
-| 6 | Windows | one list held to a reading width under the title (no pane: a row opens nothing in v1), Empty trash… under it as on the phone. Keys (build): Tab and arrows move between rows and their Restore; Esc closes the question first, then goes back to Settings |
+| 6 | Windows | one list held to a reading width under the title (no pane: a row opens nothing in v1), Empty trash… under it as on the phone. Keys (build): Tab and arrows move between the rows' Restore buttons, and after a restore the next row's has the focus (2026-12-25); Esc closes the question first, then goes back to Settings |
 
 ## Elements
 
@@ -31,7 +31,7 @@ Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data lay
 | `trash-title`, `trash-back` | the title "Trash"; nav/back | type `title`; `size-target` square | same, back to Settings |
 | `trash-why` | what the trash is | type `meta`, `colour-sub` | same |
 | `trash-list`, `trash-row-N` (`-meta`, `-soon`) | the rows; the days left and place; the warning icon | name type `name`, meta type `meta` `colour-sub`, icon `size-icon-small` in `colour-error` | same, the list `size-content` wide at most |
-| `trash-restore-N` | trash/restore | the secondary button (outlined), height `size-target`, type `action` | same |
+| `trash-restore-N` | trash/restore; read out with its item ("Restore Bleach") | the secondary button (outlined), height `size-target`, type `action` | same |
 | `trash-empty` | trash/empty | the outlined wide button, as "+ Add tag", under the list | same |
 | `empty-trash-*` | the question: title, body, Keep them, Empty trash | the Item page's question; Empty trash filled, Keep them focused | same |
 | `restored-text`, `restored-open` | the notice; item/open | Search's undo bar, with Open as its button | same |
@@ -39,7 +39,7 @@ Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data lay
 
 ## Strings
 
-Italian follows when the screen is built (Task 14), reviewed with its walk.
+The Italian of every line here is in `docs/design/sentences.md`, which a test holds to the app.
 
 | Key | English |
 |---|---|
@@ -52,13 +52,14 @@ Italian follows when the screen is built (Task 14), reviewed with its walk.
 | `restoredUnplaced` | %s is back, not placed (its place was deleted) |
 | `openItem` | Open (the Item page's key) |
 | `emptyTrashAction` | Empty trash… |
-| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. |
+| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. (1: "What you paid for it") |
 | `keepThem`, `emptyTrash` | Keep them · Empty trash |
 | `trashEmptyTitle` | The trash is empty |
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
 
-Italian with the build (Task 14): Cestino · Mancano %d giorni · Ripristina · %s è di nuovo in %s · Svuota il cestino… ·
-Svuotare il cestino? · Tienili · Il cestino è vuoto.
+With a sync folder, an item past its 30 days leaves the list at once, and is deleted for good after the next sync: by
+then an undo or a restore made on the other device has arrived (build). With no sync folder, it leaves the list at once
+too, and is deleted for good when the app next starts or the trash is next opened (build).
 
 ## Checks
 

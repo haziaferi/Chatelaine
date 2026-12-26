@@ -4,6 +4,7 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.Item
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.withSharedName
+import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -89,15 +90,7 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     fun submit() {
         val before = _state.getAndUpdate { if (it.text.isBlank()) it else it.copy(text = "") }
         if (before.text.isBlank()) return
-        // Counted before the save starts, so a close asked for right after sees it.
-        pending.update { it + 1 }
-        scope.launch {
-            try {
-                save(before.text, fromField = true)
-            } finally {
-                pending.update { it - 1 }
-            }
-        }
+        saves.start { save(before.text, fromField = true) }
     }
 
     /**
@@ -106,16 +99,14 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
      */
     internal val endToken = MutableStateFlow<Any?>(null)
 
-    /** Saves asked for by [submit] and not ended yet. */
-    private val pending = MutableStateFlow(0)
+    /** The saves asked for by [submit]. */
+    private val saves = Saves(scope)
 
     /** Whether a [submit]ted save is still pending. */
-    val savePending: Boolean get() = pending.value > 0
+    val savePending: Boolean get() = saves.any
 
     /** Waits until every [submit]ted save has ended, saved or failed. */
-    suspend fun awaitSaves() {
-        pending.first { it == 0 }
-    }
+    suspend fun awaitSaves() = saves.ended()
 
     private suspend fun save(name: String, fromField: Boolean): String? {
         val trimmed = name.trim()
@@ -186,6 +177,18 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     /** [undoLast] in the session's scope, so a visit ended meanwhile still takes the add back. */
     fun undo() {
         scope.launch { undoLast() }
+    }
+
+    /**
+     * Whether ✕ may [close] the visit's screen (decision 3: a typed name is not lost by one press). With a name in the
+     * field, not: it is added, as Add would, with its Undo, and the next ✕ closes. One whose add just failed is no
+     * reason to stay again.
+     */
+    fun closeAsked(): Boolean {
+        val s = _state.value
+        if (s.text.isBlank() || s.text.trim() == s.failedName) return true
+        submit()
+        return false
     }
 
     /** Ends the visit's reads and timers; a save or undo already asked for still ends. */

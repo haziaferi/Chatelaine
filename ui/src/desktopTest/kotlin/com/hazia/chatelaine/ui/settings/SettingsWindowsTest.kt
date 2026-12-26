@@ -37,7 +37,7 @@ import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.PickedFile
 import com.hazia.chatelaine.ui.i18n.AppLanguage
-import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
+import com.hazia.chatelaine.ui.components.BUTTON_MIN
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -196,7 +196,7 @@ class SettingsWindowsTest {
         onNodeWithTag("start-backups-title").assertTextEquals("Start backups now?")
         onNodeWithTag("start-backups-body").assertTextContains("Backups start again from what this device has now.", substring = true)
         waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("start-backups-keep").assertIsFocused() }.isSuccess }
-        onNodeWithTag("start-backups-keep").assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("start-backups-keep").assertWidthIsAtLeast(BUTTON_MIN)
         onNodeWithTag("start-backups-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
         onNodeWithTag("settings-screen").performKeyInput { pressKey(Key.Escape) }
         waitGone("start-backups-dialog")

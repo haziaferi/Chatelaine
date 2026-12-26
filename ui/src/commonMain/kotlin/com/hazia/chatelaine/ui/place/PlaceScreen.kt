@@ -86,11 +86,22 @@ import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
-import androidx.compose.foundation.layout.fillMaxSize
 import com.hazia.chatelaine.ui.places.PlaceListRow
 import com.hazia.chatelaine.ui.places.placeRowTag
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.itemOpensInPane
+import com.hazia.chatelaine.ui.fields.AddFieldRows
+import com.hazia.chatelaine.ui.fields.byFieldName
+import com.hazia.chatelaine.ui.fields.fieldName
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.KeyboardType
+import com.hazia.chatelaine.ui.fields.webAddress
+import com.hazia.chatelaine.ui.components.rememberPicture
+import com.hazia.chatelaine.ui.item.FieldFocus
+import androidx.compose.foundation.layout.sizeIn
 
 /*
  * The Place page (docs/design/place.md). The phone's page (`Route.Place`) is in `androidMain`; Windows shows the place
@@ -130,7 +141,8 @@ private val sectionPad @Composable get() = Modifier.fillMaxWidth().padding(start
  * The page's sections in the record's order (decision 2): Name, Where it is, the photo, Places inside, Items inside,
  * Tags, Notes, Fields. [onOpenPlace] opens a place of the path or inside; [onOpenItem] an item inside. [anchor] lets
  * Windows place a panel under the control that opened it. [photoBytes] reads a stored picture. [onMarkItems], the
- * phone's, puts Mark items under the photo (camera.md decision 7; Windows has it in the pane's command row).
+ * phone's, puts Mark items under the photo (camera.md decision 7; Windows has it in the pane's command row). [focus] hears
+ * which text field has the focus (Windows' keys).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -143,6 +155,7 @@ internal fun PlaceSections(
     nameModifier: Modifier = Modifier,
     anchor: (String) -> Modifier = { Modifier },
     onMarkItems: (() -> Unit)? = null,
+    focus: FieldFocus = remember { FieldFocus() },
 ) {
     val place = state.place ?: return
     val p = LocalPalette.current
@@ -158,6 +171,7 @@ internal fun PlaceSections(
             nameModifier.onFocusChanged {
                 if (had && !it.isFocused) model.save { commitName() }
                 had = it.isFocused
+                focus.name = it.isFocused
             },
             testTag = "place-name",
             placeholder = "",
@@ -298,20 +312,22 @@ internal fun PlaceSections(
     // Notes: Enter makes a new line; saved on leaving the field or the page.
     Column(sectionPad) {
         FieldLabel(s.notesLabel, "notes-label")
-        PlaceNotes(model, state)
+        PlaceNotes(model, state, focus)
     }
 
     // Fields (R43–R46).
     Column(Modifier.testTag("fields").then(sectionPad)) {
         FieldLabel(s.fieldsLabel, "fields-label")
-        state.fields.forEachIndexed { i, row ->
+        byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             FieldEntry(
                 row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
                 onCheck = { on -> model.save { setCheck(row.def.id, on) } },
                 onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
+                onFocus = { focus.typed = it },
             )
         }
-        if (state.addable.isNotEmpty()) {
+        // With nothing left to add too: the sheet still offers "New field…".
+        if (state.addable.any || LocalNewField.current != null) {
             ActionButton(
                 s.addField, { model.openSheet(PlaceSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
                 modifier = anchor("field-add").padding(top = spaceToken("s")), icon = LineIcons.plus,
@@ -321,7 +337,7 @@ internal fun PlaceSections(
 }
 
 /**
- * A part of a place's path (`place-path-N`, `item-place-path-N`, place/up): `meta`, underlined, `size-target-min` tall;
+ * A part of a place's path (`place-path-N`, `item-place-path-N`, place/up): `meta`, underlined, `size-target-min` at least both ways;
  * [strong] in `meta-strong` (the Item page's last part, its own place).
  */
 @Composable
@@ -329,7 +345,8 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.testTag(testTag).heightIn(min = sizeToken("target-min")).focusRing(source, shapeToken("control"))
+        Modifier.testTag(testTag).sizeIn(minWidth = sizeToken("target-min"), minHeight = sizeToken("target-min"))
+            .focusRing(source, shapeToken("control"))
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterStart,
@@ -408,8 +425,8 @@ internal fun PhotoQuestion(
             horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
-            ActionButton(s.stillRight, { onAnswer(false) }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
-            ActionButton(raiseLabel ?: s.itsOutdated, { onAnswer(true) }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
+            ActionButton(s.stillRight(many), { onAnswer(false) }, testTag = "outdated-keep", kind = ButtonKind.Secondary)
+            ActionButton(raiseLabel ?: s.itsOutdated(many), { onAnswer(true) }, testTag = "outdated-raise", kind = ButtonKind.Secondary)
         }
         if (question == null) BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
     }
@@ -417,7 +434,7 @@ internal fun PhotoQuestion(
 
 /** Notes (`place-notes`): several lines, three lines high, underlined in `colour-accent`, as the Item page's. */
 @Composable
-private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
+private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFocus) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = remember { MutableInteractionSource() }
@@ -436,6 +453,7 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
             .onFocusChanged {
                 if (had && !it.isFocused) model.save { commitNotes() }
                 had = it.isFocused
+                focus.notes = it.isFocused
             },
         textStyle = body,
         cursorBrush = SolidColor(p.ink),
@@ -447,9 +465,10 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState) {
 /**
  * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values) over its
  * value (`field-N`). A text, number, date or web link field is typed into ([draft] while typed, [onEdit], [onCommit] on
- * leaving it or on Enter); a checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles
- * one). Without the callback, or for a link field, the value reads as text. [onFocus] hears whether a typed field has
- * the focus (the Item pane's keys).
+ * leaving it or on Enter), an empty date saying how one is typed; a saved web address has Open beside it (`field-N-open`,
+ * R44). A checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles one). Without the
+ * callback, or for a link field, the value reads as text. [onFocus] hears whether a typed field has the focus (the Item
+ * pane's keys).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -465,6 +484,9 @@ internal fun FieldEntry(
     trailing: @Composable () -> Unit = {},
 ) {
     val p = LocalPalette.current
+    val s = LocalStrings.current
+    val name = fieldName(row.def, s)
+    val shown = row.shown(s)
     Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
         Row(
             Modifier.fillMaxWidth(),
@@ -472,7 +494,7 @@ internal fun FieldEntry(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                row.def.name, Modifier.testTag("field-$i-label").weight(1f).semantics { heading() }, style = type("meta-strong", p.sub),
+                name, Modifier.testTag("field-$i-label").weight(1f).semantics { heading() }, style = type("meta-strong", p.sub),
             )
             trailing()
         }
@@ -481,24 +503,35 @@ internal fun FieldEntry(
         when {
             row.typed -> {
                 var had by remember { mutableStateOf(false) }
-                SearchField(
-                    draft ?: row.shown,
-                    onEdit,
-                    Modifier.onFocusChanged {
-                        if (had && !it.isFocused) onCommit()
-                        if (had != it.isFocused) onFocus(it.isFocused)
-                        had = it.isFocused
-                    },
-                    testTag = "field-$i",
-                    placeholder = "",
-                    icon = null,
-                    label = row.def.name,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onCommit() }),
-                )
+                val address = if (row.def.type == FieldType.WEB_LINK && draft == null) webAddress(shown) else null
+                val browser = LocalUriHandler.current
+                Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
+                    SearchField(
+                        draft ?: shown,
+                        onEdit,
+                        Modifier.weight(1f).onFocusChanged {
+                            if (had && !it.isFocused) onCommit()
+                            if (had != it.isFocused) onFocus(it.isFocused)
+                            had = it.isFocused
+                        },
+                        testTag = "field-$i",
+                        placeholder = if (row.def.type == FieldType.DATE) s.dateHint(row.def.monthYear) else "",
+                        icon = null,
+                        label = name,
+                        keyboardOptions = KeyboardOptions(keyboardType = fieldKeyboard(row.def.type), imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onCommit() }),
+                    )
+                    if (address != null) {
+                        ActionButton(
+                            // With no browser to open it, nothing opens.
+                            s.openLink, { runCatching { browser.openUri(address) } }, testTag = "field-$i-open",
+                            kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = s.openLinkOf(name) },
+                        )
+                    }
+                }
             }
             row.def.type == FieldType.CHECKBOX && onCheck != null ->
-                CheckBox(checked, { onCheck(!checked) }, row.def.name, testTag = "field-$i")
+                CheckBox(checked, { onCheck(!checked) }, name, testTag = "field-$i")
             row.def.type == FieldType.CHOICE && onChoice != null -> FlowRow(
                 Modifier.testTag("field-$i").padding(top = spaceToken("xs")),
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
@@ -508,9 +541,17 @@ internal fun FieldEntry(
                     ToggleChip(option.name, option.id in picked, { onChoice(option.id) }, testTag = "field-$i-option-$n", icon = null)
                 }
             }
-            else -> BasicText(row.shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
+            else -> BasicText(shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
         }
     }
+}
+
+/** The phone's keyboard for typing a field of [type]: digits for a number and a date, an address's keys for a web link. */
+internal fun fieldKeyboard(type: FieldType): KeyboardType = when (type) {
+    FieldType.NUMBER -> KeyboardType.Decimal
+    FieldType.DATE -> KeyboardType.Number
+    FieldType.WEB_LINK -> KeyboardType.Uri
+    else -> KeyboardType.Text
 }
 
 /** The sheet's or panel's title for [sheet]. */
@@ -548,13 +589,13 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 /**
  * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, indented `space-l` a
  * level. The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
- * Move here (the primary) moves there.
+ * Move here, in the picker's foot ([placeSheetFoot]), moves there. The field takes the focus on Windows only: on the
+ * phone it would bring the keyboard up over the places, as on the Item page's picker and Search's.
  */
 @Composable
 private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
-    val p = LocalPalette.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
     SearchField(
         state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
         icon = LineIcons.find, label = s.findPlace,
@@ -565,26 +606,17 @@ private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
         MoveKind.Inside -> s.insideThisPlace
         MoveKind.Target -> null
     }
-    val pickedTop = state.movePicked && state.movePick == null
     PickRow(
         LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
-        modifier = Modifier.padding(top = spaceToken("s")).then(if (pickedTop) Modifier.background(p.selected) else Modifier),
-        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target,
+        modifier = Modifier.padding(top = spaceToken("s")),
+        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
     )
-    state.moveRows.forEachIndexed { i, row ->
-        val picked = state.movePicked && state.movePick == row.place.id
-        PickRow(
-            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { model.pickMove(row.place.id) },
-            testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
-            count = reason(row.kind), enabled = row.kind == MoveKind.Target,
-        )
-    }
-    ActionButton(
-        s.moveHere, { model.save { confirmMove() } }, testTag = "move-confirm", kind = ButtonKind.Primary, enabled = state.movePicked,
-        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-    )
+    PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
 }
+
+/** The foot of the sheet or panel [sheet], which stays in view: Move here for the move picker, nothing for the others. */
+internal fun placeSheetFoot(model: PlaceModel, state: PlacePageState, sheet: PlaceSheet): (@Composable () -> Unit)? =
+    if (sheet != PlaceSheet.Move) null else ({ MoveConfirm(enabled = state.movePicked) { model.save { confirmMove() } } })
 
 /** Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. */
 @Composable
@@ -593,9 +625,10 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
     LaunchedEffect(Unit) { focus.requestFocus() }
     val on = state.tags.mapTo(HashSet()) { it.id }
     val tree = state.allTags.associateBy { it.id }
-    val needle = text.trim()
-    val matches = state.allTags.filter { it.id !in on && (needle.isEmpty() || it.name.contains(needle, ignoreCase = true)) }
+    val words = searchWords(text)
+    val matches = state.allTags.filter { it.id !in on }
         .map { it to tagPath(it, tree) }
+        .filter { (tag, path) -> foundByPath(words, tag.name, path) }
         .sortedWith { a, b -> com.hazia.chatelaine.data.compareNames(a.second, b.second) }
     TagPicker(
         mode = TagPickerMode.Add,
@@ -612,27 +645,23 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
     )
 }
 
-/** Add field: the fields not on the place yet, by name (`field-pick-N`). */
+/** Add field, as the Item page's ([AddFieldRows]). */
 @Composable
 private fun FieldBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    state.addable.forEachIndexed { i, def ->
-        PickRow(
-            LineIcons.kind, def.name, { model.save { addField(def.id) } }, testTag = "field-pick-$i",
-            modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
-        )
-    }
-    LocalNewField.current?.let { newField ->
-        PickRow(
-            LineIcons.plus, LocalStrings.current.newFieldMore,
+    val newField = LocalNewField.current
+    AddFieldRows(
+        state.addable,
+        onPick = { def -> model.save { addField(def.id) } },
+        onReady = { preset -> model.save { addReady(preset) } },
+        onNew = if (newField == null) null else {
             {
                 model.closeSheet()
                 newField(FieldOn.Place(model.placeId, state.place?.name.orEmpty()))
-            },
-            testTag = "field-new-more",
-            modifier = if (state.addable.isEmpty()) Modifier.focusRequester(focus) else Modifier,
-        )
-    }
+            }
+        },
+        first = Modifier.focusRequester(focus),
+    )
 }
 
 /** Place here and Item here: the name, and Add, which does nothing while the name is blank. */
@@ -655,47 +684,40 @@ private fun NameBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
 }
 
 /**
- * The delete question (decisions 8 and 9, R152): its title, what moves where, the typed word (its field focused), and
- * Keep it and Delete place, disabled until the word is typed. [buttons] lays out the two buttons.
+ * The delete question (decisions 8 and 9, R152): what moves where, the typed word (its field focused), and Keep it and
+ * Delete place, disabled until the word is typed.
  */
 @Composable
-internal fun PlaceDeleteQuestion(
-    model: PlaceModel,
-    state: PlacePageState,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, delete: @Composable () -> Unit) -> Unit,
-) {
+internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val preview = state.deleting ?: return
-    val p = LocalPalette.current
     val s = LocalStrings.current
     val body = when {
         preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
         preview.site -> s.deleteSiteBody(preview.items, preview.places)
         else -> s.deleteTopPlaceBody(preview.items, preview.places)
     }
-    BasicText(s.deletePlaceTitle(preview.name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(body, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+    val delete = { model.save { confirmDelete() } }
     androidx.compose.runtime.key(preview) {
-        TypedWordField(state.typed, model::setTyped, onConfirm = { model.save { confirmDelete() } }, word = state.word)
+        QuestionDialog(
+            "delete", s.deletePlaceTitle(preview.name), body, s.keepIt, s.deletePlaceConfirm,
+            model::cancelDelete, { delete() }, wide, ready = state.deleteReady,
+            field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+        )
     }
-    buttons(
-        { ActionButton(s.keepIt, model::cancelDelete, testTag = "delete-keep", kind = ButtonKind.Secondary, modifier = buttonModifier) },
-        {
-            ActionButton(
-                s.deletePlaceConfirm, { model.save { confirmDelete() } }, testTag = "delete-confirm", kind = ButtonKind.Primary,
-                modifier = buttonModifier, enabled = state.deleteReady, quietWhenDisabled = true,
-            )
-        },
-    )
 }
 
-/** The page's foot: a write that failed shows the Item page's line, a new one for each failure. */
+/**
+ * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag taken
+ * off can be put back. [undoTip] is Undo's Windows tooltip.
+ */
 @Composable
-internal fun PlaceFootBar(state: PlacePageState, modifier: Modifier) {
-    if (state.failed) {
-        androidx.compose.runtime.key(state.failures) {
+internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {
+    val undo = state.undo
+    when {
+        state.failed -> androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
         }
+        undo != null -> UndoBar(LocalStrings.current.tagRemovedOne(undo.label), { model.save { undo() } }, modifier, undoTip = undoTip)
     }
 }
 
@@ -766,7 +788,7 @@ internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide
         stem = "replace",
         title = s.replacePhotoTitle,
         body = s.replacePhotoBody(asked.marks),
-        keepLabel = s.keepIt,
+        keepLabel = s.keepTag,
         confirmLabel = s.replacePhotoConfirm,
         onKeep = model::keepPhoto,
         onConfirm = { model.save { confirmReplace() } },

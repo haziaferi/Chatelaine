@@ -17,13 +17,22 @@ import java.awt.Component
 import java.io.File
 import java.io.IOException
 import javax.swing.JFileChooser
-import javax.swing.filechooser.FileNameExtensionFilter
+import com.hazia.chatelaine.data.app.SettingsStore
+import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.i18n.EnStrings
 
 /**
- * Windows' pickers and folders (settings.md W2): the system's folder picker (directories only) and its file picker
- * for a `.zip`, over [parent], the app's window; a folder is a [DirectorySyncFolder] on its path.
+ * Windows' pickers and folders (settings.md W2): a folder picker (Swing's: Java has no way to the system's own) and
+ * the system's file window for a `.zip` or a photo ([systemFileDialog]), over [parent], the app's window; a folder is a
+ * [DirectorySyncFolder] on its path. A photo's window opens in the folder the last one came from, a backup's in the
+ * backup folder, as [settings] keep them. [askFile] stands in for the window in tests.
  */
-class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
+class DesktopFiles(
+    private val settings: SettingsStore? = null,
+    private val strings: () -> Strings = { EnStrings },
+    private val askFile: ((FileAsk) -> File?)? = null,
+    private val parent: () -> Component?,
+) : PlatformFiles {
 
     override suspend fun pickFolder(): String? = withContext(Dispatchers.Swing) {
         val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
@@ -31,13 +40,7 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
     }
 
     override suspend fun pickBackupZip(): PickedFile? {
-        val file = withContext(Dispatchers.Swing) {
-            val chooser = JFileChooser().apply {
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                fileFilter = FileNameExtensionFilter("ZIP", "zip")
-            }
-            if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-        } ?: return null
+        val file = pickFile(strings().restoreBackup, "*.zip", settings?.settings?.value?.backupFolder) ?: return null
         return withContext(Dispatchers.IO) {
             val source = ByteSource { file.inputStream().asByteInput() }
             // Opened once now, so a file that cannot be read is said to be so before the restore begins.
@@ -47,14 +50,24 @@ class DesktopFiles(private val parent: () -> Component?) : PlatformFiles {
     }
 
     override suspend fun pickPhoto(): PickedFile? {
-        val file = withContext(Dispatchers.Swing) {
-            val chooser = JFileChooser().apply {
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                fileFilter = FileNameExtensionFilter("JPEG, PNG", "jpg", "jpeg", "png")
+        val last = settings?.settings?.value?.photoFolder
+        val file = pickFile(strings().addPhotoTitle, "*.jpg;*.jpeg;*.png", last) ?: return null
+        val folder = file.absoluteFile.parent
+        if (settings != null && folder != last) {
+            try {
+                settings.update { it.copy(photoFolder = folder) }
+            } catch (_: IOException) {
+                // Only where the next window opens: no reason to lose the photo.
             }
-            if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-        } ?: return null
+        }
         return PickedFile(file.name, ByteSource { file.inputStream().asByteInput() })
+    }
+
+    /** The file window, opened in [folder] while it is there (a drive may be gone). */
+    private suspend fun pickFile(title: String, patterns: String, folder: String?): File? {
+        val there = withContext(Dispatchers.IO) { folder?.takeIf { File(it).isDirectory } }
+        val ask = FileAsk(title.removeSuffix("…"), patterns, there)
+        return withContext(Dispatchers.Swing) { if (askFile != null) askFile.invoke(ask) else systemFileDialog(parent(), ask) }
     }
 
     override suspend fun shrinkPhoto(source: ByteSource): ByteArray = withContext(Dispatchers.IO) {

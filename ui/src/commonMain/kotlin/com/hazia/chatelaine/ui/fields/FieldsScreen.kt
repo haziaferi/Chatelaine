@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,9 +38,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
-import com.hazia.chatelaine.ui.components.CheckBox
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
@@ -61,7 +63,6 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.tags.GroupHeading
@@ -74,6 +75,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun FieldsScreen(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
+    ReadWhileShown(model.reads)
     FieldsLayout(model, nav, openOwner)
     // Left (its route off the stack, not a rotation): nothing stays open, so the next visit starts at the list and a
     // new field begun from an item's page can't send a later one back there.
@@ -117,7 +119,7 @@ internal fun FieldListRow(row: FieldRow, index: Int, onClick: () -> Unit, open: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(fieldName(row.def.name), style = type("name", p.ink))
+            BasicText(fieldName(row.def, LocalStrings.current), style = type("name", p.ink))
             BasicText(fieldRowMeta(s, row), Modifier.testTag("field-row-$index-meta"), style = type("meta", p.sub))
         }
         Icon(LineIcons.chevron, color = p.sub)
@@ -131,11 +133,11 @@ internal fun FieldsList(state: FieldsState, onOpen: (String) -> Unit, openId: St
     var n = 0
     if (state.yours.isNotEmpty()) {
         GroupHeading(s.fieldsYours, "fields-yours-heading")
-        state.yours.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.yours, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
     if (state.inventory.isNotEmpty()) {
         GroupHeading(s.fieldsInventory, "fields-inventory-heading")
-        state.inventory.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.inventory, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
 }
 
@@ -156,29 +158,23 @@ private fun Note(text: String, testTag: String, modifier: Modifier = Modifier) {
     BasicText(text, modifier.testTag(testTag).padding(vertical = spaceToken("xs")), style = type("meta", LocalPalette.current.sub))
 }
 
-/** A check row (`field-multi`, `field-hide`): the box and its words, `size-target` tall; the whole row toggles. */
+/** The line under a name another field has already, as Tags' refused name: its icon, read out at once. */
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onToggle: () -> Unit, testTag: String) {
-    val p = LocalPalette.current
-    Row(
-        Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target")).clickable(role = Role.Checkbox, onClick = onToggle),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CheckBox(checked, onToggle, label, testTag = "$testTag-box")
-        BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-    }
-}
+private fun NameTaken(name: String) = FailureBar(
+    LocalStrings.current.fieldNameTaken(name), Modifier.testTag("field-name-taken").padding(top = spaceToken("s")),
+    textTag = "field-name-taken-text", iconTag = "field-name-taken-icon", inline = true,
+)
 
 /** One of two picks (`field-date-0`, `-1`): a pick row, the picked one with its check. */
 @Composable
 private fun OptionRow(label: String, picked: Boolean, onPick: () -> Unit, testTag: String) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target"))
             .bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.RadioButton, onClick = onPick)
-            .semantics { selected = picked }
+            .focusRing(source, RectangleShape)
+            .selectable(picked, source, indication = null, role = Role.RadioButton, onClick = onPick)
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
@@ -197,7 +193,7 @@ private fun UnitChips(unit: String?, onPick: (String?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
         (listOf<String?>(null) + FIELD_UNITS).forEachIndexed { i, u ->
             ToggleChip(
-                u ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
+                u?.let { s.unitName(it, one = false) } ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
                 minHeight = sizeToken("target"),
             )
         }
@@ -254,7 +250,7 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
         label = s.fieldNameLabel,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     )
-    draft.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    draft.nameTaken?.let { NameTaken(it) }
     val picked = draft.type
     if (picked == null) {
         Caption(s.fieldTypeLabel, "field-type-label")
@@ -323,7 +319,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { model.launch { commitName() } }),
     )
-    page.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    page.nameTaken?.let { NameTaken(it) }
     BasicText(
         s.fieldTypeFixed(typeName(s, def.type)), Modifier.testTag("field-type").padding(top = spaceToken("s")),
         style = type("meta", p.sub),
@@ -340,7 +336,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
     if (!page.preset) WhereItGoes(page.tags.map { it.name }, { model.launch { takeOffTag(page.tags[it].id) } }, model::openTagPicker)
     else Caption(s.whereItGoes, "field-tags")
     val singles = page.singles
-    if (page.preset) Note(s.presetOnSingleItems(singles.size), "field-single")
+    if (page.preset) Note(s.presetOnSingleItems(singles.count { !it.isPlace }, singles.count { it.isPlace }), "field-single")
     else if (singles.isNotEmpty()) Note(s.addedFromItemPage, "field-single", Modifier.padding(top = spaceToken("s")))
     singles.forEachIndexed { i, o -> OwnerRow(o, i) { openOwner(o.id, o.isPlace) } }
 
@@ -354,7 +350,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
         FieldType.NUMBER -> if (page.preset) {
             Caption(s.unitLabel, "field-unit-label")
-            Note(def.unit ?: s.unitNone, "field-unit-fixed")
+            Note(def.unit?.let { s.unitName(it, one = false) } ?: s.unitNone, "field-unit-fixed")
         } else {
             UnitChips(def.unit) { model.launch { setUnit(it) } }
         }
@@ -377,9 +373,11 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
 @Composable
 private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag("field-item-$i").fillMaxWidth().heightIn(min = sizeToken("target")).bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
+            .focusRing(source, RectangleShape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -460,21 +458,29 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     val s = LocalStrings.current
     state.removing?.let { choice ->
         QuestionDialog(
-            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepIt, s.remove,
+            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepTag, s.remove,
             model::keepChoice, { model.launch { confirmRemoveChoice() } }, wide,
         )
     }
     val page = state.page
     if (state.deleting && page != null) {
         QuestionDialog(
-            "delete", s.deleteFieldTitle(fieldName(page.def.name)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
+            "delete", s.deleteFieldTitle(fieldName(page.def, s)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
             model::keep, { model.launch { delete() } }, wide,
         )
     }
 }
 
-/** The screen's foot: a write that failed. */
+/** The screen's foot: a write that failed; else a name not taken from a page left since ([FieldsState.refused]). */
 @Composable
 internal fun FieldsFoot(state: FieldsState, modifier: Modifier) {
-    if (state.failed) FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+    val s = LocalStrings.current
+    val refused = state.refused
+    when {
+        state.failed -> FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+        refused != null -> FailureBar(
+            s.fieldNameKept(fieldName(refused.name), fieldName(refused.taken)), modifier,
+            textTag = "fields-refused-text", iconTag = "fields-refused-icon",
+        )
+    }
 }

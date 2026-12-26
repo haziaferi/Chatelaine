@@ -2,6 +2,7 @@ package com.hazia.chatelaine.data.sync
 
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.SYNCED_TABLES
 import com.hazia.chatelaine.core.sync.Group
 import com.hazia.chatelaine.core.sync.Row
@@ -1777,4 +1778,53 @@ class FolderSyncTest {
     /** A record of a row in a table only [MemoryTable] would take: one group, no item fields. */
     private fun line(id: String) =
         RecordCodec.encode(RowRecord(Row(ITEM, id, mapOf("a" to Group(Stamp(1, "A"), mapOf("v" to id))))))
+
+    /** R151, R45: a module's tag renamed on one device keeps its name when another turns the module on later. */
+    @Test
+    fun aRenamedModuleTagHoldsAgainstADeviceThatTurnsTheModuleOnLater() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val id = runBlocking { a.inventory.addModuleTag("pantry", "pantry").also { a.inventory.renameTag(it, "stock") } }
+        w.syncthing.now += 5
+        runBlocking { b.inventory.addModuleTag("pantry", "pantry") }
+        w.settle(listOf(a, b))
+
+        for (d in listOf(a, b)) assertEquals("stock", runBlocking { d.inventory.getTag(id) }?.name, d.name)
+    }
+
+    /**
+     * R45: a ready-made field has one id on every device. Picked after it was deleted on a device not met since, it stays
+     * with what was typed in it: the delete is the older of the two. A rename made elsewhere still counts.
+     */
+    @Test
+    fun aReadyMadeFieldOutlivesAnOlderDelete() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val brand = Presets.READY_MADE.single { it.key == "brand" }
+        val model = Presets.READY_MADE.single { it.key == "model" }
+        val id = runBlocking { a.fields.definePreset(brand).also { a.fields.delete(it) } }
+        val named = runBlocking { a.fields.definePreset(model).also { a.fields.rename(it, "Type plate") } }
+        w.syncthing.now = day
+        val lamp = b.create("lamp")
+        runBlocking {
+            for (preset in listOf(brand, model)) b.fields.attachToItem(b.fields.definePreset(preset), lamp)
+            b.fields.set(lamp, id, FieldInput.Text("Acme"))
+        }
+        w.meet(a, b)
+        b.import()
+        w.meet(b, a)
+        a.import()
+        for (d in listOf(a, b)) runBlocking {
+            assertEquals(FieldInput.Text("Acme"), d.fields.get(lamp, id), d.name)
+            assertEquals("Type plate", d.fields.getDef(named)?.name, d.name)
+        }
+        // A delete made later takes it, as any field.
+        w.syncthing.now = 2 * day
+        runBlocking { a.fields.delete(id) }
+        w.meet(a, b)
+        b.import()
+        assertNull(runBlocking { b.fields.getDef(id) })
+    }
 }

@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.ui.places
 
 import com.hazia.chatelaine.ui.GatedApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -26,7 +27,7 @@ class PlacesModelTest {
         inv.addPlace("Kitchen", home)
         inv.addPlace("storage unit")
         inv.addPlace("Car")
-        val m = PlacesModel(app, scope)
+        val m = PlacesModel(app, scope).also { it.reads.shown() }
         val s = m.state.await { !it.loading && it.places.size == 2 }
         assertEquals(listOf("Allotment", "Home"), s.sites.map { it.place.name })
         assertEquals(listOf("Car", "storage unit"), s.places.map { it.place.name })
@@ -43,7 +44,7 @@ class PlacesModelTest {
         repeat(3) { inv.placeItem(inv.addItem("spoon $it"), drawer) }
         inv.placeItem(inv.addItem("kettle"), kitchen)
         inv.addPlace("Shed")
-        val m = PlacesModel(app, scope)
+        val m = PlacesModel(app, scope).also { it.reads.shown() }
         val s = m.state.await { !it.loading && it.places.isNotEmpty() && it.sites.isNotEmpty() }
         val c = s.sites.single().count
         assertEquals(4, c.items)
@@ -58,14 +59,14 @@ class PlacesModelTest {
     /** Decision 5: no places yet. */
     @Test
     fun emptyWithNoPlaces() = withApp { app, scope ->
-        val m = PlacesModel(app, scope)
+        val m = PlacesModel(app, scope).also { it.reads.shown() }
         assertTrue(m.state.await { !it.loading }.empty)
     }
 
     /** Decision 4: New place adds a top-level place or a site; an empty name does nothing. */
     @Test
     fun newPlaceAddsAPlaceOrASite() = withApp { app, scope ->
-        val m = PlacesModel(app, scope)
+        val m = PlacesModel(app, scope).also { it.reads.shown() }
         m.state.await { !it.loading }
         m.openNew()
         m.editDraft("   ")
@@ -91,7 +92,7 @@ class PlacesModelTest {
     /** Place.md decision 11: the notice shows for its time, only for a delete on another device. */
     @Test
     fun theNoticeShowsForItsTime() = withApp { app, scope ->
-        val m = PlacesModel(app, scope, noticeMillis = 200)
+        val m = PlacesModel(app, scope, noticeMillis = 200).also { it.reads.shown() }
         m.open("x")
         m.placeGone("x", elsewhere = false)
         assertNull(m.state.value.openId)
@@ -106,7 +107,7 @@ class PlacesModelTest {
     @Test
     fun aSecondAddDoesNothing() = withApp { real, scope ->
         val app = GatedApp(real)
-        val m = PlacesModel(app, scope)
+        val m = PlacesModel(app, scope).also { it.reads.shown() }
         m.state.await { !it.loading }
         m.openNew()
         m.editDraft("Garage")
@@ -121,5 +122,27 @@ class PlacesModelTest {
         first.await()
         second.await()
         assertEquals(listOf("Garage"), real.inventory.places().map { it.name })
+    }
+
+    /** A change made while the screen is closed reads nothing here; the screen opened, it reads at once. */
+    @Test
+    fun readsOnlyWhileShown() = withApp { app, scope ->
+        val hooked = HookedApp(app)
+        val m = PlacesModel(hooked, scope)
+        app.inventory.addPlace("Shed")
+        delay(300)
+        assertEquals(0, hooked.uses.get(), "reads while closed")
+        assertEquals(0, hooked.following.value, "tables followed while closed")
+
+        m.reads.shown()
+        m.state.await { it.places.size == 1 }
+        m.reads.hidden()
+        hooked.following.await { it == 0 }
+        val read = hooked.uses.get()
+        app.inventory.addPlace("Car")
+        delay(300)
+        assertEquals(read, hooked.uses.get(), "reads once closed again")
+        m.reads.shown()
+        m.state.await { it.places.size == 2 }
     }
 }

@@ -27,7 +27,7 @@ Not drawn: kept-together tags and home places (R36, stage 5); a module tag's del
 | 2 | Moving a tag | "Move under…" opens a picker of tag paths with "Top level" first. Where the tag is now is marked "now" and not offered; its own sub-tags are not offered (R35); a tag that already has a child of the same name is shown, not offered, with "has a “sewing”" |
 | 3 | Where kinds are edited | an "Edit kinds" section at the end of the Tags list, under a strong rule: each kind with Rename (pencil) and Remove (✕), then "Add a kind" |
 | 4 | A sub-tag that a delete would put next to one of the same name | it is renamed "red (fabric)" (its name, then the deleted parent's in brackets) and the delete question says so before it acts. A name taken that way too gets a number ("red (fabric) 2", build). Tag names stay unique among siblings (`docs/design/search.md`, "A new tag's name"); the default ("both stay, told apart by where they sit") was dropped because both would sit at the same level (owner, 2026-12-02) |
-| 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152), and with none that sentence goes too. Several sub-tags where one is renamed (decision 4): "Its 2 sub-tags move up to the top level; “red” becomes “red (fabric)” because a top-level “red” is already there." Since 2026-12-12 (owner, stage 3 round A): the question also asks "Type DELETE to go ahead." with a field, and the button reads "Delete tag", disabled until the field holds the word, as the Place page's decision 9 (`docs/design/place.md`: the word follows the app's language; capitals and spaces around it not checked; the disabled button a flat `colour-selected` fill). A tag still goes for good, with no trash; its items stay. Pages `tags-phone-delete-typed`, `tags-windows-delete-typed` |
+| 5 | The delete question | "Delete “sewing”?" / "Its 2 sub-tags move up to the top level. 4 items lose this tag; nothing else changes. This can’t be undone." / "Keep it" and "Delete". A sub-tag's sub-tags move up under its parent ("…move up under “crafts”."); with no sub-tags that sentence goes; the item count is the items that carry the tag itself (R152), and with none that sentence goes too. Since 2026-12-25 (build): items in the trash are not counted, places that carry it are ("4 items and 2 places lose this tag; nothing else changes."), and when the tag puts fields on things the question says so instead of "nothing else changes": "4 items lose this tag. The fields “Size” and “Colour” no longer show where only this tag put them." Several sub-tags where one is renamed (decision 4): "Its 2 sub-tags move up to the top level; “red” becomes “red (fabric)” because a top-level “red” is already there." Since 2026-12-12 (owner, stage 3 round A): the question also asks "Type DELETE to go ahead." with a field, and the button reads "Delete tag", disabled until the field holds the word, as the Place page's decision 9 (`docs/design/place.md`: the word follows the app's language; capitals and spaces around it not checked; the disabled button a flat `colour-selected` fill). A tag still goes for good, with no trash; its items stay. Pages `tags-phone-delete-typed`, `tags-windows-delete-typed` |
 | 6 | Removing a kind | "Remove the kind “Function”?" / "Its 2 tags move to No kind. The tags and their items stay. This can’t be undone." / "Keep it" and "Remove". A kind no tag carries asks too: "No tag has it. This can’t be undone." (owner, 2026-12-06: no undo follows a removal, so it always asks) |
 | 7 | A new tag | "New tag" makes a top-level tag with no kind; "New sub-tag" on a tag's page makes one under that tag, with the parent's kind. A name a sibling has is refused: "A top-level tag called “gifts” exists already." (or "“sewing” has a sub-tag called “…” already."), and Add is disabled |
 | 8 | Anything to change | none |
@@ -98,7 +98,7 @@ taken-name messages).
 | `tagTopLevel` | Top level | Primo livello |
 | `tagUnder` | Under %s (the parent's path, unquoted) | Sotto %s |
 | `showItems` | Show its %d items (1: "Show its item") | Mostra i suoi %d oggetti (1: "Mostra il suo oggetto") |
-| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d hanno «%s», altri %d tramite le sue sottoetichette (senza: "%d hanno «%s»"; 1: "1 ha «%s»", "un altro") |
+| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d oggetti hanno «%s», altri %d solo tramite una sottoetichetta (none through a sub-tag: "%d oggetti hanno «%s»"; none of its own: "%d oggetti hanno «%s» solo tramite una sottoetichetta"; 1: "1 oggetto ha «%s»", "un altro") |
 | `noItemsYet` | No items carry it yet. | Nessun oggetto ha ancora questa etichetta. |
 | `subTags` | Sub-tags | Sottoetichette |
 | `noneYet` | None yet. | Ancora nessuna. |
@@ -109,14 +109,14 @@ taken-name messages).
 | `deleteTag` (phone) | Delete tag | Elimina etichetta |
 | `deleteTagWindows` | Delete… | Elimina… |
 | `moveTitle` | Move “%s” under… | Sposta «%s» sotto… |
-| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli. Le sue sottoetichette non sono tra le scelte. |
-| `findTag` | Find a tag | Trova un’etichetta |
+| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco. |
+| `findTag` | Find a tag | Cerca un’etichetta |
 | `now` | now | ora |
 | `hasChildNamed` | has a “%s” | ha già «%s» |
 | `kindTitle` | Kind of “%s” | Tipo di «%s» |
 | `name` | Name | Nome |
 | `newTagWhere` | A top-level tag, with no kind. Move it or give it a kind from its page. | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. |
-| `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con il suo tipo. |
+| `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con lo stesso tipo. |
 | `tagTakenTop` | A top-level tag called “%s” exists already. | Esiste già un’etichetta di primo livello «%s». |
 | `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sottoetichetta «%s». |
 | `add` | Add | Aggiungi |
@@ -131,7 +131,8 @@ taken-name messages).
 | `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sottoetichetta «%s» sale al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…sale sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
 | `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") Several renamed (build): each clause in the list's order, joined with "; ": "…; “blue” becomes “blue (fabric)” because a top-level “BLUE” is already there; “red” becomes “red (fabric)” because a top-level “Red” is already there." | Le sue %d sottoetichette salgono al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…salgono sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") Più d’una (build): ogni frase nell’ordine della lista, unite da "; ". |
 | `deleteTagSubsRenamed`, a clause renamed because another sub-tag of its name moves up too ("grey" and "Grey" under "wool"; build, provisional: wording for the design pass; only the several-sub-tags form can say it) | …; “%s” becomes “%s” because “%s” moves up too. (top level or under a parent alike) | …; «%s» diventa «%s», perché sale anche «%s». |
-| `deleteTagItems` | %d items lose this tag; nothing else changes. (1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”.") | %d oggetti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s».") |
+| `deleteTagLoses` | %d items and %d places lose this tag; nothing else changes. (one kind only: "%d items lose…"; 1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”."; with fields, below: "%d items lose this tag.") | %d oggetti e %d posti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s»."; con campi, sotto: "%d oggetti perdono questa etichetta.") |
+| `deleteTagFields` | The fields “%s” and “%s” no longer show where only this tag put them. (1: "The field “%s” no longer shows where only this tag put it."; over 3: "%d fields no longer show…") | I campi «%s» e «%s» non compaiono più dove li metteva solo questa etichetta. (1: "Il campo «%s» non compare più dove lo metteva solo questa etichetta."; più di 3: "%d campi non compaiono più…") |
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `deleteTagConfirm` (2026-12-12; `typeWord` and `deleteWord` are the Place page's) | Delete tag | Elimina etichetta |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
@@ -239,7 +240,7 @@ page's `itemActionFailed`).
 | `throughSubTag` | through “%s” | tramite «%s» |
 | `leaveTitle` | Leave without saving? | Uscire senza salvare? |
 | `leaveBody` | The %d items you picked won’t be tagged “%s”. / Your changes to %d items won’t be saved: “%s” stays as it was. | I %d oggetti scelti non avranno «%s». / Le modifiche su %d oggetti non verranno salvate: «%s» resta com’era. |
-| `keepPicking`, `leave` | Keep picking · Leave | Continua a scegliere · Esci |
+| `keepPicking`, `leave` | Keep picking · Leave | Resta qui · Esci |
 
 Pages: `tags-phone-tag` and `tags-phone-tag-empty` (with the button), `tags-phone-pick`, `tags-phone-pick-filtered`,
 `tags-phone-pick-leave`, and the Windows `tags-windows-pick` (and `-wide`), `tags-windows-pick-leave`; the Tags pages

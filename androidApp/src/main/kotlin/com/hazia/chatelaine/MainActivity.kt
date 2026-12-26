@@ -1,6 +1,5 @@
 package com.hazia.chatelaine
 
-import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +23,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
+import android.os.Bundle
 
 /**
  * The app's one screen host: edge to edge, the theme's surface until the session is ready, then the app. It holds the
@@ -42,10 +42,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Back on screen after the data would not open (space freed meanwhile): it tries again. */
+    /**
+     * Back on screen: after the data would not open (space freed meanwhile), it tries again; with it open, it syncs now
+     * (R51), as the timer of the rounds stands still while the phone sleeps. The session's own first round is at its
+     * start, so there is none to ask for before it.
+     */
     override fun onStart() {
         super.onStart()
-        (application as ChatelaineApplication).retryOpen()
+        val app = application as ChatelaineApplication
+        app.retryOpen()
+        app.session.value?.sync?.syncNow()
     }
 
     /**

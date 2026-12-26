@@ -246,9 +246,6 @@ internal interface SyncDao {
     @Query("DELETE FROM sync_waiting WHERE n = :n")
     suspend fun stopWaiting(n: Long)
 
-    @Query("SELECT id, grp FROM sync_ask ORDER BY id, grp")
-    suspend fun allAsks(): List<AskKey>
-
     @Query("SELECT names FROM sync_tables WHERE id = 0")
     suspend fun knownTables(): String?
 
@@ -294,5 +291,3 @@ internal suspend fun SyncDao.backupRestored() {
 }
 
 internal fun BaseEntity.stamp() = Stamp(hlc, device)
-
-internal data class AskKey(val id: String, val grp: String)

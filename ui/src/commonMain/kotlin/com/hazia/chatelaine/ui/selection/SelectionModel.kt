@@ -4,6 +4,7 @@ import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.ItemSpot
 import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.Place
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
@@ -249,7 +250,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         endUndo()
         val inventory = app.inventory
         if (inventory.getTag(removal.tagId) == null) return
-        val here = inventory.items().mapTo(HashSet()) { it.id }
+        val here = inventory.liveIds(removal.itemIds)
         val back = removal.itemIds.filter { it in here }
         if (back.isNotEmpty()) inventory.tag(back, removal.tagId)
     }
@@ -264,7 +265,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val inventory = app.inventory
         val ids = present(selected.value)
         if (ids.isEmpty()) return
-        val before = inventory.items().filter { it.id in ids }.associate { it.id to ItemSpot(it.placeId, it.away) }
+        val before = inventory.items(ids).associate { it.id to ItemSpot(it.placeId, it.away) }
         val name = inventory.getPlace(placeId)?.name.orEmpty()
         inventory.moveItems(ids, placeId)
         val move = BulkMove(placeId, name, before)
@@ -277,18 +278,43 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         }
     }
 
+    /** Whether the move picker is open: its places are read after each change ([refresh]). */
+    @Volatile
+    private var moveOpen = false
+
+    /** Every place, for the move picker: read as it opens and after each change until it closes ([closeMove]), else null. */
+    @Volatile
+    private var movePlaces: Map<String, Place>? = null
+
     /** The move picker opens: every place as a tree, nothing picked (search.md S2, the Item page's picker). */
     fun openMove() {
+        moveOpen = true
         _state.update { it.copy(moveText = "", movePick = null) }
-        readMoveRows()
+        scope.launch { readMovePlaces() }
     }
 
+    /**
+     * The move picker is on screen: once [openMove] has opened it, or drawn anew while it is open (the phone's theme
+     * changed), its text and pick as they were.
+     */
+    fun followMove() {
+        moveOpen = true
+        if (movePlaces == null) scope.launch { readMovePlaces() }
+    }
+
+    /** What is typed filters the places read; before the first read lands, or after one that failed, they are read. */
     fun setMoveText(text: String) {
         _state.update { it.copy(moveText = text) }
-        readMoveRows()
+        scope.launch { movePlaces?.let(::showMoveRows) ?: readMovePlaces() }
     }
 
     fun pickMove(placeId: String) = _state.update { it.copy(movePick = placeId) }
+
+    /** The move picker left the screen: its places are not followed any more. */
+    fun closeMove() {
+        moveOpen = false
+        movePlaces = null
+    }
 
     /** "Move here": the selected items go to the picked place ([moveTo]). */
     suspend fun confirmMove() {
@@ -297,17 +323,24 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         moveTo(pick)
     }
 
-    private fun readMoveRows() {
-        scope.launch {
-            val all = try {
-                app.inventory.places().associateBy { it.id }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@launch
-            }
-            _state.update { it.copy(moveRows = placeTree(all, it.moveText) { MoveKind.Target }) }
+    private suspend fun readMovePlaces() {
+        val all = try {
+            app.inventory.places().associateBy { it.id }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
         }
+        // Closed while this read was under way.
+        if (!moveOpen) return
+        movePlaces = all
+        showMoveRows(all)
+    }
+
+    private fun showMoveRows(all: Map<String, Place>) = _state.update {
+        val rows = placeTree(all, it.moveText) { MoveKind.Target }
+        // As the Item page's picker: a pick no longer listed is no pick.
+        it.copy(moveRows = rows, movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } })
     }
 
     /**
@@ -318,6 +351,19 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val move = _state.value.lastMove ?: return
         _state.update { it.copy(lastMove = null) }
         app.inventory.moveBack(move.from)
+    }
+
+    /** Whether the undo bar offers something of the selection's: a move, a removal or a clear. */
+    val canUndo: Boolean get() = _state.value.let { it.lastMove != null || it.lastRemoval != null || it.lastCleared != null }
+
+    /** The undo bar's Undo, whichever of them it shows (Windows: Ctrl+Z too). */
+    fun undoShown() {
+        val s = _state.value
+        when {
+            s.lastMove != null -> write { undoMove() }
+            s.lastRemoval != null -> write { undoRemoval() }
+            s.lastCleared != null -> undoClear()
+        }
     }
 
     /** The photo question's answer: "Retake them" ([outdated]) raises the flag on each; either way the question goes. */
@@ -338,26 +384,39 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private fun endUndo() {
         val ended = _state.value.lastMove
         _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }
-        if (ended != null) scope.launch { askPhotos(ended) }
+        if (ended == null) return
+        scope.launch {
+            try {
+                askPhotos(ended)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // No question then: the move is saved, and each item's page still has its photo.
+            }
+        }
     }
 
     /**
-     * Raises the photo question for [move]'s items that have a photo, once its Undo is over; one still unanswered from
-     * an earlier move asks about both moves' items together.
+     * Raises the photo question for [move]'s items that have a photo not marked outdated already, once its Undo is over;
+     * one still unanswered from an earlier move asks about both moves' items together.
      */
     private suspend fun askPhotos(move: BulkMove) {
         val inventory = app.inventory
         val waiting = _state.value.photoAsk?.itemIds.orEmpty()
         val withPhotos = inventory.photographed(move.from.keys + waiting)
-        if (withPhotos.isEmpty()) return
-        val items = inventory.items().filter { it.id in withPhotos }.sortedWith(byName { it.name to it.id })
-        _state.update { it.copy(photoAsk = PhotoAsk(items.map { i -> i.id }, items.map { i -> i.name })) }
+        val items = if (withPhotos.isEmpty()) {
+            emptyList()
+        } else {
+            inventory.items(withPhotos).filter { !it.photoOutdated }.sortedWith(byName { it.name to it.id })
+        }
+        val ask = if (items.isEmpty()) null else PhotoAsk(items.map { it.id }, items.map { it.name })
+        _state.update { it.copy(photoAsk = ask) }
     }
 
     /** The ids of [ids] that are still items; the others leave the selection. */
     private suspend fun present(ids: Set<String>): List<String> {
         if (ids.isEmpty()) return emptyList()
-        val here = app.inventory.items().mapTo(HashSet()) { it.id }
+        val here = app.inventory.liveIds(ids)
         val gone = ids.filterNot { it in here }.toSet()
         if (gone.isNotEmpty()) drop(gone)
         return ids.filter { it in here }
@@ -371,7 +430,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private suspend fun refresh(s: Set<String>, text: String, open: Boolean) {
         val inventory = app.inventory
         if (s.isNotEmpty()) {
-            val here = inventory.items().mapTo(HashSet()) { it.id }
+            val here = inventory.liveIds(s)
             val gone = s.filterNot { it in here }.toSet()
             if (gone.isNotEmpty()) {
                 // The new selection comes back through [selected], and this pass is cancelled for it.
@@ -386,7 +445,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val matches = if (open && text.isBlank()) {
             tree.values.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }.map { it.first }
         } else {
-            inventory.matchingTags(text)
+            inventory.matchingTags(text, knownTags = if (open) tree.values.toList() else null)
         }
         val names = if (open) tree.values.filter { it.parentId == null }.map { it.name } else null
         val labels = if (open) (matches + counts.map { it.tag }).associate { it.id to tagPath(it, tree) } else emptyMap()
@@ -396,6 +455,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         _state.update {
             if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, tagNames = names, pickLabels = labels) else it
         }
+        // A place that came or went while the move picker shows.
+        if (moveOpen) readMovePlaces()
     }
 
     private companion object {

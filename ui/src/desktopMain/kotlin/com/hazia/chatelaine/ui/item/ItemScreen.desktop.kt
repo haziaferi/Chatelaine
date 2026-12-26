@@ -6,7 +6,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -56,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
@@ -119,8 +117,17 @@ internal fun ItemPane(
     val loaded = state.item != null
 
     LaunchedEffect(focusName, loaded) { if (focusName >= 0 && loaded) nameFocus.requestFocus() }
-    // As a panel opens, its first control takes the focus; as it closes, the keys come back to the pane.
-    LaunchedEffect(sheet) { if (sheet != null) panelFocus.requestFocus() }
+    // As a panel opens, its first control takes the focus; as it closes, by a pick too, the keys it had come back to
+    // the pane. Not when they had gone elsewhere, as to Search's field.
+    var panelHasKeys by remember { mutableStateOf(false) }
+    LaunchedEffect(sheet) {
+        if (sheet != null) {
+            panelFocus.requestFocus()
+        } else {
+            if (panelHasKeys && !state.confirmingDelete && state.viewing == null) paneFocus.requestFocus()
+            panelHasKeys = false
+        }
+    }
 
     fun closeSheet() {
         model.closeSheet()
@@ -266,12 +273,14 @@ internal fun ItemPane(
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
             val x = (origin.width - gutter - with(density) { panelWidth.toPx() }).coerceAtLeast(0f)
-            // Just under its anchor, moved up when its title and three rows would not fit above the pane's bottom gutter.
-            val least = with(density) { (sizeToken("target") * 4).toPx() }
+            // Just under its anchor and down to the pane's bottom gutter at most, the content scrolling inside. With less
+            // room there than its title, a heading and three rows take, it opens that much above the gutter, whatever it
+            // holds: it stays put while what is typed in it changes its list.
+            val lowest = origin.height - gutter
             val below = under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }
-            val y = min(below, origin.height - gutter - least).coerceAtLeast(0f)
-            // Down to the pane's bottom gutter at most; the content scrolls inside.
-            val room = with(density) { (origin.height - y - gutter).coerceAtLeast(0f).toDp() }
+            val least = with(density) { (sizeToken("target") * PANEL_LEAST_ROWS).toPx() }
+            val y = min(below, lowest - least).coerceAtLeast(0f)
+            val room = with(density) { (lowest - y).coerceAtLeast(0f).toDp() }
             Panel(
                 title = sheetTitle(s, sheet, state.item?.name.orEmpty()),
                 onClose = ::closeSheet,
@@ -279,11 +288,14 @@ internal fun ItemPane(
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                     .heightIn(max = room)
                     .testTag("item-panel")
+                    // A pick closes the sheet before the panel, and the focus with it, goes: that loss does not count.
+                    .onFocusChanged { if (it.hasFocus) panelHasKeys = true else if (model.state.value.sheet != null) panelHasKeys = false }
                     .semantics { paneTitle = sheetTitle(s, sheet, state.item?.name.orEmpty()) }
                     // Clicks on the panel stay on it.
                     .pointerInput(Unit) { detectTapGestures { } },
                 width = panelWidth,
                 closeTip = s.keyEscape,
+                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
             ) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     when (sheet) {
@@ -304,54 +316,8 @@ internal fun ItemPane(
     }
 }
 
-/**
- * The delete question (decision 7, W4) over a scrim that covers the window: `size-panel-wide` wide, centred, 30 % down,
- * the buttons at the right; Keep it has the focus, so Enter keeps the item. Esc keeps it too (Search's keys).
- */
-@Composable
-internal fun ItemDeleteDialog(model: ItemModel) {
-    val state by model.state.collectAsState()
-    if (!state.confirmingDelete) return
-    val name = state.item?.name ?: return
-    val p = LocalPalette.current
-    val s = LocalStrings.current
-    val keep = remember { FocusRequester() }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
-                model.cancelDelete()
-                true
-            } else {
-                false
-            }
-        },
-    ) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("delete-dialog")
-                .align(Alignment.TopCenter)
-                .padding(top = maxHeight * 0.3f)
-                .width(sizeToken("panel-wide"))
-                .semantics { paneTitle = s.deleteTitle(name) }
-                .clip(shape)
-                .background(p.bg)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            DeleteQuestion(name, model, keep, Modifier.widthIn(min = DIALOG_BUTTON_MIN)) { keepIt, delete ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s"), Alignment.End),
-                ) {
-                    Tip(s.keyEscape) { keepIt() }
-                    delete()
-                }
-            }
-        }
-    }
-}
+/** What a panel always has the height for, in rows: its title and padding (two), a heading and three rows. */
+private const val PANEL_LEAST_ROWS = 6
 
 /**
  * The photo view's keys on Windows (camera.md decision 4): Esc closes its delete question, then the view; ← and →
@@ -420,9 +386,3 @@ internal fun ItemPhotoDialog(model: ItemModel) {
         }
     }
 }
-
-/**
- * The dialog's buttons are at least this wide: the approved page's 120, not a token on purpose (the width below which
- * Search's toolbar buttons wrap, as for Quick add's Add).
- */
-internal val DIALOG_BUTTON_MIN = 120.dp

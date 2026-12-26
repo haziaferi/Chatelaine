@@ -147,14 +147,15 @@ class TagItemsModel(
                 through[id] = sub.removePrefix(prefix)
             }
         }
-        val here = inventory.items().mapTo(HashSet()) { it.id }
+        val picked = _state.value.toAdd
+        val gone = picked - inventory.liveIds(picked)
         _state.update {
             it.copy(
                 tag = tag,
                 carriers = carriers,
                 through = through,
                 // A pick that has come true meanwhile, or whose item went, is dropped.
-                toAdd = it.toAdd.filterTo(HashSet()) { id -> id in here && id !in carriers && id !in through },
+                toAdd = it.toAdd.filterTo(HashSet()) { id -> id !in gone && id !in carriers && id !in through },
                 toRemove = it.toRemove.filterTo(HashSet()) { id -> id in carriers },
             )
         }

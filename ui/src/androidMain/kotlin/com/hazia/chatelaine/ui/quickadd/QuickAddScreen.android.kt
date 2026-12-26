@@ -78,7 +78,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 Modifier.testTag("quick-title").weight(1f).semantics { heading() },
                 style = type("title", p.ink),
             )
-            IconButton(LineIcons.x, s.close, { nav.back() }, testTag = "quick-close")
+            IconButton(LineIcons.x, s.close, { if (model.closeAsked()) nav.back() }, testTag = "quick-close")
         }
 
         if (state.added.isEmpty()) {

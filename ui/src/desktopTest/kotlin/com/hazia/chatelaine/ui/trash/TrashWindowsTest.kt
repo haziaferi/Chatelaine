@@ -3,9 +3,12 @@ package com.hazia.chatelaine.ui.trash
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -137,5 +140,62 @@ class TrashWindowsTest {
         val bleach = runBlocking { f.app.inventory.items() }.single { it.name == "Bleach" }.id
         assertEquals(bleach, f.session.search.pane.value.openId)
         waitFor("item-name")
+    }
+
+    private fun ComposeUiTest.press(key: Key) {
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        waitForIdle()
+    }
+
+    /** Decision 6: the arrows reach each Restore, one after another as rows go, and Esc goes back to Settings. */
+    @Test
+    fun theTrashByKeyboard() = withSession({ app ->
+        twoTrashed(app)
+        app.inventory.trashItem(app.inventory.addItem("Scarf"))
+    }) { f ->
+        onNodeWithTag("settings-trash").performClick()
+        waitFor("trash-restore-2")
+        press(Key.DirectionDown)
+        onNodeWithTag("trash-restore-0").assertIsFocused()
+        press(Key.DirectionDown)
+        onNodeWithTag("trash-restore-1").assertIsFocused()
+        press(Key.DirectionUp)
+        onNodeWithTag("trash-restore-0").assertIsFocused()
+        press(Key.DirectionDown)
+        press(Key.Enter)
+        waitGone("trash-row-2")
+        waitForIdle()
+        onNodeWithTag("trash-restore-1").assertIsFocused()
+        press(Key.Enter)
+        waitGone("trash-row-1")
+        waitForIdle()
+        onNodeWithTag("trash-restore-0").assertIsFocused()
+        press(Key.Enter)
+        waitFor("empty-title")
+        press(Key.Escape)
+        assertEquals(Route.Settings, f.session.nav.stack.value.last())
+    }
+
+    /** Decisions 4 and 6: Keep them chosen with Enter leaves the keys with the screen. */
+    @Test
+    fun theKeysWorkAfterKeepThem() = withSession(::twoTrashed) { f ->
+        onNodeWithTag("settings-trash").performClick()
+        waitFor("trash-empty")
+        onNodeWithTag("trash-empty").performClick()
+        waitFor("empty-trash-keep")
+        press(Key.Enter)
+        waitGone("empty-trash-title")
+        press(Key.Escape)
+        assertEquals(Route.Settings, f.session.nav.stack.value.last())
+    }
+
+    /** Each row's Restore says which item it brings back. */
+    @Test
+    fun eachRestoreNamesItsItem() = withSession(::twoTrashed) {
+        onNodeWithTag("settings-trash").performClick()
+        waitFor("trash-restore-1")
+        onNodeWithTag("trash-restore-0").assertContentDescriptionEquals("Restore Pins")
+        onNodeWithTag("trash-restore-1").assertContentDescriptionEquals("Restore Bleach")
     }
 }

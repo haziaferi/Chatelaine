@@ -1,10 +1,8 @@
 package com.hazia.chatelaine.ui.search
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,6 +40,13 @@ import com.hazia.chatelaine.ui.selection.SelectionState
 import com.hazia.chatelaine.ui.components.UndoBar
 import androidx.compose.runtime.DisposableEffect
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.hazia.chatelaine.data.Tag
+import com.hazia.chatelaine.ui.components.PickerHeading
+import com.hazia.chatelaine.ui.place.PlaceRows
+import com.hazia.chatelaine.ui.place.MoveConfirm
 
 /**
  * Search and results with the selection toolbar (docs/design/search.md). The phone and Windows layouts are designed
@@ -51,7 +56,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * the model's notice shows where the undo bar sits.
  */
 @Composable
-expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages)
+expect fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages, openPlace: (String) -> Unit)
 
 /* What both layouts share: the record's elements whose look and behaviour are the same on both. */
 
@@ -73,7 +78,7 @@ internal fun SearchTopBar(nav: Navigator) {
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(s.searchTitle, Modifier.testTag("top-title").weight(1f), style = type("title", LocalPalette.current.ink))
+        BasicText(s.searchTitle, Modifier.testTag("top-title").weight(1f).semantics { heading() }, style = type("title", LocalPalette.current.ink))
         NavButton(s.navPlaces, LineIcons.pin, { nav.open(Route.Places) }, testTag = "nav-places")
         NavButton(s.navTags, LineIcons.tag, { nav.open(Route.Tags) }, testTag = "nav-tags")
         NavButton(s.navSettings, LineIcons.gear, { nav.open(Route.Settings) }, testTag = "nav-settings")
@@ -170,13 +175,13 @@ internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier
 
 /**
  * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move (search.md S2); the undo bar
- * after a removal; after a cleared selection; the photo question after a move (S3), which waits for its answer; the line after a delete
- * ([notice]; Windows shows it in the empty pane instead, and passes none); an Item page closed unsaved, with Open;
- * else the bar after a failed tag write. The unsaved page and the delete line come before the failed write, which
- * would otherwise hide them for its time.
+ * after a removal; after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
+ * instead, and passes none); an Item page closed unsaved, with Open; the bar after a failed tag write; else the photo
+ * question after a move (S3). The unsaved page and the delete line come before the failed write, which would otherwise
+ * hide them for its time. The photo question waits for its answer, however long, so everything else shows over it.
  */
 @Composable
-internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier) {
+internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier, undoTip: String? = null) {
     val sel by model.selection.state.collectAsState()
     val unsaved by items.unsavedItems.collectAsState()
     val s = LocalStrings.current
@@ -185,30 +190,35 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     val move = sel.lastMove
     val ask = sel.photoAsk
     when {
-        move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), { model.selection.write { undoMove() } }, modifier)
+        move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), model.selection::undoShown, modifier, undoTip = undoTip)
         removal != null -> UndoBar(
-            s.removedTag(removal.tagName, removal.itemIds.size), { model.selection.write { undoRemoval() } }, modifier,
+            s.removedTag(removal.tagName, removal.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
         )
-        cleared != null -> UndoBar(s.selectionCleared, model.selection::undoClear, modifier)
-        // The photo question waits for its answer, so a short-lived undo bar shows over it meanwhile.
-        ask != null -> PhotoQuestion(
-            "", ask.itemIds.size > 1, modifier,
-            question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
-        ) { outdated -> model.selection.write { answerPhotos(outdated) } }
+        cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
         notice != null -> UndoBar(noticeText(s, notice), null, modifier)
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
-        else -> WriteFailedBar(sel, modifier)
+        sel.writeFailed -> WriteFailedBar(sel, modifier)
+        ask != null -> PhotoQuestion(
+            // "The photos of …", also of one item: the answer agrees with it.
+            "", many = true, modifier,
+            question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
+        ) { outdated -> model.selection.write { answerPhotos(outdated) } }
     }
 }
 
 /**
  * The bulk move's picker (search.md S2), the Item page's place picker for several items: "Find a place", every place
- * as a tree, sites first, indented `space-l` a level; a row picks; "Move here" moves the selection there.
+ * as a tree, sites first, indented `space-l` a level; a row picks; "Move here", in the picker's foot ([BulkMoveFoot]),
+ * moves the selection there.
  */
 @Composable
-internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, onDone: () -> Unit, focusModifier: Modifier = Modifier) {
+internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, focusModifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val p = LocalPalette.current
+    DisposableEffect(selection) {
+        selection.followMove()
+        onDispose { selection.closeMove() }
+    }
     SearchField(
         state.moveText, selection::setMoveText, focusModifier, testTag = "move-field", placeholder = s.findPlace,
         icon = LineIcons.find, label = s.findPlace,
@@ -219,24 +229,39 @@ internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, onDo
             style = type("meta-strong", p.sub),
         )
     }
-    state.moveRows.forEachIndexed { i, row ->
-        val picked = state.movePick == row.place.id
-        PickRow(
-            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { selection.pickMove(row.place.id) },
-            testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
-        )
-    }
-    ActionButton(
-        s.moveHere,
-        {
-            onDone()
-            selection.write { confirmMove() }
-        },
-        testTag = "move-confirm", kind = ButtonKind.Primary, enabled = state.movePick != null,
-        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-    )
+    PlaceRows(state.moveRows, state.movePick, selection::pickMove)
 }
+
+/** The bulk move picker's foot: Move here, once a row is picked. */
+@Composable
+internal fun BulkMoveFoot(selection: SelectionModel, state: SelectionState, onDone: () -> Unit) =
+    MoveConfirm(enabled = state.movePick != null) {
+        onDone()
+        selection.write { confirmMove() }
+    }
+
+/**
+ * The matching tags while typing on the phone (`suggest-tag-N`), each with its count of items: a tap makes one a filter
+ * chip. At most [SUGGESTED_ROWS] rows high, then they scroll: the field being typed in and the results stay in view.
+ */
+@Composable
+internal fun SuggestedTags(state: SearchState, tags: List<Tag>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    Column(modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
+        PickerHeading(s.tagsHeading)
+        Column(Modifier.heightIn(max = sizeToken("target") * SUGGESTED_ROWS).verticalScroll(rememberScrollState())) {
+            tags.forEachIndexed { i, tag ->
+                PickRow(
+                    LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { onPick(tag.id) }, testTag = "suggest-tag-$i",
+                    count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
+                )
+            }
+        }
+    }
+}
+
+/** Two rows and a half: the half one shows that there are more. */
+private const val SUGGESTED_ROWS = 2.5f
 
 /** Tells [selection] whether one of its pickers (Add, Remove) is [open] while this shows; closed again when it goes. */
 @Composable

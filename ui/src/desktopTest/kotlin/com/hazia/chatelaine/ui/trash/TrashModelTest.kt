@@ -1,5 +1,8 @@
 package com.hazia.chatelaine.ui.trash
 
+import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.withApp
 import kotlin.test.Test
@@ -7,6 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 
 /** The trash (docs/design/trash.md, R152), through the model its screen draws. */
 class TrashModelTest {
@@ -27,7 +32,7 @@ class TrashModelTest {
         inv.trashItem(pins)
         val trashed = inv.trash().associate { it.item.id to it.trashedAt }
 
-        val soon = TrashModel(app, scope, now = { trashed.getValue(pins) + 27 * day + 1 })
+        val soon = TrashModel(app, scope, now = { trashed.getValue(pins) + 27 * day + 1 }).also { it.reads.shown() }
         val rows = soon.state.await { !it.loading }.rows
         assertEquals(listOf("Pins", "Bleach"), rows.map { it.name })
         assertEquals(listOf("Bathroom", "Cabinet under the sink"), rows[1].place)
@@ -35,13 +40,13 @@ class TrashModelTest {
         assertEquals(3, rows[0].daysLeft)
         assertTrue(rows[0].soon)
 
-        val fresh = TrashModel(app, scope, now = { trashed.getValue(pins) })
+        val fresh = TrashModel(app, scope, now = { trashed.getValue(pins) }).also { it.reads.shown() }
         val first = fresh.state.await { !it.loading }.rows[0]
         assertEquals(30, first.daysLeft)
         assertFalse(first.soon)
 
         // A stamp a little ahead of this device's clock still reads 30, never 31.
-        val behind = TrashModel(app, scope, now = { trashed.getValue(pins) - 5_000 })
+        val behind = TrashModel(app, scope, now = { trashed.getValue(pins) - 5_000 }).also { it.reads.shown() }
         assertEquals(30, behind.state.await { !it.loading }.rows[0].daysLeft)
     }
 
@@ -53,7 +58,7 @@ class TrashModelTest {
         val bleach = inv.addItem("Bleach")
         inv.placeItem(bleach, cabinet)
         inv.trashItem(bleach)
-        val model = TrashModel(app, scope)
+        val model = TrashModel(app, scope).also { it.reads.shown() }
         model.state.await { it.rows.size == 1 }
 
         model.restore(bleach)
@@ -72,7 +77,7 @@ class TrashModelTest {
         inv.placeItem(bleach, drawer)
         inv.trashItem(bleach)
         inv.deletePlace(drawer)
-        val model = TrashModel(app, scope)
+        val model = TrashModel(app, scope).also { it.reads.shown() }
         model.state.await { it.rows.size == 1 }
 
         model.restore(bleach)
@@ -89,7 +94,7 @@ class TrashModelTest {
         val inv = app.inventory
         val ids = listOf("Bleach", "Pins", "Sponges").map { inv.addItem(it) }
         ids.forEach { inv.trashItem(it) }
-        val model = TrashModel(app, scope)
+        val model = TrashModel(app, scope).also { it.reads.shown() }
         model.state.await { it.rows.size == 3 }
 
         model.askEmpty()
@@ -113,7 +118,7 @@ class TrashModelTest {
         val pins = inv.addItem("Pins")
         inv.trashItem(bleach)
         inv.trashItem(pins)
-        val model = TrashModel(app, scope)
+        val model = TrashModel(app, scope).also { it.reads.shown() }
         model.state.await { it.rows.size == 2 }
         model.askEmpty()
         inv.restoreFromTrash(pins)
@@ -128,7 +133,7 @@ class TrashModelTest {
     /** Decision 5: nothing in the trash. */
     @Test
     fun anEmptyTrash() = withApp { app, scope ->
-        val model = TrashModel(app, scope)
+        val model = TrashModel(app, scope).also { it.reads.shown() }
         assertTrue(model.state.await { !it.loading }.empty)
         model.askEmpty()
         assertFalse(model.state.value.asking)
@@ -141,8 +146,20 @@ class TrashModelTest {
         val old = inv.addItem("Old rag")
         inv.trashItem(old)
         val at = inv.trash().single().trashedAt
-        val model = TrashModel(app, scope, now = { at + 30 * day })
+        val model = TrashModel(app, scope, now = { at + 30 * day }).also { it.reads.shown() }
         assertTrue(model.state.await { !it.loading }.empty)
+        assertNull(inv.getItem(old))
+    }
+
+    /** R152: with no sync folder, an item whose 30 days are over goes at the start, the trash never looked at. */
+    @Test
+    fun anExpiredItemIsPurgedAtTheStart() = withApp { app, scope ->
+        val inv = app.inventory
+        val old = inv.addItem("Old rag")
+        inv.trashItem(old)
+        val at = inv.trash().single().trashedAt
+        TrashModel(app, scope, now = { at + 30 * day })
+        withTimeout(5_000) { while (inv.trash().isNotEmpty()) delay(20) }
         assertNull(inv.getItem(old))
     }
 
@@ -153,8 +170,85 @@ class TrashModelTest {
         val old = inv.addItem("Pins")
         inv.trashItem(old)
         val at = inv.trash().single().trashedAt
-        val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { false })
+        val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { false }).also { it.reads.shown() }
         assertTrue(model.state.await { !it.loading }.rows.isEmpty(), "past its days it is not offered")
         assertEquals(1, inv.trash().size)
+    }
+
+    /** R152: with an old item waiting, unlisted, for the sync to purge it, Empty trash still empties what it showed. */
+    @Test
+    fun emptyTrashWorksWhileAnOldItemWaitsForTheSync() = withApp { app, scope ->
+        val inv = app.inventory
+        val old = inv.addItem("Old rag")
+        inv.trashItem(old)
+        val at = inv.trash().single().trashedAt
+        delay(5) // the next one is trashed later, so it has not reached its 30 days
+        val pins = inv.addItem("Pins")
+        inv.trashItem(pins)
+        val model = TrashModel(app, scope, now = { at + 30 * day }, purges = { false }).also { it.reads.shown() }
+        assertEquals(listOf("Pins"), model.state.await { !it.loading }.rows.map { it.name })
+
+        model.askEmpty()
+        model.empty()
+
+        assertEquals(listOf(old), inv.trash().map { it.item.id }, "the old one is left to the sync")
+        assertTrue(model.state.await { it.empty }.rows.isEmpty())
+    }
+
+    /** [real], whose inventory can be used [left] times more; then every use fails. */
+    private class UsesLeft(private val real: AppData, @Volatile var left: Int = Int.MAX_VALUE) : AppData by real {
+        override val inventory: Inventory
+            get() = synchronized(this) {
+                check(left > 0) { "a forced failure" }
+                left--
+                real.inventory
+            }
+    }
+
+    /** A read that fails after a restore or Empty trash did its work ends nothing: uncaught, it would end the phone's app. */
+    @Test
+    fun aFailedReadAfterTheWriteIsNotAFailure() = withApp { app, scope ->
+        val inv = app.inventory
+        val bleach = inv.addItem("Bleach")
+        val pins = inv.addItem("Pins")
+        listOf(bleach, pins).forEach { inv.trashItem(it) }
+        val uses = UsesLeft(app)
+        val model = TrashModel(uses, scope, purges = { false }).also { it.reads.shown() }
+        model.state.await { it.rows.size == 2 }
+
+        uses.left = 1
+        model.restore(bleach)
+        assertEquals("Bleach", inv.getItem(bleach)?.name)
+        assertFalse(model.state.value.failed)
+
+        uses.left = Int.MAX_VALUE
+        inv.addItem("Sponges") // a change, so the list reads again
+        model.state.await { it.rows.size == 1 }
+        uses.left = 1
+        model.empty()
+        assertTrue(inv.trash().isEmpty())
+        assertFalse(model.state.value.failed)
+    }
+
+    /** A change made while the screen is closed reads nothing here; the screen opened, it reads at once. */
+    @Test
+    fun readsOnlyWhileShown() = withApp { app, scope ->
+        val hooked = HookedApp(app)
+        val m = TrashModel(hooked, scope, purges = { false })
+        app.inventory.trashItem(app.inventory.addItem("Pins"))
+        delay(300)
+        assertEquals(0, hooked.uses.get(), "reads while closed")
+        assertEquals(0, hooked.following.value, "tables followed while closed")
+
+        m.reads.shown()
+        m.state.await { it.rows.size == 1 }
+        m.reads.hidden()
+        hooked.following.await { it == 0 }
+        val read = hooked.uses.get()
+        app.inventory.trashItem(app.inventory.addItem("Bleach"))
+        delay(300)
+        assertEquals(read, hooked.uses.get(), "reads once closed again")
+        m.reads.shown()
+        m.state.await { it.rows.size == 2 }
     }
 }

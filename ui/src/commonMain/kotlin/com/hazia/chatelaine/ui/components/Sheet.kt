@@ -27,14 +27,15 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.ui.semantics.heading
 
 /**
  * The phone's bottom sheet: over a `colour-scrim` layer that keeps what it covers dimmed and inert (a tap on it
  * closes the sheet), a page-coloured sheet under a `size-rule-strong` ink rule, its [title] (`sheet-title`) and a
  * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
  * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
- * screen above it; a [content] taller than the room left scrolls under the title. [titleTag] names the title for a
- * sheet whose record gives it a tag of its own (Tags' `rename-title`).
+ * screen above it; a [content] taller than the room left scrolls under the title, over a [foot] that stays in view.
+ * [titleTag] names the title for a sheet whose record gives it a tag of its own (Tags' `rename-title`).
  */
 @Composable
 fun Sheet(
@@ -42,10 +43,12 @@ fun Sheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     titleTag: String = "sheet-title",
+    foot: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
-    Box(modifier.fillMaxSize()) {
+    // The pane is the whole window, not the sheet: a screen reader leaves out what a named pane covers.
+    Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
         Box(
             Modifier.matchParentSize().background(p.scrim).pointerInput(onClose) { detectTapGestures { onClose() } },
         )
@@ -57,7 +60,6 @@ fun Sheet(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = sizeToken("target"))
                 .fillMaxWidth()
-                .semantics { paneTitle = title }
                 .clip(RoundedCornerShape(topStart = corner, topEnd = corner))
                 .background(p.bg)
                 .topRule(sizeToken("rule-strong"), p.ink)
@@ -69,7 +71,7 @@ fun Sheet(
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(title, Modifier.testTag(titleTag).weight(1f), style = type("title", p.ink))
+                BasicText(title, Modifier.testTag(titleTag).weight(1f).semantics { heading() }, style = type("title", p.ink))
                 IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "sheet-close")
             }
             Column(
@@ -80,6 +82,16 @@ fun Sheet(
                     .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"), bottom = spaceToken("s")),
                 content = content,
             )
+            if (foot != null) PickerFoot(foot)
         }
     }
+}
+
+/** The foot of a picker, under what scrolls: a `colour-rule` rule over the picker's one button. */
+@Composable
+internal fun PickerFoot(content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().topRule(sizeToken("rule"), LocalPalette.current.rule)
+            .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("l")),
+    ) { content() }
 }

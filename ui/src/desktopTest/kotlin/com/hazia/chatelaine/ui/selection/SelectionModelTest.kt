@@ -5,10 +5,18 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.GatedApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
@@ -599,5 +607,131 @@ class SelectionModelTest {
         assertEquals(garage, inv.getItem(drill)?.placeId)
         assertEquals(true, inv.getItem(drill)?.away)
         assertEquals(shelf, inv.getItem(saw)?.placeId)
+    }
+
+    /** R31: a moved item whose photo is marked outdated already is not asked about. */
+    @Test
+    fun aPhotoAlreadyOutdatedIsNotAskedAbout() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val sponges = inv.addItem("Sponges")
+        val gloves = inv.addItem("Rubber gloves")
+        listOf(sponges, gloves).forEachIndexed { i, id ->
+            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
+        }
+        inv.setPhotoOutdated(sponges, true)
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        listOf(sponges, gloves).forEach(model::toggle)
+        model.moveTo(shelf)
+        assertEquals(listOf("Rubber gloves"), model.state.await { it.photoAsk != null }.photoAsk!!.names)
+    }
+
+    /** A read that fails as a move's Undo ends asks nothing; uncaught, it would end the phone's app. */
+    @Test
+    fun aFailedReadAfterAMoveAsksNothing() = withApp { real, _ ->
+        val inv = real.inventory
+        val shelf = inv.addPlace("Shelf")
+        val pins = inv.addItem("Pins")
+        val app = FailingApp(real)
+        val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> uncaught += e })
+        try {
+            val model = SelectionModel(app, scope, undoMillis = 60_000)
+            model.toggle(pins)
+            model.moveTo(shelf)
+            delay(300) // the reads the move itself caused are over
+            app.failing = true
+            model.undoClear() // nothing to bring back: changes nothing
+            model.clear() // the next action ends Undo, and the question is read for
+            app.awaitFailure()
+            delay(300)
+            assertEquals(emptyList(), uncaught.toList())
+            assertNull(model.state.value.photoAsk)
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+        }
+    }
+
+    /** As the Item page's picker: a pick what is typed has taken off the list is dropped. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val cellar = app.inventory.addPlace("Cellar")
+        val garage = app.inventory.addPlace("Garage")
+        val pins = app.inventory.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        m.pickMove(cellar)
+        m.setMoveText("gar")
+        assertNull(m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }.movePick)
+        m.confirmMove()
+        assertNull(app.inventory.getItem(pins)?.placeId)
+    }
+
+    /** Typing in the move picker filters the places read as it opened: no keystroke asks the database again. */
+    @Test
+    fun typingInTheMovePickerReadsNothing() = withApp { app, scope ->
+        val inv = app.inventory
+        val cellar = inv.addPlace("Cellar")
+        inv.addPlace("Garage")
+        val pins = inv.addItem("Pins")
+        val hooked = HookedApp(app)
+        val m = SelectionModel(hooked, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        delay(300)
+        val read = hooked.uses.get()
+
+        m.setMoveText("cel")
+        m.state.await { s -> s.moveRows.map { it.place.id } == listOf(cellar) }
+        delay(100)
+        assertEquals(read, hooked.uses.get(), "reads while typing")
+
+        // A place that comes in meanwhile (a sync) is listed as it lands.
+        m.setMoveText("")
+        inv.addPlace("Attic")
+        m.state.await { it.moveRows.size == 3 }
+    }
+
+    /** The picker drawn anew while it is open (the phone's theme changed) follows the places again, and keeps its pick. */
+    @Test
+    fun theMovePickerDrawnAgainFollowsPlacesAgain() = withApp { app, scope ->
+        val cellar = app.inventory.addPlace("Cellar")
+        val pins = app.inventory.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveRows.size == 1 }
+        m.pickMove(cellar)
+        m.closeMove()
+        m.followMove()
+        delay(200)
+        app.inventory.addPlace("Attic")
+        m.state.await { it.moveRows.size == 2 }
+        assertEquals(cellar, m.state.value.movePick)
+    }
+
+    /** A read still under way as the picker closes does not start following the places again. */
+    @Test
+    fun aMovePickerClosedWhileItReadsFollowsNothing() = withApp { real, scope ->
+        real.inventory.addPlace("Cellar")
+        val pins = real.inventory.addItem("Pins")
+        val app = GatedApp(real)
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        delay(300) // the reads the selection caused are over
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        m.openMove()
+        gate.awaitEntered()
+        m.closeMove()
+        app.gate = null
+        gate.open.countDown()
+        delay(300)
+        real.inventory.addPlace("Attic")
+        delay(300)
+        assertTrue(m.state.value.moveRows.none { it.place.name == "Attic" }, "the places were read for a closed picker")
     }
 }

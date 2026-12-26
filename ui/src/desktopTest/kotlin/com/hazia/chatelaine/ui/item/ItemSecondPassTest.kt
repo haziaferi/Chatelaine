@@ -135,15 +135,15 @@ class ItemSecondPassTest {
         val id = app.inventory.addItem("Milk")
         val brand = app.fields.define("Brand", FieldType.TEXT)
         val m = page(app, id, scope)
-        val s = m.state.await { it.addReady.isNotEmpty() }
-        assertTrue(s.addDates.isNotEmpty())
-        assertTrue(s.addDates.all { it.presetModule == Presets.INVENTORY })
-        assertEquals(listOf(brand), s.addReady.map { it.id })
+        val s = m.state.await { it.addable.own.isNotEmpty() }.addable
+        assertTrue(s.dates.isNotEmpty())
+        assertTrue(s.dates.all { it.presetModule == Presets.INVENTORY })
+        assertEquals(listOf(brand), s.own.map { it.id })
         m.openSheet(ItemSheet.AddField)
         m.addField(brand)
         val added = m.state.await { st -> st.fields.any { it.def.id == brand } }
         assertNull(added.sheet)
-        assertTrue(added.addReady.isEmpty())
+        assertTrue(added.addable.own.isEmpty())
     }
 
     /** P12, R152: delete moves the item to the trash. */
@@ -254,5 +254,131 @@ class ItemSecondPassTest {
         assertTrue(earlierWho(EnStrings, state, from("ph")).startsWith("Phone, "))
         assertTrue(earlierWho(EnStrings, state, from("pc")).startsWith("Windows PC, "))
         assertTrue(earlierWho(EnStrings, state, from("unknown")).startsWith("Another device, "))
+    }
+
+    /**
+     * R29: the picker finds places as Search does: accents ignored, each word anywhere in the path, one in the place's
+     * own name; a match reads with its path, so two places of one name can be told apart.
+     */
+    @Test
+    fun thePickerFindsPlacesByTheirPath() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Casa", isSite = true)
+        val bedroom = inv.addPlace("Camera", home)
+        val dresser = inv.addPlace("Comò", bedroom)
+        inv.addPlace("Cassetto", dresser)
+        inv.addPlace("Cassetto", inv.addPlace("Cucina", home))
+        val m = page(app, inv.addItem("Plasters"), scope)
+        m.openMove()
+        m.state.await { it.moveRows.size == 6 }
+
+        m.setMoveText("como")
+        assertEquals(listOf("Casa › Camera › Comò"), m.state.await { it.moveRows.size == 1 }.moveRows.map { it.label })
+        m.setMoveText("cassetto")
+        assertEquals(
+            listOf("Casa › Camera › Comò › Cassetto", "Casa › Cucina › Cassetto"),
+            m.state.await { it.moveRows.size == 2 }.moveRows.map { it.label },
+        )
+        m.setMoveText("como cassetto")
+        assertEquals(listOf("Casa › Camera › Comò › Cassetto"), m.state.await { it.moveRows.size == 1 }.moveRows.map { it.label })
+        m.setMoveText("")
+        assertEquals(listOf("Casa", "Camera"), m.state.await { it.moveRows.size == 6 }.moveRows.take(2).map { it.label })
+        m.close()
+    }
+
+    /** A pick whose row what is typed has taken off the list is no pick: Move here never moves to a row out of sight. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val inv = app.inventory
+        val cellar = inv.addPlace("Cellar")
+        val garage = inv.addPlace("Garage")
+        val id = inv.addItem("Plasters")
+        val m = page(app, id, scope)
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        m.pickMove(cellar)
+        m.setMoveText("c")
+        m.state.await { it.moveRows.size == 1 }
+        assertEquals(cellar, m.state.value.movePick, "still listed, still picked")
+        m.setMoveText("gar")
+        val s = m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }
+        assertNull(s.movePick)
+        assertTrue(!m.confirmMove())
+        assertNull(inv.getItem(id)?.placeId)
+        m.close()
+    }
+
+    /** P14, as the Place page: the question waits under a sheet or the photo view, until it is answered or a new photo comes. */
+    @Test
+    fun thePhotoQuestionWaitsWhileAnotherThingIsOpen() = withApp { app, scope ->
+        val id = app.inventory.addItem("Lamp")
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 7).toByte() }) })
+        val m = page(app, id, scope)
+        m.state.await { it.photos.size == 1 }
+        m.editName("Desk lamp")
+        assertTrue(m.commitName())
+        m.openSheet(ItemSheet.Move)
+        m.closeSheet()
+        assertTrue(m.state.value.askPhoto)
+        m.openPhoto(0)
+        m.closePhoto()
+        assertTrue(m.state.value.askPhoto)
+        app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 5).toByte() }) })
+        m.state.await { !it.askPhoto }
+    }
+
+    /** R45: Add field offers the ready-made fields not made yet, and makes the one picked; one with its name hides it. */
+    @Test
+    fun aReadyMadeFieldIsMadeWhenPicked() = withApp { app, scope ->
+        app.fields.define("Modello", FieldType.TEXT)
+        val id = app.inventory.addItem("Drill")
+        val m = page(app, id, scope)
+        val ready = m.state.await { it.addable.ready.isNotEmpty() }.addable.ready
+        // "Modello" is the Italian name of "model": the person has that field.
+        assertEquals(listOf("brand", "purchase_date"), ready.map { it.key })
+        m.addReady(ready.first())
+        val s = m.state.await { it.fields.size == 1 }
+        assertEquals("brand", s.fields.single().def.presetKey)
+        assertEquals(listOf("purchase_date"), m.state.await { it.addable.ready.size == 1 }.addable.ready.map { it.key })
+
+        // On another item it is one of the person's fields.
+        val other = page(app, app.inventory.addItem("Saw"), scope)
+        assertTrue(other.state.await { it.addable.own.size == 2 }.addable.own.any { it.presetKey == "brand" })
+    }
+
+    /** R82 and R109: an Italian page reads and takes dates and numbers as Italian writes them. */
+    @Test
+    fun italianDatesAndNumbers() = withApp { app, scope ->
+        val id = app.inventory.addItem("Farina")
+        val weight = app.fields.define("Peso", FieldType.NUMBER, unit = "g")
+        val bought = app.fields.define("Comprata", FieldType.DATE)
+        for (f in listOf(weight, bought)) app.fields.attachToItem(f, id)
+        val m = ItemModel(app, id, scope, 10_000, strings = { ItStrings })
+        m.state.await { it.fields.size == 2 }
+        m.editField(weight, "1.500")
+        assertTrue(m.commitField(weight))
+        assertEquals(FieldInput.Number(1500.0, "g"), app.fields.get(id, weight))
+        m.editField(bought, "31/3/2027")
+        assertTrue(m.commitField(bought))
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, bought))
+        val rows = m.state.await { s -> s.fields.all { it.value != null } }.fields.associateBy { it.def.id }
+        assertEquals("1500 g", rows.getValue(weight).shown(ItStrings))
+        assertEquals("31/03/2027", rows.getValue(bought).shown(ItStrings))
+    }
+
+    /** R52: an earlier value of a choice list says which choice it was, not how many. */
+    @Test
+    fun anEarlierChoiceIsNamed() = withApp { app, scope ->
+        val id = app.inventory.addItem("Jar")
+        val shelf = app.fields.define("Shelf", FieldType.CHOICE, options = listOf("Top", "Bottom"))
+        app.fields.attachToItem(shelf, id)
+        val (top, bottom) = app.fields.options(shelf).map { it.id }
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        m.toggleChoice(shelf, top)
+        m.toggleChoice(shelf, bottom)
+        val s = m.state.await { shelf in it.fieldsEarlier }
+        val was = m.earlierField(shelf).last { it.fieldInput == FieldInput.Choice(listOf(top)) }
+        assertEquals("Top", lostText(EnStrings, s, was))
     }
 }

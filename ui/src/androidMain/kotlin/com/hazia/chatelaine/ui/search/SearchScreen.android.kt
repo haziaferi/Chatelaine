@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,8 +32,6 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Notice
-import com.hazia.chatelaine.ui.components.PickRow
-import com.hazia.chatelaine.ui.components.PickerHeading
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.SelectionToolbar
 import com.hazia.chatelaine.ui.components.Sheet
@@ -52,6 +49,11 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
+
+/** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
+private val FIELD_MIN = 176.dp
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -65,7 +67,13 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages) {
+actual fun SearchScreen(
+    model: SearchModel,
+    nav: Navigator,
+    quickAdd: QuickAddVisits,
+    items: ItemPages,
+    openPlace: (String) -> Unit,
+) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val p = LocalPalette.current
@@ -140,15 +148,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
 
             if (typing) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
-                    PickerHeading(s.tagsHeading)
-                    state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }.forEachIndexed { i, tag ->
-                        PickRow(
-                            LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { model.pickTag(tag.id) }, testTag = "suggest-tag-$i",
-                            count = s.itemCount(state.tagMatchCounts[tag.id] ?: 0),
-                        )
-                    }
-                }
+                SuggestedTags(state, state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }, model::pickTag)
             }
 
             // The dock: filters, the field and New item.
@@ -165,11 +165,13 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                     }
                 }
-                Row(
+                // New item goes under a field it would leave narrower than FIELD_MIN.
+                FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                     horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                    verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 ) {
-                    SearchField(state.text, model::setText, Modifier.weight(1f))
+                    SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = FIELD_MIN))
                     ActionButton(
                         s.newItem,
                         {
@@ -232,9 +234,10 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     labels = sel.pickLabels,
                 )
             }
-            TagPanel.Move -> Sheet(s.moveManyTitle(count), { picker = TagPanel.None }) {
-                BulkMoveBody(selection, sel, onDone = { picker = TagPanel.None })
-            }
+            TagPanel.Move -> Sheet(
+                s.moveManyTitle(count), { picker = TagPanel.None },
+                foot = { BulkMoveFoot(selection, sel, onDone = { picker = TagPanel.None }) },
+            ) { BulkMoveBody(selection, sel) }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
                 TagPicker(
                     mode = TagPickerMode.Remove,

@@ -20,9 +20,11 @@ data class PhotoDelete(val photoId: String, val owner: String, val marks: Int)
  */
 class PhotoIntake(private val photos: Photos, private val files: PlatformFiles) {
 
-    suspend fun fromPicker(itemId: String?, placeId: String?, replacing: String? = null): PhotoAdded {
+    /** [onPicked] once one is picked, before it is shrunk and stored, which takes a moment. */
+    suspend fun fromPicker(itemId: String?, placeId: String?, replacing: String? = null, onPicked: () -> Unit = {}): PhotoAdded {
         val picked = guard { files.pickPhoto() } ?: return PhotoAdded.Failed
         val file = picked.value ?: return PhotoAdded.NothingPicked
+        onPicked()
         return add(itemId, placeId, file.source, replacing)
     }
 

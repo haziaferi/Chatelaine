@@ -1,25 +1,36 @@
 package com.hazia.chatelaine.camera
 
-import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.camera.CameraModel
+import com.hazia.chatelaine.ui.camera.CameraState
 import com.hazia.chatelaine.ui.camera.CameraView
 import com.hazia.chatelaine.ui.nav.Route
+import android.Manifest
+import android.content.pm.ActivityInfo
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -29,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -147,4 +159,140 @@ class CameraPhoneTest {
         waitGone("photo-view")
         assertEquals(Route.Item(id), session.nav.stack.value.last())
     }
+
+    /** The words of [tag]'s button are all drawn, on one line or more, none broken in two. */
+    private fun assertNotCut(tag: String, at: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.runOnUiThread { node(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results) }
+        val text = results.single()
+        val words = text.layoutInput.text.text
+        assertFalse("“$words” is cut $at", text.didOverflowHeight)
+        for (line in 0 until text.lineCount) {
+            assertTrue("“$words” is cut $at", text.getLineRight(line) <= text.layoutInput.constraints.maxWidth)
+            val end = text.getLineEnd(line)
+            assertTrue("“$words” is broken in a word $at", end == words.length || words[end - 1] == ' ')
+        }
+    }
+
+    /** Beside or above the [other], and inside the 360 dp screen. */
+    private fun DpRect.clearOf(other: DpRect) = left >= 0.dp && right <= 360.dp &&
+        (right <= other.left || left >= other.right || bottom <= other.top || top >= other.bottom)
+
+    /**
+     * Decisions 1 and 2 on a narrow phone in Italian, also at larger text: the shutter in the middle, its neighbours
+     * clear of it and whole; then "Rifai" clear of "Usa la foto".
+     */
+    private fun assertButtonsClear(scale: Float) {
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        val route = Route.Camera(bleach(), null)
+        RuntimeEnvironment.setFontScale(scale)
+        compose.activityRule.scenario.recreate()
+        open(route)
+        waitFor("camera-shutter")
+        val flash = node("camera-flash").getUnclippedBoundsInRoot()
+        val shutter = node("camera-shutter").getUnclippedBoundsInRoot()
+        val gallery = node("camera-gallery").getUnclippedBoundsInRoot()
+        assertTrue("flash $flash, shutter $shutter at ×$scale", flash.clearOf(shutter))
+        assertTrue("gallery $gallery, shutter $shutter at ×$scale", gallery.clearOf(shutter) && gallery.clearOf(flash))
+        assertEquals("in the middle at ×$scale", 180f, (shutter.left + shutter.right).value / 2, 1f)
+        assertNotCut("camera-flash", "at ×$scale")
+        assertNotCut("camera-gallery", "at ×$scale")
+
+        session.camera(route).shot(ByteArray(10) { 1 })
+        waitFor("camera-use")
+        val retake = node("camera-retake").getUnclippedBoundsInRoot()
+        val use = node("camera-use").getUnclippedBoundsInRoot()
+        assertTrue(
+            "retake $retake, use $use at ×$scale",
+            retake.clearOf(use),
+        )
+        assertNotCut("camera-retake", "at ×$scale")
+        assertNotCut("camera-use", "at ×$scale")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theCamerasButtonsStayClear() = assertButtonsClear(1f)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theCamerasButtonsStayClearAtLargerText() = assertButtonsClear(1.3f)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theCamerasButtonsStayClearAtDoubleText() = assertButtonsClear(2f)
+
+    /** Dark in both themes: the phone's clock and battery are light over the camera, and as before once it closes. */
+    @Test
+    fun theStatusIconsAreLightOverTheCamera() {
+        fun darkIcons() = compose.runOnUiThread {
+            compose.activity.window.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars }
+        }
+        val id = bleach()
+        open(Route.Item(id))
+        waitFor("item-photo-add")
+        assertTrue("dark icons on the light page", darkIcons())
+        open(Route.Camera(id, null))
+        waitFor("camera-screen")
+        compose.waitForIdle()
+        assertFalse("light icons on the dark camera", darkIcons())
+        back()
+        waitGone("camera-screen")
+        compose.waitForIdle()
+        assertTrue("dark icons again", darkIcons())
+    }
+
+    /** Turning the phone lays the screen out again without starting it anew, which would close the camera mid-shot. */
+    @Test
+    fun turningThePhoneKeepsTheActivity() {
+        val info = compose.activity.packageManager.getActivityInfo(compose.activity.componentName, 0)
+        val turn = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or
+            ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or ActivityInfo.CONFIG_SCREEN_LAYOUT
+        assertEquals(turn, info.configChanges and turn)
+    }
+
+    /** The shutter pressed: the screen says so and takes no other tap until the picture is there. */
+    @Test
+    fun theShutterWaitsForItsPicture() {
+        val route = Route.Camera(bleach(), null)
+        open(route)
+        waitFor("camera-shutter")
+        assertFalse(exists("camera-status"))
+        session.camera(route).shoot()
+        waitFor("camera-status")
+        node("camera-status").assertTextEquals("Taking the photo…")
+        node("camera-shutter").assertIsNotEnabled()
+        session.camera(route).shot(ByteArray(10) { 1 })
+        waitFor("camera-use")
+        assertFalse(exists("camera-status"))
+    }
+
+    /** Use photo pressed: the still keeps its place and size while "Saving photo…" shows, at every text size. */
+    private fun assertStillStays(scale: Float) {
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        val route = Route.Camera(bleach(), null)
+        RuntimeEnvironment.setFontScale(scale)
+        compose.activityRule.scenario.recreate()
+        open(route)
+        waitFor("camera-shutter")
+        val shot = ByteArray(10) { 1 }
+        session.camera(route).shot(shot)
+        waitFor("camera-use")
+        val before = node("camera-still").getUnclippedBoundsInRoot()
+        // The save itself is over in a moment here: its state is set by hand.
+        val state = CameraModel::class.java.getDeclaredField("_state").apply { isAccessible = true }.get(session.camera(route))
+        @Suppress("UNCHECKED_CAST")
+        (state as MutableStateFlow<CameraState>).update { it.copy(view = CameraView.Saving(shot)) }
+        waitFor("camera-status")
+        assertEquals("at ×$scale", before, node("camera-still").getUnclippedBoundsInRoot())
+        assertFalse("the buttons are gone", exists("camera-use") || exists("camera-retake"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theStillStaysWhileThePhotoIsSaved() = assertStillStays(1f)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theStillStaysWhileThePhotoIsSavedAtDoubleText() = assertStillStays(2f)
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -26,15 +27,16 @@ sealed interface CameraView {
     /** The camera not allowed (decision 3): Open settings and Add from gallery. */
     data object Denied : CameraView
 
-    /** Use photo pressed: the shot is being shrunk and stored. */
-    data object Saving : CameraView
+    /** Use photo pressed: [shot], still shown, is being shrunk and stored. */
+    class Saving(val shot: ByteArray) : CameraView
 }
 
 /**
  * What the camera screen shows: [view]; [flash] on or off (off each time the camera opens); [name] the owner's, for
  * "Photo of Bleach"; [failed] while the last Use photo or gallery pick could not be added ([failures] counts them, so
  * each is announced anew); [done] once the photo is stored, and the screen goes back. [allowed] once the camera
- * permission is known to be given: only then does the viewfinder start.
+ * permission is known to be given: only then does the viewfinder start. [taking] from the shutter to its picture;
+ * [storing] while a gallery photo is shrunk and stored.
  */
 data class CameraState(
     val view: CameraView = CameraView.Live,
@@ -44,6 +46,8 @@ data class CameraState(
     val failed: PhotoAdded? = null,
     val failures: Int = 0,
     val done: Boolean = false,
+    val taking: Boolean = false,
+    val storing: Boolean = false,
 )
 
 /**
@@ -85,11 +89,19 @@ class CameraModel(
     /** Flash off, then on (decision 1). */
     fun toggleFlash() = _state.update { it.copy(flash = !it.flash) }
 
+    /** The shutter pressed: true when a picture is to be taken, false while one is on its way or there is no viewfinder. */
+    fun shoot(): Boolean {
+        val before = _state.getAndUpdate { if (it.view == CameraView.Live && !it.taking) it.copy(taking = true, failed = null) else it }
+        return before.view == CameraView.Live && !before.taking
+    }
+
     /** The shutter's shot, as the camera wrote it: the still to review (decision 2). */
-    fun shot(bytes: ByteArray) = _state.update { if (it.view == CameraView.Live) it.copy(view = CameraView.Review(bytes), failed = null) else it }
+    fun shot(bytes: ByteArray) = _state.update {
+        if (it.view == CameraView.Live) it.copy(view = CameraView.Review(bytes), failed = null, taking = false) else it.copy(taking = false)
+    }
 
     /** The shutter's picture could not be written: the viewfinder stays, with the failure shown. */
-    fun shotFailed() = _state.update { it.copy(failed = PhotoAdded.Failed, failures = it.failures + 1) }
+    fun shotFailed() = _state.update { it.copy(failed = PhotoAdded.Failed, failures = it.failures + 1, taking = false) }
 
     /** Retake: back to the viewfinder; the shot goes. */
     fun retake() = _state.update { if (it.view is CameraView.Review) it.copy(view = CameraView.Live, failed = null) else it }
@@ -103,7 +115,7 @@ class CameraModel(
         _state.update { s ->
             val review = s.view as? CameraView.Review ?: return@update s
             shot = review.shot
-            s.copy(view = CameraView.Saving, failed = null)
+            s.copy(view = CameraView.Saving(review.shot), failed = null)
         }
         val bytes = shot ?: return PhotoAdded.NothingPicked
         val result = intake.add(route.ownerItemId, route.ownerPlaceId, bytesSource(bytes), route.replacing)
@@ -116,13 +128,15 @@ class CameraModel(
 
     /** Gallery (decisions 1 and 3): Android's own picker, through the same shrink; a photo picked ends the camera. */
     suspend fun fromGallery(): PhotoAdded {
-        val result = intake.fromPicker(route.ownerItemId, route.ownerPlaceId, route.replacing)
+        val result = intake.fromPicker(route.ownerItemId, route.ownerPlaceId, route.replacing) {
+            _state.update { it.copy(storing = true, failed = null) }
+        }
         _state.update {
             when (result) {
                 PhotoAdded.Added -> it.copy(done = true)
                 PhotoAdded.NothingPicked -> it
                 else -> it.copy(failed = result, failures = it.failures + 1)
-            }
+            }.copy(storing = false)
         }
         return result
     }

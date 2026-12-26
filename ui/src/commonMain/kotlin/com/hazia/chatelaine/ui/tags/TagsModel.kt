@@ -31,12 +31,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.data.foldForSearch
+import com.hazia.chatelaine.data.searchWords
+import com.hazia.chatelaine.ui.fields.fieldName
+import com.hazia.chatelaine.ui.ScreenReads
 
 /** A tag's row (`tag-row-N`): the [items] that carry the tag itself and its direct [subTags], for "4 items · 2 sub-tags". */
 data class TagRow(val tag: Tag, val items: Int, val subTags: Int)
@@ -160,9 +162,9 @@ sealed interface TagsUndo {
 }
 
 /**
- * The Tags screen (R34, R35, R37, R38, R47, R152). While the screen is on screen ([shown] to [hidden]), tags, kinds and
- * their items are read at once and again after every change to them, here or elsewhere; off screen nothing is read, and
- * the last state stays until the next read lands. A read that fails leaves the last state. Texts come from [strings]
+ * The Tags screen (R34, R35, R37, R38, R47, R152). While the screen is on screen ([reads]), tags, kinds and their items
+ * are read at once and again after every change to them, here or elsewhere; off screen nothing is read, and the last
+ * state stays until the next read lands. A read that fails leaves the last state. Texts come from [strings]
  * (the app's language), read again on [refresh]. Writes run where they are called, not cancelled with the caller; one
  * that fails shows [TagsState.failed].
  */
@@ -174,9 +176,6 @@ class TagsModel(
 ) {
     private val _state = MutableStateFlow(TagsState())
     val state: StateFlow<TagsState> = _state.asStateFlow()
-
-    /** How many Tags screens are on screen (a rotation may briefly hold two); the reads follow changes while above 0. */
-    private val showing = MutableStateFlow(0)
 
     /** What the last read found; the state is derived from it and the person's choices. */
     private class Snapshot(
@@ -201,28 +200,8 @@ class TagsModel(
     @Volatile
     private var undoWrittenAt = 0L
 
-    init {
-        scope.launch {
-            showing.map { it > 0 }.distinctUntilChanged().collectLatest { on ->
-                if (!on) return@collectLatest
-                app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG).collectLatest {
-                    try {
-                        read()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // The last good state stays; the next change reads again.
-                    }
-                }
-            }
-        }
-    }
-
-    /** The Tags screen came on screen: it reads now, and again after each change, until [hidden]. */
-    fun shown() = showing.update { it + 1 }
-
-    /** The Tags screen left the screen: the reads stop; the state stays as it was. */
-    fun hidden() = showing.update { (it - 1).coerceAtLeast(0) }
+    /** Tags, kinds and their items, read while the Tags screen is on screen. */
+    internal val reads = ScreenReads(scope, { app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG) }) { read() }
 
     private suspend fun read() {
         val writesBefore = writesDone
@@ -647,10 +626,10 @@ class TagsModel(
                 else -> null
             }
             moveTop = MoveTarget(null, str.tagTopLevel, reason(null))
-            val needle = x.moveText.trim()
+            val words = searchWords(x.moveText)
             moveTargets = snap.tags.filter { it.id !in own }
                 .map { MoveTarget(it.id, tagPath(it, snap.tree), reason(it.id)) }
-                .filter { needle.isEmpty() || it.path.contains(needle, ignoreCase = true) }
+                .filter { t -> foldForSearch(t.path).let { path -> words.all { it in path } } }
                 .sortedWith { a, b -> compareNames(a.path, b.path).let { c -> if (c != 0) c else a.id.orEmpty().compareTo(b.id.orEmpty()) } }
         }
 
@@ -725,7 +704,10 @@ class TagsModel(
     private fun shownName(kind: TagKind, str: Strings): String =
         if (DEFAULT_KIND_NAMES[kind.id] == kind.name) str.kindName(kind.id) else kind.name
 
-    /** Decision 5's question: where the sub-tags go (renamed ones said, decision 4), the items, and that it is final. */
+    /**
+     * Decision 5's question: where the sub-tags go (renamed ones said, decision 4), the items and places that lose the
+     * tag, the fields it gave them, and that it is final.
+     */
     private fun deleteBody(str: Strings, p: TagDeletePreview): String {
         val parts = mutableListOf<String>()
         val parent = p.parent?.name
@@ -741,7 +723,10 @@ class TagsModel(
                 else -> str.deleteTagSubsRenamed(p.moving.size, renamed, parent)
             }
         }
-        if (p.items > 0) parts += str.deleteTagItems(p.items, if (renamed.isEmpty()) null else p.tag.name)
+        if (p.items + p.places > 0) {
+            parts += str.deleteTagLoses(p.items, p.places, if (renamed.isEmpty()) null else p.tag.name, nothingElse = p.fields.isEmpty())
+        }
+        if (p.fields.isNotEmpty()) parts += str.deleteTagFields(p.fields.map { fieldName(it, str) })
         parts += str.cantUndo
         return parts.joinToString(" ")
     }

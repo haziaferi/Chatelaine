@@ -103,7 +103,8 @@ class RegionsWindowsTest {
         openCabinet()
         onNodeWithTag("place-photo-mark").assertTextContains("Mark items", substring = true).performClick()
         waitFor("regions-screen")
-        onNodeWithTag("regions-title").assertTextEquals("Mark items · Cabinet under the sink")
+        // The place's name comes with its read, a moment after the screen.
+        waitText("regions-title", "Mark items · Cabinet under the sink")
     }
 
     /** A drag with the mouse on the photo from one point to another, as fractions of its box. */
@@ -251,7 +252,8 @@ class RegionsWindowsTest {
         assertEquals(f.place, runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId)
         onNodeWithTag("region-undo").performClick()
         waitGone("region-0")
-        assertTrue(runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId != f.place)
+        // The mark goes first, then the item goes back.
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(f.item("Sponges")) }?.placeId != f.place }
     }
 
     /** camera.md "For the build": Replace… on a photo with marks asks first; Keep it keeps it, Replace photo picks a file. */
@@ -271,5 +273,22 @@ class RegionsWindowsTest {
         waitFor("replace-dialog")
         onNodeWithTag("replace-confirm").assertTextContains("Replace photo", substring = true).performClick()
         waitUntil(timeoutMillis = 5_000) { f.files.picks == 1 }
+    }
+
+    /** Ctrl+Z takes back what the marking screen's undo bar shows, as on every other undo bar. */
+    @Test
+    fun ctrlZUndoesTheMarkRemoved() = withSession(cabinet(marked = true)) { f ->
+        openMarking()
+        waitFor("marked-0")
+        onNodeWithTag("marked-0-remove").performClick()
+        waitText("region-removed-text", "Mark on Bleach removed")
+        waitGone("marked-0")
+        onNodeWithTag("regions-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("marked-0")
+        assertEquals(1, runBlocking { f.app.inventory.regions(f.photo) }.size)
     }
 }

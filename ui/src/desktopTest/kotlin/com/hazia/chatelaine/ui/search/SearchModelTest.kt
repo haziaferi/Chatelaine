@@ -1,8 +1,11 @@
 package com.hazia.chatelaine.ui.search
 
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.app.RecoveryState
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.withApp
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.test.Test
@@ -41,11 +44,21 @@ class SearchModelTest {
         val seen = mutableListOf<SearchState>()
         val watch = scope.launch { model.state.collect { synchronized(seen) { seen += it } } }
 
-        model.setText("p")
-        delay(100)
-        model.setText("pi")
-        model.state.await { it.resultsText == "pi" }
-        delay(300)
+        // On a busy PC the second keystroke can come after the pause, which says nothing about it: typed again then.
+        var tries = 0
+        do {
+            check(++tries <= 20) { "the PC was too slow to type twice within the pause" }
+            model.setText("")
+            model.state.await { it.resultsText == "" && it.results.size == 3 }
+            synchronized(seen) { seen.clear() }
+            val typed = TimeSource.Monotonic.markNow()
+            model.setText("p")
+            delay(100)
+            model.setText("pi")
+            val gap = typed.elapsedNow()
+            model.state.await { it.resultsText == "pi" }
+            delay(300)
+        } while (gap >= 130.milliseconds)
         watch.cancel()
 
         val shown = synchronized(seen) { seen.toList() }
@@ -278,5 +291,26 @@ class SearchModelTest {
         val moved = model.state.await { it.resultsText == "cellar" }
         assertEquals(12, moved.results.size)
         assertEquals(listOf("Cellar", "Shelving unit", "Shelf 3"), moved.rowPlaces[coats[0]]?.parts)
+    }
+
+    /** The recovery note needs the kept files' folder listed: once, and again when the note may change; not per keystroke. */
+    @Test
+    fun typingDoesNotLookForARecoveryAgain() = withApp { app, scope ->
+        val asked = AtomicInteger()
+        val counting = object : AppData by app {
+            override suspend fun recovery(): RecoveryState = app.recovery().also { asked.incrementAndGet() }
+        }
+        app.inventory.addItem("pins")
+        val model = SearchModel(counting, scope)
+        model.state.await { !it.loading && it.results.size == 1 }
+        delay(300)
+        val before = asked.get()
+
+        model.setText("pi")
+        model.state.await { it.resultsText == "pi" }
+        app.inventory.addItem("pincushion")
+        model.state.await { it.results.size == 2 }
+
+        assertEquals(before, asked.get())
     }
 }

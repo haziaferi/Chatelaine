@@ -77,9 +77,17 @@ internal interface ItemDao {
     @Query("SELECT * FROM item WHERE trashed_at IS NOT NULL ORDER BY id")
     suspend fun trashed(): List<ItemEntity>
 
+    /** How many items in the trash were put there after [since]. */
+    @Query("SELECT COUNT(*) FROM item WHERE trashed_at > :since")
+    suspend fun trashedSince(since: Long): Int
+
     /** Of [ids], those in the trash. */
     @Query("SELECT id FROM item WHERE id IN (:ids) AND trashed_at IS NOT NULL")
     suspend fun trashedAmong(ids: List<String>): List<String>
+
+    /** Those of [ids] that are items not in the trash. */
+    @Query("SELECT id FROM item WHERE id IN (:ids) AND trashed_at IS NULL")
+    suspend fun liveAmong(ids: List<String>): List<String>
 
     @Upsert
     suspend fun putItems(rows: List<ItemEntity>)
@@ -170,7 +178,12 @@ data class ItemSpot(val placeId: String?, val away: Boolean)
  * An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none.
  * [placeLost]: it has no place because its place was deleted while it was in the trash (trash.md decision 3).
  */
-data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false)
+data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false) {
+    /** Whether its [TRASH_DAYS] days are over at [now]: no screen lists it, and the next purge deletes it for good. */
+    fun isOver(now: Long): Boolean = trashIsOver(trashedAt, now)
+}
+
+internal fun trashIsOver(trashedAt: Long, now: Long): Boolean = now - trashedAt >= TRASH_DAYS * DAY_MILLIS
 
 /** Emptying the trash was refused: what it holds changed since it was shown ([now] is what it holds now). */
 class TrashChanged(val now: Set<String>) : IllegalStateException("the trash changed since it was shown")

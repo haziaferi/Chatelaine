@@ -3,6 +3,9 @@ package com.hazia.chatelaine.ui.search
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -36,6 +40,9 @@ import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
+import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
@@ -266,7 +273,7 @@ class SearchWindowsTest {
         runBlocking { f.session.settings.update { it.copy(language = "it") } }
         // The record's Italian text, at once and without a restart.
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasText("Trova oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasText("Cerca oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag("top-title").assertTextEquals("Cerca")
     }
@@ -801,5 +808,124 @@ class SearchWindowsTest {
             onAllNodes(hasTestTag("result-0-place") and hasText("Sewing box"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(onAllNodes(hasText("Place"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** The photo question after a bulk move waits for its answer (S3), so a failed write shows over it, then it is back. */
+    @Test
+    fun aFailedWriteShowsOverThePhotoQuestion() = withSession(::sewingSet, undoMillis = 1_500) { f ->
+        waitRows(6)
+        val inv = f.app.inventory
+        val (pins, other) = runBlocking { inv.items() }.map { it.id }
+        val selection = f.session.search.selection
+        runBlocking {
+            f.app.photos.add(pins, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+            selection.toggle(pins)
+            selection.moveTo(inv.addPlace("Shelf"))
+        }
+        selection.toggle(other) // the next action ends Undo, and the question shows
+        waitFor("outdated-text")
+
+        f.failing.failing = true
+        selection.write { addNewTag("red") }
+        waitFor("search-failed-text")
+        f.failing.failing = false
+        waitGone("search-failed-text")
+        waitFor("outdated-text")
+    }
+
+    /** search.md S2: in the pane too, Move here stays at the foot, under the places that scroll. */
+    @Test
+    fun bulkMoveHereStaysInViewWithManyPlaces() = withSession(seed = { app ->
+        sewingSet(app)
+        for (n in 1..40) app.inventory.addPlace("Place %02d".format(n))
+    }) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsDisplayed()
+        onNodeWithTag("move-39").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextContains("Place 40", substring = true)
+    }
+
+    /** Ctrl+Z takes back what the undo bar shows, as on the Item, Tags and Quick add bars: a bulk move, then a removal. */
+    @Test
+    fun ctrlZUndoesTheSelectionsBar() = withSession(seed = { app ->
+        sewingSet(app)
+        app.inventory.addPlace("Sewing box")
+    }) { f ->
+        fun placed() = runBlocking { f.app.inventory.items() }.count { it.placeId != null }
+        fun ComposeUiTest.ctrlZ() = keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        modifiedClick("row-1", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-0").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitFor("undo-text")
+        assertEquals(2, placed())
+        ctrlZ()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { placed() == 0 }
+
+        // Esc clears a selection with the same bar.
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
+        keys { pressKey(Key.Escape) }
+        waitFor("undo-text")
+        ctrlZ()
+        waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
+    }
+
+    /** In Italian the question after a move speaks of "le foto", also of one item, and so does its answer. */
+    @Test
+    fun thePhotoQuestionAfterMovingOneItemAgrees() = withSession(
+        seed = { app ->
+            val id = app.inventory.addItem("Forbici")
+            app.photos.add(id, null, bytesSource(ByteArray(3000) { (it * 7).toByte() }))
+            app.inventory.addPlace("Scaffale")
+        },
+        undoMillis = 200,
+    ) { f ->
+        f.session.settings.update { it.copy(language = "it") }
+        waitFor("row-0")
+        val item = f.app.inventory.items().single().id
+        f.session.search.selection.toggle(item)
+        f.session.search.selection.moveTo(f.app.inventory.places().single().id)
+        waitFor("outdated-keep")
+        onNodeWithText("Le foto di Forbici sono ancora giuste?", substring = true).assertExists()
+        onNodeWithTag("outdated-keep").assertTextEquals("Sono ancora giuste")
+    }
+
+    /** Back to Search with an item open: the results are where they were left, not scrolled to the open item's row. */
+    @Test
+    fun backKeepsTheListWhereItWasWithAnItemOpen() = withSession(
+        seed = { app -> for (n in 1..80) app.inventory.addItem("Item %02d".format(n)) },
+    ) { f ->
+        waitFor("row-0")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+        waitFor("row-60")
+        f.session.nav.open(Route.Settings)
+        waitFor("settings-screen")
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitFor("row-60")
+        waitForIdle()
+        onNodeWithTag("row-60").assertIsDisplayed()
+
+        // An item opened from elsewhere still comes into view.
+        f.session.search.showInPane(f.session.search.state.value.results[2].id)
+        waitFor("row-2")
     }
 }

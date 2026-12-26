@@ -24,6 +24,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     private val regions get() = db.photoRegionDao()
     private val fieldValues get() = db.fieldValueDao()
     private val fieldAttaches get() = db.fieldAttachDao()
+    private val fieldDefs get() = db.fieldDefDao()
 
     // ---- items ----
 
@@ -220,6 +221,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** Every item not in the trash. */
     suspend fun items(): List<Item> = items.allItems().live().toItems()
 
+    /** Those of [itemIds] that are still items, one gone or in the trash left out, in no set order. */
+    suspend fun items(itemIds: Collection<String>): List<Item> = readChunked(itemIds.distinct()) { items.items(it) }.live().toItems()
+
+    /** Which of [itemIds] are still items ([items]), without reading them. */
+    suspend fun liveIds(itemIds: Collection<String>): Set<String> = readChunked(itemIds.distinct()) { items.liveAmong(it) }.toSet()
+
     // ---- the trash (R152) ----
 
     /**
@@ -244,7 +251,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             mapOf(ITEM to listOf(itemId))
         }) { store, _ ->
             val s = writes.clock.tick()
-            trashedAt?.let { if (s.hlc - it >= TRASH_DAYS * DAY_MILLIS) throw TrashExpired() }
+            trashedAt?.let { if (trashIsOver(it, s.hlc)) throw TrashExpired() }
             val row = requireNotNull(store.row(itemId)) { "no $ITEM row $itemId" }
             store.put(row.edit(TRASH, s, mapOf("trashedAt" to if (trashed) s.hlc else null)))
         }
@@ -253,25 +260,35 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /** What the trash holds, the most recently trashed first. */
     suspend fun trash(): List<TrashedItem> {
         val trashed = items.trashed()
+        if (trashed.isEmpty()) return emptyList()
         val listed = trashed.toItems()
+        val all = places().associateBy { it.id }
         return trashed.zip(listed) { e, item ->
             val at = requireNotNull(e.trashedAt)
             // Its place changed while it waited, to none: only a place deleted meanwhile does that.
-            TrashedItem(item, at, item.placeId?.let { path(it) }, placeLost = item.placeId == null && e.placeHlc > at)
+            TrashedItem(item, at, item.placeId?.let { pathOf(it, all) }, placeLost = item.placeId == null && e.placeHlc > at)
         }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
     }
 
     /**
+     * How many items the trash lists at [now], without reading them: one past its [TRASH_DAYS] days
+     * ([TrashedItem.isOver]) only waits to be purged and is not counted.
+     */
+    suspend fun trashCount(now: Long): Int = items.trashedSince(now - TRASH_DAYS * DAY_MILLIS)
+
+    /**
      * Deletes for good every item in the trash, with its photos (R152), as [deleteItem] does. [expectedIds] is what the
      * person saw when they confirmed: an item trashed or restored meanwhile (on another device, by a sync) refuses the
-     * whole of it with [TrashChanged], so nothing goes that was not shown.
+     * whole of it with [TrashChanged], so nothing goes that was not shown. An item whose [TRASH_DAYS] days are over at
+     * [now] was not shown ([TrashedItem.isOver]): it stays for [purgeExpiredTrash], and refuses nothing.
      */
-    suspend fun emptyTrash(expectedIds: Set<String>) {
+    suspend fun emptyTrash(expectedIds: Set<String>, now: Long) {
         val doomed = ItemPurge()
         writes.write({
-            val now = items.trashed().map { it.id }.toSet()
-            if (now != expectedIds) throw TrashChanged(now)
-            doomed.collect(now.sorted())
+            val held = items.trashed().filter { it.id in expectedIds || !trashIsOver(requireNotNull(it.trashedAt), now) }
+                .map { it.id }.toSet()
+            if (held != expectedIds) throw TrashChanged(held)
+            doomed.collect(held.sorted())
         }) { store, _ -> doomed.purge(store) }
     }
 
@@ -284,7 +301,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun purgeExpiredTrash(now: Long): Int {
         val doomed = ItemPurge()
         writes.write({
-            val due = items.trashed().filter { now - requireNotNull(it.trashedAt) >= TRASH_DAYS * DAY_MILLIS }
+            val due = items.trashed().filter { trashIsOver(requireNotNull(it.trashedAt), now) }
             doomed.collect(due.map { it.id })
         }) { store, _ -> doomed.purge(store) }
         return doomed.itemIds.size
@@ -317,8 +334,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * A module's tag (R151), carrying the module's [moduleKey]. Its id comes from the key, as a preset field's does, so
-     * two devices that turn the module on make one tag; made again, it is left as it is. Like any id derived from what
-     * it stands for, it has no base: the two first versions meet as a clash, and the earlier goes to History (R54).
+     * two devices that turn the module on make one tag; made again, it is left as it is. [name] is the module's own,
+     * the same on every device, and no one has written it yet: a rename outranks it, also one made before this device
+     * turned the module on (as a preset field's, [Fields.definePreset]). One that comes back after a delete is written
+     * now, or the delete would hold against it elsewhere.
      */
     internal suspend fun addModuleTag(name: String, moduleKey: String, parentId: String? = null): String {
         val trimmed = name.trim()
@@ -330,7 +349,10 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             fresh = tags.tag(id) == null
             mapOf(TAG to if (fresh) listOf(id) else emptyList())
         }) { store, _ ->
-            if (fresh) writes.createDerived(store, tagRow(id, writes.clock.tick(), trimmed, parentId, moduleKey))
+            if (!fresh) return@write
+            val s = if (store.purge(id) == null) NEVER_WRITTEN else writes.clock.tick()
+            store.removePurge(id)
+            writes.merger.created(store, tagRow(id, s, trimmed, parentId, moduleKey))
         }
         return id
     }
@@ -519,8 +541,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * What [deleteTag] of [tagId] would do, read before asking (tags.md decisions 4 and 5, R152): where its sub-tags
-     * go (its parent, or the top level for none), each sub-tag by name with the new name a clash gives it, and how many
-     * items carry the tag itself (accepted; a sub-tag's items keep theirs). Writes nothing.
+     * go (its parent, or the top level for none), each sub-tag by name with the new name a clash gives it, how many
+     * items (outside the trash) and places carry the tag itself (accepted; a sub-tag's items keep theirs), and the
+     * fields they had through it, those of the tags above it included (R46). Writes nothing.
      */
     suspend fun deletePreview(tagId: String): TagDeletePreview {
         val all = tags.allTags()
@@ -535,7 +558,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val parent = tag.parentId?.let(byId::get)?.takeIf { it.id != tagId }
         val children = all.filter { it.parentId == tagId && it.id != tagId }.sortedWith(byName { it.name to it.id })
         val read = (listOf(tag) + listOfNotNull(parent) + children).toTags().associateBy { it.id }
-        val items = links.linksOfTag(tagId).filter { !it.suggested }.map { it.itemId }.distinct().size
+        val tagged = links.linksOfTag(tagId).filter { !it.suggested }.map { it.itemId }.distinct()
+        val itemCount = tagged.size - readChunked(tagged) { items.trashedAmong(it) }.size
+        val placeCount = placeLinks.linksOfTag(tagId).map { it.placeId }.distinct().size
+        // With nothing carrying the tag itself, the fields of the tags above stay: its sub-tags move up under them.
+        val giving = linkedSetOf(tagId)
+        if (itemCount + placeCount > 0) {
+            var above = tag.parentId?.let(byId::get)
+            while (above != null && giving.add(above.id)) above = above.parentId?.let(byId::get)
+        }
+        val fieldIds = fieldAttaches.attachesToTags(giving.toList()).map { it.defId }.distinct()
         return TagDeletePreview(
             tag = read.getValue(tagId),
             parent = parent?.let { read.getValue(it.id) },
@@ -543,7 +575,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
                 val r = renames[c.id]
                 MovingSubTag(read.getValue(c.id), r?.newName, r?.clash, r?.alongside ?: false)
             },
-            items = items,
+            items = itemCount,
+            places = placeCount,
+            fields = fieldDefs.defs(fieldIds).filter { !it.hidden }.sortedWith(byName { it.name to it.id }).map { it.toFieldDef() },
         )
     }
 
@@ -617,17 +651,18 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * The items [query] matches (R81; stage 3, `docs/design/search.md` S4), by name. Each word of the text must match
      * the item's name, a tag it carries or one above it, or a place on its place path (an away item's home), case and
      * accents ignored ([foldForSearch]). A suggested tag does not count, for the text or for a filter. Reads items,
-     * tags, places and links in a fixed number of queries.
+     * tags, places and links in a fixed number of queries; a caller that has just read every tag or every place gives
+     * them ([knownTags], [knownPlaces]), and they are not read again.
      */
-    suspend fun search(query: SearchQuery): List<Item> {
+    suspend fun search(query: SearchQuery, knownTags: List<Tag>? = null, knownPlaces: List<Place>? = null): List<Item> {
         val words = searchWords(query.text)
-        val allTags = tags.allTags().toTags()
+        val allTags = knownTags ?: tags()
         val tagChildren = allTags.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
         val foldedTags = allTags.map { it.id to foldForSearch(it.name) }
         val tagHits = words.associateWith { w ->
             foldedTags.filter { w in it.second }.flatMapTo(mutableSetOf()) { subTree(it.first, tagChildren) }
         }
-        val allPlaces = if (words.isEmpty()) emptyList() else places()
+        val allPlaces = if (words.isEmpty()) emptyList() else knownPlaces ?: places()
         val placeChildren = allPlaces.filter { it.parentId != null }.groupBy({ it.parentId!! }, { it.id })
         val placeHits = words.associateWith { w ->
             allPlaces.filter { w in foldForSearch(it.name) }.flatMapTo(mutableSetOf()) { subTree(it.id, placeChildren) }
@@ -655,12 +690,15 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun withSharedName(itemIds: Collection<String>): Set<String> =
         if (itemIds.isEmpty()) emptySet() else withSharedName(items(), itemIds)
 
-    /** Tags whose name contains [text], ignoring case; those starting with it first, then by name. Nothing for blank [text]. */
-    suspend fun matchingTags(text: String, limit: Int = 8): List<Tag> {
-        val needle = text.trim()
+    /**
+     * Tags whose name contains [text], case and accents ignored as [search] ignores them ([foldForSearch]); those
+     * starting with it first, then by name. Nothing for blank [text]. [knownTags] as [search] takes them.
+     */
+    suspend fun matchingTags(text: String, limit: Int = 8, knownTags: List<Tag>? = null): List<Tag> {
+        val needle = foldForSearch(text.trim())
         if (needle.isEmpty()) return emptyList()
-        return tags.allTags().toTags().filter { it.name.contains(needle, ignoreCase = true) }
-            .sortedWith(compareBy<Tag> { !it.name.startsWith(needle, ignoreCase = true) }.then(byName { it.name to it.id }))
+        return (knownTags ?: tags()).filter { needle in foldForSearch(it.name) }
+            .sortedWith(compareBy<Tag> { !foldForSearch(it.name).startsWith(needle) }.then(byName { it.name to it.id }))
             .take(limit)
     }
 
@@ -957,6 +995,18 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         return PlaceContents(places.itemsIn(placeId).live().toItems(), places.childrenOf(placeId).toPlaces())
     }
 
+    /** As [path], among [all] the places, by id. */
+    private fun pathOf(placeId: String, all: Map<String, Place>): List<String> {
+        val names = ArrayDeque<String>()
+        val seen = mutableSetOf<String>()
+        var at = all[placeId]
+        while (at != null && seen.add(at.id)) {
+            names.addFirst(at.name)
+            at = at.parentId?.let(all::get)
+        }
+        return names.toList()
+    }
+
     /** The names from the top of the tree down to [placeId] (R32). The walk stops at a place it has met, so a cycle cannot loop it. */
     suspend fun path(placeId: String): List<String> {
         val names = ArrayDeque<String>()
@@ -972,11 +1022,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     /**
      * Deletes the place, its tag links, its photos with their regions, and its fields' values and attachments (R152).
      * Its items and places move to its parent (a site in it goes to the top); tags that had it as home lose the home;
-     * for a site, or a place with no parent, the items become unplaced and the places lose their parent. This is one
-     * write, however many items it holds. No "photo outdated" flag changes: the person is asked (R31).
+     * for a site, or a place with no parent, the items become unplaced (one taken out too: it has no place to be back
+     * in) and the places lose their parent. This is one write, however many items it holds. No "photo outdated" flag
+     * changes: the person is asked (R31).
      *
      * Given what the person was asked about ([expected]), the delete goes ahead only when it still moves as many items
-     * and places to the same parent; otherwise [PlaceDeleteChanged] and nothing changes (a sync came in between).
+     * and places to the same parent; otherwise [PlaceDeleteChanged] and nothing changes (a sync came in between). An
+     * item in the trash moves with the others, but the person is not told of it: it is not counted.
      */
     suspend fun deletePlace(placeId: String, expected: PlaceDeleteShape? = null) {
         val childIds = mutableListOf<String>()
@@ -988,19 +1040,22 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val regionIds = mutableListOf<String>()
         val valueIds = mutableListOf<String>()
         val attachIds = mutableListOf<String>()
+        val awayIds = mutableSetOf<String>()
         var up: String? = null
         writes.write({
             val place = requireNotNull(places.place(placeId)) { "no place $placeId" }
             up = place.parentId?.takeIf { !place.isSite && it != placeId && places.place(it) != null }
             places.childrenOf(placeId).forEach { childIds += it.id; if (it.isSite) siteIds += it.id }
             homeTagIds += tags.tagsWithHome(placeId).map { it.id }
-            itemIds += places.itemsIn(placeId).map { it.id }
+            val inside = places.itemsIn(placeId)
+            itemIds += inside.map { it.id }
+            awayIds += inside.filter { it.away }.map { it.id }
             linkIds += placeLinks.linksOfPlace(placeId).map { it.id }
             photoIds += photos.photosOfPlace(placeId).map { it.id }
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
             attachIds += fieldAttaches.attachesToPlace(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
-            val now = PlaceDeleteShape(itemIds.size, childIds.size, up)
+            val now = PlaceDeleteShape(inside.live().size, childIds.size, up)
             if (expected != null && now != expected) throw PlaceDeleteChanged(now)
             mapOf(
                 PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
@@ -1019,7 +1074,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val parent = up
             regionIds.forEach { writes.merger.purge(store, it) }
             photoIds.forEach { writes.merger.purge(store, it) }
-            for (id in itemIds) store.put(requireNotNull(store.row(id)).edit(PLACE, s, mapOf("placeId" to parent)))
+            for (id in itemIds) {
+                var row = requireNotNull(store.row(id)).edit(PLACE, s, mapOf("placeId" to parent))
+                if (parent == null && id in awayIds) row = row.edit(AWAY, s, mapOf("away" to false))
+                store.put(row)
+            }
             for (id in childIds) {
                 store.put(requireNotNull(store.row(id)).edit(PARENT, s, mapOf("parentId" to parent.takeIf { it != id && id !in siteIds })))
             }
@@ -1385,13 +1444,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
 /**
  * What deleting [tag] would do ([Inventory.deletePreview]): its sub-tags move up under [parent] (null: to the top
- * level); [moving] are those sub-tags by name; [items] the items that carry [tag] itself and lose it.
+ * level); [moving] are those sub-tags by name; [items] the items outside the trash, and [places] the places, that carry
+ * [tag] itself and lose it; [fields] the fields it gives them, by name (R46), which stop showing where only it did.
  */
 data class TagDeletePreview(
     val tag: Tag,
     val parent: Tag?,
     val moving: List<MovingSubTag>,
     val items: Int,
+    val places: Int = 0,
+    val fields: List<FieldDef> = emptyList(),
 )
 
 /**
@@ -1402,7 +1464,7 @@ data class MovingSubTag(val tag: Tag, val newName: String?, val clash: String?, 
 
 /**
  * Whether this preview moves the same sub-tags to the same parent as [other], each ending with the same name (its new
- * one, or its own when not renamed: a sub-tag renamed by a sync is a change too); items aside.
+ * one, or its own when not renamed: a sub-tag renamed by a sync is a change too); items, places and fields aside.
  */
 internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean {
     fun TagDeletePreview.ends() = moving.associate { it.tag.id to (it.newName ?: it.tag.name) }

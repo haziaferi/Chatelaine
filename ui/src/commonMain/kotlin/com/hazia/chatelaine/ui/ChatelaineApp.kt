@@ -37,6 +37,7 @@ import com.hazia.chatelaine.ui.tags.TagItemsScreen
 import com.hazia.chatelaine.ui.tags.TagsScreen
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 /**
  * The app, on both platforms: the theme in the [session]'s language (it changes at once, without a restart) and the
@@ -52,11 +53,29 @@ fun ChatelaineApp(session: AppSession) {
     // An item opens as its own page on the phone; on Windows in Search's pane (item.md W1), back on Search.
     val openItem: (String) -> Unit = { id ->
         if (itemOpensInPane) {
-            session.search.showInPane(id)
+            session.search.showInPane(id, focusName = true)
             while (nav.stack.value.last() != Route.Search) if (!nav.back()) break
         } else {
             nav.open(Route.Item(id))
         }
+    }
+    // A place opens as its own page on the phone; on Windows in Places' pane (places.md decision 6).
+    val openPlace: (String) -> Unit = { id ->
+        if (itemOpensInPane) {
+            session.places.open(id)
+            nav.open(Route.Places)
+        } else {
+            nav.open(Route.Place(id))
+        }
+    }
+    // Each page of the stack keeps where it was scrolled to while another shows on top of it, until it leaves the stack.
+    val kept = rememberSaveableStateHolder()
+    val pages = pageKeys(stack)
+    val known = remember { mutableSetOf<String>() }
+    LaunchedEffect(pages) {
+        known.filter { it !in pages }.forEach(kept::removeState)
+        known.clear()
+        known += pages
     }
     // "New field…" on an item's or a place's Add field: the Fields screen's new field for it (fields.md decision 4).
     val newField: (FieldOn) -> Unit = { on ->
@@ -74,8 +93,8 @@ fun ChatelaineApp(session: AppSession) {
                 // Reached when the screen did not take the Esc itself (a panel to close, a selection to clear).
                 .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
         ) {
-            when (val top = stack.last()) {
-                Route.Search -> SearchScreen(session.search, nav, session, session)
+            kept.SaveableStateProvider(pages.last()) { when (val top = stack.last()) {
+                Route.Search -> SearchScreen(session.search, nav, session, session, openPlace)
                 Route.QuickAdd -> {
                     val model = session.quickAdd()
                     QuickAddScreen(model, nav, session.search.notice)
@@ -114,15 +133,7 @@ fun ChatelaineApp(session: AppSession) {
                 Route.Settings -> SettingsScreen(session.settingsScreen, nav)
                 Route.Trash -> TrashScreen(session.trash, nav, wide = itemOpensInPane, openItem = openItem)
                 Route.Fields -> FieldsScreen(session.fields, nav) { id, isPlace ->
-                    when {
-                        !isPlace -> openItem(id)
-                        // Windows shows a place in Places' pane (places.md decision 6).
-                        itemOpensInPane -> {
-                            session.places.open(id)
-                            nav.open(Route.Places)
-                        }
-                        else -> nav.open(Route.Place(id))
-                    }
+                    if (isPlace) openPlace(id) else openItem(id)
                 }
                 Route.Places -> PlacesScreen(
                     session.places, nav,
@@ -146,7 +157,17 @@ fun ChatelaineApp(session: AppSession) {
                     // The camera ends when its route leaves the stack (not for a rotation, which keeps the shot).
                     DisposableEffect(model) { onDispose { if (top !in nav.stack.value) session.closeCamera(model) } }
                 }
-            }
+            } }
         }
     } }
+}
+
+/** A key for each page of [stack], its own also when a route is in it twice (a place opened from its own item). */
+private fun pageKeys(stack: List<Route>): List<String> {
+    val seen = HashMap<Route, Int>()
+    return stack.map { route ->
+        val n = seen.getOrElse(route) { 0 } + 1
+        seen[route] = n
+        "$route $n"
+    }
 }

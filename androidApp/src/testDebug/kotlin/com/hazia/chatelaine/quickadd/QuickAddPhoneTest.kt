@@ -323,4 +323,17 @@ class QuickAddPhoneTest {
         }
         assertTrue(exists("undo"))
     }
+
+    /** Decision 3: a typed name is not lost by one press of ✕: it is added, with its Undo; the next ✕ leaves. */
+    @Test
+    fun closeKeepsATypedName() {
+        openQuickAdd()
+        node("quick-field").performTextInput("Thimble")
+        node("quick-close").performClick()
+        waitFor("added-0")
+        node("undo-text").assertTextEquals("Added “Thimble”")
+        node("quick-close").performClick()
+        waitFor("search-field")
+        assertEquals(listOf("Thimble"), runBlocking { session.app.inventory.items() }.map { it.name })
+    }
 }

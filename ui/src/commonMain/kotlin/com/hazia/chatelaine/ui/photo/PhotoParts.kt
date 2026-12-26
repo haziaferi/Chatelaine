@@ -21,11 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +39,6 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
@@ -51,8 +48,7 @@ import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.ui.components.rememberPicture
 
 /*
  * What the Item and Place pages share for their photos (item.md P11, place.md decision 12, camera.md decisions 4
@@ -88,6 +84,7 @@ internal fun OutdatedLine(
     onNew: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    many: Boolean = false,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -105,7 +102,7 @@ internal fun OutdatedLine(
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
             ActionButton(newLabel, onNew, testTag = "$stem-new", kind = ButtonKind.Secondary, icon = newIcon)
-            ActionButton(s.stillRight, onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
+            ActionButton(s.stillRight(many), onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
         }
     }
 }
@@ -127,11 +124,8 @@ internal fun PhotoNotice(notice: PhotoAdded?, count: Int, modifier: Modifier = M
 @Composable
 internal fun PhotoPicture(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?, modifier: Modifier) {
     val p = LocalPalette.current
-    val image by produceState<ImageBitmap?>(null, hash, present) {
-        value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
-    }
+    val shown = rememberPicture(hash, present, photoBytes)
     Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        val shown = image
         if (shown != null) {
             Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else if (!present) {
@@ -142,7 +136,14 @@ internal fun PhotoPicture(hash: String, present: Boolean, description: String, p
 
 /** [content] in the dark palette, whatever the system's: the camera and the photo view are dark in both themes. */
 @Composable
-internal fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+internal fun Dark(content: @Composable () -> Unit) {
+    LightSystemIcons()
+    CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+}
+
+/** The phone's clock, battery and navigation bar in light, while a dark screen shows over a light theme. */
+@Composable
+internal expect fun LightSystemIcons()
 
 /**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
@@ -194,7 +195,7 @@ internal fun PhotoViewFrame(
                 stem = "photo-delete",
                 title = s.deletePhotoTitle,
                 body = s.deletePhotoBody(deleting.owner, deleting.marks),
-                keepLabel = s.keepIt,
+                keepLabel = s.keepTag,
                 confirmLabel = s.deletePhoto,
                 onKeep = onKeep,
                 onConfirm = onConfirmDelete,

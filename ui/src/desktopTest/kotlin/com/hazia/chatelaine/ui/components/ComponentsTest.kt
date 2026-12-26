@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -20,12 +23,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,16 +41,21 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.ui.i18n.AppLanguage
+import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 /** The shared components at their token sizes (the Windows layout, as the desktop draws it), docs/design/search.md. */
 @OptIn(ExperimentalTestApi::class)
@@ -398,7 +408,11 @@ class ComponentsTest {
     }) {
         fun at(tag: String, dp: Float) = onNodeWithTag(tag).captureToImage().toPixelMap()
             .let { it[(dp * density.density).toInt(), it.height / 2] }
-        for (tag in listOf("filter-tag", "filter-not-placed", "filter-on", "second", "ghost")) {
+        // The filter chip's own edge is as strong as the ring and nearly as dark: its ring is drawn inside it.
+        onNodeWithTag("filter-tag").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        assertEquals(listOf(Tokens.light.ink, Tokens.light.accent), listOf(at("filter-tag", 1f), at("filter-tag", 3f)))
+        for (tag in listOf("filter-not-placed", "filter-on", "second", "ghost")) {
             onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
             waitForIdle()
             assertEquals(Tokens.light.accent, at(tag, 0.5f), "$tag: the ring's outer half")
@@ -466,5 +480,57 @@ class ComponentsTest {
     @Test
     fun theSheetNamesItsPane() = show({ Sheet("Add a tag to 2 items", {}) { EmptyState("t", "b") } }) {
         onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Add a tag to 2 items")).assertExists()
+    }
+
+    /**
+     * search.md: the phone toolbar's buttons are at least 120 dp wide and go to their own line where they do not fit, so
+     * no label is cut, in Italian and English, on narrow phones and at larger text.
+     */
+    @Test
+    fun noLabelIsCutInThePhonesToolbar() {
+        for (s in listOf(ItStrings, EnStrings)) for (width in listOf(360.dp, 393.dp, 412.dp)) for (scale in listOf(1f, 1.3f, 2f)) {
+            show({
+                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                    Box(Modifier.requiredWidth(width).testTag("phone")) {
+                        SelectionToolbar(
+                            count = 2,
+                            actions = listOf("move" to s.moveMany, "add" to s.tagAdd, "remove" to s.tagRemove)
+                                .map { (tag, label) -> ToolbarAction(tag, label, destructive = false) {} },
+                            outlined = true, onSelectAll = {}, onClear = {}, resultCount = 6,
+                        )
+                    }
+                }
+            }) {
+                val phone = onNodeWithTag("phone").getUnclippedBoundsInRoot()
+                for (tag in listOf("move", "add", "remove")) {
+                    val at = "$tag at $width, ×$scale"
+                    val results = mutableListOf<TextLayoutResult>()
+                    onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+                    val text = results.single()
+                    assertTrue((0 until text.lineCount).none(text::isLineEllipsized), "“${text.layoutInput.text}” is cut: $at")
+                    val box = onNodeWithTag(tag).assertHeightIsAtLeast(target).assertWidthIsAtLeast(120.dp).getUnclippedBoundsInRoot()
+                    assertTrue(box.left >= phone.left && box.right <= phone.right, "inside the screen: $at")
+                }
+            }
+        }
+    }
+
+    /** A screen reader steps from title to title: a sheet's and a panel's are headings, as a screen's. */
+    @Test
+    fun sheetAndPanelTitlesAreHeadings() {
+        show({ Sheet("Add a tag", {}) {} }) { onNodeWithTag("sheet-title").assert(isHeading()) }
+        show({ Panel("Add a tag", {}) {} }) { onNodeWithTag("pop-title").assert(isHeading()) }
+    }
+
+    /** R95: the long press that starts selecting has a name for a screen reader; a row without one has none. */
+    @Test
+    fun theLongPressSaysWhatItDoes() = show({
+        Column {
+            ItemRow("Pins", emptyList(), notPlaced = false, onClick = {}, testTag = "row-0", onLongPress = {})
+            ItemRow("Zip", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1")
+        }
+    }) {
+        assertEquals("Select Pins", onNodeWithTag("row-0").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        assertTrue(SemanticsActions.OnLongClick !in onNodeWithTag("row-1").fetchSemanticsNode().config)
     }
 }

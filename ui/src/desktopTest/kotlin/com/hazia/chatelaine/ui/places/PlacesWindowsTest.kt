@@ -1,10 +1,14 @@
 package com.hazia.chatelaine.ui.places
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -138,7 +142,9 @@ class PlacesWindowsTest {
         onNodeWithTag("place-new").performClick()
         waitFor("new-place-field")
         onNodeWithTag("new-place-field").performTextInput("Allotment")
+        waitText("new-place-where", "A top-level place. Move it into another from its page.")
         onNodeWithTag("new-place-site").performClick()
+        waitText("new-place-where", "A separate site: it is not inside any other.")
         onNodeWithTag("new-place-add").performClick()
         waitFor("place-row-allotment")
         waitText("place-path", "A site")
@@ -174,5 +180,17 @@ class PlacesWindowsTest {
         waitFor("place-deleted")
         onNode(hasText("This place was deleted on another device.")).assertExists()
         assertTrue(!exists("place-row-cellar"))
+    }
+
+    /** Decision 4: "A site of its own" is one check box, on or off, its words with it. */
+    @Test
+    fun theSiteCheckIsOneControl() = withSession { _ ->
+        onNodeWithTag("place-new").performClick()
+        waitFor("new-place-site")
+        onNodeWithTag("new-place-site").assertIsOff().performClick()
+        waitForIdle()
+        onNodeWithTag("new-place-site").assertIsOn()
+        val toggles = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
+        assertEquals(1, toggles.fetchSemanticsNodes().size)
     }
 }

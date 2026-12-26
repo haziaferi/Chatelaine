@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -37,9 +38,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
+import com.hazia.chatelaine.ui.i18n.stringsFor
+import com.hazia.chatelaine.ui.i18n.EnStrings
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
 private val WINDOW = DpSize(1280.dp, 800.dp)
@@ -80,7 +85,7 @@ private fun run(dir: File, deviceTag: String) {
         var session: AppSession? = null
         try {
             var frame: java.awt.Window? = null
-            val files = DesktopFiles { frame }
+            val files = DesktopFiles(settings, { session?.let { stringsFor(it.language.value) } ?: EnStrings }) { frame }
             val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
             val shown = AppSession(
                 app, settings, scope, deviceTag, files = files,
@@ -90,6 +95,11 @@ private fun run(dir: File, deviceTag: String) {
             application(exitProcessOnExit = false) {
                 Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = WINDOW)) {
                     frame = window
+                    DisposableEffect(window) {
+                        val listener = savesWhenLeft(shown::saveDrafts)
+                        window.addWindowListener(listener)
+                        onDispose { window.removeWindowListener(listener) }
+                    }
                     ChatelaineApp(shown)
                 }
             }
@@ -107,6 +117,14 @@ private fun run(dir: File, deviceTag: String) {
             }
         }
     }
+}
+
+/**
+ * Saves what is typed ([save]) as the window stops being the active one: another app, or the lock screen, from where
+ * Windows may shut down and end the process without closing the window first. As the phone's app does on leaving.
+ */
+internal fun savesWhenLeft(save: () -> Unit): WindowAdapter = object : WindowAdapter() {
+    override fun windowDeactivated(e: WindowEvent?) = save()
 }
 
 /** How long closing the window waits for the open pages' drafts to save. */

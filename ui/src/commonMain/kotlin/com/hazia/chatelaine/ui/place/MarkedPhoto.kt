@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -43,13 +41,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /*
  * A place's photo with its marks (docs/design/camera.md decisions 6, 8 and 10; R41): the Place page's (cropped to
@@ -63,15 +58,6 @@ const val DEFAULT_ASPECT = 4f / 3f
 private val FRAME_INK = Color(0xFF121212)
 private val FRAME_EDGE = Color(0xFFFAFAFA)
 private val NAME_INK = Color(0xFF1A1A1A)
-
-/** The picture of [hash], read off the main thread; null while its file is not here or it does not decode. */
-@Composable
-internal fun rememberPicture(hash: String, present: Boolean, photoBytes: (String) -> ByteArray?): ImageBitmap? {
-    val image by produceState<ImageBitmap?>(null, hash, present) {
-        value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
-    }
-    return image
-}
 
 /** [image]'s width over its height, or [DEFAULT_ASPECT] while there is none. */
 internal fun aspectOf(image: ImageBitmap?): Float =

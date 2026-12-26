@@ -43,7 +43,8 @@ fun TagChip(
             .heightIn(min = sizeToken("target-min"))
             .clip(shape)
             // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
-            .focusRing(source, shape)
+            // Inside its own ink edge, which is as wide: over it the ring would hardly show.
+            .focusRing(source, shape, inset = true)
             .background(p.selected)
             .border(sizeToken("rule-strong"), p.ink, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onRemove)

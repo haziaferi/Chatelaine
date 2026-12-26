@@ -142,7 +142,10 @@ data class FieldDef(
     val hidden: Boolean,
     /** A date field shown as month and year, not a full date. */
     val monthYear: Boolean = false,
-)
+) {
+    /** Whether a module brought it, so it is kept while the module is on (R45); a ready-made field is the person's own. */
+    val ofModule: Boolean get() = presetModule != null && presetModule != Presets.READY
+}
 
 internal fun FieldDefEntity.toFieldDef() =
     FieldDef(id, name, FieldType.valueOf(type), unit, multi, presetModule, presetKey, hidden, monthYear)

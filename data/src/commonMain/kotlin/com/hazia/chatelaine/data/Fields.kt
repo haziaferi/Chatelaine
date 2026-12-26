@@ -42,7 +42,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * The field R45's [preset] describes, with its choices, not yet attached anywhere: turning its module on does
      * that. Its id comes from the module and key, and so do its choices' ids, so two devices that make it make the
      * same rows; made again, it is left as it is. A field made from a preset with fixed choices takes no choice
-     * added or removed.
+     * added or removed. A ready-made field ([Presets.READY_MADE]) is made the same way, when it is first picked.
      */
     suspend fun definePreset(preset: PresetDef): String =
         create(
@@ -88,12 +88,15 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             // also one made before this device was started (R45, as the default tag kinds).
             // One that comes back after a delete is written now, or the delete would hold against it elsewhere.
             val s = if (preset != null && store.purge(id) == null) NEVER_WRITTEN else writes.clock.tick()
+            // Unlike a module's, a ready-made field can be deleted, maybe on a device not met since. Its preset, the same on
+            // every device, says when it was picked here: an older delete does not take it, and a later one does.
+            val picked = if (preset?.module == Presets.READY) writes.clock.tick() else s
             val row = Row(FIELD_DEF, id, mapOf(
                 NAME to Group(s, mapOf("name" to trimmed)),
                 TYPE to Group(s, mapOf("type" to type.name)),
                 UNIT to Group(s, unitValues(unitName, monthYear)),
                 MULTI to Group(s, mapOf("multi" to multi)),
-                PRESET to Group(s, mapOf("module" to preset?.module, "key" to preset?.key)),
+                PRESET to Group(picked, mapOf("module" to preset?.module, "key" to preset?.key)),
                 HIDDEN to Group(s, mapOf("hidden" to false)),
             ))
             if (preset != null) (optionIds + id).forEach(store::removePurge)
@@ -189,7 +192,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
     suspend fun delete(defId: String) =
         writes.write({
             val def = requireNotNull(defs.def(defId)) { "no field $defId" }
-            require(def.presetModule == null) { "${def.name} comes with a module and is kept while it is on" }
+            require(!def.toFieldDef().ofModule) { "${def.name} comes with a module and is kept while it is on" }
             mapOf(
                 FIELD_DEF to listOf(defId),
                 FIELD_OPTION to fieldOptions.optionsOf(defId).map { it.id },
@@ -297,26 +300,40 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             if (store.row(id) != null) writes.merger.purge(store, id)
         }
 
-    /** Where [defId] goes (R46): the tags, single items and single places it is attached to. */
+    /** Where [defId] goes (R46): the tags, single items (not those in the trash) and single places it is attached to. */
     suspend fun targets(defId: String): FieldTargets {
         val all = attaches.attachesOfDef(defId)
+        val itemIds = all.mapNotNull { it.itemId }
         return FieldTargets(
             tagIds = all.mapNotNull { it.tagId },
-            itemIds = all.mapNotNull { it.itemId },
+            itemIds = itemIds - trashed(itemIds),
             placeIds = all.mapNotNull { it.placeId },
             everyItem = all.any { it.everyItem },
         )
     }
 
+    private suspend fun trashed(itemIds: List<String>): Set<String> = readChunked(itemIds) { items.trashedAmong(it) }.toSet()
+
+    /** The values of [defId], without those of items in the trash: no screen shows one, so no count includes it. */
+    private suspend fun shownValues(defId: String): List<FieldValueEntity> {
+        val all = values.valuesOfDef(defId)
+        val hidden = trashed(all.map { it.ownerId })
+        return all.filter { it.ownerId !in hidden }
+    }
+
     /** How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). */
-    suspend fun valueCount(defId: String): Int = values.valuesOfDef(defId).size
+    suspend fun valueCount(defId: String): Int = shownValues(defId).size
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
-        values.valuesOfDef(defId)
+        shownValues(defId)
             .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }
             .flatMap { it.optionIds }
             .groupingBy { it }.eachCount()
+
+    /** The choices of [defId] any value names, those of items in the trash included: a restored item has its own back. */
+    suspend fun choicesInUse(defId: String): Set<String> =
+        values.valuesOfDef(defId).mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
 
     private suspend fun attach(defId: String, target: String, exists: suspend () -> Unit, aim: (Target) -> Target) {
         val id = attachId(defId, target)

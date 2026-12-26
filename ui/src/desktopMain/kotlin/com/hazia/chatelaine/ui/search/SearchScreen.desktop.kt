@@ -86,7 +86,7 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
-import com.hazia.chatelaine.ui.item.ItemDeleteDialog
+import com.hazia.chatelaine.ui.item.ItemDeleteQuestion
 import com.hazia.chatelaine.ui.item.ItemPhotoDialog
 import com.hazia.chatelaine.ui.item.itemPhotoKey
 import com.hazia.chatelaine.ui.item.ItemPages
@@ -99,6 +99,10 @@ import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import androidx.compose.ui.unit.max
 import kotlin.math.roundToInt
+import com.hazia.chatelaine.ui.components.PickerFoot
+import androidx.compose.ui.input.key.isAltPressed
+import com.hazia.chatelaine.ui.components.keepsKeys
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
 private class PressModifiers {
@@ -123,7 +127,13 @@ private class PressModifiers {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVisits, items: ItemPages) {
+actual fun SearchScreen(
+    model: SearchModel,
+    nav: Navigator,
+    quickAdd: QuickAddVisits,
+    items: ItemPages,
+    openPlace: (String) -> Unit,
+) {
     val state by model.state.collectAsState()
     val sel by model.selection.state.collectAsState()
     val quick by quickAdd.quickAddOpen.collectAsState()
@@ -172,8 +182,9 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
     val count = sel.selected.size
     // search.md S2: as selecting starts the open item's pane closes; an item opened while selecting (a click, Enter,
     // the arrows: decision 11) shows again. [hiddenAt] is the pane's opening count when selecting started.
-    var hiddenAt by remember { mutableStateOf(-1) }
-    LaunchedEffect(selecting) { hiddenAt = if (selecting) model.pane.value.opened else -1 }
+    // Kept while another screen shows, so that one opened from there counts as opened while selecting too.
+    var hiddenAt by rememberSaveable { mutableStateOf(-1) }
+    LaunchedEffect(selecting) { if (!selecting) hiddenAt = -1 else if (hiddenAt < 0) hiddenAt = model.pane.value.opened }
     val itemHidden = selecting && (hiddenAt < 0 || pane.opened == hiddenAt)
     // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None
@@ -347,6 +358,12 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                 selection.selectAll(results.map { it.id })
                 true
             }
+            // Takes back what the undo bar shows. Inside a text field, the field's own undo takes Ctrl+Z.
+            e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && e.key == Key.Z && !fieldFocused && !itemFocused &&
+                selection.canUndo -> {
+                selection.undoShown()
+                true
+            }
             inTypeAhead && e.key == Key.DirectionDown -> {
                 suggestFocus[minOf(suggestFocused + 1, suggestions.lastIndex)].requestFocus()
                 true
@@ -403,8 +420,13 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
         if (panel == TagPanel.Add || panel == TagPanel.Move || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
     }
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
+    // The open row last brought into view: kept with the list's place, so coming back to Search leaves the list as it was.
+    var broughtIn by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(openIndex) {
-        if (openIndex < 0) return@LaunchedEffect
+        val row = if (openIndex < 0) null else "$openId $openIndex"
+        if (row == broughtIn) return@LaunchedEffect
+        broughtIn = row
+        if (row == null) return@LaunchedEffect
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.none { it.index == openIndex && it.offset >= 0 && it.offset + it.size <= listState.layoutInfo.viewportEndOffset }) {
             listState.scrollToItem(openIndex)
@@ -418,7 +440,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
             .background(p.bg)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onKey)
-            .focusRequester(rootFocus)
+            .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
             .focusable(),
     ) {
@@ -546,14 +568,15 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                     SearchFootBar(
                         model, items, null,
                         Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        undoTip = s.keyUndo,
                     )
                 }
 
                 val visit = quick
                 if (panel == TagPanel.Move) {
                     // The picker in the pane's place, so the Place column stays in view (search.md S2).
-                    MovePane(count, ::closePanel) {
-                        BulkMoveBody(selection, sel, onDone = ::closePanel, focusModifier = Modifier.focusRequester(popFieldFocus))
+                    MovePane(count, ::closePanel, foot = { BulkMoveFoot(selection, sel, onDone = ::closePanel) }) {
+                        BulkMoveBody(selection, sel, focusModifier = Modifier.focusRequester(popFieldFocus))
                     }
                 } else if (itemHidden && !quickShown) {
                     // The open item's pane is closed while selecting (S2); it comes back with the selection gone.
@@ -571,7 +594,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
                         key(itemModel) {
                             ItemPane(
                                 itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
-                                focus = itemFields, onOpenPlace = { nav.open(Route.Place(it)) },
+                                focus = itemFields, onOpenPlace = openPlace,
                             )
                         }
                     }
@@ -618,7 +641,7 @@ actual fun SearchScreen(model: SearchModel, nav: Navigator, quickAdd: QuickAddVi
         }
 
         // The open item's delete question, over the whole window (W4).
-        if (itemModel != null && !quickShown && itemState?.confirmingDelete == true) ItemDeleteDialog(itemModel)
+        if (itemModel != null && itemState != null && !quickShown) ItemDeleteQuestion(itemModel, itemState, wide = true)
         // The open item's photo full size, over the whole window (camera.md decision 4).
         if (itemModel != null && !quickShown && !itemHidden && itemState?.viewing != null) ItemPhotoDialog(itemModel)
 
@@ -738,10 +761,10 @@ private fun EmptyPane(notice: SearchNotice?) {
 
 /**
  * The bulk move's picker in the item pane's place (search.md S2): the title "Move 3 items to…" (`move-title`), ✕
- * (`move-close`, Esc) and the picker under them, scrolling inside the pane.
+ * (`move-close`, Esc) and the picker under them, scrolling inside the pane over its [foot], which stays in view.
  */
 @Composable
-private fun MovePane(count: Int, onClose: () -> Unit, body: @Composable () -> Unit) {
+private fun MovePane(count: Int, onClose: () -> Unit, foot: @Composable () -> Unit, body: @Composable () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Column(
@@ -750,12 +773,14 @@ private fun MovePane(count: Int, onClose: () -> Unit, body: @Composable () -> Un
             .width(sizeToken("pane"))
             .fillMaxHeight()
             .startBar(sizeToken("rule"), p.rule)
-            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+            .padding(top = spaceToken("s")),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val sides = Modifier.padding(horizontal = spaceToken("gutter"))
+        Row(sides, verticalAlignment = Alignment.CenterVertically) {
             BasicText(s.moveManyTitle(count), Modifier.testTag("move-title").weight(1f), style = type("title", p.ink))
             Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "move-close") }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).then(sides).padding(bottom = spaceToken("s"))) { body() }
+        PickerFoot(foot)
     }
 }

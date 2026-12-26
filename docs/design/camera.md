@@ -40,6 +40,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `camera-view` | the viewfinder | fills the space between bar and foot, dark | — |
 | `camera-flash`, `camera-gallery` | camera/flash; photo/gallery | plain text buttons with icon, `size-target` high, type `action` | — |
 | `camera-shutter` | camera/shoot (primary) | 72 dp ring, `colour-ink` | — |
+| `camera-status` (2026-12-25) | what the camera is doing, over the foot of the picture, announced | type `body` on `colour-bg`, `radius-control` | — |
 | `camera-still`, `camera-retake`, `camera-use` | the shot; camera/retake; camera/use ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
 | `camera-denied-title`, `-body`, `-settings`, `-gallery` | the refused camera | type `title`/`body`; Open settings filled, Add from gallery outlined, full width | — |
 | `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
@@ -52,12 +53,12 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `region-N` (`-name`), new frame | region/select | as `photo-region-N`; selected 4 dp edge with handles; a new frame dashed with handles | same |
 | `marked`, `marked-N`, `marked-N-remove`, `marked-unmarked` | the Marked list; item/open; region/remove | Places' rows; ✕ `size-target` square | same |
 | `region-selected` (`-name`), `region-open`, `region-remove` | the selected bar | `colour-surface` bar at the screen's foot; Open outlined, Remove mark plain | at the side panel's foot |
-| `region-removed-text`, `region-undo` | the undo bar | Search's undo bar | same |
+| `region-removed-text`, `region-undo` | the undo bar | Search's undo bar | same, tooltip Ctrl+Z (2026-12-25) |
 | `sheet-title`, `region-find`, `region-item-N`, `region-new`, `region-confirm` | the picker | a half sheet (52 % of the screen); Search's pick rows; Mark it filled at the foot | in the side panel |
 
 ## Strings
 
-Italian follows when the screens are built (Tasks 17, 18), reviewed with their walk.
+The Italian of every line here is in `docs/design/sentences.md`, which a test holds to the app.
 
 | Key | English |
 |---|---|
@@ -65,6 +66,7 @@ Italian follows when the screens are built (Tasks 17, 18), reviewed with their w
 | `flashOff`, `flashOn` | Flash off · Flash on |
 | `gallery` | Gallery |
 | `retake`, `usePhoto` | Retake · Use photo |
+| `takingPhoto`, `savingPhoto` (2026-12-25) | Taking the photo… · Saving the photo… |
 | `cameraOffTitle`, `cameraOffBody` | The camera is off for Chatelaine · To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
 | `openSettings` | Open settings |
 | `photoCount` | %1$s · %2$d of %3$d |
@@ -114,17 +116,15 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - The camera kept open between shots, and frames drawn on the live view (stage 4's register entries).
 - Pinch to zoom the photo while marking, for small things on a deep shelf.
 - Moving or resizing an existing frame (v1: remove the mark and draw it again).
-- Drawing a frame from the keyboard on Windows (v1: the mouse draws; Tab, Enter and Delete reach the frames and the
-  list once drawn).
+- Drawing a frame, or picking one on the photo, from the keyboard on Windows (v1: the mouse draws and selects; Tab
+  reaches the Marked list, where a row opens its item and ✕ removes its mark).
 
-## For the build
+## As built
 
-- Removing a mark needs `Inventory.removeRegion(regionId)` and its undo a re-add with the same box; neither exists
-  yet (Task 18). Deleting a photo already takes its regions with it (`removePhoto`).
+- Removing a mark is `Inventory.removeRegion(regionId)`; its undo adds the region again with the same box. Deleting a
+  photo takes its regions with it (`removePhoto`).
 - "Marked once" counts an item's regions on this photo; marking an item from another place moves it (`moveItem`)
   and its Undo moves it back; "Make and mark it" makes the item in this place, then adds the region, as one step.
-- The photo view (`item/photo-open`), Delete photo… and the outdated line with Still right come with the camera's
-  build (Task 17); marking, its picker and the Place page's frames with Task 18.
 - Android's own photo picker only, never the Play services backport (R16).
 - Replacing a place's photo that has marks asks first, as deleting it does: "Replace this photo? Its 3 marks go with
   it; mark the items again on the new one." Replace photo / Keep it (Task 18, when marks can be made). Until then a
@@ -144,3 +144,14 @@ R29's settled-area path ("Make and mark it") pass as drawn.
 - A mark counts while its item is in the photo's place (or a place inside it) and not in the trash. An item moved
   elsewhere keeps its mark, unseen: no frame, no tap, not in Marked or the delete question's count; it shows again
   if the item comes back. A trashed item's smaller frame no longer hides the larger frame around it.
+
+## As built (2026-12-25, accessibility and layout)
+
+- **The foot** never lets a label run under the shutter: a label wraps between its words, and where a word still does
+  not fit (double-size text) Flash and Gallery go on a row of their own under it. A long "Retake" moves Use photo over.
+- **Pressed:** Flash, Gallery and Retake take the `colour-selected` fill; the shutter's disc shrinks on that fill, and
+  stays so, taking no second tap, until its picture is there ("Taking the photo…"). While a photo is stored the still
+  stays on screen with "Saving the photo…". A shot that cannot be written (the phone is full) says it failed.
+- **The clock and battery** are light over the camera and the photo view, whatever the phone's theme.
+- **Turning the phone** lays the screen out again without starting it anew, which used to close the camera under a shot
+  still being taken.

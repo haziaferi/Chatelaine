@@ -1,14 +1,22 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -20,6 +28,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -47,7 +56,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlaceWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    /** [opened] the web addresses sent to the browser. */
+    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>)
 
     /** Home (a site) › Bathroom › Cabinet; Plasters in the Cabinet, Towel in the Bathroom; Bathroom is opened. */
     private fun withBathroom(check: suspend ComposeUiTest.(Fixture) -> Unit) {
@@ -66,7 +76,11 @@ class PlaceWindowsTest {
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val session = AppSession(app, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
-                setContent { ChatelaineApp(session) }
+                val opened = mutableListOf<String>()
+                val browser = object : UriHandler {
+                    override fun openUri(uri: String) { opened += uri }
+                }
+                setContent { CompositionLocalProvider(LocalUriHandler provides browser) { ChatelaineApp(session) } }
                 waitFor("nav-places")
                 onNodeWithTag("nav-places").performClick()
                 waitFor("place-row-home")
@@ -74,7 +88,7 @@ class PlaceWindowsTest {
                 waitFor("place-child-bathroom")
                 onNodeWithTag("place-child-bathroom").performClick()
                 waitText("place-path-0", "Home")
-                check(Fixture(app, session))
+                check(Fixture(app, session, opened))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -118,6 +132,41 @@ class PlaceWindowsTest {
         // A part of the path opens that place in the pane.
         onNodeWithTag("place-path-0").performClick()
         waitText("place-path", "A site")
+    }
+
+    /** item.md W3: an item opened by a click here too has the cursor in Name. */
+    @Test
+    fun anItemOpenedFromAPlaceHasTheCursorInItsName() = withBathroom {
+        onNodeWithTag("place-item-0").performClick()
+        waitText("item-name", "Towel")
+        waitForIdle()
+        onNodeWithTag("item-name").assertIsFocused()
+    }
+
+    /**
+     * search.md decision 11: with items selected in Search, the open item's pane stays closed after a visit to another
+     * screen, and an item opened from there shows at once.
+     */
+    @Test
+    fun anItemOpenedFromAPlaceShowsWhileSelecting() = withBathroom { f ->
+        fun toSearch() { runOnIdle { f.session.nav.back() }; waitFor("row-1") }
+        toSearch()
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        f.session.search.selection.selectAll(f.app.inventory.items().map { it.id })
+        waitGone("item-name")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-item-0")
+        toSearch()
+        waitForIdle()
+        assertTrue(!exists("item-name"))
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-item-0")
+        onNodeWithTag("place-item-0").performClick()
+        waitText("item-name", "Towel")
+        waitForIdle()
+        onNodeWithTag("item-name").assertIsFocused()
+        assertEquals(2, f.session.search.selection.state.value.selected.size)
     }
 
     /** Decision 7: Move place… greys the place's own subtree; Move here waits for a pick; the path follows. */
@@ -261,5 +310,114 @@ class PlaceWindowsTest {
         waitForIdle()
         onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
         waitGone("place-pane")
+    }
+
+    /** Decision 7's page: Move here stays at the panel's foot, under the places that scroll, however many there are. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() = withBathroom { f ->
+        runBlocking { for (n in 1..40) f.app.inventory.addPlace("Place %02d".format(n)) }
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-42")
+        onNodeWithTag("move-confirm").assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag("move-42").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitText("place-path-0", "Place 40")
+    }
+
+    /** A tag taken off the place offers Undo at the pane's foot, and Ctrl+Z does it, as on the Item pane. */
+    @Test
+    fun aTagTakenOffIsUndoneWithCtrlZ() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.single { it.name == "Bathroom" }.id
+        runBlocking { f.app.inventory.tagPlace(bathroom, f.app.inventory.addTag("damp")) }
+        waitFor("tag-0-remove")
+        onNodeWithTag("tag-0-remove").performScrollTo().performClick()
+        waitText("undo-text", "Removed “damp”")
+        waitGone("tag-0-remove")
+        onNodeWithTag("places-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("tag-0-remove")
+        waitGone("undo-text")
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+    }
+
+    /** Add tag finds a tag whatever its accents, as Search does. */
+    @Test
+    fun addTagIgnoresAccents() = withBathroom { f ->
+        runBlocking { f.app.inventory.addTag("caffè") }
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("caffe")
+        waitFor("pick-0")
+        onNodeWithTag("pick-0").assertTextContains("caffè", substring = true)
+    }
+
+    /** R44: a saved web address has Open beside it, which opens the browser; one being typed, or no web page, has none. */
+    @Test
+    fun aWebLinkOpensInTheBrowser() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.first { it.name == "Bathroom" }.id
+        val manual = runBlocking {
+            f.app.fields.define("Manual", FieldType.WEB_LINK).also {
+                f.app.fields.attachToPlace(it, bathroom)
+                f.app.fields.set(bathroom, it, FieldInput.Web("example.org/manual"))
+            }
+        }
+        waitFor("field-0-open")
+        onNodeWithTag("field-0-open").performScrollTo().assertContentDescriptionEquals("Open Manual")
+        onNodeWithTag("field-0-open").performClick()
+        waitForIdle()
+        assertEquals(listOf("https://example.org/manual"), f.opened)
+
+        onNodeWithTag("field-0").performTextInput("x")
+        waitGone("field-0-open")
+        runBlocking { f.app.fields.set(bathroom, manual, FieldInput.Web("file:///C:/notes.txt")) }
+        onNodeWithTag("field-0").performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertTrue(!exists("field-0-open"))
+        assertEquals(1, f.opened.size)
+    }
+
+    /** R45: Add field on a place offers the ready-made fields too, and an empty date says how one is typed. */
+    @Test
+    fun aReadyMadeFieldGoesOnAPlace() = withBathroom { f ->
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-add-ready")
+        onNode(hasText("Purchase date")).performScrollTo().performClick()
+        waitFor("field-0")
+        onNodeWithTag("field-0").assertTextContains("dd/mm/yyyy", substring = true)
+        val made = runBlocking { f.app.fields.allDefs() }.single { it.presetModule == Presets.READY }
+        assertEquals("purchase_date", made.presetKey)
+    }
+
+    /** Decision 7: "Top level" picked is lit and read as the rows are; a row that is no target says nothing of picking. */
+    @Test
+    fun topLevelPickedIsSelected() = withBathroom {
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-top")
+        onNodeWithTag("move-top").assertIsNotSelected().performClick()
+        waitForIdle()
+        onNodeWithTag("move-top").assertIsSelected()
+        onNodeWithTag("move-top-check", useUnmergedTree = true).assertExists()
+    }
+
+    /** With two tags, the other tag's row moves up under the ✕ just clicked, which keeps the focus: Ctrl+Z works all the same. */
+    @Test
+    fun ctrlZWorksWithAButtonFocused() = withBathroom { f ->
+        val inv = f.app.inventory
+        val bathroom = runBlocking { inv.places() }.single { it.name == "Bathroom" }.id
+        runBlocking { for (tag in listOf("damp", "tiles")) inv.tagPlace(bathroom, inv.addTag(tag)) }
+        waitFor("tag-1-remove")
+        onNodeWithTag("tag-0-remove").performScrollTo().performClick()
+        waitText("undo-text", "Removed “damp”")
+        waitGone("tag-1-remove")
+        onNodeWithTag("places-screen").performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitFor("tag-1-remove")
+        assertEquals(setOf("damp", "tiles"), runBlocking { inv.tagsOfPlace(bathroom) }.map { it.name }.toSet())
     }
 }

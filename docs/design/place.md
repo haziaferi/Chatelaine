@@ -24,14 +24,14 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | 4 | The photo | 16:9, so the places and items inside show on the first screen. With none: "Add photo" (decision 12) |
 | 5 | Mark items | changed in round C (2026-12-14, `docs/design/camera.md` decision 7): phone, an outlined "Mark items" under the photo (over its lower-left corner it hid a mark); Windows, in the pane's command row before Delete…. Marks show on the photo as thin frames, a tap inside one opening its item (camera.md decision 6) |
 | 6 | Places inside, Items inside | rows as Places' (name, count) and as Search's results (name, tags, count); "None yet." when empty; "Place here" and "Item here" under each list, adding inside this place |
-| 7 | Moving | "Move place…" opens the picker: a search field "Find a place", "Top level", then the tree, sites first, indented. The place itself reads "This place" and what it holds "It’s inside this place", greyed with the reason, not hidden; its current parent reads "now". "Move here" at the foot |
+| 7 | Moving | "Move place…" opens the picker: a search field "Find a place", "Top level", then the tree, sites first, indented. The place itself reads "This place" and what it holds "It’s inside this place", greyed with the reason, not hidden; its current parent reads "now". "Move here" at the foot, in view however many places there are (2026-12-25; the pages draw it so). While something is typed, the rows are the places found, each by its path ("Home › Bathroom › Box"): every word is somewhere in the path, case and accents ignored, and at least one in the place's own name. A row picked and then typed off the list is picked no more. The three pickers (this one, the Item page's, Search's) share the rows and the button |
 | 8 | Deleting a place | "Delete “Cabinet under the sink”?" / "Its 4 items and 1 place, with what they hold, move up to Bathroom. Its photo, tags, notes and fields go. This can’t be undone." A site: "Its 3 items become unplaced; its 1 place stays, with no site above it. …". A part at zero is left out (build) |
 | 9 | Typing the word (owner, 2026-12-12) | the question asks "Type DELETE to go ahead." with a field; "Delete place" stays disabled (a flat `colour-selected` fill, `colour-sub` label, so it does not read as a second Keep it) until the field holds the word. The word follows the app's language (DELETE, ELIMINA); capitals and spaces around it are not checked. Keep it / Delete place. The field has the focus when the question opens (the phone's keyboard comes up with it); Enter confirms only once the word is typed, and Esc or Keep it keeps (gap check, 2026-12-12: the word, not the focus on Keep it, is what stops an accidental delete). No trash for places: deleting one never deletes items (R152) |
-| 10 | The photo question | after a saved change to a place with a photo: a card right under the photo, "Does the photo of Cabinet under the sink still show it?" Still right / It’s outdated, and under them "“It’s outdated” marks it to retake." Blue edge and "i" icon (`colour-info`, never alone). Gone when answered or when you leave (R31) |
+| 10 | The photo question | after a saved change to a place with a photo: a card right under the photo, "Does the photo of Cabinet under the sink still show it?" Still right / It’s outdated, and under them "“It’s outdated” marks it to retake." Blue edge and "i" icon (`colour-info`, never alone). Gone when answered, when a new photo is added or when you leave (R31); a sheet, the photo view or the delete question opened over the page leaves it (2026-12-25, build) |
 | 11 | Deleted on the other device while open | the page closes and Places says "This place was deleted on another device." for 10 s (the Item page's decision 10; build) |
 | 12 | Add photo (owner, 2026-12-12) | phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker (Windows adds photos, never takes them, R21). Both go through the same shrink (upright, at most 2048 px, no EXIF) |
 | 13 | Windows | the pane beside Places' list; header: the title and ✕, then "Delete…" (the Item pane's W1). Move place… sits in Where it is, as on the phone. Mark items sits in the command row (decision 5) |
-| 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2) |
+| 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2); Ctrl+Z takes back what the undo bar shows when no text field has the focus (2026-12-25) |
 | 15 | Bringing in an existing item | not in v1: select items in Search and move them together (bulk move, `docs/design/search.md` S2). "Add items" and "Move items here" on this page are for after v1 (design register) |
 
 ## Elements
@@ -46,7 +46,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-where`, `place-path`, `place-path-N` | where it is; a part of the path (place/up) | path type `meta`, links underlined, height `size-target-min` | same |
 | `place-move` | place/move | outlined button with the arrow-right icon, height `size-target` | same |
 | `place-photo` | the photo | 16:9, `radius-control`, full width less the gutters | same, in the pane |
-| `place-photo-mark` | place/photo-mark | over the photo's lower-left corner, `space-s` in, height `size-target`, fill `colour-bg`, edge `colour-edge` | round C (decision 5) |
+| `place-photo-mark` | place/photo-mark | outlined button under the photo, height `size-target` (decision 5) | in the pane's command row, before Delete… |
 | `place-photo-add` | place/photo-add | outlined button with the add-image icon | same; opens the file picker |
 | `photo-add-camera`, `photo-add-gallery` | photo/camera, photo/gallery (phone) | rows in Search's sheet, height `size-target`, camera and image icons | — |
 | `place-child-<name>`, `place-child-add` | place/open; place/new-place | Places' row; outlined button with plus | same |
@@ -88,25 +88,28 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `deletePlace` (phone) | Delete place… | Elimina posto… |
 | `deletePlaceWindows` | Delete… | Elimina… |
 | `deletePlaceTitle` | Delete “%s”? | Eliminare «%s»? |
-| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti e %d posti, con quello che contengono, salgono in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
-| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti restano, senza un luogo sopra. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
-| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | I suoi %d oggetti restano senza posto; i suoi %d posti passano al livello più alto. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | Il suo contenuto (%d oggetti e %d posti) passa in %s. La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: "1 oggetto resta senza posto", "1 posto passa al primo livello"). La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
+| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: as `deleteSiteBody`). La foto, le etichette, le note e i campi spariscono. Non si può annullare. |
 | `placeNameNeeded` | A place needs a name. “%s” is kept. | Un posto ha bisogno di un nome. Resta «%s». |
 | `typeWord` | Type %s to go ahead. | Scrivi %s per procedere. |
 | `deleteWord` | DELETE | ELIMINA |
 | `deletePlaceConfirm` | Delete place | Elimina posto |
-| `photoAskOne` | Does the photo of %s still show it? | La foto di %s lo mostra ancora? |
-| `photoAskMany` | Do the photos of %s still show it? | Le foto di %s lo mostrano ancora? |
-| `stillRight` | Still right | È ancora giusta |
-| `itsOutdated` | It’s outdated | È superata |
-| `outdatedHintOne` | “It’s outdated” marks it to retake. | «È superata» la segna da rifare. |
-| `outdatedHintMany` | “It’s outdated” marks them to retake. | «È superata» le segna da rifare. |
+| `photoAskOne` | Does the photo of %s still show it? | La foto di %s è ancora giusta? |
+| `photoAskMany` | Do the photos of %s still show it? | Le foto di %s sono ancora giuste? |
+| `stillRight` | Still right | È ancora giusta (several: Sono ancora giuste) |
+| `itsOutdated` | It’s outdated | Obsoleta (several: Obsolete) |
+| `outdatedHintOne` | “It’s outdated” marks it to retake. | «Obsoleta» la segna da aggiornare. |
+| `outdatedHintMany` | “It’s outdated” marks them to retake. | «Obsolete» le segna da aggiornare. |
 | `placeDeletedElsewhere` | This place was deleted on another device. | Questo posto è stato eliminato su un altro dispositivo. |
 
 Singular and plural parts of the delete bodies follow `placeCount` (`docs/design/places.md`); a part at zero is left out.
 `deleteTopPlaceBody` is for a top-level place that is not a site (decision 8 words only the other two cases).
-"Add photo" (decision 12) is built with its two sources in Task 17 of the stage 3 plan, where the gallery, the Windows
-file picker and the desktop shrink are made; until then a place with no photo shows nothing in the photo's slot.
+A tag taken off has the Item page's undo bar ("Removed “damp” · Undo", 10 s or until the next tag is added; 2026-12-25,
+build): the same button does the same on both pages (R96). "Add field" stays when every field is on the place already,
+since its sheet offers "New field…" too; so on the Item page.
+"Add photo" (decision 12) is built with its sources: the camera and the gallery on the phone, the system's file window
+on Windows.
 
 ## Checks
 
@@ -125,4 +128,3 @@ after Search's filter chip) is a false pairing: the question is about the photo.
 ## For the refinement pass
 
 - "Add items" and "Move items here" on this page (decision 15).
-- Mark items as a strip under the photo instead of over it, if the button hides too much of real photos.

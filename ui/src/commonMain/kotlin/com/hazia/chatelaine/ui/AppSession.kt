@@ -98,8 +98,10 @@ class AppSession(
     /** The trash's model (docs/design/trash.md). */
     val trash = TrashModel(app, scope, undoMillis = undoMillis, purges = { settings.settings.value.syncFolder == null })
 
-    /** The Fields screen's model (docs/design/fields.md). */
-    val fields = FieldsModel(app, scope, undoMillis = undoMillis)
+    /** The Fields screen's model (docs/design/fields.md): the presets' names in the app's language, read again when it changes. */
+    val fields = FieldsModel(app, scope, undoMillis = undoMillis) { stringsFor(language.value) }.also { model ->
+        scope.launch { language.collect { model.refresh() } }
+    }
 
     /** Every new photo's way in (R41): the platform's picker or a camera shot, through the platform's shrink. */
     val photoIntake: PhotoIntake by lazy { PhotoIntake(app.photos, files) }
@@ -132,7 +134,7 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake) { gone ->
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)
@@ -379,7 +381,8 @@ class AppSession(
         if (itemOpensInPane) search.showInPane(itemId, focusName = true) else nav.open(Route.Item(itemId))
     }
 
-    private fun newPage(itemId: String) = ItemModel(app, itemId, scope, undoMillis, photoIntake) { gone -> itemGone(itemId, gone) }
+    private fun newPage(itemId: String) =
+        ItemModel(app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) }) { gone -> itemGone(itemId, gone) }
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {

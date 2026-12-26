@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
+import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.PlaceDeleteChanged
 import com.hazia.chatelaine.data.PlaceDeleteShape
@@ -8,6 +9,7 @@ import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.GatedApp
+import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -16,6 +18,7 @@ import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Place page's model (docs/design/place.md) over a real database. */
 class PlaceModelTest {
@@ -248,12 +252,12 @@ class PlaceModelTest {
         m.removeTag(dry)
         m.state.await { it.tagLabels == listOf("cool") }
 
-        assertTrue(m.state.value.addable.any { it.id == volume })
+        assertTrue(m.state.value.addable.own.any { it.id == volume })
         m.addField(volume)
         m.state.await { s -> s.fields.any { it.def.id == volume } }
         m.editField(volume, "12,5")
         assertTrue(m.commitField(volume))
-        m.state.await { s -> s.fields.single { it.def.id == volume }.shown == "12.5 l" }
+        m.state.await { s -> s.fields.single { it.def.id == volume }.shown(EnStrings) == "12.5 l" }
         m.editField(volume, "a lot")
         assertFalse(m.commitField(volume))
         assertTrue(volume !in m.state.value.fieldDrafts)
@@ -361,7 +365,7 @@ class PlaceModelTest {
         val id = a.inventory.addPlace("Attic")
         a.sync(folder)
         b.sync(folder)
-        val places = PlacesModel(b, scope, noticeMillis = 300)
+        val places = PlacesModel(b, scope, noticeMillis = 300).also { it.reads.shown() }
         places.open(id)
         var gone: PlacePageState? = null
         val watched = PlaceModel(b, id, scope, { EnStrings }) { s ->
@@ -380,6 +384,38 @@ class PlaceModelTest {
         watched.close()
     }
 
+    /** As the Item page's: what was saved while typing went on does not return over a newer one (R54). */
+    @Test
+    fun whatWasSavedWhileTypingDoesNotReturnOverANewerOne() = twoDevices { a, b, folder, scope ->
+        for (typed in listOf("Top shelf", "Top ")) {
+            val id = a.inventory.addPlace("Shelf of ${typed.length}")
+            val height = a.fields.define("Height of ${typed.length}", FieldType.NUMBER, unit = "cm")
+            a.fields.attachToPlace(height, id)
+            a.sync(folder)
+            b.sync(folder)
+            val m = PlaceModel(a, id, scope)
+            m.state.await { it.fields.size == 1 }
+            m.editName(typed)
+            m.editField(height, "1")
+            m.saveDrafts()
+            a.sync(folder)
+            b.sync(folder)
+            assertEquals(typed.trim(), b.inventory.getPlace(id)?.name)
+            b.inventory.renamePlace(id, "Highest shelf")
+            b.fields.set(id, height, FieldInput.Number(2.0, "cm"))
+            b.sync(folder)
+            a.sync(folder)
+            m.state.await { it.place?.name == "Highest shelf" && it.fields.single().value == FieldInput.Number(2.0, "cm") }
+            assertEquals("Highest shelf", m.state.value.draftName)
+            assertEquals(emptyMap(), m.state.value.fieldDrafts)
+            assertTrue(m.finish())
+            assertEquals("Highest shelf", a.inventory.getPlace(id)?.name)
+            assertEquals(FieldInput.Number(2.0, "cm"), a.fields.get(id, height))
+            m.close()
+            a.inventory.renamePlace(id, "Done ${typed.length}")
+        }
+    }
+
     /** Two devices on one sync folder, and a real scope; everything closed afterwards. */
     private fun twoDevices(block: suspend (LocalAppData, LocalAppData, DirectorySyncFolder, CoroutineScope) -> Unit) = runBlocking {
         val dirA = testDir()
@@ -396,6 +432,25 @@ class PlaceModelTest {
             b.close()
             listOf(dirA, dirB, shared).forEach { it.deleteRecursively() }
         }
+    }
+
+    /** As the Item page's: Esc while the save is being written shows the name that was stored. */
+    @Test
+    fun escDuringASaveShowsWhatWasSaved() = withApp { real, scope ->
+        val id = real.inventory.addPlace("Shelf")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { !it.loading }
+        m.editName("Top shelf")
+        val gate = GatedApp.Gate(fail = false).also { app.gate = it }
+        val saving = scope.async { m.commitName() }
+        gate.awaitEntered()
+        app.gate = null
+        m.revertName()
+        gate.open.countDown()
+        saving.await()
+        assertEquals("Top shelf", m.state.await { it.place?.name == "Top shelf" }.draftName)
+        m.close()
     }
 
     /** Two quick taps on Add in Item here make one item; a failed one gives the name back, the sheet open. */
@@ -426,6 +481,251 @@ class PlaceModelTest {
         app.failing = false
         assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
         assertEquals("Hat", m.state.value.draft)
+        m.close()
+    }
+
+    /** R31: a photo already marked outdated is not asked about again: its line, with its own Still right, says it. */
+    @Test
+    fun noPhotoQuestionWhileThePhotoIsOutdated() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        inv.setPhotoOutdated(cabinet, true)
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null && it.place?.photoOutdated == true }
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        assertFalse(m.state.value.askPhoto)
+        m.close()
+    }
+
+    /** R31: a field put on the place, still empty, changes nothing a photo shows: no question, as on an item. */
+    @Test
+    fun anEmptyFieldDoesNotAskAboutThePhoto() = withApp { app, scope ->
+        val cabinet = app.inventory.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val width = app.fields.define("Width", FieldType.NUMBER)
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        m.addField(width)
+        m.state.await { it.fields.size == 1 }
+        assertFalse(m.state.value.askPhoto)
+        m.close()
+    }
+
+    /** R44: a choice renamed in Fields, or on the other device, shows on an open Place page. */
+    @Test
+    fun aRenamedChoiceShowsOnTheOpenPage() = withApp { app, scope ->
+        val drawer = app.inventory.addPlace("Drawer")
+        val lined = app.fields.define("Lining", FieldType.CHOICE, options = listOf("Felt"))
+        app.fields.attachToPlace(lined, drawer)
+        val m = PlaceModel(app, drawer, scope)
+        val felt = m.state.await { it.fields.size == 1 }.fields.single().options.single()
+        app.fields.renameOption(lined, felt.id, "Velvet")
+        m.state.await { s -> s.fields.single().options.map { it.name } == listOf("Velvet") }
+        m.close()
+    }
+
+    /** Closing the app right after a tick or an Add on the page waits for that save, as the Item page's does. */
+    @Test
+    fun closingWaitsForASaveJustAskedFor() = withApp { app, scope ->
+        val inv = app.inventory
+        val drawer = inv.addPlace("Drawer")
+        val sewing = inv.addTag("sewing")
+        val m = PlaceModel(app, drawer, scope)
+        m.state.await { !it.loading }
+        val gate = CompletableDeferred<Unit>()
+        m.save { gate.await(); addTag(sewing) }
+
+        val closing = async { m.finish() }
+        delay(200)
+        val waited = !closing.isCompleted
+        gate.complete(Unit)
+        assertTrue(closing.await())
+        assertTrue(waited, "the save was still under way")
+        assertEquals(listOf(sewing), inv.tagsOfPlace(drawer).map { it.id })
+        m.close()
+    }
+
+    /**
+     * Leaving the app half-way through a date (to look it up in another one) keeps what is typed as it is: it does not
+     * read as a date yet, and saving would throw it away. One cleared to be typed again is not saved as empty either.
+     */
+    @Test
+    fun saveDraftsLeavesAFieldBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val opened = app.fields.define("Bought", FieldType.DATE)
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        listOf(opened, brand).forEach { app.fields.attachToPlace(it, id) }
+        app.fields.set(id, brand, FieldInput.Text("Acme"))
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 2 }
+        m.editField(opened, "2026-")
+        m.editField(brand, "")
+        m.saveDrafts()
+        assertEquals(mapOf(opened to "2026-", brand to ""), m.state.value.fieldDrafts)
+        assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
+        m.close()
+    }
+
+    /** As the Item page's picker: a pick what is typed has taken off the list is dropped; Top level always shows, and stays. */
+    @Test
+    fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val shelf = inv.addPlace("Shelf", home)
+        val cellar = inv.addPlace("Cellar", home)
+        val garage = inv.addPlace("Garage", home)
+        val m = PlaceModel(app, shelf, scope)
+        m.state.await { !it.loading }
+        m.openMove()
+        m.state.await { it.moveRows.size == 4 }
+        m.pickMove(cellar)
+        m.setMoveText("gar")
+        val s = m.state.await { s -> s.moveRows.map { it.place.id } == listOf(garage) }
+        assertFalse(s.movePicked)
+        assertFalse(m.confirmMove())
+        assertEquals(home, inv.getPlace(shelf)?.parentId)
+
+        m.pickMove(null)
+        m.setMoveText("cell")
+        assertTrue(m.state.await { s2 -> s2.moveRows.map { it.place.id } == listOf(cellar) }.movePicked)
+        m.close()
+    }
+
+    /** place.md's `tag-N` is the Item page's: a tag taken off offers Undo, which puts it back. */
+    @Test
+    fun aTagTakenOffOffersUndo() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Hall")
+        val coats = inv.addTag("coats")
+        inv.tagPlace(id, coats)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(coats)
+        val s = m.state.await { it.tags.isEmpty() }
+        assertEquals("coats", s.undo?.label)
+        m.undo()
+        val back = m.state.await { it.tags.size == 1 }
+        assertNull(back.undo)
+        assertEquals(listOf(coats), inv.tagsOfPlace(id).map { it.id })
+        m.close()
+    }
+
+    /** The Undo goes after its time, and with the next tag put on (one bar, for the last thing done). */
+    @Test
+    fun theTagUndoEnds() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Hall")
+        val coats = inv.addTag("coats")
+        val shoes = inv.addTag("shoes")
+        inv.tagPlace(id, coats)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(coats)
+        assertNotNull(m.state.value.undo)
+        m.addTag(shoes)
+        assertNull(m.state.value.undo)
+        m.close()
+
+        val quick = PlaceModel(app, id, scope, undoMillis = 50)
+        quick.state.await { it.tags.size == 1 }
+        quick.removeTag(shoes)
+        quick.state.await { it.tags.isEmpty() && it.undo == null }
+        quick.close()
+    }
+
+    /** Decision 10: the question goes when it is answered or the page is left, not when something is opened over the page. */
+    @Test
+    fun thePhotoQuestionWaitsWhileAnotherThingIsOpen() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        m.openSheet(PlaceSheet.Move)
+        m.closeSheet()
+        assertTrue(m.state.value.askPhoto)
+        m.openPhoto()
+        m.closePhoto()
+        assertTrue(m.state.value.askPhoto)
+        m.requestDelete()
+        assertTrue(m.state.value.deleting != null)
+        m.cancelDelete()
+        assertTrue(m.state.value.askPhoto)
+        // A new photo is its own answer.
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 5).toByte() }) })
+        m.state.await { !it.askPhoto }
+        m.close()
+    }
+
+    /** Typing in the move picker filters the places already read: no keystroke asks the database again. */
+    @Test
+    fun typingInTheMovePickerReadsNothing() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val cellar = inv.addPlace("Cellar")
+        val hooked = HookedApp(app)
+        val m = PlaceModel(hooked, shelf, scope)
+        m.state.await { !it.loading }
+        m.openMove()
+        m.state.await { it.moveRows.size == 2 }
+        delay(300)
+        val read = hooked.uses.get()
+
+        m.setMoveText("cel")
+        m.state.await { s -> s.moveRows.map { it.place.id } == listOf(cellar) }
+        delay(100)
+        assertEquals(read, hooked.uses.get(), "reads while typing")
+
+        // A place that comes in meanwhile (a sync) is listed as it lands.
+        m.setMoveText("")
+        inv.addPlace("Attic")
+        m.state.await { it.moveRows.size == 3 }
+        m.close()
+    }
+
+    /** As the Item page's: saved while the person is still typing, the name and a typed field stay as typed. */
+    @Test
+    fun saveDraftsLeavesTheTypedTextAsItIs() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val height = app.fields.define("Height", FieldType.NUMBER, unit = "cm")
+        app.fields.attachToPlace(height, id)
+        val m = PlaceModel(app, id, scope, strings = { ItStrings })
+        m.state.await { it.fields.size == 1 }
+        m.editName("Top ")
+        m.editField(height, "1,")
+        m.saveDrafts()
+        assertEquals("Top", app.inventory.getPlace(id)?.name)
+        assertEquals(FieldInput.Number(1.0, "cm"), app.fields.get(id, height))
+        m.state.await { it.place?.name == "Top" && it.fields.single().value != null }
+        assertEquals("Top ", m.state.value.draftName)
+        assertEquals("1,", m.state.value.fieldDrafts[height])
+
+        m.editName("Top shelf")
+        m.editField(height, "1,5")
+        assertTrue(m.finish())
+        assertEquals("Top shelf", app.inventory.getPlace(id)?.name)
+        assertEquals(FieldInput.Number(1.5, "cm"), app.fields.get(id, height))
+        assertEquals(emptyMap(), m.state.value.fieldDrafts)
+        m.close()
+    }
+
+    /** A save that waits for the person (the gallery picker over the page) does not hold back the drafts. */
+    @Test
+    fun saveDraftsDoesNotWaitForAPicker() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.place != null }
+        val picked = CompletableDeferred<Unit>()
+        m.save { picked.await() }
+        m.editNotes("Behind the door")
+        withTimeoutOrNull(2_000) { m.saveDrafts() }
+        assertEquals("Behind the door", app.inventory.getPlace(id)?.notes)
+        picked.complete(Unit)
+        m.finish()
         m.close()
     }
 }

@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.Place
 import com.hazia.chatelaine.data.PlaceCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.place.InsideRow
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
@@ -15,7 +16,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -49,8 +49,8 @@ data class PlacesState(
 }
 
 /**
- * The Places screen (R09, R29, R30). Its lists are read again after every change to places or items, here or on
- * another device; a read that fails leaves the last state.
+ * The Places screen (R09, R29, R30). Its lists are read while it is on screen ([reads]), again after every change to
+ * places or items, here or on another device; a read that fails leaves the last state.
  */
 class PlacesModel(
     private val app: AppData,
@@ -61,19 +61,8 @@ class PlacesModel(
     private val _state = MutableStateFlow(PlacesState())
     val state: StateFlow<PlacesState> = _state.asStateFlow()
 
-    init {
-        scope.launch {
-            app.changes(PLACE_TABLE, ITEM).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
-                }
-            }
-        }
-    }
+    /** The lists, read while the screen is on screen. */
+    internal val reads = ScreenReads(scope, { app.changes(PLACE_TABLE, ITEM) }) { read() }
 
     private suspend fun read() {
         val inventory = app.inventory

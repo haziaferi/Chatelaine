@@ -658,4 +658,22 @@ class SettingsModelTest {
         model.clearBackupFolder()
         assertEquals(listOf(gone, b, a), files.released.toList())
     }
+
+    /** Decision 16: the row counts what the Trash lists: an item past its 30 days, waiting for the sync, is in neither. */
+    @Test
+    fun theTrashCountIsWhatTheTrashLists() = withSettings(before = { dir ->
+        val file = File(dir, DATABASE_NAME)
+        val monthAgo = System.currentTimeMillis() - 31 * 86_400_000L
+        LocalAppData.open(file, dir, wallMillis = { monthAgo }, open = { openChatelaineDatabase(file) }).use { app ->
+            runBlocking { app.inventory.trashItem(app.inventory.addItem("Old rag")) }
+        }
+        // A sync folder that is not there: no sync comes to purge the old one.
+        val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+        runBlocking { settings.update { it.copy(syncFolder = File(dir, "gone").path) } }
+    }) {
+        assertEquals(1, app.inventory.trash().size, "still there, waiting for a sync")
+        assertEquals(0, model.trashCount.await { it != null })
+        app.inventory.trashItem(app.inventory.addItem("Pins"))
+        model.trashCount.await { it == 1 }
+    }
 }

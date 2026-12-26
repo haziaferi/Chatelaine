@@ -66,7 +66,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `item-split` | item/split | full-width outlined button with the split icon | ghost button in the header's second row, "Split into items…", tooltip Ctrl+Shift+S |
 | `item-delete` | item/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" first in the header's second row, tooltip Delete |
 | `sheet-title`, `sheet-close` | Search's bottom sheet | as Search | — (Search's panel: `pop-title`, `pop-close`) |
-| `item-panel` | Windows: the panel Split, Earlier values and Add tag open in the pane | — | Search's panel, `size-panel`, under what opened it, down to the pane's bottom gutter at most |
+| `item-panel` | Windows: the panel Split, Earlier values, Add tag, Move… and Add field open in the pane | — | Search's panel, `size-panel`, under what opened it, down to the pane's bottom gutter at most; with less room there than a title, a heading and three rows take, it opens higher, that much above the gutter (2026-12-26: Add field, the pane's last button, showed one row and a half) |
 | `split-why`, `split-makes` | what a split does | type `meta` / `body` | same, in Search's panel |
 | `split-less`, `split-count`, `split-more` | the picker for an item with no count | − field + as How many (the field 72 wide) | same |
 | `split-confirm` | split/confirm, the sheet's primary | Search's primary (fill `colour-accent`) | same |
@@ -75,8 +75,18 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `undo-text`, `undo` | Search's undo bar | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
 | `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
+**Every question** (2026-12-25; `components/Question.kt`, the one frame for all of them): on the phone the two buttons are
+halves, or one under the other where a label would not fit; the text scrolls above them, so they stay in view with the
+keyboard up or the text at double size; the card sits 30 % down, or higher when it needs the room. On Windows Tab goes
+round inside it and the arrows stay in it; on the phone TalkBack finds nothing behind it, nor behind a sheet. The keys go
+back to the page when it closes, whichever way it is answered.
+
+**A list picked from before a button acts** (Move…; 2026-12-25): the picked row is filled with `colour-selected`, has a
+check at its end and is read as selected. With several photos, each thumbnail says which one it is ("Photo of Bleach · 1
+of 2").
+
 Three widths are not tokens on purpose: the How many field (96) and the split picker's field (72), each sized to a short
-number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MIN`).
+number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 
 ## Strings
 
@@ -98,16 +108,16 @@ number, and the Windows delete dialog's buttons (at least 120, `DIALOG_BUTTON_MI
 | `splitItem` (phone) | Split into separate items | Dividi in oggetti separati |
 | `splitItemWindows` | Split into items… | Dividi in oggetti… |
 | `splitTitle` | Split “%s” | Dividi «%s» |
-| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati da 1, ognuno con il suo nome, le sue note e le sue etichette. Dopo si può annullare. |
+| `splitWhy` | “%s” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. | «%s» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse etichette. Dopo si può annullare. |
 | `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Ne risultano %d oggetti da 1 (Quanti: %d). |
 | `splitMakes` | %d items of 1 | %d oggetti da 1 |
 | `splitFewer`, `splitMore` (a11y) | One item fewer / One item more | Un oggetto in meno / Un oggetto in più |
 | `splitCountLabel` (a11y) | How many items | Quanti oggetti |
 | `splitConfirm` | Make %d items | Crea %d oggetti |
-| `splitDone` | Split “%s” into %d items | «%s» diviso in %d oggetti |
+| `splitDone` | Split “%s” into %d items | Diviso «%s» in %d oggetti |
 | `earlierNames`, `earlierNotes`, `earlierCounts` | Earlier names / Earlier notes / Earlier counts | Nomi precedenti / Note precedenti / Quantità precedenti |
 | `earlierNow` | Now: “%s” | Ora: «%s» |
-| `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `earlierWhy` | Values another device’s later edit replaced. Restoring one makes it current again, everywhere. | Valori sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. |
 | `valueFrom` (owner, 2026-12-02: the value's own time, not when it was replaced) | from %s | del %s |
 | `restore` | Restore | Ripristina |
 | `deleteItem` (phone) | Delete item | Elimina oggetto |
@@ -188,8 +198,8 @@ exist; everything above stands unless a row here changes it.
 | # | Decision | Answer |
 |---|---|---|
 | P9 | Place | a section "Place" under Name: the path, each part a link that opens that place, the last part bold, with "Move…" and "Take out" under it. Taken out (R30): "Taken out · its place: Home › Bathroom › …" as one wrapping line, with Move… and "Put back". Unplaced: "Not placed" and "Place it…". Move uses an arrow right, Take out an arrow leaving, Put back an arrow entering. Replaces `item-state` |
-| P10 | Fields | a "Fields" section after Notes; "Add field" lists only the fields the item does not have yet: "Dates" (Expiry date, Opened on, Months after opening: R97's Inventory presets), then "Ready-made" (Brand, Model, Purchase date), then "New field…" (`docs/design/fields.md` decision 3: it goes on this item) |
-| P11 | Photos | 64 dp thumbnails under the title, oldest first, then "Add photo". Phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker, since Windows adds photos and never takes them (R21, changed 2026-12-12). A photo not yet arrived from the other device: a dashed tile, a cloud and "On its way". The old two-verb clash ("Take out" beside "Take a photo") is gone with it |
+| P10 | Fields | a "Fields" section after Notes; "Add field" lists only the fields the item does not have yet: "Dates" (Expiry date, Opened on, Months after opening: R97's Inventory presets), then "Your fields" (2026-12-25, build: they stood under Ready-made), then "Ready-made" (Brand, Model, Purchase date: R45; each is made when it is first picked, and is one of your fields from then on), then "New field…" (`docs/design/fields.md` decision 3: it goes on this item) |
+| P11 | Photos | 64 dp thumbnails under the title, oldest first, then "Add photo". Phone: a sheet "Add a photo" with "Open camera" and "Add from gallery"; Windows: the system's file picker, since Windows adds photos and never takes them (R21, changed 2026-12-12); it is Windows' own window, with its thumbnails, and opens where the last photo came from (2026-12-25: it was Java's own, in Documents every time). A photo not yet arrived from the other device: a dashed tile, a cloud and "On its way". The old two-verb clash ("Take out" beside "Take a photo") is gone with it |
 | P12 | Delete, to the trash | the button keeps its words (`deleteItem`, `deleteItemWindows`); the question: "Delete “Bleach”?" / "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good." Keep it / Delete. Replaces decision 7's body; items get no typed word (places and tags do, `docs/design/place.md` decision 9) |
 | P13 | Earlier values | every recorded group gets the sheet (R52: name, notes, quantity, place, away, tags, field values), with this device's own edits and the values another device's edit replaced. Each names the device it came from by its kind: "This phone, 3 Dec, 14:20", "Windows PC, 2 Dec, 18:40" (on Windows "This PC", "Phone"): the kind, then the day and the time of the edit, the year added when it is not this year; "Another device" while that device's record has not arrived. With Restore. The note: "Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere." Replaces decision 4. The kind comes from a small synced device record (id, kind; a person when households come, R108), owner 2026-12-12 |
 | P14 | The photo question | after a saved change to an item with photos: a card right under the thumbnails, "Do the photos of Bleach still show it?" (one photo: "Does the photo of … still show it?") Still right / It’s outdated, and "“It’s outdated” marks them to retake." As the Place page's decision 10 (R31) |
@@ -202,7 +212,7 @@ exist; everything above stands unless a row here changes it.
 | `photo-add-camera`, `photo-add-gallery` | photo/camera, photo/gallery | rows in Search's sheet | — |
 | `item-place`, `item-place-path`, `item-place-path-N`, `item-place-none`, `place-label`, `place-earlier` | the place line; the path; a path part (place/up); "Not placed"; the section label; its Earlier values (history/open) | as the Place page's path; Earlier values as decision 4's | same |
 | `item-move`, `item-takeout`, `item-putback` | item/move, item/take-out, item/put-back | outlined buttons, height `size-target`, own icons | same |
-| `fields`, `fields-label`, `field-N`, `field-N-row`, `field-N-label`, `field-N-earlier`, `field-add`, `field-add-dates`, `field-add-ready`, `field-pick-N`, `field-new` | Fields and the Add field sheet | rows as the tag rows; the sheet's groups headed type `meta-strong` | same, in Search's panel |
+| `fields`, `fields-label`, `field-N`, `field-N-row`, `field-N-label`, `field-N-earlier`, `field-add`, `field-add-dates`, `field-add-own`, `field-add-ready`, `field-pick-N`, `field-new` | Fields and the Add field sheet | rows as the tag rows; the sheet's groups headed type `meta-strong` | same, in Search's panel |
 | `earlier-N-who` | where an earlier value came from | type `meta`, `colour-sub` | same |
 | `outdated`, … | the photo question | the Place page's | same |
 | `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's earlier places | as the picker's rows | same |
@@ -223,7 +233,7 @@ exist; everything above stands unless a row here changes it.
 | `photoOnItsWay` | On its way | In arrivo |
 | `earlierPlaces` | Earlier places | Posti precedenti |
 | `allPlaces` | All places | Tutti i posti |
-| `earlierWhyOwn` | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Ripristinandone uno torna attuale ovunque. |
+| `earlierWhyOwn` | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. |
 | `deviceThisPhone`, `deviceThisPc` | This phone / This PC | Questo telefono / Questo PC |
 | `devicePhone`, `devicePc` | Phone / Windows PC | Telefono / PC Windows |
 | `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |
