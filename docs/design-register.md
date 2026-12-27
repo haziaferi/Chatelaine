@@ -20,8 +20,6 @@ rule, in the code for anything else.
 - **Photo files with no sync folder are never collected** (stage 3 gate review). `BlobSync` deletes the files nothing
   names, and it runs only with a sync folder: without one, the files of deleted and replaced photos stay on the
   device. A collector that needs no folder, before release.
-- **Clearing a number, date or web link** (stage 3 gate review). Emptying such a field puts the old value back, so a
-  value typed by mistake can be changed but not taken out. Text can be emptied.
 - **A number's old unit** (stage 3 gate review). After a field's unit changes, values keep the unit they were typed
   with; leaving one unchanged shows the old unit still. Whether a change converts, relabels or asks is open.
 - **A Place page whose save fails as it closes** (stage 3 gate review). The Item page keeps such a draft and Search says
@@ -47,7 +45,7 @@ Decided in round A (2026-12-12): "I moved it" with earlier places (`docs/design/
 recorded there, not open: "Add photo" and "Add field" beside "Add tag" (same verb, same meaning, as Tags' "Add items…"
 and "Add a kind"), and the delete questions' "Type DELETE to go ahead." beside the Delete button (it has to name the
 word). The item path's links and "Earlier values" are both plain text buttons; the checker tells them apart by
-section (`data-ctx="path"`), not by look, which is accepted for v1. "A container's code opens it" moves to stage 7,
+section (`data-ctx="path"`), not by look, which is accepted for v1. "A container's code opens it" moves to stage 3b,
 with the labels.
 
 Decided by the owner on 2026-12-11 (SPEC R31, R41, R52): own-edit history (what is recorded, one entry per save, 50
@@ -61,6 +59,12 @@ a place's photo, for v1.
 
 ## Stage 4 (recognition and the logging form)
 
+- **Models to try before stage 4 is planned.** On the PC: Qwen3-VL-4B and Qwen3.5-4B (Apache-2.0, about 3 to 3.5 GB
+  each), each run over the stage 0 photos once with the unchanged instructions (R73) and once more with the names asked
+  for in Italian, noting the time, the memory and whether the graphics card did the work. If one stays near
+  Qwen3-VL-8B's marks, R63's Eyes (large) row names it. For the phone: SigLIP 2 Large (Apache-2.0) in place of Base as
+  the naming half, first on the PC over the 10 photos of single things, with stage 0's detector. Only if it names 8 of
+  10 is it converted with stage 0's 8-bit method and timed on both phones.
 - **The guessed name inside the text field (maCat).** A proposal's name already in an editable field, so a correction
   is one tap; a candidate for the correction-first form (O-R79), weighed in its task model.
 - **Frames drawn around several things in one photo (boxorg, maCat).** The user draws a frame per thing; each becomes
@@ -74,15 +78,18 @@ a place's photo, for v1.
   session (`docs/design/item.md`); the photo logging form's draft, with its corrected lines, should survive Android
   closing the app mid-correction. Onde Guardei hit a race on its draft's temp file: write it whole, then rename.
 
-## Stage 7 (clear-box surfaces)
+## Stage 3b (clear-box surfaces)
 
 - **Label sheet presets with printer calibration (HomeBox).** Sheet layouts by preset, with an x/y offset the user
   sets once for their printer (R88).
 - **One widget kind per entry, each with its own "stale" flag (solyto).** For the home-screen widget (R87).
 - **A container's code opens it (Prepper).** Nested containers inherit their parent's place; each place has its own
   code, printed on R88's labels.
+- **App icon.** Neither app has its own icon: Android's launcher and the Windows window show the default ones. One
+  drawing for both, picked by the owner, with Android's adaptive and single-colour forms; made in this stage.
 
-The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and every source is rewritten (R23) whether or not R24 lists it.
+The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and every source is rewritten (R23) whether
+or not R24 lists it.
 
 ## Stage 10 (modules)
 
@@ -93,14 +100,12 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
   "×3"), as a v1 fix. For Pantry and Shopping the count is the point of the row: give it its own column at the row's end
   (Windows) or its own slot (phone), with units ("2 kg", "3 cans"), a "running low" level shown against it, and
   possibly − / + on the row for quick changes. Decide with the modules' data (units, levels), so the row is drawn once.
-- **A trashed item's lists (R118, R152).** What its shopping-list and store-list entries show while it waits in the
-  trash (`docs/design/trash.md`).
 - **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
   date, beside R109's label reading.
-- **A module's tag after an older delete** (review, 2026-12-26). A device that has not met a tag's delete yet makes
-  the tag as never written (`addModuleTag`), so the delete, when it arrives, takes the tag away again with what was
-  tagged since. The ready-made fields had the same fault and no longer do. Nothing calls it before this stage; settle
-  it with "Getting a deleted module tag back" (`docs/fresh-eyes-2026-12-25.md`).
+- **A module's tag after an older delete** (review, 2026-12-26). A device that has not met a tag's delete yet makes the
+  tag as never written (`addModuleTag`), so the delete, when it arrives, takes the tag away again with what was tagged
+  since. The ready-made fields had the same fault and no longer do. Nothing calls it before this stage. R151 makes the
+  tag again after a delete, so the module's design has to make the new tag count as later than that delete (R54, R59).
 - **More bought before the old one is finished** (fresh-eyes pass, 2026-12-26). Milk bought while a carton is still open
   only raises the quantity (R117), so the item keeps the old carton's expiry and opened-on dates. No rule says which
   date shows, or whether an item can have two.
@@ -108,6 +113,8 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
   opened on (R140); a new or recovered phone has a new device id, so nothing closes the old one's.
 - **Where stores are managed (R141)** (fresh-eyes pass, 2026-12-26). R141 lets stores be added, renamed and deleted, but
   no record names a screen for it.
+- **A tag that already has the module's name (R151).** The user has a top-level tag "consumable" before Pantry is
+  turned on: whether Pantry uses it, which makes all its items Pantry items, or makes a second one.
 
 ## Sync (design pass)
 
@@ -119,7 +126,6 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
 - **Local restores.** A local restore that closes a cycle stays until the next import.
 - **Photo temp files.** A `blobs/.tmp-<hash>` with no whole file beside it is never cleared: it may be another device's
   write in progress. It can be left by a crash during the first upload of a photo that was deleted before the retry.
-- **History and backups.** History is not in backups.
 - **Stage 1's round trips on Android** (R49; fresh-eyes pass, 2026-12-26). Export and import, a two-device sync with
   conflicts, and a damaged database kept run in full on the desktop JVM; Android's own tests cover the damaged database
   and parts of the other two.
@@ -129,7 +135,7 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
 - **Retired device logs.** A recovered device takes a new id (R59); its old id's log stays in the folder, read as a
   peer's that no longer writes, and nothing clears it yet.
 
-## Backup and restore screen (later)
+## Backup and restore screen (stage 5)
 
 - **Roll back.** A roll back leaves one history entry per value, with no single undo. Settings leaves roll back to
   this screen (`docs/design/settings.md`).
@@ -179,14 +185,14 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
   seen as the sync folder (`docs/design/settings.md`, decision 12).
 - **Sheets and side panels for the keyboard on Windows** (code review, 2026-12-07; narrowed 2026-12-25). A question now
   keeps Tab inside, and on the phone TalkBack finds nothing behind a question or a sheet. A Windows panel (Add tag,
-  Move…, the kind picker) still lets Tab walk out to the page behind it. Whether it should hold Tab as a question does,
-  or be left by Tab as a side panel, is open.
-- **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item, Place and Fields pages are saved when the
-  app goes to the background (not on a rotation, where the page stays); the open page, the query and a selection are
-  not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being retyped, so a
-  count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. A photo, a
-  folder or a backup picked while Android ended the app is dropped without a word, since nothing waits for the answer
-  any more. No record says which of these should come back.
+  Move…, the kind picker) still lets Tab walk out to the page behind it. It will hold Tab, as a question does (R154),
+  before stage 3 closes.
+- **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item, Place and Fields pages are
+  saved when the app goes to the background (not on a rotation, where the page stays); the open page, the query and a
+  selection are not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being
+  retyped, so a count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. A
+  photo, a folder or a backup picked while Android ended the app is dropped without a word, since nothing waits for the
+  answer any more. No record says which of these should come back.
 - **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
   meanwhile ends quietly on Search and on the Item page; Quick add's Undo says nothing when its delete fails, where
   other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.
@@ -199,12 +205,14 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 
 - **A thing that becomes a place** (fresh-eyes pass, 2026-12-26). An empty gift box logged as an item (R111) that starts
   to hold things must be deleted and made again as a place. Rare; "Turn into a place" on the Item page would do it.
+- **Earlier values of a place (R52, R54).** The app keeps the earlier values of a place's fields, and the name,
+  parent and notes a sync replaced, but no page shows them. The Place page could get the Item page's "Earlier
+  values".
 
 ## Before release
 
 - **The installer and screen readers.** A packaged Windows app needs the `jdk.accessibility` module in its Java runtime,
   or no screen reader can read it (README, Java Access Bridge).
-- **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
 - **Full palettes.** The look is v1 (owner, 2026-11-30): look B with a sage accent, the system font. The owner settles
   full palettes, and any other refinement of the look, once the app is complete.
 - **Second sync tool (R57).** Test a second folder-sync tool.

@@ -23,16 +23,18 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | 3 | The selection when the search changes | kept; the toolbar and the sheet titles count every selected item, shown or not |
 | 4 | Where Quick add starts | "New item" beside the search field |
 | 5 | The word for unplaced | "Not placed" on the filter and the rows (the SPEC's state stays "unplaced"; the Item page uses the same words) |
-| 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s or until the next action |
+| 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s (longer when Android's "Time to take action" setting asks for it; the same holds for every undo bar and notice) or until the next action |
 | 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
 | 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects |
-| 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone |
+| 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone. In Add tag, Enter (Done on the phone) puts on the tag with exactly the name typed, or adds it as a new tag when no tag has it. |
 | 11 | Windows: a click while selecting (build, owner kept the default) | a plain click shows the row in the item pane; Ctrl-click toggles it; Shift-click selects the range from the last row clicked (File Explorer's way) |
 | 12 | Windows: what the item pane shows (build) | the Item page itself, editable (`docs/design/item.md` W1) |
 | 13 | The search field's focus (Quick add's WCAG pass, owner 2026-12-01) | the build's focus ring, as on the buttons (the always-on underline shows no change on focus) |
 | 14 | Windows: the pane while adding (`docs/design/quick-add.md` decision 9) | "New item" or Ctrl+N puts Quick add in the pane; a click on a result shows that item there; "New item" or Ctrl+N brings Quick add back with its list, and so does ✕ or Esc on that item |
 | 15 | The order of results and tags (owner 2026-12-02, after the Quick add walk) | by name: case ignored, a common accented letter with its plain letter ("Èlica" among the E's), numbers by value ("box 2" before "box 10"); equal but for an accent, the plain one first; then by id. The same order everywhere a list is by name |
+| 16 | Windows: the window (owner, 2026-12-27) | opens with the size and place it had, maximised if it was; kept on this PC only. If that screen is no longer there, it opens in the middle, no larger than the screen. Never smaller than 900 × 600, or than the screen's free area when that is smaller |
+| 17 | Windows: starting the app while it is open (owner, 2026-12-27) | the open window comes to the front, also when it was minimised, and the second start ends without a word. If the first is closing, the second waits for it, up to about 8 seconds, then opens. `alreadyOpen` ("Chatelaine is already open.") shows only when neither works |
 
 ## Elements
 
@@ -147,6 +149,8 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
+| `filterTakenOut` | Taken out · %d | In uso · %d |
+| `putBackMany` | Put back %d items (1: "Put back 1 item") | Riposti %d oggetti (1: "Riposto 1 oggetto") |
 | `countSpoken` (a11y: a row's count read out; shown "≈3" / "×3" in every language) | about %d / %d | circa %d / %d |
 | `removeFilter` (a11y) | Remove filter %s | Togli il filtro %s |
 | `itemCount` | %d items / 1 item | %d oggetti / 1 oggetto |
@@ -165,17 +169,20 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `tagsHeading` | Tags | Etichette |
 | `itemsHeading` | Items | Oggetti |
 | `removedTag` | Removed “%1$s” from %2$d items | Tolta l’etichetta «%1$s» da %2$d oggetti |
+| `addedTag` | Added “%1$s” to %2$d items (1: "to 1 item") | Aggiunta l’etichetta «%1$s» a %2$d oggetti (1: "a 1 oggetto") |
 | `selectionCleared` | Selection cleared | Selezione azzerata |
 | `undo` | Undo | Annulla |
 | `close` (a11y) | Close | Chiudi |
 | `emptyItemsTitle` | No items yet | Ancora nessun oggetto |
 | `emptyItemsBody` | Add your first one by name with New item. | Aggiungi il primo per nome con Nuovo oggetto. |
 | `emptyResultsTitle` | Nothing matches “%s” | Nessun risultato per «%s» |
-| `emptyResultsBody` (stage 3: "Search looks in item names, tags and places."; Italian with Task 14) | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
+| `emptyResultsBody` (stage 3: "Search looks in names, tags, places, notes and fields."; Italian with Task 14) | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
 | `clearSearch` | Clear search | Cancella la ricerca |
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
 | `recoveryPointer` (reworded in Task 16; it shows until backups go on) | Your data file was replaced after damage. Details are in Settings. | Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni. |
+| `searchSyncStopped` | Sync has stopped working. See Settings. | La sincronizzazione non funziona più. Vedi Impostazioni. |
+| `searchBackupStopped` | Backups have stopped working. See Settings. | I backup non funzionano più. Vedi Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
@@ -193,11 +200,13 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | # | Decision | Answer |
 |---|---|---|
 | S1 | The selection toolbar | Move…, Add tag and Remove tag, three equal outlined buttons in that order (stage 2 had Add tag filled). The slot's actions are `ToolbarAction`s as before |
-| S2 | Moving several items | Move… opens the place picker (the Item page's, with "All places", without earlier places), titled "Move 3 items to…", "Move here" at its foot; then the undo bar "Moved 3 items to Cabinet under the sink · Undo" (10 s, as a tag removal). On Windows the open item's pane closes while items are selected, and the picker opens in its place, so the Place column stays in view and one Move… shows |
-| S3 | The photo question after a bulk move | one question for the whole move, shown once Undo's time is over: "Do the photos of Scale remover and Sponges still show them?" (names up to 3, else "of 4 moved items") / Still right · Retake them. "Retake them" raises the outdated flag on each (R31). Build: asked only about moved items that have a photo, and not at all when none has |
-| S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, tags or places" |
-| S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Not placed", "Taken out". One flat list in stage 2's order, no headings by place |
-| S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in item names, tags and places." with Clear search |
+| S2 | Moving several items | Move… opens the place picker (the Item page's, with the last places used on this device under "Recent places", then "All places"), titled "Move 3 items to…", "Move here" at its foot; then the undo bar "Moved 3 items to Cabinet under the sink · Undo" (10 s, as a tag removal). On Windows the open item's pane closes while items are selected, and the picker opens in its place, so the Place column stays in view and one Move… shows |
+| S3 | The photo question after a bulk move | one question for the whole move, shown once Undo's time is over, about the photos of the places the items left and entered: "Do the photos of Chest of drawers and Closet still show what’s in them?" (names up to 3, else "of 4 places") / Still right · Retake them. "Retake them" raises the outdated flag on each (R31). Not asked about the moved items' own photos, and not at all when none of the places has a photo. A single Move… on the Item page asks the same, where that page's photo question sits. A ✕ closes the question without an answer: no flag changes, and it is not asked again for that move |
+| S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, tags or places". Words also match an item's notes and its text and choice fields (R81); a row found only there says which. A tag on a place matches for every item inside it (R81) |
+| S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Not placed", "Taken out". One flat list in stage 2's order, with the items found only through a note or a field after the others, no headings by place |
+| S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in names, tags, places, notes and fields." with Clear search |
+| S7 | Adding a tag to several items | the undo bar "Added “red” to 34 items · Undo" (10 s, as a tag removal). It counts the items that did not have the tag, and Undo takes it off exactly those |
+| S8 | What is still out | a filter "Taken out · 12" beside "Not placed", shown only while something is taken out (R30). With it on, the toolbar's first button is "Put back" in place of Move…: it puts every selected item back in its own place in one action, with the undo bar "Put back 12 items · Undo" (10 s) |
 
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
@@ -212,7 +221,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | `moveMany` | Move… |
 | `moveManyTitle` | Move %d items to… |
 | `movedMany` | Moved %1$d items to %2$s |
-| `photosStillRight` | Do the photos of %s still show them? (2: "A and B"; 3: "A, B and C"; more: "of %d moved items") |
+| `photosStillRight` | Do the photos of %s still show what’s in them? (1: "Does the photo of A still show what’s in it?"; 2: "A and B"; 3: "A, B and C"; more: "of %d places"). Italian: Le foto di %s sono ancora giuste? (1: "La foto di A è ancora giusta?"; more: "di %d posti"); for one place the answer is singular too: "È ancora giusta" |
 | `stillRight`, `retakeThem` | Still right · Retake them |
 | `colPlace` (Windows) | Place |
 

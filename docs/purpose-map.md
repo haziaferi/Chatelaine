@@ -1,6 +1,6 @@
 # Purpose map
 
-Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against seven reference apps, four walked and three read from source (`docs/reference-apps.md`). The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed last (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.
+Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against seven reference apps, four walked and three read from source (`docs/reference-apps.md`). The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed in stage 7, for the Inventory module first (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.
 
 Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit the JSON, not this page.
 
@@ -18,7 +18,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 
 | Screen | Status | Holds | Reference apps with this kind of function |
 |---|---|---|---|
-| **Item page** | approved 2026-11-25 | edit an item's name, notes and fields; record an item's quantity; split identical things into separate items; mark an item away and back; move an item to another place; tag items and places; add a brand, model or purchase date; set expiry and opening dates; record last worn and laundry state; restore an overwritten value from history | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
+| **Item page** | approved 2026-11-25 | edit an item's name, notes and fields; record an item's quantity; split identical things into separate items; mark an item away and back; move an item to another place; tag items and places; add a brand, model or purchase date; set expiry and opening dates; record last worn and laundry state; give items and wishes a savings category; restore an overwritten value from history | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
 | **Quick add** | approved 2026-11-25 | add an item by name only; dictate a list of things to log | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList |
 | **Capture and proposals** | approved 2026-11-25 | log an item photo first, name later; take photos of items and places; log things from a photo as proposals; correct proposed lines in a few taps; split a photo into items with counts; accept or delete suggested tags; clear all suggested tags at once; get tag and place suggestions; group logged things by similarity; read expiry dates from label photos; recognise phone photos on the pc | boxorg, hot-stuff, personal-stuff, prepper, StuffList |
 | **Fields** | approved 2026-11-25 | define custom fields; attach a field to tags or items; rename, hide or edit module preset fields | boxorg, prepper |
@@ -27,7 +27,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 
 | Screen | Status | Holds | Reference apps with this kind of function |
 |---|---|---|---|
-| **Homepage** | designed last, after every module (R84) | open places from the homepage; see an object of the day; choose the homepage cards | boxorg, flindex, hot-stuff, prepper |
+| **Homepage** | designed in stage 7, for the Inventory module first (R84) | open places from the homepage; see an object of the day; choose the homepage cards | boxorg, flindex, hot-stuff, prepper |
 | **Search and results** | approved 2026-11-25 | search items by name or tag; filter search by house or floor; see items not yet placed; move several items at once; add or remove tags in bulk; bulk edit fields on several items; see things expiring soon | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList |
 | **Place map** | approved 2026-11-25 | browse a visual map of places; rearrange place blocks on the map; draw the place map freely | boxorg, flindex, hot-stuff, prepper |
 | **Photos** | approved 2026-11-25 | see which photos are outdated; browse places by their photos | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList |
@@ -36,7 +36,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 
 | Screen | Status | Holds | Reference apps with this kind of function |
 |---|---|---|---|
-| **Places** | built in stage 3 as the entry to the Place page (see the overlap table); to be confirmed by the owner | see the sites and top-level places, each with how much it holds; add a site or a place | new |
+| **Places** | built in stage 3 as the entry to the Place page (see the overlap table); confirmed by the owner, 2026-12-27 | see the sites and top-level places, each with how much it holds; add a site or a place | new |
 | **Place page** | approved 2026-11-25 | build a place tree across several sites; give a place tags, notes, photo; see what is inside a place; see a place's path up the tree; move a place with its contents; mark items on a settled-area photo; print photo labels with a qr code; open a place from its label qr; open a place from an nfc tag | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList |
 | **Tags** | approved 2026-11-25 | nest tags under a parent tag; give a kept-together tag a home place; see a tag's items away from home; set a tag's kind and edit kinds; browse top-level tags | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
 
@@ -54,8 +54,8 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 | Screen | Status | Holds | Reference apps with this kind of function |
 |---|---|---|---|
 | **Backup and restore** | approved 2026-11-25 | export and import data with photos; restore a backup by merging; roll back to a backup | boxorg, flindex, hot-stuff, personal-stuff, prepper, whohasmystuff |
-| **Settings** | approved 2026-11-25 | download larger optional models; use an ai-service key for recognition; choose approximate or exact counts; turn modules on or off; give items and wishes a savings category; turn on the savings export; sync phone and pc through a folder; back up automatically to a chosen folder; switch the app's language; get expiry notifications; get low-stock notifications; get add-to-list notifications; get usage-rate notifications; get run-out notifications for chosen items; get laundry notifications; get a seasonal swap notification | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
-| **Trash** | built in stage 3 (R152); to be confirmed by the owner | see deleted items and how long they stay; restore a deleted item; empty the trash | new |
+| **Settings** | approved 2026-11-25 | download larger optional models; use an ai-service key for recognition; turn modules on or off; turn on the savings export; sync phone and pc through a folder; back up automatically to a chosen folder; switch the app's language; get expiry notifications; get low-stock notifications; get add-to-list notifications; get usage-rate notifications; get run-out notifications for chosen items; get laundry notifications; get a seasonal swap notification | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
+| **Trash** | built in stage 3 (R152); confirmed by the owner, 2026-12-27 | see deleted items and how long they stay; restore a deleted item; empty the trash | new |
 
 ## Surfaces outside the screens
 
@@ -88,7 +88,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 |---|---|
 | search bar, tag grid, tag results | tag results are Search and results filtered by the tag; the Tags screen holds only the tag tree |
 | place map, Places entry, place filter | until the map (stage 6), a top entry, Places, lists the sites and top-level places and opens the Place page; then the Places card opens the map; the filter stays on Search and results; open: whether the map itself filters, at stage 6 |
-| place contents, photo browsing | two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 7) |
+| place contents, photo browsing | two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 3b) |
 | photo add, settled area | one camera, the app's own, opened from the Item page or the Place page (stage 3); Capture's proposals join it at stage 4 |
 | proposal review, bulk tag edit, tag suggestions | proposals on Capture, bulk edits on Search and results; one selection toolbar, designed at stage 2, serves both |
 | object of the day, rediscover prompt | two: one passive on the homepage, one opt-in outside the app (R86) |
@@ -99,7 +99,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 - Coverage and exclusivity: means over the seven apps' 122 functions, each with the 23 scenario steps of R05 to R11, R114 and R115. Fit: over Chatelaine's 107 functions. Potential: the share of the 76 functions Chatelaine lacks or only partly has whose main facet lands in a purpose.
 - Screen count: functions per screen, 2 or fewer scores 0, 8 or more scores 1. Steps: per scenario, the fewest taps any map needs over this map's taps, 0 when it cannot be done. Recall: 1 minus the share of steps that need something the screen does not show.
 - Plateau test: how often a map comes first with every constant moved down and up by a third.
-- Reference apps are scored as controls on the screens-and-homes axes; every one must score below the chosen map.
+- Reference apps are scored as controls on the screens-and-homes axes; every one scored below the chosen map on 2026-11-25 (R91 says what happens when one does not).
 - The scores are of the map as approved on 2026-11-25. Places and Trash were added to the tables above on 2026-12-26, after they were built, and are not scored.
 
 ### Purpose sets
@@ -163,3 +163,4 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 - 2026-11-25: screens by purpose confirmed for the Inventory module only; the other modules are not yet conceptually developed.
 - 2026-11-25: an expiration timeline lists every item with an expiry date, closest first (R153); expiring soon is a filter on Search and results.
 - 2026-11-25: the homepage is designed last, after every module is complete (R84).
+- 2026-12-27: a small homepage for the Inventory module comes in stage 7, after the map; each module adds its shortcut when it is designed (R84). Replaces the answer of 2026-11-25.

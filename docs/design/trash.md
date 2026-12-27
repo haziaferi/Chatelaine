@@ -11,7 +11,7 @@ three independent passes), then checked for colour, type and layout. On the v1 l
 
 **Functions:** see the deleted items and how long each has left; restore one, whole; empty the trash. Reached from
 Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data layer is built (stage 3, Task 3): the
-30 days are stamped so every device purges on the same day, and a restore past day 30 is refused.
+30 days are stamped so every device counts the same days, and a restore past day 30 is refused. With a sync folder the purge comes 7 days later (R152); until then the item is neither shown nor counted, and emptying the trash leaves it to that purge.
 
 ## Decisions
 
@@ -57,8 +57,8 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `trashEmptyTitle` | The trash is empty |
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |
 
-With a sync folder, an item past its 30 days leaves the list at once, and is deleted for good after the next sync: by
-then an undo or a restore made on the other device has arrived (build). With no sync folder, it leaves the list at once
+With a sync folder, an item past its 30 days leaves the list at once, and is deleted for good by the first sync 7 days
+later (R152): by then an undo or a restore made in time on the other device has arrived. With no sync folder, it leaves the list at once
 too, and is deleted for good when the app next starts or the trash is next opened (build).
 
 ## Checks
@@ -76,4 +76,3 @@ prices stay) passes as drawn.
 ## For the refinement pass
 
 - A row that opens the item read-only, to check it before restoring.
-- What a trashed item's shopping-list and store-list entries show while it waits (R118, stage 10).

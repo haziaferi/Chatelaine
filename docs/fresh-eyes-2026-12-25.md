@@ -4,7 +4,7 @@ Scope: the whole project after stage 3's gate work: `SPEC.md` with every rule, t
 
 Method: fourteen readers, each with one subject, went through the rules and the code and reported 295 findings, many of them seen by two or three. Nine more agents then tried to refute them: 250 were confirmed, 45 narrowed, none fully refuted. No refutation at all means the check was lenient, so each fix started with a test that had to fail first. Every proposed wording below was compared with the text it replaces.
 
-**How to answer.** 138 entries wait for the owner: 108 choices, each with a default, and 30 corrections of wording that one yes covers. "Yes to all" is an answer, and so is "yes, except 4 and 12". Nothing below is in the app or in `SPEC.md` yet, except where an entry says so. The exact new text of each entry, under the same number, is in `docs/fresh-eyes-2026-12-25-wording.md`.
+**Answered.** The owner answered all 139 entries on 2026-12-27. The texts of the yeses are in `SPEC.md`, the design records and the purpose map; what they change in the app is built one piece at a time (see "The owner's answers"). The exact new text of each entry, under the same number, is in `docs/fresh-eyes-2026-12-25-wording.md`.
 
 **The five that change the most:**
 
@@ -38,9 +38,24 @@ Branch `stage3/fresh-eyes-2026-12-25`, on top of stage 3's gate branch. Each fix
 | Delete on the Fields screen (Windows) | `e334e1a` | after a click on a chip or a checkbox, Delete did nothing until the page was opened again |
 | Before the merge | the commit after it | a last review of the whole branch. Code: an item taken out on one device after its place was deleted on the other was missing from "Not placed"; two items of one name added quickly, one of them not saved, could hide that, and Quick add then opened again each time it was left; an open question about deleting a tag did not follow places and fields that came by sync; a number with more digits than the app can hold (about 16) was saved as another number, and is now not taken; the shutter worked while a gallery photo was being stored, and that shot was lost; a field or a choice that came or went by sync above the one being typed in took the cursor; Tab left a photo shown full size on Windows; Quick add's Ctrl+Z did nothing from the list. Records: a test that no longer exists, two names of texts, and the order of the ready-made fields |
 
-## Needs a decision
+## The owner's answers
 
-Each entry gives the rules it touches, the size of the work after a yes and, where there is a date, by when it is needed, there or in the section's title. "Owner rule" marks an entry that changes the text of one of your own rules (headed O in `SPEC.md`). R154 to R158 are not in `SPEC.md` yet: they are the new rules of 10, 13, 23 and 27. "Instead" is the best other answer.
+Every entry got its default, 2026-12-27, except these:
+
+| Entry | Answer |
+|---|---|
+| 5 | the default, with "Riponi" in place of "Rimetti a posto": "Prendi", "In uso", "Riponi" |
+| 6 | other words: the kind "Tipo luogo" becomes "Luogo d'uso"; on the Places screen "Luoghi" becomes "Luoghi indipendenti" and the second heading "Altri posti" ("Posti" when there are no sites); a site's page says "Luogo indipendente", and New place's check box and the line under it use the same words. The screen stays as it is |
+| 7 | the default, with the owner's own wording for 25 lines; lines 7.43, 7.44 and 7.60 stay as they were. "Sub-etichetta" replaces "sottoetichetta", and no text uses "segna", "segno" or "segnata" |
+| 18 | other: ✕ never adds. With something typed and not saved, ✕ asks whether to delete it, with a button to confirm and one to cancel |
+| 23 | the other choice: the installer and the signed phone release come with the release (stage 10b), since the app holds only test data. R155 says so, and stage 3b holds no packaging |
+| 33 | the default, reworded: one of the two test phones runs Android 11, so the reason names it and says it is no longer a target |
+
+What each answer left to build, and what stage 3's gate still needs, is in R100 and in the design records. An app text changes in the same piece of work as what it speaks of: Search's "names, tags, places, notes and fields" with entry 51, the backup texts with entry 79.
+
+## The entries as they were asked
+
+Each entry gives the rules it touches, the size of the work after a yes and, where there is a date, by when it is needed, there or in the section's title. "Owner rule" marks an entry that changes the text of one of your own rules (headed O in `SPEC.md`). R154 to R158 are the new rules of 10, 13, 23 and 27. "Instead" is the best other answer.
 
 ### Before stage 3 closes
 

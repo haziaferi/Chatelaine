@@ -1,5 +1,5 @@
 {
- "about": "Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against seven reference apps, four walked and three read from source (`docs/reference-apps.md`). The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed last (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.",
+ "about": "Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against seven reference apps, four walked and three read from source (`docs/reference-apps.md`). The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed in stage 7, for the Inventory module first (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.",
  "purposes": {
   "P1": {
    "name": "Log",
@@ -27,7 +27,7 @@
    "id": "home",
    "name": "Homepage",
    "purpose": "P2",
-   "status": "designed last, after every module (R84)",
+   "status": "designed in stage 7, for the Inventory module first (R84)",
    "holds": "open places from the homepage; see an object of the day; choose the homepage cards",
    "sources": [
     "boxorg",
@@ -70,7 +70,7 @@
    "name": "Item page",
    "purpose": "P1",
    "status": "approved 2026-11-25",
-   "holds": "edit an item's name, notes and fields; record an item's quantity; split identical things into separate items; mark an item away and back; move an item to another place; tag items and places; add a brand, model or purchase date; set expiry and opening dates; record last worn and laundry state; restore an overwritten value from history",
+   "holds": "edit an item's name, notes and fields; record an item's quantity; split identical things into separate items; mark an item away and back; move an item to another place; tag items and places; add a brand, model or purchase date; set expiry and opening dates; record last worn and laundry state; give items and wishes a savings category; restore an overwritten value from history",
    "sources": [
     "boxorg",
     "flindex",
@@ -125,7 +125,7 @@
    "id": "places",
    "name": "Places",
    "purpose": "P3",
-   "status": "built in stage 3 as the entry to the Place page (see the overlap table); to be confirmed by the owner",
+   "status": "built in stage 3 as the entry to the Place page (see the overlap table); confirmed by the owner, 2026-12-27",
    "holds": "see the sites and top-level places, each with how much it holds; add a site or a place",
    "sources": []
   },
@@ -251,7 +251,7 @@
    "name": "Settings",
    "purpose": "P5",
    "status": "approved 2026-11-25",
-   "holds": "download larger optional models; use an ai-service key for recognition; choose approximate or exact counts; turn modules on or off; give items and wishes a savings category; turn on the savings export; sync phone and pc through a folder; back up automatically to a chosen folder; switch the app's language; get expiry notifications; get low-stock notifications; get add-to-list notifications; get usage-rate notifications; get run-out notifications for chosen items; get laundry notifications; get a seasonal swap notification",
+   "holds": "download larger optional models; use an ai-service key for recognition; turn modules on or off; turn on the savings export; sync phone and pc through a folder; back up automatically to a chosen folder; switch the app's language; get expiry notifications; get low-stock notifications; get add-to-list notifications; get usage-rate notifications; get run-out notifications for chosen items; get laundry notifications; get a seasonal swap notification",
    "sources": [
     "boxorg",
     "flindex",
@@ -266,7 +266,7 @@
    "id": "trash",
    "name": "Trash",
    "purpose": "P5",
-   "status": "built in stage 3 (R152); to be confirmed by the owner",
+   "status": "built in stage 3 (R152); confirmed by the owner, 2026-12-27",
    "holds": "see deleted items and how long they stay; restore a deleted item; empty the trash",
    "sources": []
   },
@@ -363,7 +363,7 @@
   },
   {
    "entries": "place contents, photo browsing",
-   "settled": "two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 7)"
+   "settled": "two screens: the Place page shows the place's photo at its top when it has one (photos of places are optional); browsing places by their photos stays on Photos (stage 3b)"
   },
   {
    "entries": "photo add, settled area",
@@ -387,7 +387,7 @@
   "Coverage and exclusivity: means over the seven apps' 122 functions, each with the 23 scenario steps of R05 to R11, R114 and R115. Fit: over Chatelaine's 107 functions. Potential: the share of the 76 functions Chatelaine lacks or only partly has whose main facet lands in a purpose.",
   "Screen count: functions per screen, 2 or fewer scores 0, 8 or more scores 1. Steps: per scenario, the fewest taps any map needs over this map's taps, 0 when it cannot be done. Recall: 1 minus the share of steps that need something the screen does not show.",
   "Plateau test: how often a map comes first with every constant moved down and up by a third.",
-  "Reference apps are scored as controls on the screens-and-homes axes; every one must score below the chosen map.",
+  "Reference apps are scored as controls on the screens-and-homes axes; every one scored below the chosen map on 2026-11-25 (R91 says what happens when one does not).",
   "The scores are of the map as approved on 2026-11-25. Places and Trash were added to the tables above on 2026-12-26, after they were built, and are not scored."
  ],
  "sets": {
@@ -505,6 +505,7 @@
   "2026-11-25: scoring defaults for R91 accepted; screen count as functions per screen and steps against the fewest taps, after the first scoring let five reference apps win.",
   "2026-11-25: screens by purpose confirmed for the Inventory module only; the other modules are not yet conceptually developed.",
   "2026-11-25: an expiration timeline lists every item with an expiry date, closest first (R153); expiring soon is a filter on Search and results.",
-  "2026-11-25: the homepage is designed last, after every module is complete (R84)."
+  "2026-11-25: the homepage is designed last, after every module is complete (R84).",
+  "2026-12-27: a small homepage for the Inventory module comes in stage 7, after the map; each module adds its shortcut when it is designed (R84). Replaces the answer of 2026-11-25."
  ]
 }

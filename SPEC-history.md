@@ -506,3 +506,105 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-14 · R31 · changed · “Still right” on the flag's line also clears it (design round C, decision 5) · owner
 - 2026-12-25 · spec · changed · Evidence for stage 3's gate on R03, R09, R11, R29, R30, R31, R41, R44, R52, R93, R96, R100, R152; no rule's text changed · builder
 - 2026-12-26 · spec · changed · Evidence on R44, R45, R50, R51, R53, R54, R56, R59, R60, R61, R65, R67, R96, R100: tests named, gaps said; no rule's text changed · builder
+- 2026-12-27 · R02 · changed · Two missing scenarios: find by name, be reminded (fresh-eyes 13) · owner
+- 2026-12-27 · R03 · changed · Two anti-goals have no check (fresh-eyes 15) · owner
+- 2026-12-27 · R04 · changed · Two missing scenarios: find by name, be reminded (fresh-eyes 13) · owner
+- 2026-12-27 · R156 · added · find by name · owner
+- 2026-12-27 · R157 · added · reminded without searching · owner
+- 2026-12-27 · R13 · changed · The reason for Android 13 was never tested (fresh-eyes 33) · owner
+- 2026-12-27 · R14 · changed · The shared-code rule forbids code we already need (fresh-eyes 14) · owner
+- 2026-12-27 · R15 · changed · The offline rule can be checked today (fresh-eyes 120) · owner
+- 2026-12-27 · R16 · changed · Name the AI key as the one exception (fresh-eyes 73) · owner
+- 2026-12-27 · R18 · changed · The language rule checks only dictation (fresh-eyes 11) · owner
+- 2026-12-27 · R19 · changed · If no phone model passes, how stage 4 closes; Who reads expiry dates, and is it checked; The small recogniser comes inside the app (fresh-eyes 62, 70, 72) · owner
+- 2026-12-27 · R21 · changed · The PC does not tick items as bought (fresh-eyes 106) · owner
+- 2026-12-27 · R155 · added · installed apps · owner
+- 2026-12-27 · R22 · changed · The privacy check passes without its word list (fresh-eyes 16) · owner
+- 2026-12-27 · R23 · changed ·  (fresh-eyes ) · owner
+- 2026-12-27 · R26 · changed · "About" on counts the app counted exactly (fresh-eyes 45) · owner
+- 2026-12-27 · R28 · changed · Do split items keep their custom fields?; Checks that never test their own rule (fresh-eyes 43, 113) · owner
+- 2026-12-27 · R29 · changed · When "photo first, then name" is built (fresh-eyes 44) · owner
+- 2026-12-27 · R31 · changed · When the app asks if a photo is outdated (fresh-eyes 2) · owner
+- 2026-12-27 · R32 · changed · Checks that never test their own rule (fresh-eyes 113) · owner
+- 2026-12-27 · R111 · changed · Items, places and sites said exactly (fresh-eyes 114) · owner
+- 2026-12-27 · R33 · changed · R46 and R33 leave out fields on places; Items, places and sites said exactly (fresh-eyes 111, 114) · owner
+- 2026-12-27 · R34 · changed · Checks that never test their own rule; Wishes carry tags, and some keep photos (fresh-eyes 113, 135) · owner
+- 2026-12-27 · R39 · changed · Where suggested tags come from in stage 4 (fresh-eyes 71) · owner
+- 2026-12-27 · R41 · changed · Proposals made on the PC reach the phone; Wishes carry tags, and some keep photos (fresh-eyes 61, 135) · owner
+- 2026-12-27 · R42 · changed · Proposals made on the PC reach the phone; Checks that never test their own rule (fresh-eyes 61, 113) · owner
+- 2026-12-27 · R44 · changed · Link fields that no screen can fill in; Units you type yourself; Taking a wrong field or value off; Old expiry date on a product… (fresh-eyes 1, 9, 42, 95, 109) · owner
+- 2026-12-27 · R46 · changed · Taking a wrong field or value off; R46 and R33 leave out fields on places (fresh-eyes 42, 111) · owner
+- 2026-12-27 · R152 · changed · Typing DELETE for an empty place or tag; Deleting an item without a question; A restore near day 30 can be lost; Where a… (fresh-eyes 46, 47, 82, 93, 100, 112) · owner
+- 2026-12-27 · R51 · changed · Say on Search that sync or backup stopped (fresh-eyes 29) · owner
+- 2026-12-27 · R52 · changed · Earlier values are not in the backups (fresh-eyes 84) · owner
+- 2026-12-27 · R54 · changed · Say when changes wait because of a wrong clock; Earlier values of places and tags cannot be seen (fresh-eyes 81, 85) · owner
+- 2026-12-27 · R58 · changed · Sync code: own copy or shared library (fresh-eyes 87) · owner
+- 2026-12-27 · R59 · changed · A later edit brings a deleted thing back; The device's id and a new phone (fresh-eyes 86, 124) · owner
+- 2026-12-27 · R60 · changed · Say on Search that sync or backup stopped; Make a backup only when something changed; A stage for manual export and roll back… (fresh-eyes 29, 79, 80, 84) · owner
+- 2026-12-27 · R61 · changed · Restore a backup at any time, from Settings; A backup does not bring back what was deleted for good; Earlier values of places and tags… (fresh-eyes 78, 83, 85) · owner
+- 2026-12-27 · R158 · added · error log · owner
+- 2026-12-27 · R62 · changed · Split stage 4's test between phone and PC; If no phone model passes, how stage 4 closes (fresh-eyes 59, 62) · owner
+- 2026-12-27 · R63 · changed · Split stage 4's test between phone and PC; Who reads expiry dates, and is it checked; The small language model waits for stage 9… (fresh-eyes 59, 70, 76, 77) · owner
+- 2026-12-27 · R64 · changed · Name the AI key as the one exception (fresh-eyes 73) · owner
+- 2026-12-27 · R67 · changed · The small language model waits for stage 9 (fresh-eyes 76) · owner
+- 2026-12-27 · R68 · changed · Recognised names in Italian, tested in Italian; The recogniser's list of names must be able to grow (fresh-eyes 67, 74) · owner
+- 2026-12-27 · R69 · changed · Correcting an answer must beat typing it (fresh-eyes 60) · owner
+- 2026-12-27 · R70 · changed · Three rules get a check of their own (fresh-eyes 123) · owner
+- 2026-12-27 · R71 · changed · Three rules get a check of their own (fresh-eyes 123) · owner
+- 2026-12-27 · R72 · changed · Only models with a free licence (fresh-eyes 69) · owner
+- 2026-12-27 · R73 · changed · When the recognition instructions may change (fresh-eyes 68) · owner
+- 2026-12-27 · R74 · changed · Two statements that do not match the record (fresh-eyes 122) · owner
+- 2026-12-27 · R75 · changed · Two statements that do not match the record (fresh-eyes 122) · owner
+- 2026-12-27 · R76 · changed · No small version of the PC's model on the phone for now (fresh-eyes 65) · owner
+- 2026-12-27 · R78 · changed · The AI key: when it comes and what it sends; The online AI services passed on names only (fresh-eyes 63, 121) · owner
+- 2026-12-27 · R79 · changed · "About" on counts the app counted exactly; Correcting an answer must beat typing it (fresh-eyes 45, 60) · owner
+- 2026-12-27 · R81 · changed · Search in notes, fields and place tags; Italian singular and plural in Search; Put what Search matches into a rule (fresh-eyes 51, 52, 115) · owner
+- 2026-12-27 · R82 · changed · Built-in names that change with the language (fresh-eyes 116) · owner
+- 2026-12-27 · R83 · changed · Three rules get a check of their own (fresh-eyes 123) · owner
+- 2026-12-27 · R84 · changed · A small homepage in stage 7 instead of last (fresh-eyes 20) · owner
+- 2026-12-27 · R86 · changed · R86's check names a prompt that cannot appear (fresh-eyes 110) · owner
+- 2026-12-27 · R87 · changed · Widget, photo browsing and labels right after stage 3; How the object of the day is picked; No Windows widget in v1 (fresh-eyes 19, 21, 75) · owner
+- 2026-12-27 · R88 · changed · Widget, photo browsing and labels right after stage 3; How a label's code opens its place (fresh-eyes 19, 28) · owner
+- 2026-12-27 · R89 · kind · Q → D · owner
+- 2026-12-27 · R89 · changed · Widget, photo browsing and labels right after stage 3; No Windows widget in v1 (fresh-eyes 19, 75) · owner
+- 2026-12-27 · R91 · changed · The purpose map must be able to fail; Four reference apps were walked, not seven (fresh-eyes 32, 118) · owner
+- 2026-12-27 · R93 · changed · What a stage must pass before it closes; Draw a screen first only when it is new (fresh-eyes 12, 30) · owner
+- 2026-12-27 · R95 · changed · "One tap away" is not true of approved screens (fresh-eyes 34) · owner
+- 2026-12-27 · R96 · changed · Draw a screen first only when it is new (fresh-eyes 30) · owner
+- 2026-12-27 · R154 · added · accessibility · owner
+- 2026-12-27 · R151 · changed · Getting a deleted module tag back (fresh-eyes 101) · owner
+- 2026-12-27 · R123 · changed · Two checks test a re-export that does not exist; Things sold singly, with no pack; Three references in the shopping rules are wrong (fresh-eyes 131, 133, 137) · owner
+- 2026-12-27 · R124 · changed · Receipts that close by themselves with no category; Shopping at A, then B, then A again; Two checks test a re-export that does not… (fresh-eyes 97, 130, 131) · owner
+- 2026-12-27 · R126 · changed · Receipts that close by themselves with no category; A finished consumable that has no category (fresh-eyes 97, 132) · owner
+- 2026-12-27 · R128 · changed · Do both devices share the module switches?; Savings export with no folder, or a failed write (fresh-eyes 89, 98) · owner
+- 2026-12-27 · R127 · changed · How a pinned store list opens (fresh-eyes 90) · owner
+- 2026-12-27 · R130 · changed · Ticking on the shopping list when a store list exists (fresh-eyes 92) · owner
+- 2026-12-27 · R131 · changed · How a pinned store list opens; Skipping an entry on a pinned list for one run; What takes an entry off a pinned list (fresh-eyes 90, 91, 136) · owner
+- 2026-12-27 · R134 · changed · Things sold singly, with no pack (fresh-eyes 133) · owner
+- 2026-12-27 · R144 · changed · Which unit a mixed comparison uses (fresh-eyes 102) · owner
+- 2026-12-27 · R145 · changed · Weight from a label with a discount (fresh-eyes 134) · owner
+- 2026-12-27 · R135 · changed · How a discount is worked out and rounded (fresh-eyes 103) · owner
+- 2026-12-27 · R137 · changed · How a pinned store list opens; Skipping an entry on a pinned list for one run; Where a wish goes when you take it off the list (fresh-eyes 90, 91, 93) · owner
+- 2026-12-27 · R138 · changed · What unticking cannot undo (fresh-eyes 128) · owner
+- 2026-12-27 · R139 · changed · Receipts that close by themselves with no category; Savings export with no folder, or a failed write (fresh-eyes 97, 98) · owner
+- 2026-12-27 · R140 · changed · Only a receipt's own device writes its file (fresh-eyes 129) · owner
+- 2026-12-27 · R141 · changed · Deleting a store that has an open receipt (fresh-eyes 99) · owner
+- 2026-12-27 · R142 · changed · Finished consumables while Shopping is off (fresh-eyes 94) · owner
+- 2026-12-27 · R117 · changed · Bought again, but its place was deleted (fresh-eyes 96) · owner
+- 2026-12-27 · R143 · changed · Finished consumables while Shopping is off; Old expiry date on a product bought again; Wishes carry tags, and some keep photos (fresh-eyes 94, 95, 135) · owner
+- 2026-12-27 · R148 · changed · Run-out day: bananas match two rows (fresh-eyes 127) · owner
+- 2026-12-27 · R149 · changed · Three references in the shopping rules are wrong (fresh-eyes 137) · owner
+- 2026-12-27 · R118 · changed · Do both devices share the module switches?; Prices and receipts outlive their item in sync (fresh-eyes 89, 125) · owner
+- 2026-12-27 · R121 · changed · Three references in the shopping rules are wrong (fresh-eyes 137) · owner
+- 2026-12-27 · R153 · changed · Opened cosmetics on the expiration timeline (fresh-eyes 104) · owner
+- 2026-12-27 · R110 · changed · Usage rate needs a record both devices share (fresh-eyes 88) · owner
+- 2026-12-27 · R98 · changed · What "pantry stock is used first" means (fresh-eyes 107) · owner
+- 2026-12-27 · R100 · changed · What a stage must pass before it closes; Two missing scenarios: find by name, be reminded; Widget… (fresh-eyes 12, 13, 19, 22, 44, 59, 69, 76, 77, 80, 118) · owner
+- 2026-12-27 · R101 · changed · Widget, photo browsing and labels right after stage 3 (fresh-eyes 19) · owner
+- 2026-12-27 · R65 · changed · Split stage 4's test between phone and PC; If no phone model passes, how stage 4 closes; Test the chosen models on new photos… (fresh-eyes 59, 62, 66, 67) · owner
+- 2026-12-27 · R66 · changed · Split stage 4's test between phone and PC (fresh-eyes 59) · owner
+- 2026-12-27 · R104 · changed · The reason for no app lock covers only the phone (fresh-eyes 126) · owner
+- 2026-12-27 · R106 · changed · Is there no importer in all of v1? (fresh-eyes 105) · owner
+- 2026-12-27 · R120 · changed · Nothing records when a promotion ends (fresh-eyes 108) · owner
+- 2026-12-27 · R77 · retired · The small recogniser comes inside the app (fresh-eyes 72) · owner
+- 2026-12-27 · spec · changed · Evidence on R109; no rule's text changed · builder

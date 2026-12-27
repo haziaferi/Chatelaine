@@ -1,6 +1,6 @@
 # Fresh-eyes pass, 2026-12-25: the exact new wording
 
-For each entry of `docs/fresh-eyes-2026-12-25.md`, under the same number: what its default changes, and the text before and after. Nothing here applies until the owner says yes to its entry. `DATE` is the day of that answer. In a table, a changed row is given whole. After a change to `SPEC.md`, the rule's Since line becomes `DATE · owner · approved default`, its history gets a row, and the rule index and the acceptance list are written again. After a change to a text of the app (entries 4 to 8 among them), `docs/design/sentences.md` is written again, since `SentencesTest` compares it with the app.
+For each entry of `docs/fresh-eyes-2026-12-25.md`, under the same number: what its default changes, and the text before and after. The owner answered on 2026-12-27, the day `DATE` stands for; the answers that differ from the text here are in that file, under "The owner's answers". In a table, a changed row is given whole. After a change to `SPEC.md`, the rule's Since line becomes `DATE · owner · approved default`, its history gets a row, and the rule index and the acceptance list are written again. After a change to a text of the app (entries 4 to 8 among them), `docs/design/sentences.md` is written again, since `SentencesTest` compares it with the app.
 
 ## 1. Link fields that no screen can fill in
 
