@@ -24,6 +24,10 @@ rule, in the code for anything else.
   with; leaving one unchanged shows the old unit still. Whether a change converts, relabels or asks is open.
 - **A Place page whose save fails as it closes** (stage 3 gate review). The Item page keeps such a draft and Search says
   so; a place's goes with its page. The same holding for places, or one shared by both.
+- **Failures not said at once** (fresh-eyes 139; owner, 2026-12-27: after stage 3's walks, with the Place page above).
+  A change that fails on Tags, the Places list or the trash just as it is left shows only when that screen is opened
+  again, and in the Places list and the trash only within ten seconds. When Add in a place's sheet, Move here or Delete
+  photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed.
 - **What purged items leave behind** (stage 3 gate review). The values a merge replaced (`sync_lost`) stay in the
   database after their item is deleted for good; nothing shows them.
 - **Rolling back, before its screen ships** (stage 3 gate review). A restore to an earlier moment can put an item back

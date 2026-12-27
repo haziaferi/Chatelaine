@@ -40,7 +40,7 @@ Two reviews of everything stage 3 added (data; screens). Each fault below was co
 | Replace… in the photo view of one of several photos then showed another photo | the new one shows (`PhotoWindowsTest.replacingInTheViewShowsTheNewPhoto`) |
 | Turning the phone right after the shot could drop it; leaving the camera fast could leave it on | the first fix covered only a shot already written; since 2026-12-25 a turn no longer starts the screen anew (`CameraPhoneTest.turningThePhoneKeepsTheActivity`). No test reaches the real camera, so the phone walk checks both |
 
-Left open, in `docs/design-register.md`: seven smaller points, under Stage 3.
+Left open, in `docs/design-register.md`: six smaller points, under Stage 3. A seventh, clearing a number, a date or a web link, was decided on 2026-12-27 (R44).
 
 ## Walk on the phone
 

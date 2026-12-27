@@ -12,7 +12,7 @@ Method: fourteen readers, each with one subject, went through the rules and the 
 - 1: link fields can't be filled in on any screen, so stage 3 can't close as it stands.
 - 59: stage 4 is tested on the phone for single things and on the PC for crowded photos. No offline recogniser measured so far meets today's test.
 - 10: a rule for accessibility, checked on every walk from now on.
-- 23: a Windows installer and a signed phone release before real data goes in.
+- 23: a Windows installer and a signed phone release; asked for before real data goes in, and put at the release (stage 10b) by the owner's answer.
 
 ## Fixed
 

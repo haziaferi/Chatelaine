@@ -68,7 +68,7 @@ contrast fails 0, phone targets under 40 dp 0, size outliers 5 (all from stage 2
 Layout: phone at 320 and 412 dp, normal and twice the text size; Windows at 1280 and 1920: nothing cut, overlapping or
 covered. Against SPEC: R09 (a place tree with sites), R29, R30 ("Not placed" stays Search's filter) pass as drawn.
 
-## For the refinement pass
+## In later stages
 
-- A container's code that opens its place (design register, Prepper).
-- The place map on Windows (R21).
+- A container's code that opens its place: stage 3b, with the labels (R88, R100; design register, Prepper).
+- The place map, on Windows too: stage 6 (R21, R100).

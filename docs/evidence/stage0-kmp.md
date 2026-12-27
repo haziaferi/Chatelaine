@@ -63,4 +63,4 @@ The first launch's ANR came while the restored emulator was still settling; the 
 - The app ran on API 34 and 36. minSdk 33 is declared and confirmed in the built APK, but no API 33 device or image was run: none is installed, and adding one costs disk the owner decides on.
 - The phone run was a launch and a tap, not a walk: R100 asks for device walks from stage 2 on.
 - The desktop app was run from Gradle, not packaged as an installer.
-- R14 names the platform code allowed (camera, file access, widgets, speech, model runtimes, printing). The hosts' entry points (an Activity, a `main` with a window) are also platform code, kept here in host modules outside `shared`. Whether R14 should name them is a question for the design pass.
+- R14 named the platform code allowed then (camera, file access, widgets, speech, model runtimes, printing). The hosts' entry points (an Activity, a `main` with a window) are also platform code, kept here in host modules outside `shared`. R14 names them since 2026-12-27.

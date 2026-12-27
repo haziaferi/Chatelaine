@@ -421,6 +421,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Why:** The owner's phone runs a version above Android 13, and the older test phone, on Android 11, is no longer a target (R65), so supporting older versions would add code and tests that help nobody. Whether the app would run on Android 11 was never tried.
 
+**Evidence:** Not checked: the Android version of the Snapdragon 695 phone (R65).
+
 **Acceptance:** A Compose Multiplatform window runs on Android and on Windows, as stage 0 holds (R100, R102).
 
 **Not:** minSdk 30 (Android 11), the first choice: no phone the app is made for needs it.
@@ -572,11 +574,9 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Why:** The licence stays GPL-3.0 with every option the owner holds over it, and the reference apps' code is mostly Android-only, so it would be rewritten for Chatelaine's shared code anyway.
 
-A script, run in CI beside the publish check, finds that every file `THIRD_PARTY.md` lists exists and that no source file holds another project's copyright or licence notice, except Gradle's own start scripts (`gradlew`, `gradlew.bat`). Code taken from the earlier app gets its row in the same pull request, and the owner confirms before release that the list is complete.
-
 **Evidence:** Every listed file exists: `tools/third_party_check.py`, in CI beside the publish check, 2026-12-26. Not built: the check for another project's licence notice. Not checked: that the list is complete; it was written from the pull requests' descriptions on 2026-12-05 (`THIRD_PARTY.md`).
 
-**Acceptance:** A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
+**Acceptance:** A script, run in CI beside the publish check, finds that every file `THIRD_PARTY.md` lists exists and that no source file holds another project's copyright or licence notice, except Gradle's own start scripts (`gradlew`, `gradlew.bat`). Code taken from the earlier app gets its row in the same pull request, and the owner confirms before release that the list is complete.
 
 **Not:** Forking one reference app as the base: its structure and look would fight the purpose map (R90) and the look (R94).
 
@@ -2315,7 +2315,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 - R21 · Desk companion: The Windows build has no camera capture, no dictation entry and no tick on a shopping list or a store list, and adds a photo from a file to an item or a place. Recognition on photos, bulk editing, the place map, label printing and backup all work there.
 - R155 · Installed apps: The installer puts Chatelaine in the Windows Start menu, and it opens from there with its own copy of Java and no developer command. On both devices, a build with a higher version number installs over the first, and every item, photo and setting is still there. A backup of the phone's test build, restored in the signed one, brings back every item and photo. CI builds the phone's release app without the key.
 - R22 · Publishing rules: On every PC that commits, the check's hooks are installed and the private word list is in place; without the list the check fails there instead of passing. It reports no finding before each commit and push, and in CI, which has no list and checks patterns only. A read of the new text finds none of the kinds above.
-- R23 · Borrowing code: A script, run like the publish check, finds every file taken from the earlier app listed in `THIRD_PARTY.md`, and no other project's licence notice in the source.
+- R23 · Borrowing code: A script, run in CI beside the publish check, finds that every file `THIRD_PARTY.md` lists exists and that no source file holds another project's copyright or licence notice, except Gradle's own start scripts (`gradlew`, `gradlew.bat`). Code taken from the earlier app gets its row in the same pull request, and the owner confirms before release that the list is complete.
 - R25 · Item: An item saved with only a name is stored and found by search. Each field in its Values can be set and survives export and import.
 - R26 · Quantity and counts: A line the recogniser gives with a plain number is suggested with that number, and a line it gives as "about N" is suggested as "about N"; both can be edited.
 - R28 · Identical things: "Headphones ×3" is one item with a count of 3; splitting it makes three items of 1 with the same name, place, notes and tags, and Undo makes it one item of 3 again. At stage 4, R06 passes with the three headphones saved as one item with a count of three. Each item of a split keeps the custom fields and their values.

@@ -527,18 +527,6 @@
    ]
   },
   {
-   "id": "ch-42",
-   "name": "Choose approximate or exact counts",
-   "where": "settings",
-   "rules": [
-    "R26"
-   ],
-   "facets": [
-    "settings",
-    "qty"
-   ]
-  },
-  {
    "id": "ch-43",
    "name": "Search items by name or tag",
    "where": "search",
