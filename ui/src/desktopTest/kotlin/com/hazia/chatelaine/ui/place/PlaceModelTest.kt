@@ -10,6 +10,7 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
+import com.hazia.chatelaine.ui.item.ItemUndo
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -608,7 +609,7 @@ class PlaceModelTest {
         m.state.await { it.tags.size == 1 }
         m.removeTag(coats)
         val s = m.state.await { it.tags.isEmpty() }
-        assertEquals("coats", s.undo?.label)
+        assertEquals(ItemUndo.TagRemoved(coats, "coats"), s.undo)
         m.undo()
         val back = m.state.await { it.tags.size == 1 }
         assertNull(back.undo)

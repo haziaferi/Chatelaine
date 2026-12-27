@@ -329,8 +329,17 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         return all.filter { it.ownerId !in hidden }
     }
 
-    /** How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). */
-    suspend fun valueCount(defId: String): Int = shownValues(defId).size
+    /**
+     * How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). Not one
+     * emptied, nor one whose links all point to what is gone for good; a link to an item in the trash comes back with it.
+     */
+    suspend fun valueCount(defId: String): Int {
+        // One this version cannot read is a value all the same.
+        val held = shownValues(defId).map { runCatching { decodeInput(it.json) }.getOrNull() }.filter { it?.holdsNothing != true }
+        val linked = held.filterIsInstance<FieldInput.Link>().flatMap { it.ids }.distinct()
+        val there = readChunked(linked) { items.items(it) }.mapTo(HashSet()) { it.id } + readChunked(linked) { places.places(it) }.map { it.id }
+        return held.count { it !is FieldInput.Link || it.ids.any(there::contains) }
+    }
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
@@ -429,31 +438,99 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         val id = valueId(ownerId, defId)
         val json = encodeInput(value)
         writes.write({
-            val def = requireNotNull(defs.def(defId)) { "no field $defId" }.toFieldDef()
-            val applies = when {
-                items.item(ownerId) != null -> fieldsFor(ownerId)
-                places.place(ownerId) != null -> fieldsForPlace(ownerId)
-                else -> throw IllegalArgumentException("no item or place $ownerId")
-            }
-            require(applies.any { it.id == defId }) { "${def.name} is not on $ownerId" }
+            val def = requireFieldOn(ownerId, defId)
             requireFits(def, fieldOptions.optionsOf(defId).map { it.toOption() }, value)
             if (value is FieldInput.Link) {
-                val here = readChunked(value.ids) { items.items(it) }.filter { it.trashedAt == null }.map { it.id } +
-                    readChunked(value.ids) { places.places(it) }.map { it.id }
-                require(value.ids.all { it in here }) { "a link names an item or place that is not there" }
+                require(liveTargets(value.ids).containsAll(value.ids)) { "a link names an item or place that is not there" }
             }
             mapOf(FIELD_VALUE to listOf(id))
-        }) { store, _ ->
-            val row = store.row(id)
-            val s = if (row == null || row.groups.getValue(VALUE).values["json"] != json) writes.clock.tick() else return@write
-            if (row == null) {
-                writes.createDerived(store, Row(FIELD_VALUE, id, mapOf(
-                    VALUE to Group(s, mapOf("ownerId" to ownerId, "defId" to defId, "json" to json)),
-                )))
-            } else {
-                store.put(row.edit(VALUE, s, mapOf("json" to json)))
+        }) { store, _ -> putValue(store, ownerId, defId, json) }
+    }
+
+    /** The field [defId], if it is on [ownerId], an item or a place (R46). */
+    private suspend fun requireFieldOn(ownerId: String, defId: String): FieldDef {
+        val def = requireNotNull(defs.def(defId)) { "no field $defId" }.toFieldDef()
+        val applies = when {
+            items.item(ownerId) != null -> fieldsFor(ownerId)
+            places.place(ownerId) != null -> fieldsForPlace(ownerId)
+            else -> throw IllegalArgumentException("no item or place $ownerId")
+        }
+        require(applies.any { it.id == defId }) { "${def.name} is not on $ownerId" }
+        return def
+    }
+
+    /** Those of [ids] that a link can show: items not in the trash, and places. */
+    private suspend fun liveTargets(ids: List<String>): Set<String> =
+        readChunked(ids) { items.items(it) }.filter { it.trashedAt == null }.mapTo(HashSet()) { it.id } +
+            readChunked(ids) { places.places(it) }.map { it.id }
+
+    private fun putValue(store: StagedStore, ownerId: String, defId: String, json: String) {
+        val id = valueId(ownerId, defId)
+        val row = store.row(id)
+        if (row != null && row.groups.getValue(VALUE).values["json"] == json) return
+        val s = writes.clock.tick()
+        if (row == null) {
+            writes.createDerived(store, Row(FIELD_VALUE, id, mapOf(
+                VALUE to Group(s, mapOf("ownerId" to ownerId, "defId" to defId, "json" to json)),
+            )))
+        } else {
+            store.put(row.edit(VALUE, s, mapOf("json" to json)))
+        }
+    }
+
+    /**
+     * Links [ownerId]'s field [defId] to [targetId], an item not in the trash or a place: after the links it has, or in
+     * their place when the field takes one. Links to items in the trash, which [get] leaves out, stay stored, so one
+     * comes back with its item (R152). Returns what changed, for [undoLinks].
+     */
+    suspend fun addLink(ownerId: String, defId: String, targetId: String): LinkChange =
+        changeLinks(ownerId, defId) { def, stored ->
+            require(targetId != ownerId) { "nothing links to itself" }
+            require(targetId in liveTargets(listOf(targetId))) { "a link names an item or place that is not there" }
+            when {
+                def.multi && targetId in stored -> stored
+                def.multi -> stored + targetId
+                else -> listOf(targetId)
             }
         }
+
+    /** Takes [targetId] off the links of [ownerId]'s field [defId]; the others stay. As [addLink] otherwise. */
+    suspend fun removeLink(ownerId: String, defId: String, targetId: String): LinkChange =
+        changeLinks(ownerId, defId) { _, stored -> stored - targetId }
+
+    /**
+     * Takes [change] back: what it took off is again where it was, what it added goes; links made since then stay. In a
+     * field that takes one, a link made since then stays alone.
+     */
+    suspend fun undoLinks(change: LinkChange) {
+        changeLinks(change.ownerId, change.defId) { def, stored ->
+            val back = (if (change.added == null) stored else stored - change.added).toMutableList()
+            if (!def.multi && back.any { it !in change.kept }) return@changeLinks stored
+            for ((at, id) in change.removed) if (id !in back) back.add(at.coerceAtMost(back.size), id)
+            back
+        }
+    }
+
+    /** Writes the links [next] makes of the stored ones, trashed targets among them. */
+    private suspend fun changeLinks(
+        ownerId: String, defId: String, next: suspend (FieldDef, List<String>) -> List<String>,
+    ): LinkChange {
+        var before = emptyList<String>()
+        var after = emptyList<String>()
+        writes.write({
+            val def = requireFieldOn(ownerId, defId)
+            require(def.type == FieldType.LINK) { "${def.name} is a ${def.type} field: it holds no links" }
+            val stored = values.value(valueId(ownerId, defId))?.let { decodeInput(it.json) }
+            before = (stored as? FieldInput.Link)?.ids.orEmpty()
+            after = next(def, before)
+            mapOf(FIELD_VALUE to listOf(valueId(ownerId, defId)))
+        }) { store, _ ->
+            if (after != before) putValue(store, ownerId, defId, encodeInput(FieldInput.Link(after)))
+        }
+        return LinkChange(
+            ownerId, defId, before.withIndex().filter { it.value !in after }, after.firstOrNull { it !in before },
+            kept = before.filter { it in after },
+        )
     }
 
     private fun requireFits(def: FieldDef, options: List<FieldOption>, value: FieldInput) {
@@ -492,8 +569,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
                 FieldInput.Choice(input.optionIds.filter { it in known })
             }
             is FieldInput.Link -> {
-                val here = readChunked(input.ids) { items.items(it) }.filter { it.trashedAt == null }.map { it.id } +
-                    readChunked(input.ids) { places.places(it) }.map { it.id }
+                val here = liveTargets(input.ids)
                 FieldInput.Link(input.ids.filter { it in here })
             }
             else -> input

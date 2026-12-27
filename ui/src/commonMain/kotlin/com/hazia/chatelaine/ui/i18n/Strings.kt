@@ -491,6 +491,18 @@ interface Strings {
     val fieldTypes: List<String>
     fun fieldTypeFolded(type: String): String
     val change: String
+    // A link field on an item's or a place's page (fields.md decision 10).
+    val addLink: String
+    val changeLink: String
+    val linkTo: String
+    /** What the link picker's field is, for a screen reader: it shows [searchPlaceholder]. */
+    val linkFindSpoken: String
+    val linkIt: String
+    val linkedAlready: String
+    /** The row of the item, or the [place], whose link it is: nothing links to itself. */
+    fun linkSelf(place: Boolean): String
+    fun linkNothing(text: String): String
+    fun linkRemoved(name: String, field: String): String
     fun fieldTypeFixed(type: String): String
     val choicesLabel: String
     val addChoice: String

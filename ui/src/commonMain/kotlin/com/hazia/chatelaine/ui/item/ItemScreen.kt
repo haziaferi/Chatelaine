@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.EarlierValue
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.drawBehind
@@ -95,7 +96,11 @@ import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.fields.FieldOn
+import com.hazia.chatelaine.ui.fields.LinkActions
+import com.hazia.chatelaine.ui.fields.LinkBody
+import com.hazia.chatelaine.ui.fields.LinkFoot
 import com.hazia.chatelaine.ui.fields.LocalNewField
+import com.hazia.chatelaine.ui.fields.fieldName
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -295,8 +300,8 @@ private const val MAX_DIGITS = 9
  * (with the refused-name message), Place, How many, Tags, Notes and Fields, each under its label with "Earlier values"
  * when it has any. [nameModifier] goes on the Name field (Windows' focus on open); [onKeyName] and [onKeyNotes] let
  * Windows take Enter and Tab; [focus] reports the fields' focus to the layout; [anchor] lets Windows place a panel under
- * the control that opened it; [onOpenPlace] opens a place of the path. Each field saves on its own: Enter (Name, How
- * many, a typed field), leaving the field, or leaving the page.
+ * the control that opened it; [onOpenPlace] opens a place of the path, or one linked to, [onOpenItem] an item linked
+ * to. Each field saves on its own: Enter (Name, How many, a typed field), leaving the field, or leaving the page.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -305,6 +310,7 @@ internal fun ItemSections(
     state: ItemPageState,
     focus: FieldFocus,
     onOpenPlace: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
     nameModifier: Modifier = Modifier,
     notesModifier: Modifier = Modifier,
     quantityModifier: Modifier = Modifier,
@@ -485,6 +491,12 @@ internal fun ItemSections(
                     onCommit = { model.save { commitField(id) } },
                     onCheck = { on -> model.save { setCheck(id, on) } },
                     onChoice = { option -> model.save { toggleChoice(id, option) } },
+                    links = LinkActions(
+                        onOpen = { if (it.isPlace) onOpenPlace(it.id) else onOpenItem(it.id) },
+                        onRemove = { target -> model.save { removeLink(id, target.id) } },
+                        onPick = { model.openSheet(ItemSheet.Link(id)) },
+                        pickModifier = anchor("link-$id"),
+                    ),
                     onFocus = { focus.typed = it },
                 ) {
                     if (id in state.fieldsEarlier) {
@@ -660,10 +672,11 @@ private fun NotesField(model: ItemModel, state: ItemPageState, focus: FieldFocus
 }
 
 /**
- * The undo bar's text for [undo]: a tag taken off (`tagRemovedOne`) or a split (`splitDone`).
+ * The undo bar's text for [undo]: a tag (`tagRemovedOne`) or a link taken off (`linkRemoved`), or a split (`splitDone`).
  */
 internal fun undoText(s: Strings, undo: ItemUndo): String = when (undo) {
     is ItemUndo.TagRemoved -> s.tagRemovedOne(undo.label)
+    is ItemUndo.LinkRemoved -> s.linkRemoved(undo.name, fieldName(undo.def, s))
     is ItemUndo.Split -> s.splitDone(undo.name, undo.parts)
 }
 
@@ -681,6 +694,7 @@ internal fun sheetTitle(s: Strings, sheet: ItemSheet, name: String): String = wh
     ItemSheet.Move -> s.movePlaceTitle(name)
     ItemSheet.AddField -> s.addField
     is ItemSheet.FieldEarlier -> s.earlierValues
+    is ItemSheet.Link -> s.linkTo
     is ItemSheet.AddPhoto -> s.addPhotoTitle
 }
 
@@ -762,13 +776,14 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
     val p = LocalPalette.current
     val s = LocalStrings.current
     var values by remember(sheet) { mutableStateOf<List<EarlierValue>?>(null) }
+    var linked by remember(sheet) { mutableStateOf(emptyMap<String, String>()) }
     var reads by remember(sheet) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(sheet, reads, state.item) {
         values = try {
             when (sheet) {
                 is ItemSheet.Earlier -> model.earlier(sheet.group)
-                is ItemSheet.FieldEarlier -> model.earlierField(sheet.defId)
+                is ItemSheet.FieldEarlier -> model.earlierField(sheet.defId).also { linked = model.linkNames(it) }
                 else -> emptyList()
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -802,7 +817,7 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
-                BasicText(lostText(s, state, lost), Modifier.testTag("earlier-$i-value"), style = type("name", p.ink))
+                BasicText(lostText(s, state, lost, linked), Modifier.testTag("earlier-$i-value"), style = type("name", p.ink))
                 BasicText(earlierWho(s, state, lost), Modifier.testTag("earlier-$i-who"), style = type("meta", p.sub))
             }
             ActionButton(
@@ -828,8 +843,13 @@ internal fun countText(s: Strings, count: Long?, approx: Boolean): String = when
     else -> count.toString()
 }
 
-/** What an earlier value held, as its section reads it: a name, a count, a place's path, the tags, a field's value. */
-internal fun lostText(s: Strings, state: ItemPageState, lost: EarlierValue): String = when (lost.group) {
+/**
+ * What an earlier value held, as its section reads it: a name, a count, a place's path, the tags, a field's value.
+ * [linked] names what links pointed to, by id; one gone for good is left out.
+ */
+internal fun lostText(
+    s: Strings, state: ItemPageState, lost: EarlierValue, linked: Map<String, String> = emptyMap(),
+): String = when (lost.group) {
     ItemGroup.NAME.key -> lost.values["name"] as? String ?: ""
     ItemGroup.NOTES.key -> lost.values["notes"] as? String ?: ""
     ItemGroup.QUANTITY.key -> countText(s, lost.values["count"] as? Long, lost.values["approx"] == true)
@@ -843,7 +863,8 @@ internal fun lostText(s: Strings, state: ItemPageState, lost: EarlierValue): Str
     else -> {
         val row = state.fields.firstOrNull { it.def.id == lost.values["defId"] }
         val input = lost.fieldInput
-        if (row == null || input == null) "–" else row.copy(value = input).shown(s).ifEmpty { "–" }
+        if (input is FieldInput.Link) input.ids.mapNotNull(linked::get).joinToString(", ").ifEmpty { "–" }
+        else if (row == null || input == null) "–" else row.copy(value = input).shown(s).ifEmpty { "–" }
     }
 }
 
@@ -946,6 +967,20 @@ internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Mod
 @Composable
 internal fun MoveFoot(model: ItemModel, state: ItemPageState) =
     MoveConfirm(enabled = state.movePick != null) { model.save { confirmMove() } }
+
+/** The link picker (fields.md decision 10). */
+@Composable
+internal fun ItemLinkBody(model: ItemModel, focusModifier: Modifier) {
+    val picker = model.linkPicker.collectAsState().value ?: return
+    LinkBody(picker, focusModifier) { model.save { confirmLink() } }
+}
+
+/** The foot of [sheet], which stays in view: Move here, Link it, or nothing. */
+internal fun itemSheetFoot(model: ItemModel, state: ItemPageState, sheet: ItemSheet): (@Composable () -> Unit)? = when (sheet) {
+    ItemSheet.Move -> ({ MoveFoot(model, state) })
+    is ItemSheet.Link -> ({ model.linkPicker.collectAsState().value?.let { LinkFoot(it) { model.save { confirmLink() } } } })
+    else -> null
+}
 
 /** Add field (P10): what the item can still get ([AddFieldRows]), and "New field…". */
 @Composable

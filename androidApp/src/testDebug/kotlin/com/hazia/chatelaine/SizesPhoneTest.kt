@@ -79,8 +79,10 @@ class SizesPhoneTest {
         val width = app.fields.define("Width", FieldType.NUMBER, unit = "cm")
         val manual = app.fields.define("Manual", FieldType.WEB_LINK)
         val locked = app.fields.define("Locked", FieldType.CHECKBOX)
-        for (field in listOf(finish, width, manual, locked)) app.fields.attachToPlace(field, cabinet)
+        val link = app.fields.define("Goes with", FieldType.LINK)
+        for (field in listOf(finish, width, manual, locked, link)) app.fields.attachToPlace(field, cabinet)
         app.fields.set(cabinet, manual, FieldInput.Web("https://example.org"))
+        app.fields.addLink(cabinet, link, bleach)
         app.fields.attachToTag(finish, damp)
         inv.trashItem(inv.addItem("Pins"))
         Seed(cabinet, bleach, finish)
@@ -150,6 +152,11 @@ class SizesPhoneTest {
         assertSizes("Move place", "move-confirm", "move-field")
         node("sheet-close").isSquare().performClick()
         waitGone("move-confirm")
+        node("link-1-0-remove").performScrollTo().isSquare()
+        press("link-change-1", shows = "link-pick-0")
+        assertSizes("Link to", "link-confirm", "link-find")
+        node("sheet-close").performClick()
+        waitGone("link-confirm")
         press("place-delete", shows = "delete-confirm")
         assertSizes("Delete place", "delete-keep", "delete-confirm")
     }
@@ -182,7 +189,11 @@ class SizesPhoneTest {
         val cabinet = runBlocking {
             val inv = session.app.inventory
             val cabinet = inv.addPlace("Mobiletto")
-            inv.addRegion(session.app.photos.add(null, cabinet, picture(3)), 0.3, 0.3, 0.4, 0.4, inv.addItem("Candeggina", cabinet))
+            val bleach = inv.addItem("Candeggina", cabinet)
+            inv.addRegion(session.app.photos.add(null, cabinet, picture(3)), 0.3, 0.3, 0.4, 0.4, bleach)
+            val link = session.app.fields.define("Collegati", FieldType.LINK, multi = true)
+            session.app.fields.attachToPlace(link, cabinet)
+            session.app.fields.addLink(cabinet, link, bleach)
             session.settings.update { it.copy(language = "it") }
             cabinet
         }
@@ -193,7 +204,7 @@ class SizesPhoneTest {
             compose.activityRule.scenario.recreate()
             open(Route.Place(cabinet))
             waitFor("place-photo-mark")
-            for (tag in listOf("place-photo-mark", "place-child-add", "place-item-add", "tag-add")) assertWhole(tag, at)
+            for (tag in listOf("place-photo-mark", "place-child-add", "place-item-add", "tag-add", "link-add-0")) assertWhole(tag, at)
             open(Route.Regions(cabinet))
             waitFor("region-0")
             node("region-0").performClick()

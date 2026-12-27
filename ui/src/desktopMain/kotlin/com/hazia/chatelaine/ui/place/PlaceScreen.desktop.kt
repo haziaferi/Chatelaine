@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Panel
@@ -63,6 +64,7 @@ import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
+import com.hazia.chatelaine.ui.item.PANEL_TALL_ROWS
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.photo.rememberPhotoFocus
@@ -228,11 +230,15 @@ internal fun BoxScope.PlaceOverlays(
         Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeSheet() } })
         val focus = remember(sheet) { FocusRequester() }
         val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
+        val tall = sheet is PlaceSheet.Link
         Panel(
             title = title,
             onClose = model::closeSheet,
             modifier = Modifier
-                .anchoredPanel(frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds)
+                .anchoredPanel(
+                    frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds,
+                    tall = if (tall) sizeToken("target") * PANEL_TALL_ROWS else null,
+                )
                 .testTag("place-panel")
                 .semantics { paneTitle = title }
                 .pointerInput(Unit) { detectTapGestures { } },
@@ -241,7 +247,7 @@ internal fun BoxScope.PlaceOverlays(
             titleTag = "pop-title",
             foot = placeSheetFoot(model, state, sheet),
         ) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = tall).verticalScroll(rememberScrollState())) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")
             }
         }
@@ -268,21 +274,25 @@ internal fun BoxScope.PlaceOverlays(
 /**
  * Places a panel `size-panel` wide by the control that opened it ([under]), inside the window ([origin]): its right
  * edge on the control's, below it when it fits, else above it (a control near the window's foot), never past the
- * window's gutters; taller than the window, its content scrolls.
+ * window's gutters; taller than the window, its content scrolls. One [tall] goes from below the control, or as far
+ * above it as that height takes, down to the window's gutter, whatever it holds: it stays put as its list changes.
  */
 @Composable
-internal fun Modifier.anchoredPanel(under: Rect, origin: Rect): Modifier {
+internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null): Modifier {
     val density = LocalDensity.current
     val widthPx = with(density) { sizeToken("panel").toPx() }
     val gutter = with(density) { spaceToken("gutter").toPx() }
     val gap = with(density) { spaceToken("xs").toPx() }
     return layout { measurable, constraints ->
         val tallest = (origin.height - 2 * gutter).coerceAtLeast(0f).roundToInt()
-        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = tallest.coerceAtMost(constraints.maxHeight)))
-        val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
         val below = under.bottom - origin.top + gap
+        val top = tall?.let { minOf(below, origin.height - gutter - it.toPx()).coerceAtLeast(gutter) }
+        val most = (if (top == null) tallest else (origin.height - gutter - top).coerceAtLeast(0f).roundToInt()).coerceAtMost(constraints.maxHeight)
+        val placeable = measurable.measure(constraints.copy(minHeight = if (top == null) 0 else most, maxHeight = most))
+        val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
         val above = under.top - origin.top - gap - placeable.height
         val y = when {
+            top != null -> top
             below + placeable.height <= origin.height - gutter -> below
             above >= gutter -> above
             else -> (origin.height - gutter - placeable.height).coerceAtLeast(gutter)
@@ -296,6 +306,7 @@ private fun anchorOf(sheet: PlaceSheet): String = when (sheet) {
     PlaceSheet.Move -> "place-move"
     PlaceSheet.AddTag -> "tag-add"
     PlaceSheet.AddField -> "field-add"
+    is PlaceSheet.Link -> "link-${sheet.defId}"
     PlaceSheet.NewPlace -> "place-child-add"
     PlaceSheet.NewItem -> "place-item-add"
     PlaceSheet.AddPhoto -> "place-photo-add"

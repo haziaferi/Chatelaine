@@ -139,6 +139,15 @@ sealed interface FieldInput {
     data class Web(val url: String) : FieldInput
 }
 
+/**
+ * What [Fields.addLink] or [Fields.removeLink] changed in the field [defId] of [ownerId]: the links it [removed], each
+ * with the place it had among them, the one it [added], and those it [kept].
+ */
+data class LinkChange(
+    val ownerId: String, val defId: String, val removed: List<IndexedValue<String>>, val added: String?,
+    val kept: List<String> = emptyList(),
+)
+
 private fun daysIn(year: Int, month: Int): Int = when (month) {
     2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
     4, 6, 9, 11 -> 30
@@ -146,6 +155,15 @@ private fun daysIn(year: Int, month: Int): Int = when (month) {
 }
 
 private fun two(n: Int) = n.toString().padStart(2, '0')
+
+/** Whether it was emptied: no text, no choice picked, no link. Such a value is stored, but there is nothing in it. */
+internal val FieldInput.holdsNothing: Boolean
+    get() = when (this) {
+        is FieldInput.Text -> s.isBlank()
+        is FieldInput.Choice -> optionIds.isEmpty()
+        is FieldInput.Link -> ids.isEmpty()
+        else -> false
+    }
 
 /** [input] as the JSON a value row stores: `{"k":kind,"v":value}`. */
 internal fun encodeInput(input: FieldInput): String {

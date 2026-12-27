@@ -222,6 +222,10 @@ of wording, copy `ui/build/sentences.md` here.
 | `fieldNameKept` | «Marca» mantiene il suo nome. C’è già un campo chiamato «Taglia». | “Brand” keeps its name. There’s already a field called “Size”. |
 | `fieldHidden` | Testo · Nascosto | Text · Hidden |
 | `fieldTypeFolded` | Tipo · Testo | Type · Text |
+| `linkSelf` (an item) | questo oggetto | this item |
+| `linkSelf` (a place) | questo posto | this place |
+| `linkNothing` | Nessun oggetto o posto si chiama «Forbici». | Nothing is called “Scissors”. |
+| `linkRemoved` | Collegamento rimosso: «Forbici» | Removed “Scissors” from “Brand” |
 | `fieldTypeFixed` | Testo · il tipo non si può cambiare | Text · the type can’t be changed |
 | `choiceCount` (0) | non usata | used 0 times |
 | `choiceCount` (1) | usata 1 volta | used once |
@@ -512,6 +516,12 @@ of wording, copy `ui/build/sentences.md` here.
 | `fieldTypeLabel` | Tipo | Type |
 | `fieldTypes` | Testo · Numero · Data · Elenco di scelte · Casella di spunta · Collegamento a un oggetto o posto · Link web | Text · Number · Date · Choice list · Checkbox · Link to an item or place · Web link |
 | `change` | Cambia | Change |
+| `addLink` | Aggiungi collegamento… | Add link… |
+| `changeLink` | Cambia… | Change… |
+| `linkTo` | Collega a… | Link to… |
+| `linkFindSpoken` | Cerca un oggetto o un posto | Find an item or a place |
+| `linkIt` | Collega | Link it |
+| `linkedAlready` | già collegato | linked already |
 | `choicesLabel` | Scelte | Choices |
 | `addChoice` | Aggiungi scelta | Add choice |
 | `severalPicks` | Selezione multipla | Several picks |

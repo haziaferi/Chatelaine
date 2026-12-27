@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
@@ -35,7 +36,7 @@ import androidx.compose.ui.semantics.heading
  * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
  * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
  * screen above it; a [content] taller than the room left scrolls under the title, over a [foot] that stays in view.
- * [titleTag] names the title for a sheet whose record gives it a tag of its own (Tags' `rename-title`).
+ * One [tall] always takes all that room, so what is typed in it does not move it as its list changes. [titleTag] names the title for a sheet whose record gives it a tag of its own (Tags' `rename-title`).
  */
 @Composable
 fun Sheet(
@@ -44,6 +45,7 @@ fun Sheet(
     modifier: Modifier = Modifier,
     titleTag: String = "sheet-title",
     foot: (@Composable () -> Unit)? = null,
+    tall: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -60,6 +62,7 @@ fun Sheet(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = sizeToken("target"))
                 .fillMaxWidth()
+                .then(if (tall) Modifier.fillMaxHeight() else Modifier)
                 .clip(RoundedCornerShape(topStart = corner, topEnd = corner))
                 .background(p.bg)
                 .topRule(sizeToken("rule-strong"), p.ink)
@@ -76,7 +79,7 @@ fun Sheet(
             }
             Column(
                 Modifier
-                    .weight(1f, fill = false)
+                    .weight(1f, fill = tall)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs"), bottom = spaceToken("s")),

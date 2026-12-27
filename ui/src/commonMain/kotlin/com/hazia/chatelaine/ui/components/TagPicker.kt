@@ -18,8 +18,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.sameItemName
@@ -109,11 +113,12 @@ fun PickerHeading(text: String, modifier: Modifier = Modifier) {
  * an optional [count] in `meta`, `size-target` tall over a `colour-rule` rule; pressed: `colour-selected`. Not
  * [enabled] (Tags' move picker: "now", "has a “sewing”"), it is shown, not offered: its icon and label in `colour-sub`.
  * [picked], in a list where a row is picked before the button acts: lit in `colour-selected` with a check at its end
- * (`-check`), and read as selected or not; null elsewhere.
+ * (`-check`), and read as selected or not; null elsewhere. A link's picker has rows without an icon, a second line
+ * ([sub], `-sub`, which a screen reader reads as [subSpoken]) and the [words] searched for in bold.
  */
 @Composable
 fun PickRow(
-    icon: LineIcon,
+    icon: LineIcon?,
     label: String,
     onClick: () -> Unit,
     testTag: String,
@@ -121,6 +126,9 @@ fun PickRow(
     count: String? = null,
     enabled: Boolean = true,
     picked: Boolean? = null,
+    sub: String? = null,
+    subSpoken: String? = sub,
+    words: List<String> = emptyList(),
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -139,8 +147,11 @@ fun PickRow(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, color = if (enabled) p.ink else p.sub)
-        BasicText(label, Modifier.weight(1f), style = type("body", if (enabled) p.ink else p.sub))
+        if (icon != null) Icon(icon, color = if (enabled) p.ink else p.sub)
+        Column(Modifier.weight(1f)) {
+            BasicText(marked(label, words, FontWeight.Bold), style = type("body", if (enabled) p.ink else p.sub))
+            if (!sub.isNullOrEmpty()) BasicText(sub, Modifier.testTag("$testTag-sub").clearAndSetSemantics { text = AnnotatedString(subSpoken.orEmpty()) }, style = type("meta", p.sub))
+        }
         if (count != null) BasicText(count, style = type("meta", p.sub))
         if (picked == true) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
     }

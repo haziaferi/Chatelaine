@@ -56,9 +56,16 @@ import com.hazia.chatelaine.data.foldForSearch
 import com.hazia.chatelaine.data.searchWords
 import kotlinx.coroutines.delay
 import com.hazia.chatelaine.ui.fields.AddableFields
+import com.hazia.chatelaine.ui.fields.LinkPicker
+import com.hazia.chatelaine.ui.fields.LinkTarget
+import com.hazia.chatelaine.ui.fields.Linking
 import com.hazia.chatelaine.ui.fields.addableFields
+import com.hazia.chatelaine.ui.fields.linkTargets
+import com.hazia.chatelaine.ui.fields.linkUndo
+import com.hazia.chatelaine.ui.fields.linkWrite
 import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.ui.fields.shown
+import com.hazia.chatelaine.data.LinkChange
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.Unseen
@@ -73,15 +80,17 @@ data class InsideItem(val item: Item, val tags: String)
 
 /**
  * A field on a place or an item (R43–R46): [value] as stored, and [options] a choice list's picks. A text, number, date
- * or web link field is typed into; a checkbox is ticked, a choice picked.
+ * or web link field is typed into; a checkbox is ticked, a choice picked. [links] are what a link field points to.
  */
 data class FieldRow(
     val def: FieldDef,
     val value: FieldInput? = null,
     val options: List<FieldOption> = emptyList(),
+    val links: List<LinkTarget> = emptyList(),
 ) {
-    /** The value as the row reads it in [s]'s language. */
-    fun shown(s: Strings): String = shown(def, value, options, s)
+    /** The value as the row reads it in [s]'s language; a link field's, the names of what it points to. */
+    fun shown(s: Strings): String =
+        if (def.type == FieldType.LINK) links.joinToString(", ") { it.name } else shown(def, value, options, s)
 
     val typed: Boolean
         get() = def.type == FieldType.TEXT || def.type == FieldType.NUMBER || def.type == FieldType.DATE ||
@@ -129,6 +138,9 @@ sealed interface PlaceSheet {
     data object AddTag : PlaceSheet
     data object AddField : PlaceSheet
 
+    /** What the link field [defId] points to, picked (fields.md decision 10). */
+    data class Link(val defId: String) : PlaceSheet
+
     /** "Place here": a name for a new place inside this one. */
     data object NewPlace : PlaceSheet
 
@@ -150,7 +162,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
  * [fields] its fields and [addable] what Add field offers. [draftName], [draftNotes], [fieldDrafts] and [fieldSaves], as
  * the Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
- * [undo] what the undo bar offers to take back, as the Item page's: a tag taken off.
+ * [undo] what the undo bar offers to take back, as the Item page's: a tag or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
@@ -183,7 +195,7 @@ data class PlacePageState(
     val nameRefused: Boolean = false,
     val photo: PhotoRef? = null,
     val askPhoto: Boolean = false,
-    val undo: ItemUndo.TagRemoved? = null,
+    val undo: ItemUndo? = null,
     val sheet: PlaceSheet? = null,
     val moveText: String = "",
     val moveTop: MoveKind = MoveKind.Target,
@@ -248,6 +260,11 @@ class PlaceModel(
 
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
+
+    private val linking = Linking(app, placeId, own)
+
+    /** The picker of the link field being filled in, while its sheet is open. */
+    val linkPicker: StateFlow<LinkPicker?> get() = linking.picker
 
     /** Every place, as the page last read them: what the move picker lists and what is typed in it filters. */
     @Volatile
@@ -492,14 +509,24 @@ class PlaceModel(
         }
     }
 
-    /** The undo bar's Undo: the tag back on (one deleted meanwhile has nothing to go back on). A failed one offers Undo again. */
+    /**
+     * The undo bar's Undo: the tag back on (one deleted meanwhile has nothing to go back on), or the link. A failed one
+     * offers Undo again.
+     */
     suspend fun undo() {
         val u = _state.value.undo ?: return
         endUndo()
-        if (!write("tag ${u.tagId}") { if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId) }) offerUndo(u)
+        val done = when (u) {
+            is ItemUndo.TagRemoved -> write("tag ${u.tagId}") {
+                if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId)
+            }
+            is ItemUndo.LinkRemoved -> write("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
+            is ItemUndo.Split -> true // an item's
+        }
+        if (!done) offerUndo(u)
     }
 
-    private fun offerUndo(u: ItemUndo.TagRemoved) {
+    private fun offerUndo(u: ItemUndo) {
         val offer = ++undoOffers
         _state.update { it.copy(undo = u) }
         own.launch {
@@ -592,6 +619,30 @@ class PlaceModel(
         }
         if (ok) changed()
         ok
+    }
+
+    /** Link it: links the field whose picker is open to the row picked, and closes the picker. */
+    suspend fun confirmLink(): Boolean {
+        val picker = linkPicker.value ?: return false
+        val pick = picker.state.value.pick ?: return false
+        closeSheet()
+        return changeLink(picker.defId, pick) { app.fields.addLink(placeId, picker.defId, pick) }
+    }
+
+    /** ✕ on a link: it goes, and the undo bar offers to put it back. */
+    suspend fun removeLink(defId: String, targetId: String): Boolean =
+        changeLink(defId, targetId) { app.fields.removeLink(placeId, defId, targetId) }
+
+    private suspend fun changeLink(defId: String, targetId: String, change: suspend () -> LinkChange): Boolean = saving.withLock {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
+        var made: LinkChange? = null
+        if (!write(linkWrite(row, targetId)) { made = change() }) return false
+        // A second tap on a ✕ finds the link gone already: the offer to put it back stays.
+        if (made?.let { it.removed.isEmpty() && it.added == null } == true) return true
+        val undo = made?.let { linkUndo(it, row) }
+        if (undo != null) offerUndo(undo) else endUndo()
+        // No question about the photo: a link is not something it shows (R31).
+        true
     }
 
     /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
@@ -717,10 +768,15 @@ class PlaceModel(
     // ---- Sheets ----
 
     fun openSheet(sheet: PlaceSheet) {
-        if (sheet == PlaceSheet.Move) openMove() else _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "") }
+        if (sheet == PlaceSheet.Move) return openMove()
+        _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "") }
+        linking.show((_state.value.sheet as? PlaceSheet.Link)?.defId)
     }
 
-    fun closeSheet() = _state.update { it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, draft = "") }
+    fun closeSheet() {
+        _state.update { it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, draft = "") }
+        linking.show(null)
+    }
 
     fun editDraft(text: String) = _state.update { it.copy(draft = text) }
 
@@ -1087,9 +1143,9 @@ internal fun standing(saves: Map<String, FieldSave>, rows: List<FieldRow>): Map<
         }
     }
 
-/** The row of the field [def] on [ownerId], with its value and, for a choice list, its options. */
+/** The row of the field [def] on [ownerId], with its value, a choice list's options and what a link points to. */
 internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef): FieldRow {
     val value = app.fields.get(ownerId, def.id)
     val options = if (def.type == FieldType.CHOICE) app.fields.options(def.id) else emptyList()
-    return FieldRow(def, value, options)
+    return FieldRow(def, value, options, linkTargets(app, (value as? FieldInput.Link)?.ids.orEmpty()))
 }

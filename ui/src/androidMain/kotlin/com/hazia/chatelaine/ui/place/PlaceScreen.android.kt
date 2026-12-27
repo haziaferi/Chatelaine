@@ -106,7 +106,7 @@ internal actual fun PlacePageLayout(
             val focus = remember(sheet) { FocusRequester() }
             Sheet(
                 placeSheetTitle(s, sheet, state.place?.name.orEmpty()), model::closeSheet,
-                foot = placeSheetFoot(model, state, sheet),
+                foot = placeSheetFoot(model, state, sheet), tall = sheet is PlaceSheet.Link,
             ) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "sheet-field")
             }

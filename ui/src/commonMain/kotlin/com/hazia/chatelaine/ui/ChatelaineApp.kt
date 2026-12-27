@@ -6,6 +6,7 @@ import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.trash.TrashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import com.hazia.chatelaine.ui.camera.CameraScreen
 import com.hazia.chatelaine.ui.components.LocalKeysElsewhere
+import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.item.ItemScreen
@@ -45,7 +47,9 @@ import com.hazia.chatelaine.ui.place.photoReader
 import com.hazia.chatelaine.ui.places.PlacePages
 import com.hazia.chatelaine.ui.places.PlacesScreen
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
+import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.search.SearchScreen
+import com.hazia.chatelaine.ui.search.noticeText
 import com.hazia.chatelaine.ui.settings.SettingsScreen
 import com.hazia.chatelaine.ui.tags.TagItemsScreen
 import com.hazia.chatelaine.ui.tags.TagsScreen
@@ -66,6 +70,10 @@ fun ChatelaineApp(session: AppSession) {
     val photoBytes = remember(session) { photoReader(session.app) }
     // What failed as its screen was left has nowhere else to show: at the foot, under whatever screen is there.
     val late = session.late.waiting.collectAsState().value.firstOrNull()
+    // Back on the page a deleted item was opened from (item.md decision 7). Search and Quick add have a bar of their own.
+    val gone = session.search.notice.collectAsState().value
+        ?.takeIf { stack.last().let { it == session.backFromGone && it != Route.Search && it != Route.QuickAdd } }
+    val barBelow = late != null || gone != null
     // An item opens as its own page on the phone; on Windows in Search's pane (item.md W1), back on Search.
     val openItem: (String) -> Unit = { id ->
         if (itemOpensInPane) {
@@ -112,9 +120,9 @@ fun ChatelaineApp(session: AppSession) {
                 // Reached when the screen did not take the Esc itself (a panel to close, a selection to clear).
                 .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
         ) {
-            // With the bar there, it and not the screen keeps clear of the system's bar (or the keyboard) below.
+            // With a bar there, it and not the screen keeps clear of the system's bar (or the keyboard) below.
             val foot = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (late != null) Modifier.consumeWindowInsets(foot) else Modifier)) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (barBelow) Modifier.consumeWindowInsets(foot) else Modifier)) {
             kept.SaveableStateProvider(pages.last()) { when (val top = stack.last()) {
                 Route.Search -> SearchScreen(session.search, nav, session, session, openPlace)
                 Route.QuickAdd -> {
@@ -181,12 +189,15 @@ fun ChatelaineApp(session: AppSession) {
                 }
             } }
             }
-            if (late != null) {
-                LateFailureBar(
-                    late, { session.late.close(late) },
+            if (barBelow) {
+                Column(
                     Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                         .widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                )
+                    verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                ) {
+                    if (gone != null) UndoBar(noticeText(LocalStrings.current, gone), null, textTag = "gone-text")
+                    if (late != null) LateFailureBar(late, { session.late.close(late) }, Modifier)
+                }
             }
         }
     } }

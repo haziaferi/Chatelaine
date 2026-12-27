@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -78,10 +79,15 @@ import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.fields.FieldOn
+import com.hazia.chatelaine.ui.fields.LinkActions
+import com.hazia.chatelaine.ui.fields.LinkBody
+import com.hazia.chatelaine.ui.fields.LinkFoot
+import com.hazia.chatelaine.ui.fields.LinkRows
 import com.hazia.chatelaine.ui.fields.LocalNewField
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
+import com.hazia.chatelaine.ui.item.undoText
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
@@ -328,6 +334,12 @@ internal fun PlaceSections(
                     row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
                     onCheck = { on -> model.save { setCheck(row.def.id, on) } },
                     onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
+                    links = LinkActions(
+                        onOpen = { if (it.isPlace) onOpenPlace(it.id) else onOpenItem(it.id) },
+                        onRemove = { target -> model.save { removeLink(row.def.id, target.id) } },
+                        onPick = { model.openSheet(PlaceSheet.Link(row.def.id)) },
+                        pickModifier = anchor("link-${row.def.id}"),
+                    ),
                     onFocus = { focus.typed = it },
                 )
             }
@@ -472,8 +484,8 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFoc
  * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values) over its
  * value (`field-N`). A text, number, date or web link field is typed into ([draft] while typed, [onEdit], [onCommit] on
  * leaving it or on Enter), an empty date saying how one is typed; a saved web address has Open beside it (`field-N-open`,
- * R44). A checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles one). Without the
- * callback, or for a link field, the value reads as text. [onFocus] hears whether a typed field has the focus (the Item
+ * R44). A checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles one); a link field
+ * its links ([links]). Without the callback, the value reads as text. [onFocus] hears whether a typed field has the focus (the Item
  * pane's keys).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -486,6 +498,7 @@ internal fun FieldEntry(
     onCommit: () -> Unit,
     onCheck: ((Boolean) -> Unit)? = null,
     onChoice: ((String) -> Unit)? = null,
+    links: LinkActions? = null,
     onFocus: (Boolean) -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
@@ -547,6 +560,7 @@ internal fun FieldEntry(
                     ToggleChip(option.name, option.id in picked, { onChoice(option.id) }, testTag = "field-$i-option-$n", icon = null)
                 }
             }
+            row.def.type == FieldType.LINK && links != null -> LinkRows(row, i, links)
             else -> BasicText(shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
         }
     }
@@ -565,6 +579,7 @@ internal fun placeSheetTitle(s: Strings, sheet: PlaceSheet, name: String): Strin
     PlaceSheet.Move -> s.movePlaceTitle(name)
     PlaceSheet.AddTag -> s.tagAdd
     PlaceSheet.AddField -> s.addField
+    is PlaceSheet.Link -> s.linkTo
     PlaceSheet.NewPlace -> s.placeHere
     PlaceSheet.NewItem -> s.itemHere
     PlaceSheet.AddPhoto -> s.addPhotoTitle
@@ -577,6 +592,10 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
         PlaceSheet.Move -> MoveBody(model, state, focus)
         PlaceSheet.AddTag -> TagBody(model, state, focus, fieldTestTag)
         PlaceSheet.AddField -> FieldBody(model, state, focus)
+        is PlaceSheet.Link -> model.linkPicker.collectAsState().value?.let { picker ->
+            LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
+            LinkBody(picker, Modifier.focusRequester(focus)) { model.save { confirmLink() } }
+        }
         PlaceSheet.NewPlace, PlaceSheet.NewItem -> NameBody(model, state, focus)
         // The phone's (decision 12): the camera or the gallery, the new photo replacing the one there.
         PlaceSheet.AddPhoto -> {
@@ -620,9 +639,12 @@ private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
     PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
 }
 
-/** The foot of the sheet or panel [sheet], which stays in view: Move here for the move picker, nothing for the others. */
-internal fun placeSheetFoot(model: PlaceModel, state: PlacePageState, sheet: PlaceSheet): (@Composable () -> Unit)? =
-    if (sheet != PlaceSheet.Move) null else ({ MoveConfirm(enabled = state.movePicked) { model.save { confirmMove() } } })
+/** The foot of the sheet or panel [sheet], which stays in view: Move here, Link it, or nothing. */
+internal fun placeSheetFoot(model: PlaceModel, state: PlacePageState, sheet: PlaceSheet): (@Composable () -> Unit)? = when (sheet) {
+    PlaceSheet.Move -> ({ MoveConfirm(enabled = state.movePicked) { model.save { confirmMove() } } })
+    is PlaceSheet.Link -> ({ model.linkPicker.collectAsState().value?.let { LinkFoot(it) { model.save { confirmLink() } } } })
+    else -> null
+}
 
 /** Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. */
 @Composable
@@ -713,8 +735,8 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
 }
 
 /**
- * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag taken
- * off can be put back. [undoTip] is Undo's Windows tooltip.
+ * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag or a
+ * link taken off can be put back. [undoTip] is Undo's Windows tooltip.
  */
 @Composable
 internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {
@@ -724,7 +746,7 @@ internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Mo
         state.failed -> androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
         }
-        undo != null -> UndoBar(LocalStrings.current.tagRemovedOne(undo.label), { model.save { undo() } }, modifier, undoTip = undoTip)
+        undo != null -> UndoBar(undoText(LocalStrings.current, undo), { model.save { undo() } }, modifier, undoTip = undoTip)
     }
 }
 

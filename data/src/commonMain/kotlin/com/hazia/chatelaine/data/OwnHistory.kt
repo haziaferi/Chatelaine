@@ -24,7 +24,8 @@ internal fun tagIdsOf(values: Map<String, Any?>): Set<String> =
 /**
  * Records, inside one local write, what the groups it changed held before (R52): one entry per changed group, however
  * many edits of it the write made. A blank earlier value (no notes, no count, no place, no tags, not away) is not
- * kept: the field's first fill has nothing earlier, as a field value's first set has none. A value the write keeps as lost (R54), being another device's, is not kept here
+ * kept: the field's first fill has nothing earlier, as a field value's first set has none, nor has one filled again
+ * after it was emptied. A value the write keeps as lost (R54), being another device's, is not kept here
  * too. Imports and restores from sync go through [com.hazia.chatelaine.data.sync.RecordImport],
  * which records nothing here.
  */
@@ -59,6 +60,7 @@ internal class OwnHistoryRecorder(private val db: ChatelaineDatabase) {
         val was = before.groups[group] ?: return null
         if (after.groups[group]?.values == was.values) return null
         if (was.values.values.all { it == null || it == "" || it == false }) return null // a first fill: nothing earlier
+        if (before.table == FIELD_VALUE && runCatching { decodeInput(was.values["json"] as String).holdsNothing }.getOrDefault(false)) return null
         return OwnHistoryEntity(0, before.id, before.table, group, RecordCodec.encodeGroup(was))
     }
 

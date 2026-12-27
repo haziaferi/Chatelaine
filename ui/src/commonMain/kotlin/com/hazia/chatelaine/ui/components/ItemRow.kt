@@ -203,7 +203,7 @@ internal fun countShown(count: Long, approx: Boolean) = if (approx) "≈$count" 
 const val PLACE_PATH_SEPARATOR = " › "
 
 /** [text] with the parts the search [words] match set in [weight] (search.md S4). */
-private fun marked(text: String, words: List<String>, weight: FontWeight): AnnotatedString {
+internal fun marked(text: String, words: List<String>, weight: FontWeight): AnnotatedString {
     val ranges = matchRanges(text, words)
     if (ranges.isEmpty()) return AnnotatedString(text)
     return buildAnnotatedString {

@@ -7,10 +7,12 @@ import com.hazia.chatelaine.data.FIELD_ATTACH
 import com.hazia.chatelaine.data.FIELD_DEF
 import com.hazia.chatelaine.data.FIELD_OPTION
 import com.hazia.chatelaine.data.FIELD_VALUE
+import com.hazia.chatelaine.data.FieldDef
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.Item
+import com.hazia.chatelaine.data.LinkChange
 import com.hazia.chatelaine.data.PHOTO
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.PhotoRef
@@ -53,7 +55,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.ui.fields.AddableFields
+import com.hazia.chatelaine.ui.fields.LinkPicker
+import com.hazia.chatelaine.ui.fields.Linking
 import com.hazia.chatelaine.ui.fields.addableFields
+import com.hazia.chatelaine.ui.fields.linkUndo
+import com.hazia.chatelaine.ui.fields.linkWrite
 import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.i18n.Strings
@@ -76,6 +82,9 @@ sealed interface ItemUndo {
     /** A tag row's ✕: [label] is the tag's path as its row showed it. */
     data class TagRemoved(val tagId: String, val label: String) : ItemUndo
 
+    /** A link taken off the field [def], or replaced there: [name] is what it pointed to. */
+    data class LinkRemoved(val change: LinkChange, val def: FieldDef, val name: String) : ItemUndo
+
     /** A split into [parts] items: the [copies] it made, and the item's count and About before it. */
     data class Split(val name: String, val parts: Int, val copies: List<String>, val count: Long?, val approx: Boolean) : ItemUndo
 }
@@ -91,6 +100,9 @@ sealed interface ItemSheet {
 
     /** Add field (P10). */
     data object AddField : ItemSheet
+
+    /** What the link field [defId] points to, picked (fields.md decision 10). */
+    data class Link(val defId: String) : ItemSheet
 
     /** The earlier values of the field [defId] (P13). */
     data class FieldEarlier(val defId: String) : ItemSheet
@@ -262,6 +274,11 @@ class ItemModel(
      */
     val tagPicker: StateFlow<SelectionModel?> = _tagPicker.asStateFlow()
     private var pickerJob: Job? = null
+
+    private val linking = Linking(app, itemId, own)
+
+    /** The picker of the link field being filled in, while its sheet is open. */
+    val linkPicker: StateFlow<LinkPicker?> get() = linking.picker
 
     /** One save of a field at a time, so Enter and leaving the field never save twice. */
     private val saving = Mutex()
@@ -626,7 +643,7 @@ class ItemModel(
     }
 
     /**
-     * The undo bar's Undo: the tag back on, or the split taken back (one write). A failed one offers Undo again. A tag
+     * The undo bar's Undo: the tag or the link back on, or the split taken back (one write). A failed one offers Undo again. A tag
      * deleted meanwhile has nothing to go back on: the bar ends, as Search's does (`SelectionModel.undoRemoval`).
      */
     suspend fun undo() {
@@ -636,6 +653,7 @@ class ItemModel(
             is ItemUndo.TagRemoved -> act("tag ${u.tagId}") {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
             }
+            is ItemUndo.LinkRemoved -> act("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
             is ItemUndo.Split -> act("undo split") { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
         if (!done) offerUndo(u)
@@ -664,6 +682,7 @@ class ItemModel(
         if (_state.value.gone) return
         _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null) }
         closePicker()
+        linking.show(null)
         own.launch { refreshMove() }
     }
 
@@ -821,6 +840,30 @@ class ItemModel(
         return true
     }
 
+    /** Link it: links the field whose picker is open to the row picked, and closes the picker. */
+    suspend fun confirmLink(): Boolean {
+        val picker = linkPicker.value ?: return false
+        val pick = picker.state.value.pick ?: return false
+        closeSheet()
+        return changeLink(picker.defId, pick) { app.fields.addLink(itemId, picker.defId, pick) }
+    }
+
+    /** ✕ on a link: it goes, and the undo bar offers to put it back. */
+    suspend fun removeLink(defId: String, targetId: String): Boolean =
+        changeLink(defId, targetId) { app.fields.removeLink(itemId, defId, targetId) }
+
+    private suspend fun changeLink(defId: String, targetId: String, change: suspend () -> LinkChange): Boolean = saving.withLock {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
+        var made: LinkChange? = null
+        if (!act(linkWrite(row, targetId)) { made = change() }) return false
+        // A second tap on a ✕ finds the link gone already: the offer to put it back stays.
+        if (made?.let { it.removed.isEmpty() && it.added == null } == true) return true
+        val undo = made?.let { linkUndo(it, row) }
+        if (undo != null) offerUndo(undo) else endUndo()
+        // No question about the photo: a link is not something it shows (R31).
+        true
+    }
+
     /** "Add field": [defId] goes on this item. */
     suspend fun addField(defId: String) {
         closeSheet()
@@ -937,6 +980,15 @@ class ItemModel(
     /** The earlier values of the field [defId], oldest first. */
     suspend fun earlierField(defId: String): List<EarlierValue> = app.history.earlierFieldValues(itemId, defId)
 
+    /** The names of what the links among [values] point to, by id: an item in the trash is named too. */
+    suspend fun linkNames(values: List<EarlierValue>): Map<String, String> {
+        val ids = values.flatMapTo(HashSet()) { (it.fieldInput as? FieldInput.Link)?.ids.orEmpty() }
+        if (ids.isEmpty()) return emptyMap()
+        val inventory = app.inventory
+        return inventory.places().filter { it.id in ids }.associate { it.id to it.name } +
+            (inventory.items(ids) + inventory.trash().map { it.item }.filter { it.id in ids }).associate { it.id to it.name }
+    }
+
     /**
      * Makes [lost] current again, everywhere; the field takes the restored value. False when the data layer refuses it
      * (restored already, or the item or what it names gone): nothing changes then, and the sheet closes (no failure bar:
@@ -980,12 +1032,14 @@ class ItemModel(
         }
         if (opened) {
             if (sheet == ItemSheet.AddTag) openPicker() else closePicker()
+            linking.show((sheet as? ItemSheet.Link)?.defId)
         }
     }
 
     fun closeSheet() {
         _state.update { it.copy(sheet = null, moveText = "", movePick = null) }
         closePicker()
+        linking.show(null)
     }
 
     private fun openPicker() {
