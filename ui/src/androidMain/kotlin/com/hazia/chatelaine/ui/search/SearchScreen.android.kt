@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -43,6 +46,7 @@ import com.hazia.chatelaine.ui.components.ToolbarAction
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
+import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -54,6 +58,14 @@ import androidx.compose.ui.unit.dp
 
 /** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
 private val FIELD_MIN = 176.dp
+
+/** [FIELD_MIN], or what the field needs to show the whole of its hint, whichever is wider. */
+@Composable
+private fun fieldMin(): Dp {
+    val hint = rememberTextMeasurer().measure(LocalStrings.current.searchPlaceholder, type("body", LocalPalette.current.sub), maxLines = 1)
+    val words = with(LocalDensity.current) { hint.size.width.toDp() }
+    return maxOf(FIELD_MIN, words + sizeToken("icon") + spaceToken("s") + spaceToken("xs") * 2 + 1.dp)
+}
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -165,13 +177,13 @@ actual fun SearchScreen(
                         if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
                     }
                 }
-                // New item goes under a field it would leave narrower than FIELD_MIN.
+                // New item goes under a field it would leave narrower than its hint, or than FIELD_MIN.
                 FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                     horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                     verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 ) {
-                    SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = FIELD_MIN))
+                    SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = fieldMin()))
                     ActionButton(
                         s.newItem,
                         {

@@ -245,7 +245,7 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                     middle = {
                         ActionButton(
                             s.usePhoto, { if (view is CameraView.Review) model.save { use() } }, testTag = "camera-use", kind = ButtonKind.Primary,
-                            icon = LineIcons.check, modifier = Modifier.widthIn(min = sizeToken("primary-min")), lines = 2,
+                            icon = LineIcons.check, modifier = Modifier.widthIn(min = sizeToken("primary-min")),
                         )
                     },
                 )

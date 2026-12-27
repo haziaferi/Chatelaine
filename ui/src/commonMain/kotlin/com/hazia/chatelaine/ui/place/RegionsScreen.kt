@@ -5,10 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +31,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -156,18 +161,26 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
     }
 }
 
+/** The name in the selected mark's bar keeps this width, more at a larger text size: a button that would take it goes under. */
+private val NAME_MIN = 120.sp
+
 /** The selected mark's bar (`region-selected`): its name, Open (`region-open`), Remove mark (`region-remove`). */
 @Composable
 internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Row(
+    val nameMin = with(LocalDensity.current) { NAME_MIN.toDp() }
+    FlowRow(
         modifier.testTag("region-selected").fillMaxWidth().background(p.surface)
             .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(mark.name, Modifier.testTag("region-selected-name").weight(1f), style = type("body", p.ink), maxLines = 2)
+        BasicText(
+            mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
+            style = type("body", p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
         ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
         TextButton(s.removeMark, LineIcons.bin, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
     }

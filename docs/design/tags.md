@@ -105,7 +105,7 @@ taken-name messages).
 | `newSubTag` | New sub-tag | Nuova sub-etichetta |
 | `rename` | Rename | Rinomina |
 | `moveUnder` | Move under… | Sposta sotto… |
-| `kindIs` | Kind: %s | Tipo: %s |
+| `kindIs` | Kind: %s | Tipo: %s (no kind: "Tipo: nessuno") |
 | `deleteTag` (phone) | Delete tag | Elimina etichetta |
 | `deleteTagWindows` | Delete… | Elimina… |
 | `moveTitle` | Move “%s” under… | Sposta «%s» sotto… |

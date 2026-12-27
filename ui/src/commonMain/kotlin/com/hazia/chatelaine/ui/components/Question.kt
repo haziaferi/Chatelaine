@@ -124,12 +124,12 @@ fun QuestionDialog(
                 Tip(if (wide) LocalStrings.current.keyEscape else null) {
                     ActionButton(
                         keepLabel, onKeep, testTag = "$stem-keep", kind = ButtonKind.Secondary,
-                        modifier = Modifier.fillMaxWidth().focusRequester(keep), lines = 2,
+                        modifier = Modifier.fillMaxWidth().focusRequester(keep),
                     )
                 }
                 ActionButton(
                     confirmLabel, onConfirm, testTag = "$stem-confirm", kind = ButtonKind.Primary,
-                    modifier = Modifier.fillMaxWidth().focusRequester(confirm), enabled = ready, quietWhenDisabled = true, lines = 2,
+                    modifier = Modifier.fillMaxWidth().focusRequester(confirm), enabled = ready, quietWhenDisabled = true,
                 )
             }
         }

@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.EarlierValue
@@ -224,7 +225,7 @@ internal fun TextButton(
     ) {
         Icon(icon, size = sizeToken(if (strong) "icon" else "icon-small"))
         val style = if (strong) type("action", p.ink).copy(textDecoration = TextDecoration.Underline) else type("meta", p.ink)
-        BasicText(label, style = style, maxLines = 1)
+        BasicText(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
