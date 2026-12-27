@@ -1,7 +1,22 @@
 package com.hazia.chatelaine.ui.trash
 
+import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.openChatelaineDatabase
+import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.testApp
+import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -156,5 +171,35 @@ class TrashModelTest {
         val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { false })
         assertTrue(model.state.await { !it.loading }.rows.isEmpty(), "past its days it is not offered")
         assertEquals(1, inv.trash().size)
+    }
+
+    /** R152: the session tells the trash so: past its days, an item waits for the sync only while a sync folder is set. */
+    @Test
+    fun onlyASyncFolderMakesTheSessionWait() {
+        assertEquals(1, leftInTheTrash(syncFolder = "a folder"))
+        assertEquals(0, leftInTheTrash(syncFolder = null))
+    }
+
+    /** How many items the database still holds in the trash once a session has read it, 31 days after the deletion. */
+    private fun leftInTheTrash(syncFolder: String?): Int = runBlocking {
+        val dir = testDir()
+        val file = File(dir, DATABASE_NAME)
+        val then = System.currentTimeMillis() - 31 * day
+        LocalAppData.open(file, dir, open = { openChatelaineDatabase(file) }, wallMillis = { then }).use {
+            it.inventory.trashItem(it.inventory.addItem("Pins"))
+        }
+        val app = testApp(dir)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            settings.update { it.copy(syncFolder = syncFolder) }
+            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            assertTrue(session.trash.state.await { !it.loading }.rows.isEmpty(), "past its days it is not offered")
+            app.inventory.trash().size
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            app.close()
+            dir.deleteRecursively()
+        }
     }
 }

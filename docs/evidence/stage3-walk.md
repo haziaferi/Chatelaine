@@ -8,9 +8,9 @@ Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03
 |---|---|
 | CI on `main` at `3e5a5ef` (Task 18): every suite, both builds, `noGoogleServices`, CodeQL, publish check | passed |
 | The gate branch, every desktop and Android suite and both builds, on this PC, 2026-12-25 | 965 tests, 0 failures, 0 skipped (`core` 34, `data` 374 and 9 on Android, `ui` 428, `androidApp` 99, `desktopApp` 21) |
-| Publish check (`tools/publish_check.py`) | 549 files, 0 findings; with no local deny list on this PC, so names are only caught by pattern |
+| Publish check (`tools/publish_check.py`) | 549 files, 0 findings, without the owner's list of private names. Again on 2026-12-27 with that list, over all files and the whole history: 0 findings |
 | Every English and Italian string read for streak, guilt or nagging wording (R03) | none. Found: five Italian strings quoted names with “ ” where the rest use « »; fixed |
-| Approved pages of stages 2 and 3 rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`), 224 pages, light and dark, 2026-12-15 (R96) | contrast fails 0; phone targets under 40 dp 0; look-alikes 90, each a pair a design record accepts (Item W5, Tags W6 and A10, the delete questions' typed word, "Add photo" and "Add field" beside "Add tag", the selection toolbar's three buttons, a field's name in its row and the Name field, the unit chip, a query word matching a path, Flash and Gallery, the pane's Delete… behind the photo view); size outliers 54, all mark frames, sized by what they stand for (`docs/design/camera.md`) |
+| Approved pages of stages 2 and 3 rendered and checked (`tools/render_screens.py`, `tools/check_screens.py`), 179 pages, light and dark, 2026-12-15 (R96); seven Item pages of stage 2 share a file name with their stage 3 version, so one version of each was checked | contrast fails 0; phone targets under 40 dp 0; look-alikes 90, each a pair a design record accepts (Item W5, Tags W6 and A10, the delete questions' typed word, "Add photo" and "Add field" beside "Add tag", the selection toolbar's three buttons, a field's name in its row and the Name field, the unit chip, a query word matching a path, Flash and Gallery, the pane's Delete… behind the photo view); size outliers 54: 41 are mark frames, sized by what they stand for (`docs/design/camera.md`), and 1 is Quick add's recorded pane row (`docs/design/quick-add.md` decision 9). **Not yet accepted in a design record: 12**, the taller Search rows that also show the item's place (6), the rows of the marking screen's list (4) and "Open" on its selection bar (2) |
 | Spec checker over `SPEC.md`, 2026-12-25 | 0 BLOCK, 0 ASK, 0 REPORT |
 
 The run used the project's own versions, Java 21 and Android platform 37. An earlier one, on 2026-12-19, used a scratch copy set to Java 25 and platform 36, because the PC lacked the real ones then.
@@ -30,7 +30,7 @@ Two reviews of everything stage 3 added (data; screens). Each fault below was co
 | Found | Fixed, with its test |
 |---|---|
 | A checkbox or choice field on a place could not be filled in (R44) | both save, as on an item (`PlaceWindowsTest.aCheckboxAndAChoiceAreFilledIn`) |
-| An app opened after an item's 30th day in the trash deleted it for good before reading the sync folder, so an item restored on the other device was lost on both (R152) | the trash is emptied of old items only after a sync has read the folder, or with no folder when the trash is read (`LocalAppDataTest.aRestoreInTheFolderIsReadBeforeTheTrashIsPurged`, `TrashModelTest.theSessionLeavesThePurgeToTheSync`) |
+| An app opened after an item's 30th day in the trash deleted it for good before reading the sync folder, so an item restored on the other device was lost on both (R152) | the trash is emptied of old items only after a sync has read the folder, or with no folder when the trash is read (`LocalAppDataTest.aRestoreInTheFolderIsReadBeforeTheTrashIsPurged`, `TrashModelTest.theSessionLeavesThePurgeToTheSync`, `onlyASyncFolderMakesTheSessionWait`) |
 | A device started later put back the names of Inventory's preset fields renamed elsewhere, and showed hidden ones again (R45) | a preset nobody has changed gives way to any change (`LocalAppDataTest.aNewDeviceKeepsTheRenamedPresets`) |
 | What was typed on a Place page was lost when the Windows app closed or Android ended the phone's | saved as on the Item page (`ItemPagesTest.closingTheAppSavesThePlacePage`, `theBackgroundSavesThePlacePage`) |
 | A field's new name, or a choice's, was lost when the page was left by Back, Esc or another row | saved on leaving (`FieldsWindowsTest.escSavesTheNameTyped`; the choice's name has no test of its own) |
@@ -74,6 +74,8 @@ Not done yet. `./gradlew :desktopApp:run` on scratch data (`CHATELAINE_DATA_DIR`
 | Step | Expected | Result |
 |---|---|---|
 | Places: the cabinet, with its photo and marks | all arrived from the phone; the items listed are the same (R09) | |
+| The item and the cabinet that have a field of each type, filled in on the phone; Settings → Fields; then one value changed on the PC (R44) | every value arrived, and Fields lists the phone's fields; the changed value reaches the phone | |
+| Settings → Trash: an item deleted on the phone, restored on the PC (R152) | it is listed with its days left, and is back in its place on both | |
 | A photo whose file has not synced yet | its placeholder shows, then the photo | |
 | A photo added to an item from a file; the photo opened and closed with Esc; Esc again | no camera is offered (R21); the second Esc closes the pane; on the phone the photo arrives upright, without EXIF (R41) | |
 | Mark items on Windows: a frame drawn and an item picked; a double-click on it; then the mark selected and Delete (R41) | the double-click opens the item; Delete removes the mark | |
