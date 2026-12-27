@@ -681,8 +681,12 @@ class SelectionModelTest {
         m.toggle(pins)
         m.openMove()
         m.state.await { it.moveRows.size == 2 }
-        delay(300)
-        val read = hooked.uses.get()
+        // The selection is read as well, and the places again after it: all of that ends first.
+        var read = -1
+        while (read != hooked.uses.get()) {
+            read = hooked.uses.get()
+            delay(500)
+        }
 
         m.setMoveText("cel")
         m.state.await { s -> s.moveRows.map { it.place.id } == listOf(cellar) }

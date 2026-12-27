@@ -20,6 +20,7 @@ import com.hazia.chatelaine.ui.withApp
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -34,6 +35,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Place page's model (docs/design/place.md) over a real database. */
@@ -373,13 +376,14 @@ class PlaceModelTest {
             places.placeGone(id, elsewhere = !s.deletedHere)
         }
         watched.state.await { !it.loading }
+        // Watched from here: the notice may have come and gone by the time the sync below returns.
+        val notice = async(start = CoroutineStart.UNDISPATCHED) { places.state.first { it.deletedElsewhere } }
         a.inventory.deletePlace(id)
         a.sync(folder)
         b.sync(folder)
         watched.state.await { it.gone }
         assertFalse(assertNotNull(gone).deletedHere)
-        val p = places.state.await { it.deletedElsewhere }
-        assertNull(p.openId)
+        assertNull(withTimeout(5_000) { notice.await() }.openId)
         places.state.await { !it.deletedElsewhere }
         watched.close()
     }
@@ -417,7 +421,7 @@ class PlaceModelTest {
     }
 
     /** Two devices on one sync folder, and a real scope; everything closed afterwards. */
-    private fun twoDevices(block: suspend (LocalAppData, LocalAppData, DirectorySyncFolder, CoroutineScope) -> Unit) = runBlocking {
+    private fun twoDevices(block: suspend CoroutineScope.(LocalAppData, LocalAppData, DirectorySyncFolder, CoroutineScope) -> Unit) = runBlocking {
         val dirA = testDir()
         val dirB = testDir()
         val shared = testDir()

@@ -145,8 +145,9 @@ class FieldsModelTest {
         model.setName("Best before")
         model.commitName()
         model.setHidden(true)
-        val state = model.state.await { it.page?.def?.name == "Best before" && it.page?.def?.hidden == true }
-        assertTrue(state.inventory.first { it.def.id == expiry.id }.def.hidden)
+        model.state.await { it.page?.def?.name == "Best before" && it.page?.def?.hidden == true }
+        // The list is read before the page, so one read may bring the page's change alone.
+        model.state.await { s -> s.inventory.first { it.def.id == expiry.id }.def.hidden }
 
         model.askDelete()
         assertFalse(model.state.value.deleting)
