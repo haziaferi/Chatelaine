@@ -20,5 +20,19 @@ subprojects {
             events("started", "passed", "skipped", "failed")
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
+        // What the tests and their libraries put in the temporary folder goes in one of the task's own, emptied before
+        // and after: Java deletes only an empty folder as it ends, and Windows no library file still in use.
+        val temp = layout.buildDirectory.dir("test-temp/$name").get().asFile
+        jvmArgumentProviders.add(TemporaryFolder(temp))
+        doFirst {
+            temp.deleteRecursively()
+            temp.mkdirs()
+        }
+        doLast { temp.deleteRecursively() }
     }
+}
+
+/** Not one of the task's inputs: where the folder is changes no result. */
+class TemporaryFolder(@get:Internal val folder: File) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Djava.io.tmpdir=$folder")
 }
