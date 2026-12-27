@@ -28,6 +28,12 @@ rule, in the code for anything else.
   A change that fails on Tags, the Places list or the trash just as it is left shows only when that screen is opened
   again, and in the Places list and the trash only within ten seconds. When Add in a place's sheet, Move here or Delete
   photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed.
+- **Texts cut at twice the text size** (R154; found 2026-12-27 by measuring every text of the screens in Italian). To
+  mend with the accessibility work before stage 3 closes, or for the owner to accept in the screen's record:
+  - the hints of Search ("Cerca oggetti, posti…") and of Quick add ("Nome dell’oggetto"), on a narrow phone and on Windows;
+  - a field's page: the hint "Aggiungi scelta" beside its button, on a 360 dp phone already at 1.3 times;
+  - moving a place: in the list of places, one that cannot be picked loses its name to the reason beside it;
+  - Windows, a field's pane: "Elimina campo…" and ✕ leave the title too little room.
 - **What purged items leave behind** (stage 3 gate review). The values a merge replaced (`sync_lost`) stay in the
   database after their item is deleted for good; nothing shows them.
 - **Rolling back, before its screen ships** (stage 3 gate review). A restore to an earlier moment can put an item back
@@ -161,7 +167,7 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
   "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
   (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché si sposta anche un’altra sub-etichetta «grey».";
-  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
+  `deleteTagSubsRenamed`; the Italian is the owner's, 2026-12-27). The design pass confirms or rewords the English.
 - **Tags: the up arrow's name.** On Windows `tags-back` reads "Back to Search"; `tag-up` (to the parent tag) still
   reads "Back" to a screen reader. The design pass may name it "Up to “sewing”".
 - **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates

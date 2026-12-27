@@ -1,5 +1,8 @@
 package com.hazia.chatelaine.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -23,6 +28,7 @@ import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import com.hazia.chatelaine.ui.theme.Tokens
+import kotlin.test.assertFalse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,16 +53,24 @@ class SizesWindowsTest {
 
     private class Seed(val cabinet: String, val bleach: String, val choice: String)
 
-    private fun withSession(check: suspend ComposeUiTest.(AppSession, Seed) -> Unit) {
+    private fun withSession(
+        language: String? = null,
+        fontScale: Float = 1f,
+        check: suspend ComposeUiTest.(AppSession, Seed) -> Unit,
+    ) {
         val dir = testDir()
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val seed = runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
+            if (language != null) runBlocking { settings.update { it.copy(language = language) } }
             val session = AppSession(app, settings, scope, deviceTag = "en-GB", files = PhotoFakeFiles())
             runComposeUiTest {
-                setContent { ChatelaineApp(session) }
+                setContent {
+                    val d = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) { ChatelaineApp(session) }
+                }
                 waitFor("nav-places")
                 check(session, seed)
             }
@@ -166,6 +180,39 @@ class SizesWindowsTest {
         onNodeWithTag("regions-back").isSquare()
         onNodeWithTag("marked-0-remove").isSquare()
         assertSizes("Mark items")
+    }
+
+    /** [tag]'s button says [words], all of them drawn, none broken in two. */
+    private fun ComposeUiTest.assertWhole(tag: String, words: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val text = results.single()
+        assertEquals(words, text.layoutInput.text.text)
+        assertFalse(text.didOverflowHeight, "“$words” is cut")
+        for (line in 0 until text.lineCount) {
+            assertTrue(!text.isLineEllipsized(line) && text.getLineRight(line) <= text.layoutInput.constraints.maxWidth, "“$words” is cut")
+            val end = text.getLineEnd(line)
+            assertTrue(end == words.length || words[end - 1] == ' ', "“$words” is broken in a word")
+        }
+    }
+
+    /** The commands of a place and of a selected mark, longer in Italian, are whole at twice the text size too (R154). */
+    @Test
+    fun italianCommandsAreWhole() {
+        for (scale in listOf(1f, 2f)) withSession("it", scale) { session, it ->
+            open(session, Route.Places)
+            waitFor("place-row-home")
+            open(session, Route.Place(it.cabinet))
+            waitFor("place-photo-mark")
+            assertWhole("place-photo-mark", "Evidenzia oggetti")
+            assertWhole("place-delete", "Elimina…")
+            open(session, Route.Regions(it.cabinet))
+            waitFor("region-0")
+            onNodeWithTag("region-0").performClick()
+            waitFor("region-selected")
+            assertWhole("region-open", "Apri")
+            assertWhole("region-remove", "Rimuovi il riquadro")
+        }
     }
 
     @Test

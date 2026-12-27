@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -185,9 +186,10 @@ internal fun PlacePane(
                 Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "place-close") }
             }
             if (state.place != null) {
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("xs")),
                     horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                    verticalArrangement = Arrangement.spacedBy(spaceToken("xs")),
                 ) {
                     if (state.photo != null) TextButton(s.markItems, LineIcons.box, onMarkItems, testTag = "place-photo-mark")
                     Tip(s.keyDelete) {

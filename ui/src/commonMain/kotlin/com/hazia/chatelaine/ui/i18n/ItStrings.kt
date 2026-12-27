@@ -396,7 +396,7 @@ object ItStrings : Strings {
             places.takeIf { it > 0 }?.let { if (it == 1) "1 posto" else "$it posti" },
         )
         val first = if (what.isEmpty()) "" else "Il suo contenuto (${what.joinToString(" e ")}) passa in $parent. "
-        return first + "Insieme al posto vengono eliminati anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare."
+        return first + "Insieme al posto eliminato si perdono anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare."
     }
     override fun deleteTopPlaceBody(items: Int, places: Int): String {
         val parts = listOfNotNull(
@@ -404,7 +404,7 @@ object ItStrings : Strings {
             places.takeIf { it > 0 }?.let { if (it == 1) "1 posto passa al primo livello" else "$it posti passano al primo livello" },
         )
         val first = if (parts.isEmpty()) "" else parts.joinToString("; ") + ". "
-        return first + "Insieme al posto vengono eliminati anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare."
+        return first + "Insieme al posto eliminato si perdono anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare."
     }
     override fun placeNameNeeded(name: String) = "Il posto deve avere un nome. Resta «$name»."
     override fun deleteSiteBody(items: Int, places: Int) = deleteTopPlaceBody(items, places)

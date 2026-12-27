@@ -55,7 +55,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `fields`, `field-N`, `field-N-label`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
 | `outdated`, `outdated-text`, `outdated-keep`, `outdated-raise`, `outdated-hint` | the photo question | card: no fill, edge `size-rule-strong` `colour-info`, info icon `colour-info`; buttons outlined, height `size-target` | same |
 | `move-field`, `move-top`, `move-N`, `move-confirm` | the picker | Search's sheet, tall (`size-target` from the top); rows indented `space-l` per level; Move here the primary | Search's panel, tall |
-| `place-delete` | place/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the header's second row, tooltip Delete |
+| `place-delete` | place/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the header's second row, which wraps when its commands do not fit (2026-12-27), tooltip Delete |
 | `delete-title`, `delete-body`, `delete-type-label`, `delete-type`, `delete-keep`, `delete-confirm` | the delete question and its typed word | the Item page's dialog; the field as `search-field`, height `size-target`, no autocorrect, capitals on | the Item page's Windows dialog |
 
 ## Strings
@@ -87,9 +87,9 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `deletePlace` (phone) | Delete place… | Elimina posto… |
 | `deletePlaceWindows` | Delete… | Elimina… |
 | `deletePlaceTitle` | Delete “%s”? | Eliminare «%s»? |
-| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | Il suo contenuto (%d oggetti e %d posti) passa in %s. Insieme al posto vengono eliminati anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
-| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: "1 oggetto resta senza posto", "1 posto passa al primo livello"). Insieme al posto vengono eliminati anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
-| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: as `deleteSiteBody`). Insieme al posto vengono eliminati anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
+| `deletePlaceBody` | Its %d items and %d places, with what they hold, move up to %s. Its photo, tags, notes and fields go. This can’t be undone. | Il suo contenuto (%d oggetti e %d posti) passa in %s. Insieme al posto eliminato si perdono anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
+| `deleteSiteBody` | Its %d items become unplaced; its %d places stay, with no site above them. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: "1 oggetto resta senza posto", "1 posto passa al primo livello"). Insieme al posto eliminato si perdono anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
+| `deleteTopPlaceBody` | Its %d items become unplaced; its %d places move to the top level. Its photo, tags, notes and fields go. This can’t be undone. | %d oggetti restano senza posto; %d posti passano al primo livello (1: as `deleteSiteBody`). Insieme al posto eliminato si perdono anche foto, note e valori dei campi. Le etichette restano nell’app. Non si può annullare. |
 | `placeNameNeeded` | A place needs a name. “%s” is kept. | Il posto deve avere un nome. Resta «%s». |
 | `typeWord` | Type %s to go ahead. | Scrivi %s per procedere. |
 | `deleteWord` | DELETE | ELIMINA |
