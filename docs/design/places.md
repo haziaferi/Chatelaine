@@ -19,9 +19,10 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | 1 | The entry | "Places" in Search's top bar, beside Tags and Settings, in the order Places · Tags · Settings (stage 2 has no bottom bar). Accepted for v1 |
 | 2 | The list | "Sites" first (Home, Allotment), then "Places" for the top-level places outside a site. A section with nothing in it is left out (build) |
 | 3 | A row's count | through the whole tree under it: "14 items · 8 places"; a part at zero is left out ("3 items"); "Empty" when both are zero. Singular "1 item", "1 place" |
-| 4 | Adding | one "New place" button (outlined, as Search's New item). Its sheet (phone) or panel (Windows): Name, a check box "A separate site (another house, a garden, an allotment)" and "Add place". Under the field: "A top-level place. Move it into another from its page."; with the box ticked, "A separate site: it is not inside any other." (2026-12-25, build) An empty name keeps "Add place" from acting (build, as Search's New tag) |
+| 4 | Adding | one "New place" button (outlined, as Search's New item). Its sheet (phone) or panel (Windows): Name, a check box "A separate site (another house, a garden, an allotment)" and "Add place". Under the field: "A top-level place. Move it into another from its page."; with the box ticked, "A separate site: it is not inside any other." (2026-12-25, build) An empty name keeps "Add place" from acting (build, as Search's New tag). Once added, the new place opens: its page on the phone, its pane on Windows |
 | 5 | No places yet | "No places yet" / "Add a room, a cupboard or your home to start." with New place under it |
 | 6 | Windows | the list on the left as Search's results; the place opens in the pane beside it (`size-pane`), as the Item pane beside Search. With nothing open the pane says "Pick a place to see what it holds." |
+| 7 | Finding a place | a field "Find a place", where Search has its own (phone: at the bottom; Windows: at the top). While text is typed, the list shows the matching places, each with its path: every word is somewhere in the path, case and accents ignored, and at least one in the place's own name, as in the pickers (`docs/design/place.md` decision 7). A tap opens the place; clearing the field, or back, brings the whole list back |
 
 ## Elements
 
@@ -67,7 +68,7 @@ contrast fails 0, phone targets under 40 dp 0, size outliers 5 (all from stage 2
 Layout: phone at 320 and 412 dp, normal and twice the text size; Windows at 1280 and 1920: nothing cut, overlapping or
 covered. Against SPEC: R09 (a place tree with sites), R29, R30 ("Not placed" stays Search's filter) pass as drawn.
 
-## For the refinement pass
+## In later stages
 
-- A container's code that opens its place (design register, Prepper).
-- The place map on Windows (R21).
+- A container's code that opens its place: stage 3b, with the labels (R88, R100; design register, Prepper).
+- The place map, on Windows too: stage 6 (R21, R100).

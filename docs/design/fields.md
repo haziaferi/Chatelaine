@@ -14,7 +14,7 @@ typography-spacing-core). On the v1 look (`docs/design/look.md`, `design/stage2/
 **Functions:** see every field, the user's own and the Inventory presets, with its type and where it goes; make a field
 of each R44 type and put it on a tag or a single item (or a place, from its page); rename a field, edit its choices,
 put it on more tags or take it off; hide a preset; delete a field. Reached from Settings. Not drawn: wishes (R117,
-stage 10), the other modules' presets (stage 10), the link field's picker (R44, read as text until it exists).
+stage 10), the other modules' presets (stage 10).
 
 ## Decisions
 
@@ -22,13 +22,15 @@ stage 10), the other modules' presets (stage 10), the link field's picker (R44, 
 |---|---|---|
 | 1 | Where Fields and the trash are reached | two rows in Settings, in a section "Items" after Language: "Fields" ("4 of your own · 3 from Inventory") and "Trash" ("4 items · deleted for good after 30 days"), each opening its own screen (`docs/design/settings.md`, decision 16) |
 | 2 | The list | "Your fields", then "Inventory" (the module's presets). Each row: the name, and under it the type and where it goes ("Choice list · on the tag clothes and 2 items", "Text · on 4 items"); a hidden preset reads "Hidden". One outlined "New field", as New place and New item |
-| 3 | Making a field | one sheet (phone) or the pane (Windows): Name; Type, seven rows, which fold once one is picked into "Type · Choice list" with Change; the type's own settings (choices and "Several picks"; a unit; "Full date" or "Month and year"; items or places, and "Several picks", for a link, R44); then "Where it goes" with "+ Add tag"; and "Add field", the primary. Opened from an item's or a place's page ("Add field", then New field…), it reads "On Bleach" (or the place's name) and goes on that item or place (R46). Build: an empty name keeps "Add field" from acting (as Places' Add place); a name another field already has (compared as tag names are: case and outer spaces ignored) is refused with "There's already a field called “Colour”.", so the list and "Add field" never show two alike |
+| 3 | Making a field | one sheet (phone) or the pane (Windows): Name; Type, seven rows, which fold once one is picked into "Type · Choice list" with Change; the type's own settings (choices and "Several picks"; a unit; "Full date" or "Month and year"; "Several picks" for a link, which takes items and places alike, R44); then "Where it goes" with "+ Add tag"; and "Add field", the primary. Opened from an item's or a place's page ("Add field", then New field…), it reads "On Bleach" (or the place's name) and goes on that item or place (R46). Build: an empty name keeps "Add field" from acting (as Places' Add place); a name another field already has (compared as tag names are: case and outer spaces ignored) is refused with "There's already a field called “Colour”.", so the list and "Add field" never show two alike |
 | 4 | The Inventory dates go on single items | expiry date, opened on and months after opening are added to an item from its page ("Add field"), not to every item, as R45 says ("single items"). The list reads "Date · on 12 items" |
 | 5 | A field's page | Name; "Choice list · the type can't be changed"; "Where it goes": its tags, each with ✕ (take it off) and "+ Add tag", then "Added to single items or places, from their page." with each item it was added to and its place, each opening that item; the type's settings; then "Delete field…" at the end (phone). On Windows Delete… sits in the pane's header, as on the approved Item pane |
 | 6 | A preset's page | renamed like any field; a section "Shown" with "Hide this field" ("Hidden fields keep their values but are not shown on item pages."); where Delete would be: "Inventory's expiring-soon view needs it, so it can't be deleted while Inventory is on." (R45). On a date preset "Shown" sits right under the date's "Shown as": kept for v1 (the critique's wording note) |
 | 7 | Removing a choice in use | each choice shows its count ("used 3 times"; 2026-12-25: it was "on 3 items", which was untrue once a place held it); its ✕ asks "Remove “red”?" / "It is used 3 times, and goes from everywhere." Keep it / Remove. An unused choice goes at once; one only items in the trash use asks too, saying so (2026-12-25). Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
 | 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its 4 values are deleted. This can't be undone." (2026-12-25: it counted places as items) Keep it (focused) / Delete field |
 | 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then puts back a name or a choice being typed (as the Item pane's Esc, `docs/design/item.md` W2; 2026-12-25), then closes the pane, then goes back to Settings; Back, ✕ and another row save what is typed |
+| 10 | Filling in a link field | on an item's or a place's page the field shows each thing it points to by name, a tap opening it and ✕ taking it off, then "Add link…" (a field with one pick: "Change…"). It opens the place picker (`docs/design/place.md` decision 7) for places and the marking screen's item finder (`docs/design/camera.md` decision 9) for items; a link field takes both. Drawn and approved before it is built (R93) |
+| 11 | Years of two digits | a year typed with two digits, after a day and a month, is of this century: 31/3/27 is 31/03/2027 |
 
 ## Elements
 
@@ -93,6 +95,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `remove`, `keepIt` | Remove · Keep it |
 | `deleteFieldAction` | Delete field… |
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its %d values are deleted. This can't be undone. (1: "Its one value is deleted."; 0: "It holds no values.") · Delete field |
+| `deleteFieldBodyTrash` (not built yet) | Only items in the trash have a value. This can't be undone. (Italian: "Contiene valori solo per oggetti nel cestino. Non si può annullare.") |
 | `newFieldMore` (build) | New field… (the last row of an item's or a place's Add field) |
 | `pickField` (build, Windows) | Pick a field to see it here. (the pane while no field is open) |
 
@@ -103,7 +106,7 @@ Names and values in the interface's language (2026-12-25, build; R82):
 - **Units:** pieces, packs and months are words ("1 pezzo", "2 pezzi"); g, kg, ml, l and cm are written the same in both.
 - **Dates:** "31/03/2027" and "03/2027" in Italian, "31 Mar 2027" and "Mar 2027" in English. An empty date says how one is
   typed (`dateHint`: "gg/mm/aaaa", "dd/mm/yyyy"); it is read day first, with `/`, `.`, `-` or a space, with the month's name,
-  as digits alone, or as `YYYY-MM-DD`. A year of two digits is not read; digits alone take a year from 1900. "Month and year" shows and keeps no day.
+  as digits alone, or as `YYYY-MM-DD`. A year of two digits is read as this century's after a day and a month (31/3/27), not after a month alone nor in digits alone, which take a year from 1900. "Month and year" shows and keeps no day.
 - **Numbers:** the decimal mark is the language's; the other mark splits thousands where the groups are right ("1.500" is
   1500 in Italian). Both marks work as a decimal one everywhere else.
 - **A web link** has "Open" beside it (`field-N-open`; a11y "Open Manual") once saved. Only http and https open; an address

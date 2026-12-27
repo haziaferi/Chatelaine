@@ -1,6 +1,6 @@
 # Stage 0 recognition spike
 
-Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R19, R62, R65, R66, R67, R68, R73, R74, R75, R76, R77, R78 and R79 in `SPEC.md`. Measured 2026-10-28 to 2026-10-30; errors sorted by cause on 2026-11-03.
+Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R19, R62, R65, R66, R67, R68, R73, R74, R75, R76, R78 and R79 in `SPEC.md`. Measured 2026-10-28 to 2026-10-30; errors sorted by cause on 2026-11-03.
 
 ## Method
 
@@ -12,7 +12,7 @@ Rows marked tightened use instructions that ask for the most specific label name
 
 ## Results
 
-The bars are those of SPEC R65: singles 8 of 10 (the right name among the first three suggestions in at least 4 of 5 photos), crowded at least a third of the items found.
+The bars are those SPEC R65 had in stage 0, for the phones alone: singles 8 of 10 (the right name among the first three suggestions in at least 4 of 5 photos), crowded at least a third of the items found. Since then R65 asks single things of the phones and crowded boxes of the PC, with a limit on wrong lines and no time limit on the PC, and the size limit of SPEC R19 was dropped (2026-11-22).
 
 | Recogniser | Where | Singles (bar 8/10) | Crowded (bar 1/3) | Verdict |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ The bars are those of SPEC R65: singles 8 of 10 (the right name among the first 
 
 Of the Qwen runs, the plain round 3 instructions (shared with the cloud models) stay the most accurate. A loop is better handled by the app (cut repeated lines, cap at 15; builder's call, SPEC R74) than by more rules, which the owner judged to confuse the model and lengthen the user's work (SPEC R73).
 
-On these photos an open model running offline names things nearly as well as the cloud models; what it lacks is speed and a size that fits the phone. Two questions follow for stage 0: whether a smaller model of the same family (Qwen3-VL 2B or 4B) keeps enough of this on the Snapdragon 888 phone within SPEC R65 (SPEC R76), and whether the recogniser may be downloaded on first use like the speech model (SPEC R77, an owner decision).
+On these photos an open model running offline names things nearly as well as the cloud models; what it lacks is speed and a size that fits the phone. One question follows: whether a smaller model of the same family (Qwen3-VL 2B or 4B) keeps enough of this on the target phones within SPEC R65 (SPEC R76).
 
 Qwen3-0.6B, a small language model, was also tried for tag suggestions, on the Snapdragon 845 phone only. Its free answers were sensible but broke the asked format; answers held to the format took 6 to 27 s and picked the first tags in the list. Tag suggestions should come from the tags of similar items instead (SPEC R63, R67).
 
@@ -54,5 +54,5 @@ The background caused few of them: Claude (tightened) 3 of 24 problem lines and 
 - Things that blend in (dark among dark, the same colour as what is behind, see-through) were the main background cause and every background miss. Misses cost the most to fix (typing a line).
 - Things outside the drawer: one line from the large models (a package standing beside the box); a few from the detector.
 - The container itself named as a stored thing (bin, shelf, the drawer's knobs): Qwen 3 lines, the detector 5. True, but one line each to untick.
-- So recognition gets no cut-out (segmentation) stage (SPEC R75): a crop step would have removed about one line on these photos, and low-contrast things are hard for cut-out models too; light (a torch button on Capture) fits the cause better.
+- So recognition gets no cut-out (segmentation) stage (SPEC R75): a crop step would have removed about one line on these photos, and low-contrast things are hard for cut-out models too; whether more light helps is not tested, since all 20 photos were well lit.
 - Caveats: all 20 photos were well lit, so dim light is untested; misses are judged against an answer sheet written before any model ran and not checked by the owner; the detector's boxes were not saved, so 6 of its tags are likely, not seen.
