@@ -476,19 +476,22 @@ internal fun ItemSections(
         FieldLabel(s.fieldsLabel, "fields-label")
         byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             val id = row.def.id
-            FieldEntry(
-                row, i, state.fieldDrafts[id],
-                onEdit = { model.editField(id, it) },
-                onCommit = { model.save { commitField(id) } },
-                onCheck = { on -> model.save { setCheck(id, on) } },
-                onChoice = { option -> model.save { toggleChoice(id, option) } },
-                onFocus = { focus.typed = it },
-            ) {
-                if (id in state.fieldsEarlier) {
-                    TextButton(
-                        s.earlierValues, LineIcons.clock, { model.openSheet(ItemSheet.FieldEarlier(id)) },
-                        testTag = "field-$i-earlier", modifier = anchor("field-earlier-$id"),
-                    )
+            // By its field: one that comes by sync above the field being typed in does not take the cursor.
+            key(id) {
+                FieldEntry(
+                    row, i, state.fieldDrafts[id],
+                    onEdit = { model.editField(id, it) },
+                    onCommit = { model.save { commitField(id) } },
+                    onCheck = { on -> model.save { setCheck(id, on) } },
+                    onChoice = { option -> model.save { toggleChoice(id, option) } },
+                    onFocus = { focus.typed = it },
+                ) {
+                    if (id in state.fieldsEarlier) {
+                        TextButton(
+                            s.earlierValues, LineIcons.clock, { model.openSheet(ItemSheet.FieldEarlier(id)) },
+                            testTag = "field-$i-earlier", modifier = anchor("field-earlier-$id"),
+                        )
+                    }
                 }
             }
         }

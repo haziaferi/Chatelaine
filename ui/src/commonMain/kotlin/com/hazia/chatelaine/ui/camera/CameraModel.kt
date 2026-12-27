@@ -50,7 +50,10 @@ data class CameraState(
     val done: Boolean = false,
     val taking: Boolean = false,
     val storing: Boolean = false,
-)
+) {
+    /** A shot on its way or a gallery photo being stored: neither the shutter nor the gallery acts now. */
+    val busy: Boolean get() = taking || storing
+}
 
 /**
  * The phone's camera for one [route] (camera.md, R41): a photo of its item or place, through the same shrink as the
@@ -91,10 +94,13 @@ class CameraModel(
     /** Flash off, then on (decision 1). */
     fun toggleFlash() = _state.update { it.copy(flash = !it.flash) }
 
-    /** The shutter pressed: true when a picture is to be taken, false while one is on its way or there is no viewfinder. */
+    /**
+     * The shutter pressed: true when a picture is to be taken, false while there is no viewfinder, or while one is on its
+     * way or a photo from the gallery is stored, which ends the camera: the shot would go with it.
+     */
     fun shoot(): Boolean {
-        val before = _state.getAndUpdate { if (it.view == CameraView.Live && !it.taking) it.copy(taking = true, failed = null) else it }
-        return before.view == CameraView.Live && !before.taking
+        val before = _state.getAndUpdate { if (it.view == CameraView.Live && !it.busy) it.copy(taking = true, failed = null) else it }
+        return before.view == CameraView.Live && !before.busy
     }
 
     /** The shutter's shot, as the camera wrote it: the still to review (decision 2). */
@@ -128,8 +134,12 @@ class CameraModel(
         return result
     }
 
-    /** Gallery (decisions 1 and 3): Android's own picker, through the same shrink; a photo picked ends the camera. */
+    /**
+     * Gallery (decisions 1 and 3): Android's own picker, through the same shrink; a photo picked ends the camera. It does
+     * not open while a shot is on its way or another photo is stored.
+     */
     suspend fun fromGallery(): PhotoAdded {
+        if (_state.value.busy) return PhotoAdded.NothingPicked
         val result = intake.fromPicker(route.ownerItemId, route.ownerPlaceId, route.replacing) {
             _state.update { it.copy(storing = true, failed = null) }
         }

@@ -111,12 +111,16 @@ private fun readAmount(text: String, unit: String?, heldUnit: String?, s: String
 }
 
 private val SPACED_THOUSANDS = Regex("""\d{1,3}([\s\u00A0\u202F]\d{3})+([.,]\d*)?""")
+/** How many digits, zeros at the ends aside, a number is sure to keep, as it is stored as a Double. Some keep more. */
+private const val EXACT_DIGITS = 15
+
 private val NUMBER_SPACE = Regex("""[\s\u00A0\u202F]""")
 
 /**
  * A number as people of the language with the decimal mark [decimal] write it. The other mark splits thousands where
  * the groups are right ("1.500" is 1500 in Italian, "1,500" in English) and is a decimal mark where they are not
- * ("1.5" in Italian). With both marks, the last one is the decimal mark.
+ * ("1.5" in Italian). With both marks, the last one is the decimal mark. One with more digits than a value keeps
+ * is not taken: it would be saved as another number.
  */
 private fun readNumber(text: String, decimal: Char): Double? {
     val trimmed = text.trim()
@@ -136,8 +140,15 @@ private fun readNumber(text: String, decimal: Char): Double? {
     val part = if (point == null) "" else t.substringAfter(point)
     val group = whole.firstOrNull { it == '.' || it == ',' }
     if (part.any { it !in '0'..'9' } || (group != null && !grouped(whole, group))) return null
-    val n = "${whole.filter { it in '0'..'9' }.ifEmpty { "0" }}.${part.ifEmpty { "0" }}".toDouble()
-    return (if (negative) -n else n).takeIf { it.isFinite() }
+    val digits = whole.filter { it in '0'..'9' }
+    val n = "${digits.ifEmpty { "0" }}.${part.ifEmpty { "0" }}".toDouble()
+    if (!n.isFinite()) return null
+    if ((digits + part).trim('0').length > EXACT_DIGITS) {
+        val kept = plainDigits(n)
+        if (kept.substringBefore('.') != digits.trimStart('0').ifEmpty { "0" }) return null
+        if (kept.substringAfter('.', "").trimEnd('0') != part.trimEnd('0')) return null
+    }
+    return if (negative) -n else n
 }
 
 /** Whether [mark] splits [text] into thousands: one to three digits, not a zero first, then groups of three. */

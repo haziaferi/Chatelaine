@@ -2,9 +2,13 @@ package com.hazia.chatelaine.ui.tags
 
 import com.hazia.chatelaine.data.DEFAULT_KIND_NAMES
 import com.hazia.chatelaine.data.DeletePreviewChanged
+import com.hazia.chatelaine.data.FIELD_ATTACH
+import com.hazia.chatelaine.data.FIELD_DEF
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.KindTagCountChanged
+import com.hazia.chatelaine.data.PLACE_TABLE
+import com.hazia.chatelaine.data.PLACE_TAG
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.TAG_KIND
 import com.hazia.chatelaine.data.Tag
@@ -200,8 +204,10 @@ class TagsModel(
     @Volatile
     private var undoWrittenAt = 0L
 
-    /** Tags, kinds and their items, read while the Tags screen is on screen. */
-    internal val reads = ScreenReads(scope, { app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG) }) { read() }
+    /** Tags, kinds and their items, and the places and fields a delete names, read while the Tags screen is on screen. */
+    internal val reads = ScreenReads(
+        scope, { app.changes(TAG, TAG_KIND, ITEM, ITEM_TAG, PLACE_TABLE, PLACE_TAG, FIELD_DEF, FIELD_ATTACH) },
+    ) { read() }
 
     private suspend fun read() {
         val writesBefore = writesDone

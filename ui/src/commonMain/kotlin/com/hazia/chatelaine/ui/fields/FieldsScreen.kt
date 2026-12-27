@@ -375,7 +375,8 @@ internal fun FieldPageBody(
         FieldType.CHOICE -> {
             Caption(s.choicesLabel, "field-choices-label")
             page.choices.forEachIndexed { i, c ->
-                ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices, onTextFocus)
+                // By its choice: one that goes or comes by sync above it does not take the cursor.
+                key(c.id) { ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices, onTextFocus) }
             }
             if (!page.fixedChoices) NewChoice(model, onTextFocus)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")

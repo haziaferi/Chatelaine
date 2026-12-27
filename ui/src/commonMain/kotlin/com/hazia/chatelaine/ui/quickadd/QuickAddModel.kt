@@ -81,7 +81,7 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
      * the field as it is, reports [name] in [QuickAddState.failedName] and counts the attempt; null then. The save
      * itself is not cancelled with the visit (F2): an item asked for is an item kept.
      */
-    suspend fun add(name: String = _state.value.text): String? = save(name, fromField = false)
+    suspend fun add(name: String = _state.value.text): String? = save(name, fromField = false, _state.value.failures)
 
     /**
      * Enter or Add: takes the field's text and empties the field at once, so a second Enter adds nothing and what is
@@ -91,7 +91,7 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     fun submit() {
         val before = _state.getAndUpdate { if (it.text.isBlank()) it else it.copy(text = "") }
         if (before.text.isBlank()) return
-        saves.start { save(before.text, fromField = true) }
+        saves.start { save(before.text, fromField = true, before.failures) }
     }
 
     /**
@@ -119,7 +119,8 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     /** Waits until every [submit]ted save has ended, saved or failed. */
     suspend fun awaitSaves() = saves.ended()
 
-    private suspend fun save(name: String, fromField: Boolean): String? {
+    /** [failuresBefore]: how many saves had failed when this one was asked for. */
+    private suspend fun save(name: String, fromField: Boolean, failuresBefore: Int): String? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         val id = try {
@@ -148,10 +149,12 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
             }
         }
         val item = _state.value.added.firstOrNull { it.id == id }
+        // Asked for after its own name's failure, this was the second try: that failure is over, drawn or not.
+        _state.value.let { if (it.failedName == trimmed && it.failures == failuresBefore) seen.drawn(it.failures) }
         // Through submit the field was emptied already; what is in it now was typed since.
         _state.update { s ->
-            // Another name's failure not shown yet keeps its bar: this one being saved says nothing about it.
-            val failedName = s.failedName.takeIf { s.failures > seen.count && it != trimmed }
+            // Another add's failure not shown yet keeps its bar: this one being saved says nothing about it.
+            val failedName = s.failedName.takeIf { s.failures > seen.count }
             s.copy(lastAdd = item, failedName = failedName, text = if (!fromField && s.text == name) "" else s.text)
         }
         if (item != null) endUndoLater(item)

@@ -795,4 +795,22 @@ class ItemWindowsTest {
         onNodeWithTag("move-1-check", useUnmergedTree = true).assertExists()
         onNodeWithTag("move-0-check", useUnmergedTree = true).assertDoesNotExist()
     }
+
+    /** A field that comes by sync above the one being typed in: the cursor stays in its field, and so does the text. */
+    @Test
+    fun aFieldArrivingAboveLeavesTheCursorInItsField() = withSession { f ->
+        val brand = runBlocking { f.app.fields.define("Brand", com.hazia.chatelaine.data.FieldType.TEXT, itemId = pinsId(f)) }
+        openPins()
+        waitText("field-0-label", "Brand")
+        onNodeWithTag("field-0").performScrollTo().performTextInput("Ac")
+        val author = runBlocking { f.app.fields.define("Author", com.hazia.chatelaine.data.FieldType.TEXT, itemId = pinsId(f)) }
+        waitText("field-1-label", "Brand")
+        waitForIdle()
+        onNode(isFocused()).performTextInput("me")
+        keys("field-1") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) {
+            runBlocking { f.app.fields.get(pinsId(f), brand) } == com.hazia.chatelaine.data.FieldInput.Text("Acme")
+        }
+        assertNull(runBlocking { f.app.fields.get(pinsId(f), author) })
+    }
 }

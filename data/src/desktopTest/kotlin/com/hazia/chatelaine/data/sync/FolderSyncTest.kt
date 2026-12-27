@@ -2,6 +2,8 @@ package com.hazia.chatelaine.data.sync
 
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.hazia.chatelaine.data.SearchQuery
+import com.hazia.chatelaine.data.ItemState
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.SYNCED_TABLES
 import com.hazia.chatelaine.core.sync.Group
@@ -1826,5 +1828,28 @@ class FolderSyncTest {
         w.meet(a, b)
         b.import()
         assertNull(runBlocking { b.fields.getDef(id) })
+    }
+
+    /** R30, R55: taken out on one device after the other deleted its site: with no place left, it is unplaced on both. */
+    @Test
+    fun anItemTakenOutAfterItsSiteWentElsewhereIsUnplacedOnBoth() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val drill = a.create("drill")
+        val site = runBlocking { a.inventory.addPlace("flat", isSite = true).also { a.inventory.placeItem(drill, it) } }
+        w.meet(a, b)
+        b.import()
+
+        w.syncthing.now = 1_000
+        runBlocking { a.inventory.deletePlace(site) }
+        w.syncthing.now = 2_000
+        runBlocking { b.inventory.setAway(drill, true) }
+        w.settle(listOf(a, b))
+
+        for (d in listOf(a, b)) runBlocking {
+            assertEquals(ItemState.UNPLACED, d.inventory.state(drill), d.name)
+            assertEquals(listOf(drill), d.inventory.search(SearchQuery("", unplacedOnly = true)).map { it.id }, d.name)
+        }
     }
 }

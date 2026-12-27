@@ -72,6 +72,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoPicture
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
+import com.hazia.chatelaine.ui.photo.rememberPhotoFocus
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -355,8 +356,7 @@ internal fun ItemPhotoDialog(model: ItemModel) {
     val photo = state.photos.getOrNull(viewing) ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val focus = rememberPhotoFocus(asking = state.deletingPhoto != null, flagged = item.photoOutdated)
     val title = if (state.photos.size > 1) s.photoCount(item.name, viewing + 1, state.photos.size) else item.name
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })

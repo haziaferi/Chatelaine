@@ -42,8 +42,8 @@ internal suspend fun addableFields(app: AppData, on: Set<String>): AddableFields
 }
 
 /**
- * Add field's rows (`field-pick-N`, counting on from group to group): Dates, Your fields and Ready-made, each by name,
- * then "New field…" where one can be made ([onNew]). [first] goes on the row that takes the focus.
+ * Add field's rows (`field-pick-N`, counting on from group to group): Dates and Your fields, each by name, Ready-made in
+ * its own order (item.md P10), then "New field…" where one can be made ([onNew]). [first] goes on the row that takes the focus.
  */
 @Composable
 internal fun AddFieldRows(
