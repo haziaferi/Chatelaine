@@ -204,6 +204,7 @@ class SearchTest {
         val away = inventory.addItem("away")
         val loose = inventory.addItem("loose")
         inventory.placeItem(placed, place)
+        inventory.placeItem(away, place) // only a placed item can be taken out (R30)
         inventory.setAway(away, true)
         assertEquals(listOf(loose), ids(SearchQuery(unplacedOnly = true)))
     }
@@ -323,5 +324,14 @@ class SearchTest {
         assertEquals(listOf("red skirt", "sewing"), found.getValue(items[10]).map { it.name })
         assertEquals(listOf("sewing"), found.getValue(items[519]).map { it.name })
         assertEquals(sewing, found.getValue(items[499]).first().parentId)
+    }
+
+    /** Accents are ignored, as in Search itself: "caffe" suggests "caffè", first when it starts with what is typed. */
+    @Test
+    fun matchingTagsIgnoresAccents() = run {
+        val corner = inventory.addTag("angolo caffè")
+        val coffee = inventory.addTag("caffè")
+        assertEquals(listOf(coffee, corner), inventory.matchingTags("caffe").map { it.id })
+        assertEquals(listOf(coffee, corner), inventory.matchingTags("CAFFÈ").map { it.id })
     }
 }

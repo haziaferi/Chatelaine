@@ -66,9 +66,11 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | `unsaved-text`, `unsaved-icon`, `unsaved-open` | an Item page closed unsaved; item/open | the undo bar's place: the failure bar (as above) with Open, the undo bar's button (type `action`, height `size-target`) | same |
 | `empty-title`, `empty-body` | the empty states | type `name`; body type `meta` `colour-sub` | same |
 | `clear-search` | search/clear | as `select-all` | same |
-| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same || `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
+| `recovery-note`, `recovery-settings` | the recovery pointer; nav/settings | edge `colour-edge`, type `meta`; the button as `nav-settings` | same |
+| `item-pane` | Windows: the item beside the results | — | `size-pane`, a `size-rule` bar in `colour-rule` at its start; holds the Item page (`docs/design/item.md` W1) or Quick add (`docs/design/quick-add.md` decision 9); empty, with the line after a delete at its foot |
 
-On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's.
+On Windows the search row is at most `size-content` wide. Three numbers in the pages are not tokens on purpose: the widths below which the field (176 dp) and the toolbar's buttons (120 dp) wrap onto their own line, and the drawn phone keyboard (280 dp), which is the phone's, not the app's. Built so on the phone on 2026-12-25
+(`ButtonFlow`; `FIELD_MIN`): until then the toolbar cut "Aggiungi etichetta" short, and the field could shrink under 176.
 
 The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in
@@ -98,7 +100,8 @@ count 0).
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
   shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
-  unsaved, then this bar, so it never hides the other two.
+  unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
+  waits for its answer however long and would hide them all.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
 - **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,
@@ -126,9 +129,12 @@ count 0).
 
 **Phone:** tap a row to open its Item page; long-press a row to start selecting (it becomes selected); while selecting,
 tap a row or its box to toggle it; ✕ clears; back clears the selection first, then a narrowed search, then leaves. Type in the field: matching
-tags show above it; tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the inbox filter.
+tags show above it, two and a half rows of them at most and the rest by scrolling, so the field and the results stay in
+view over a keyboard (2026-12-25); tap one to make it a filter chip; tap a chip's ✕ to drop it. "Not placed" toggles the
+inbox filter. Back from an item, a place or any other page finds the list where it was left (2026-12-25; every screen).
 **Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
-arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel.
+arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel. Ctrl+Z takes back what the
+undo bar shows, a bulk move, a tag removed or a selection cleared, when no text field has the focus (2026-12-25).
 
 ## Strings
 
@@ -137,7 +143,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `searchTitle` | Search | Cerca |
 | `navTags` | Tags | Etichette |
 | `navSettings` | Settings | Impostazioni |
-| `searchPlaceholder` (stage 3: "Find items, tags or places"; Italian with Task 14) | Find items or tags | Trova oggetti o etichette |
+| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette") | Find items, tags or places | Cerca oggetti, etichette o posti |
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
@@ -158,7 +164,7 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `addAsNewTag` | Add “%s” as a new tag | Aggiungi «%s» come nuova etichetta |
 | `tagsHeading` | Tags | Etichette |
 | `itemsHeading` | Items | Oggetti |
-| `removedTag` | Removed “%1$s” from %2$d items | Tolta «%1$s» da %2$d oggetti |
+| `removedTag` | Removed “%1$s” from %2$d items | Tolta l’etichetta «%1$s» da %2$d oggetti |
 | `selectionCleared` | Selection cleared | Selezione azzerata |
 | `undo` | Undo | Annulla |
 | `close` (a11y) | Close | Chiudi |
@@ -173,7 +179,8 @@ arrows, Enter, Space; a long press on a touch screen. Esc or a click outside clo
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
-| `keyEscape` (Windows tooltip) | Esc | Esc || `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
+| `keyEscape` (Windows tooltip) | Esc | Esc |
+| `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
 
 ## Stage 3 additions (round B, approved 2026-12-14)
@@ -211,7 +218,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 
 Build (Task 14): on Windows, selecting closes the item that was open; a click, Enter or the arrows on a row while
 selecting still show that row's item (decision 11), as an explicit open. Italian with the build: Sposta… · Sposta %d
-oggetti in… · Spostati %d oggetti in %s · Le foto di … li mostrano ancora? · È ancora giusta · Da rifare · Posto.
+oggetti in… · Spostati %d oggetti in %s · Le foto di … sono ancora giuste? · Sono ancora giuste · Da aggiornare · Posto.
 
 The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
 `itemSaveFailedNamed`, `itemSaveFailedMore`, `openItem`; `docs/design/item.md`), as does the line after a delete

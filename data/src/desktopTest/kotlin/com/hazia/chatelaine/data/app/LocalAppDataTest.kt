@@ -2,19 +2,27 @@ package com.hazia.chatelaine.data.app
 
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.ITEM
+import com.hazia.chatelaine.data.PHOTO
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.backup.restore
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.sync.ConflictCopies
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.data.sync.FolderLayout
 import com.hazia.chatelaine.data.sync.SyncFolder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -445,6 +453,99 @@ class LocalAppDataTest {
         phone.sync(folder)
         assertEquals(listOf("pins"), names(phone))
         phone.close()
+    }
+
+    /** Every emission of [changes] in, and none more on its way. */
+    private suspend fun settled(changes: Channel<Unit>) {
+        do {
+            val more = withTimeoutOrNull(500) { changes.receive() }
+        } while (more != null)
+    }
+
+    /** A photo's file that comes after its row, a sync later, is a change too: the page showing it as on its way reads again. */
+    @Test
+    fun aPhotoFileThatComesLaterIsAChange() = runBlocking {
+        val shared = DirectorySyncFolder(tmp.newFolder("sync").toPath())
+        val late = LateFiles(shared)
+        device(tmp.newFolder("a")).use { a ->
+            device(tmp.newFolder("b")).use { b ->
+                val item = a.inventory.addItem("pins")
+                a.photos.add(item, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+                a.sync(shared)
+                b.sync(late)
+                assertFalse(b.photos.of(item).single().present)
+                val changes = Channel<Unit>(Channel.UNLIMITED)
+                val following = launch(Dispatchers.Default) { b.changes(PHOTO).collect { changes.send(it) } }
+                settled(changes)
+
+                late.arrived = true
+                b.sync(late)
+                assertNotNull(withTimeoutOrNull(5_000) { changes.receive() }, "nothing said the file came")
+                assertTrue(b.photos.of(item).single().present)
+                following.cancel()
+            }
+        }
+    }
+
+    /** So is one a restored backup brings, when its row was here already. */
+    @Test
+    fun aPhotoFileFromABackupIsAChange() = runBlocking {
+        val shared = DirectorySyncFolder(tmp.newFolder("sync").toPath())
+        val backupsDir = tmp.newFolder("backups")
+        device(tmp.newFolder("a")).use { a ->
+            device(tmp.newFolder("b")).use { b ->
+                val item = a.inventory.addItem("pins")
+                a.photos.add(item, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+                a.sync(shared)
+                b.sync(LateFiles(shared))
+                assertFalse(b.photos.of(item).single().present)
+                val zip = File(backupsDir, assertNotNull(a.backup(DirectorySyncFolder(backupsDir.toPath()), now))).readBytes()
+                val changes = Channel<Unit>(Channel.UNLIMITED)
+                val following = launch(Dispatchers.Default) { b.changes(PHOTO).collect { changes.send(it) } }
+                settled(changes)
+
+                b.restore(zip)
+                assertTrue(b.photos.of(item).single().present)
+                assertNotNull(withTimeoutOrNull(5_000) { changes.receive() }, "nothing said the file came")
+                following.cancel()
+            }
+        }
+    }
+
+    /** So is one that came before another failed in the same sync. */
+    @Test
+    fun aPhotoFileBeforeAFailedOneIsAChange() = runBlocking {
+        val shared = DirectorySyncFolder(tmp.newFolder("sync").toPath())
+        val late = LateFiles(shared)
+        device(tmp.newFolder("a")).use { a ->
+            device(tmp.newFolder("b")).use { b ->
+                val item = a.inventory.addItem("pins")
+                repeat(2) { n -> a.photos.add(item, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7 + n).toByte() }) }) }
+                a.sync(shared)
+                b.sync(late)
+                val changes = Channel<Unit>(Channel.UNLIMITED)
+                val following = launch(Dispatchers.Default) { b.changes(PHOTO).collect { changes.send(it) } }
+                settled(changes)
+
+                late.arrived = true
+                late.readable = 1
+                assertFailsWith<IOException> { b.sync(late) }
+                assertNotNull(withTimeoutOrNull(5_000) { changes.receive() }, "nothing said the first file came")
+                assertEquals(1, b.photos.of(item).count { it.present })
+                following.cancel()
+            }
+        }
+    }
+
+    /** [real], its photo files listed only once they have [arrived], and [readable] of them read before one fails. */
+    private class LateFiles(private val real: SyncFolder) : SyncFolder by real {
+        @Volatile var arrived = false
+        @Volatile var readable = Int.MAX_VALUE
+        override fun sizes(dir: String): Map<String, Long?> = if (dir == "blobs" && !arrived) emptyMap() else real.sizes(dir)
+        override fun read(path: String): ByteArray? {
+            if (path.startsWith("blobs/") && readable-- == 0) throw IOException("a forced failure")
+            return real.read(path)
+        }
     }
 
     /** R45, R54: a device started later makes the same preset fields, and never takes back a rename or a hide. */

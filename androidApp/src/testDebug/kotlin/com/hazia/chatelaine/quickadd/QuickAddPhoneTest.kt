@@ -207,6 +207,30 @@ class QuickAddPhoneTest {
         node("added-count").assertTextEquals("Added just now · 1")
     }
 
+    /** A failure whose bar was seen is no reason for Quick add to come back once it is left. */
+    @Test
+    fun aFailureSeenDoesNotBringQuickAddBack() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            waitFor("quick-add")
+            session.startQuickAdd(QuickAddModel(app, scope))
+            compose.runOnUiThread { session.nav.open(Route.QuickAdd) }
+            waitFor("quick-field")
+            node("quick-field").performTextInput("Thimble")
+            app.failing = true
+            node("quick-add-item").performClick()
+            waitFor("save-failed-text")
+            compose.runOnUiThread { session.nav.back() }
+            waitGone("quick-field")
+            compose.waitForIdle()
+            assertNull(session.quickAddOpen.value)
+            assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     /** Decision 12 on the phone: the name stays, the bar says "Tap Add", and Add tries again. */
     @Test
     fun aFailedSaveKeepsTheTextAndShowsTheBar() {
@@ -289,7 +313,7 @@ class QuickAddPhoneTest {
         waitFor("undo-text")
         node("undo-text").assertTextEquals("Deleted “Thimble”")
         assertTrue(!exists("undo"))
-        assertTrue(!exists("added-0"))
+        waitGone("added-0")
         assertEquals(Route.QuickAdd, session.nav.stack.value.last())
     }
 
@@ -322,5 +346,18 @@ class QuickAddPhoneTest {
             runCatching { node("undo-text").assertTextEquals("Added “Chalk pencil”") }.isSuccess
         }
         assertTrue(exists("undo"))
+    }
+
+    /** Decision 3: a typed name is not lost by one press of ✕: it is added, with its Undo; the next ✕ leaves. */
+    @Test
+    fun closeKeepsATypedName() {
+        openQuickAdd()
+        node("quick-field").performTextInput("Thimble")
+        node("quick-close").performClick()
+        waitFor("added-0")
+        node("undo-text").assertTextEquals("Added “Thimble”")
+        node("quick-close").performClick()
+        waitFor("search-field")
+        assertEquals(listOf("Thimble"), runBlocking { session.app.inventory.items() }.map { it.name })
     }
 }

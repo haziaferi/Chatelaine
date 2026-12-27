@@ -4,6 +4,9 @@ import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import org.junit.After
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -14,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** R60: the daily backup at start, from the settings, once a day however long the device was off. */
 class DailyBackupTest {
@@ -22,6 +26,11 @@ class DailyBackupTest {
 
     private val hour = 60L * 60 * 1000
     private val now = 1_800_000_000_000L
+
+    /** When the date of [now] began, where the test runs. */
+    private val midnight = TimeZone.currentSystemDefault().let { zone ->
+        Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date.atStartOfDayIn(zone).toEpochMilliseconds()
+    }
     private val dir by lazy { tmp.newFolder("device") }
     private val backups by lazy { tmp.newFolder("backups") }
     private val settings by lazy { FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")) }
@@ -53,11 +62,11 @@ class DailyBackupTest {
 
     @Test
     fun notDueNothingWritten() {
-        backupFolder(last = now - 23 * hour)
+        backupFolder(last = midnight)
 
         assertNull(backupIfDue(app()))
         assertEquals(emptyList(), written())
-        assertEquals(now - 23 * hour, settings.settings.value.lastBackupMillis)
+        assertEquals(midnight, settings.settings.value.lastBackupMillis)
     }
 
     @Test
@@ -165,5 +174,14 @@ class DailyBackupTest {
         assertNotNull(runBlocking { backupIfDue(app, settings, changing, now) })
         assertEquals(now - 48 * hour, settings.settings.value.lastBackupMillis)
         assertEquals(other, settings.settings.value.backupFolder)
+    }
+
+    /** R60, once a day: the date counts, so an app opened a little earlier than the day before makes that day's backup. */
+    @Test
+    fun aNewDayIsDueBefore24Hours() {
+        backupFolder(last = midnight - hour / 2)
+
+        assertNotNull(backupIfDue(app()))
+        assertEquals(now, settings.settings.value.lastBackupMillis)
     }
 }

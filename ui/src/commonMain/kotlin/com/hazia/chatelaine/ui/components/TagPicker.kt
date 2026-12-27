@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.sameItemName
@@ -106,6 +108,8 @@ fun PickerHeading(text: String, modifier: Modifier = Modifier) {
  * A tappable row in a picker or the type-ahead (`pick-N`, `remove-N`, `suggest-tag-N`): [icon], [label] in `body`, and
  * an optional [count] in `meta`, `size-target` tall over a `colour-rule` rule; pressed: `colour-selected`. Not
  * [enabled] (Tags' move picker: "now", "has a “sewing”"), it is shown, not offered: its icon and label in `colour-sub`.
+ * [picked], in a list where a row is picked before the button acts: lit in `colour-selected` with a check at its end
+ * (`-check`), and read as selected or not; null elsewhere.
  */
 @Composable
 fun PickRow(
@@ -116,6 +120,7 @@ fun PickRow(
     modifier: Modifier = Modifier,
     count: String? = null,
     enabled: Boolean = true,
+    picked: Boolean? = null,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -125,10 +130,11 @@ fun PickRow(
             .testTag(testTag)
             .fillMaxWidth()
             .heightIn(min = sizeToken("target"))
-            .background(if (pressed && enabled) p.selected else Color.Transparent)
+            .background(if (picked == true || (pressed && enabled)) p.selected else Color.Transparent)
             .bottomRule(sizeToken("rule"), p.rule)
             .focusRing(source, RectangleShape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { if (picked != null && enabled) selected = picked }
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
         verticalAlignment = Alignment.CenterVertically,
@@ -136,5 +142,6 @@ fun PickRow(
         Icon(icon, color = if (enabled) p.ink else p.sub)
         BasicText(label, Modifier.weight(1f), style = type("body", if (enabled) p.ink else p.sub))
         if (count != null) BasicText(count, style = type("meta", p.sub))
+        if (picked == true) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
     }
 }

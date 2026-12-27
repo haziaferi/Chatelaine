@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -112,6 +111,10 @@ class QuickAddWindowsTest {
         waitFor("quick-field")
     }
 
+    /** Waits until Search has read its [n] results: Ctrl+A before that finds nothing to select. */
+    private fun ComposeUiTest.waitResults(f: Fixture, n: Int) =
+        waitUntil(timeoutMillis = 5_000) { f.session.search.state.value.results.size == n }
+
     /** Types [name] in the field and presses Enter; waits for its row. */
     private fun ComposeUiTest.addByEnter(name: String) {
         onNodeWithTag("quick-field").performTextInput(name)
@@ -122,7 +125,7 @@ class QuickAddWindowsTest {
     }
 
     private fun ComposeUiTest.focused(tag: String) =
-        onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        exists(tag) && onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
 
@@ -532,6 +535,24 @@ class QuickAddWindowsTest {
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value, "no reopen after a save that succeeded")
     }
 
+    /** The phone's way: a failure seen on screen is no reason to come back; back ends the visit. */
+    @Test
+    fun aFailureSeenOnScreenDoesNotBringQuickAddBack() = withSession { f ->
+        waitFor("search-screen")
+        f.session.nav.open(Route.QuickAdd)
+        waitFor("quick-field")
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitFor("save-failed-text")
+        f.session.nav.back()
+        waitFor("search-screen")
+        waitUntil(timeoutMillis = 5_000) { f.session.quickAddOpen.value == null }
+        waitForIdle()
+        assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+        f.failing.failing = false
+    }
+
     /** N1: Enter then Esc on a slow save that succeeds: the item is kept, and the visit closes. */
     @Test
     fun aSlowSaveThenEscKeepsTheItemAndCloses() = withSession { f ->
@@ -579,6 +600,7 @@ class QuickAddWindowsTest {
     @Test
     fun ctrlAFromQuickAddsCloseSelectsTheResults() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitResults(f, 6)
         onNodeWithTag("quick-close").requestFocus()
         ctrl(Key.A, "quick-close")
         waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 6 }
@@ -587,6 +609,7 @@ class QuickAddWindowsTest {
     @Test
     fun ctrlAInQuickAddsFieldSelectsNoResults() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitResults(f, 6)
         onNodeWithTag("quick-field").performTextInput("Thimble")
         ctrl(Key.A, "quick-field")
         waitForIdle()
@@ -612,6 +635,7 @@ class QuickAddWindowsTest {
     @Test
     fun arrowsInSearchHandThePaneToTheRow() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitFor("row-0")
         onNodeWithTag("search-field").requestFocus()
         waitUntil(timeoutMillis = 5_000) { focused("search-field") }
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
@@ -666,6 +690,7 @@ class QuickAddWindowsTest {
     fun closingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
         openQuickAdd()
         addByEnter("Thimble")
+        waitFor("row-0")
         onNodeWithTag("row-0").performClick()
         waitFor("item-close")
         assertTrue(!exists("quick-field"))
@@ -705,7 +730,11 @@ class QuickAddWindowsTest {
         openQuickAdd()
         addByEnter("Thimble")
         waitFor("undo")
-        val row = (0..6).first { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+        var row: Int? = null
+        waitUntil(timeoutMillis = 5_000) {
+            row = (0..6).firstOrNull { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+            row != null
+        }
         onNodeWithTag("row-$row").performClick()
         waitFor("item-close")
         onNodeWithTag("item-close").performClick()
@@ -721,6 +750,7 @@ class QuickAddWindowsTest {
     @Test
     fun deletingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitFor("row-2")
         onNodeWithTag("row-2").performClick()
         waitFor("item-delete")
         onNodeWithTag("item-delete").performClick()
@@ -806,5 +836,32 @@ class QuickAddWindowsTest {
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
         onNodeWithTag("quick-add").performClick()
         waitFor("added-0")
+    }
+
+    /** Decision 3: a typed name is not lost by one press of ✕: it is added, with its Undo; the next ✕ ends the visit. */
+    @Test
+    fun closeKeepsATypedName() = withSession { f ->
+        openQuickAdd()
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        onNodeWithTag("quick-close").performClick()
+        waitFor("added-0")
+        onNodeWithTag("undo-text").assertTextEquals("Added “Thimble”")
+        assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
+        onNodeWithTag("quick-close").performClick()
+        waitGone("quick-field")
+        assertNull(f.session.quickAddOpen.value)
+    }
+
+    /** The undo bar's Ctrl+Z works too when the focus has left the pane, which still shows the bar. */
+    @Test
+    fun ctrlZTakesBackTheLastAddFromTheList() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("search-screen").requestFocus()
+        waitUntil(timeoutMillis = 5_000) { !focused("quick-field") }
+        assertTrue(exists("undo-text"))
+        ctrl(Key.Z)
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.none { it.name == "Thimble" } }
     }
 }

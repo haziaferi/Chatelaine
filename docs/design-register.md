@@ -97,6 +97,17 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
   trash (`docs/design/trash.md`).
 - **Expiry from shelf life (Prepper).** An expiry worked out from a product's shelf life and its packing or opening
   date, beside R109's label reading.
+- **A module's tag after an older delete** (review, 2026-12-26). A device that has not met a tag's delete yet makes
+  the tag as never written (`addModuleTag`), so the delete, when it arrives, takes the tag away again with what was
+  tagged since. The ready-made fields had the same fault and no longer do. Nothing calls it before this stage; settle
+  it with "Getting a deleted module tag back" (`docs/fresh-eyes-2026-12-25.md`).
+- **More bought before the old one is finished** (fresh-eyes pass, 2026-12-26). Milk bought while a carton is still open
+  only raises the quantity (R117), so the item keeps the old carton's expiry and opened-on dates. No rule says which
+  date shows, or whether an item can have two.
+- **A receipt open on a phone that is replaced** (fresh-eyes pass, 2026-12-26). A receipt belongs to the device it was
+  opened on (R140); a new or recovered phone has a new device id, so nothing closes the old one's.
+- **Where stores are managed (R141)** (fresh-eyes pass, 2026-12-26). R141 lets stores be added, renamed and deleted, but
+  no record names a screen for it.
 
 ## Sync (design pass)
 
@@ -109,6 +120,9 @@ The HomeBox and solyto entries are ideas only: their projects are AGPL-3.0, and 
 - **Photo temp files.** A `blobs/.tmp-<hash>` with no whole file beside it is never cleared: it may be another device's
   write in progress. It can be left by a crash during the first upload of a photo that was deleted before the retry.
 - **History and backups.** History is not in backups.
+- **Stage 1's round trips on Android** (R49; fresh-eyes pass, 2026-12-26). Export and import, a two-device sync with
+  conflicts, and a damaged database kept run in full on the desktop JVM; Android's own tests cover the damaged database
+  and parts of the other two.
 - **Another device's half-done swap.** `SafSyncFolder` finishes any `.tmp-old-<name>` it finds in a directory it
   reads, not only this device's; in a backup folder two devices write at once, it could finish another's swap early.
   The folder object does not know the device's tag, so it cannot tell them apart cheaply.
@@ -127,14 +141,16 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 
 - **Results under place headings (boxorg).** Search shows one flat list with the place on each row (round B, S5);
   grouping results by place stays an idea for later.
-- **Italian placeholder at large text.** Search's placeholder "Trova oggetti o etichette" does not fit the phone's
-  field at large font sizes (Task 9's device walk). A copy decision: a shorter wording, or a placeholder that may wrap.
+- **Italian placeholder too long.** Search's placeholder is "Cerca oggetti, etichette o posti" since stage 3, and the
+  phone's field cuts it at the normal text size, not only at large ones (Task 9's device walk; 2026-12-25). A copy
+  decision, with a proposed wording in `docs/fresh-eyes-2026-12-25.md`.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
   it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
 - **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
   "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
-  wording without the 0, such as "2 through its sub-tags".
+  wording without the 0, such as "2 carry “sewing” only through a sub-tag"; the Italian says that since 2026-12-26
+  ("2 oggetti hanno «sewing» solo tramite una sottoetichetta").
 - **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
   "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
   (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
@@ -161,29 +177,33 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).
-- **Questions and sheets for the keyboard and screen readers** (code review, 2026-12-07). The scrim behind a question
-  or a sheet blocks the mouse and touch only: on Windows, Tab still reaches the buttons behind it (and Enter acts on
-  them); on the phone, TalkBack can still move to the rows behind a sheet. search.md says "dimmed and inert". The
-  pass decides how focus stays inside (a focus group, or the question in its own window) and records it. The question
-  dialog is also drawn four times (Item, Tags, Tag items, Settings): one shared component would carry the fix once.
-- **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item page are now saved when the
+- **Sheets and side panels for the keyboard on Windows** (code review, 2026-12-07; narrowed 2026-12-25). A question now
+  keeps Tab inside, and on the phone TalkBack finds nothing behind a question or a sheet. A Windows panel (Add tag,
+  Move…, the kind picker) still lets Tab walk out to the page behind it. Whether it should hold Tab as a question does,
+  or be left by Tab as a side panel, is open.
+- **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item, Place and Fields pages are saved when the
   app goes to the background (not on a rotation, where the page stays); the open page, the query and a selection are
   not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being retyped, so a
-  count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. No record
-  says which of these should come back.
+  count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. A photo, a
+  folder or a backup picked while Android ended the app is dropped without a word, since nothing waits for the answer
+  any more. No record says which of these should come back.
 - **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
   meanwhile ends quietly on Search and on the Item page; Quick add's Undo says nothing when its delete fails, where
   other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.
 - **The device's language changed while the app runs** (R18, code review). With Language on "as the device", the
   session keeps the language it started with until Android ends the process.
-- **The restore picker's first folder.** "Restore a backup…" opens the picker in Documents on Windows (stage 2's
-  Windows walk). On the phone it opens wherever the system picker was last (the backup folder in stage 2's phone
-  restore, only because that folder had just been picked). Starting it in the backup folder, when one is set, saves a
-  search after a recovery. Both platforms'
-  pickers take a starting folder (`JFileChooser`'s current directory, the document picker's initial location).
+- **The restore picker's first folder, on the phone.** "Restore a backup…" opens the system picker wherever it was last
+  (the backup folder in stage 2's phone restore, only because that folder had just been picked). Starting it in the
+  backup folder, when one is set, saves a search after a recovery; the document picker takes an initial location. On
+  Windows it does so since 2026-12-25.
+
+- **A thing that becomes a place** (fresh-eyes pass, 2026-12-26). An empty gift box logged as an item (R111) that starts
+  to hold things must be deleted and made again as a place. Rare; "Turn into a place" on the Item page would do it.
 
 ## Before release
 
+- **The installer and screen readers.** A packaged Windows app needs the `jdk.accessibility` module in its Java runtime,
+  or no screen reader can read it (README, Java Access Bridge).
 - **Window icon.** The Windows app shows the default window icon (Task 9's walk); it needs the app's own.
 - **Full palettes.** The look is v1 (owner, 2026-11-30): look B with a sage accent, the system font. The owner settles
   full palettes, and any other refinement of the look, once the app is complete.

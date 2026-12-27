@@ -1,11 +1,9 @@
 package com.hazia.chatelaine.ui.item
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,13 +23,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -39,7 +35,6 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Sheet
-import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -101,7 +96,12 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                 )
             }
 
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
+            // While the item is read there is nothing to scroll: attached then, the scroll would forget where it was.
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.weight(1f).fillMaxWidth().then(if (state.item == null) Modifier else Modifier.verticalScroll(scroll))
+                    .padding(bottom = spaceToken("l")),
+            ) {
                 if (state.item != null) {
                     ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) })
                     if (state.canSplit) {
@@ -129,7 +129,10 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
 
         val name = state.item?.name.orEmpty()
         if (sheet != null && state.item != null) {
-            Sheet(sheetTitle(s, sheet, name), model::closeSheet) {
+            Sheet(
+                sheetTitle(s, sheet, name), model::closeSheet,
+                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
+            ) {
                 when (sheet) {
                     ItemSheet.Split -> SplitBody(model, state, onDone = model::closeSheet)
                     ItemSheet.AddTag -> {
@@ -152,7 +155,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
             }
         }
 
-        if (state.confirmingDelete && state.item != null) DeleteDialog(model, name)
+        ItemDeleteQuestion(model, state, wide = false)
 
         val viewing = state.viewing
         if (viewing != null && state.item != null) ItemPhotoView(model, state, viewing)
@@ -199,39 +202,6 @@ private fun ItemPhotoView(model: ItemModel, state: ItemPageState, viewing: Int) 
             val photo = photos.getOrNull(page)
             if (photo != null) {
                 PhotoPicture(photo.hash, photo.present, s.photoOf(item.name), model::photoBytes, Modifier.fillMaxSize())
-            }
-        }
-    }
-}
-
-/** The delete question over a scrim (decision 7): `space-gutter` from the sides, 30 % down; the buttons share the row. */
-@Composable
-private fun DeleteDialog(model: ItemModel, name: String) {
-    val p = LocalPalette.current
-    val keep = remember { FocusRequester() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
-        val shape = shapeToken("control")
-        Column(
-            Modifier
-                .testTag("delete-dialog")
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = maxHeight * 0.3f)
-                .fillMaxWidth()
-                .semantics { paneTitle = name }
-                .clip(shape)
-                .background(p.bg)
-                .border(sizeToken("rule-strong"), p.ink, shape)
-                .padding(spaceToken("l")),
-        ) {
-            DeleteQuestion(name, model, keep, Modifier.fillMaxWidth()) { keepIt, delete ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                ) {
-                    Box(Modifier.weight(1f)) { keepIt() }
-                    Box(Modifier.weight(1f)) { delete() }
-                }
             }
         }
     }

@@ -426,4 +426,34 @@ class PlaceTest {
         inventory.tagPlace(cabinet, cleaning)
         assertEquals(listOf("cleaning"), inventory.tagsOfPlace(cabinet).map { it.name }, "tagged again after the untag")
     }
+
+    /** R152: an item in the trash is not in what the question says, does not stop the delete, and still moves up. */
+    @Test
+    fun aPlaceHoldingOnlyATrashedItemIsDeletedAsAsked() = run {
+        val chest = inventory.addPlace("chest")
+        val drawer = inventory.addPlace("drawer", chest)
+        val pins = inventory.addItem("pins")
+        inventory.placeItem(pins, drawer)
+        inventory.trashItem(pins)
+
+        inventory.deletePlace(drawer, PlaceDeleteShape(0, 0, chest))
+
+        assertNull(inventory.getPlace(drawer))
+        inventory.restoreFromTrash(pins)
+        assertEquals(chest, inventory.getItem(pins)?.placeId)
+    }
+
+    /** R30, R152: an item taken out of a place that goes, with none above it, is unplaced: it is listed as not placed. */
+    @Test
+    fun aTakenOutItemOfADeletedSiteIsUnplaced() = run {
+        val site = inventory.addPlace("flat", isSite = true)
+        val drill = inventory.addItem("drill")
+        inventory.placeItem(drill, site)
+        inventory.setAway(drill, true)
+
+        inventory.deletePlace(site)
+
+        assertEquals(ItemState.UNPLACED, inventory.state(drill))
+        assertEquals(listOf(drill), inventory.search(SearchQuery("", unplacedOnly = true)).map { it.id })
+    }
 }

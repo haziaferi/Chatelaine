@@ -1,6 +1,6 @@
 # Purpose map
 
-Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against the seven walked reference apps. The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed last (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.
+Which purpose each screen serves, decided before any screen is built (R90) and scored on R91's axes against seven reference apps, four walked and three read from source (`docs/reference-apps.md`). The Inventory screens, under purpose set S5, approved by the owner on 2026-11-25; the Wardrobe, Pantry and Shopping screens are provisional until each module is designed (R97, stage 10), and the homepage is designed last (R84). The scored data is in `docs/purpose-map/`. Replaces the unscored draft of 2026-10-28 (in git history); its purposes, scored as set SD, came last of five.
 
 Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit the JSON, not this page.
 
@@ -10,9 +10,9 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 |---|---|---|---|
 | P1 | **Log** | get things into the app, by hand or from a photo, and fix what was logged | 4 |
 | P2 | **Find** | find a thing and see where it is | 4 |
-| P3 | **Arrange** | keep places and tags in order and things where they belong | 2 |
+| P3 | **Arrange** | keep places and tags in order and things where they belong | 3 |
 | P4 | **Use up and buy** | keep track of what runs out, wears or needs buying, and buy it | 4 |
-| P5 | **Look after the app** | keep the data safe and the app set up | 2 |
+| P5 | **Look after the app** | keep the data safe and the app set up | 3 |
 
 ## P1 Log
 
@@ -36,6 +36,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 
 | Screen | Status | Holds | Reference apps with this kind of function |
 |---|---|---|---|
+| **Places** | built in stage 3 as the entry to the Place page (see the overlap table); to be confirmed by the owner | see the sites and top-level places, each with how much it holds; add a site or a place | new |
 | **Place page** | approved 2026-11-25 | build a place tree across several sites; give a place tags, notes, photo; see what is inside a place; see a place's path up the tree; move a place with its contents; mark items on a settled-area photo; print photo labels with a qr code; open a place from its label qr; open a place from an nfc tag | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList |
 | **Tags** | approved 2026-11-25 | nest tags under a parent tag; give a kept-together tag a home place; see a tag's items away from home; set a tag's kind and edit kinds; browse top-level tags | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
 
@@ -54,6 +55,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 |---|---|---|---|
 | **Backup and restore** | approved 2026-11-25 | export and import data with photos; restore a backup by merging; roll back to a backup | boxorg, flindex, hot-stuff, personal-stuff, prepper, whohasmystuff |
 | **Settings** | approved 2026-11-25 | download larger optional models; use an ai-service key for recognition; choose approximate or exact counts; turn modules on or off; give items and wishes a savings category; turn on the savings export; sync phone and pc through a folder; back up automatically to a chosen folder; switch the app's language; get expiry notifications; get low-stock notifications; get add-to-list notifications; get usage-rate notifications; get run-out notifications for chosen items; get laundry notifications; get a seasonal swap notification | boxorg, flindex, hot-stuff, personal-stuff, prepper, StuffList, whohasmystuff |
+| **Trash** | built in stage 3 (R152); to be confirmed by the owner | see deleted items and how long they stay; restore a deleted item; empty the trash | new |
 
 ## Surfaces outside the screens
 
@@ -78,6 +80,7 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 | settings | Settings | none |
 | notification switches | Settings | none |
 | backups | Backup and restore | none |
+| deleted items | Trash | none |
 
 ## Overlap candidates
 
@@ -93,10 +96,11 @@ Generated from `docs/purpose-map.json` by `tools/purpose_map.py --render`; edit 
 
 ## Scores (R91)
 
-- Coverage and exclusivity: means over the seven walked apps' 122 functions, each with the 23 scenario steps of R05 to R11, R114 and R115. Fit: over Chatelaine's 107 functions. Potential: the share of the 76 functions Chatelaine lacks or only partly has whose main facet lands in a purpose.
+- Coverage and exclusivity: means over the seven apps' 122 functions, each with the 23 scenario steps of R05 to R11, R114 and R115. Fit: over Chatelaine's 107 functions. Potential: the share of the 76 functions Chatelaine lacks or only partly has whose main facet lands in a purpose.
 - Screen count: functions per screen, 2 or fewer scores 0, 8 or more scores 1. Steps: per scenario, the fewest taps any map needs over this map's taps, 0 when it cannot be done. Recall: 1 minus the share of steps that need something the screen does not show.
 - Plateau test: how often a map comes first with every constant moved down and up by a third.
 - Reference apps are scored as controls on the screens-and-homes axes; every one must score below the chosen map.
+- The scores are of the map as approved on 2026-11-25. Places and Trash were added to the tables above on 2026-12-26, after they were built, and are not scored.
 
 ### Purpose sets
 

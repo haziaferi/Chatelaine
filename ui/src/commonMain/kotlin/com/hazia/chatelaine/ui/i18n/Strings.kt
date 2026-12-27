@@ -137,12 +137,15 @@ interface Strings {
     /** A day and time as this language writes it short: "1 Dec, 18:40". [month] is 1 to 12. */
     fun shortDate(day: Int, month: Int, hour: Int, minute: Int): String
     val restore: String
+
+    /** What a screen reader hears for a row's Restore in the trash. */
+    fun restoreNamed(name: String): String
     val deleteItem: String
     val deleteItemWindows: String
     fun deleteTitle(name: String): String
     val keepIt: String
 
-    /** Keep it, for a tag (an etichetta: feminine in Italian). */
+    /** Keep it, for a tag, a photo or a choice (feminine in Italian). */
     val keepTag: String
     val delete: String
     val deletedElsewhere: String
@@ -236,8 +239,13 @@ interface Strings {
      * null: to the top level.
      */
     fun deleteTagSubsRenamed(n: Int, renames: List<SubTagRenamed>, parent: String?): String
-    /** [n] items lose the tag; after a rename the sentence names the tag, [renamedFrom]. */
-    fun deleteTagItems(n: Int, renamedFrom: String?): String
+    /**
+     * [items] and [places] (one may be 0) lose the tag; after a rename the sentence names the tag, [renamedFrom].
+     * [nothingElse]: says that nothing else changes (never after a rename).
+     */
+    fun deleteTagLoses(items: Int, places: Int, renamedFrom: String?, nothingElse: Boolean): String
+    /** The fields that show on something only through the tag stop showing there: by name, up to three. */
+    fun deleteTagFields(names: List<String>): String
     val cantUndo: String
     fun removeKindTitle(kind: String): String
     fun removeKindBody(n: Int): String
@@ -313,10 +321,8 @@ interface Strings {
     /** A backup refused because it is newer than this device's clock. */
     val restoreClockBehind: String
     val startBackupsTitle: String
-    /** [last] the last backup's day ([dayMonth]); null: none yet, and the first sentence goes. */
-    fun startBackupsBody(last: String?): String
-    /** A day as this language writes it short: "1 Dec". [month] is 1 to 12. */
-    fun dayMonth(day: Int, month: Int): String
+    /** [day] and [month] (1 to 12) of the last backup; null: none yet, and the first sentence goes. */
+    fun startBackupsBody(day: Int?, month: Int?): String
     val keepWaiting: String
     val startBackups: String
 
@@ -335,6 +341,7 @@ interface Strings {
      * files there, so the likely cause is a full storage; the app tries again when it is opened again.
      */
     val databaseUnopenablePhone: String
+
     // ---- Places and the Place page (docs/design/places.md, docs/design/place.md) ----
 
     val navPlaces: String
@@ -346,7 +353,8 @@ interface Strings {
     val newPlace: String
     val newPlaceName: String
     val newPlaceSite: String
-    val newPlaceWhere: String
+    /** Where the new place goes; [site]: the box "A separate site" is ticked. */
+    fun newPlaceWhere(site: Boolean): String
     val addPlace: String
     val noPlacesTitle: String
     val noPlacesBody: String
@@ -392,10 +400,10 @@ interface Strings {
     val deleteWord: String
     val deletePlaceConfirm: String
     val deleteTagConfirm: String
-    /** The photo question (R31): one photo or several. */
+    /** The photo question (R31) and its two answers: one photo or several. */
     fun photoAsk(name: String, many: Boolean): String
-    val stillRight: String
-    val itsOutdated: String
+    fun stillRight(many: Boolean): String
+    fun itsOutdated(many: Boolean): String
     fun outdatedHint(many: Boolean): String
     val placeDeletedElsewhere: String
     val fieldsLabel: String
@@ -436,13 +444,17 @@ interface Strings {
     /** The delete question's body: to the trash (P12, R152). */
     val deleteToTrashBody: String
 
-    // Stage 3, round B: Search's additions (search.md S1-S6) and the trash (trash.md).
+    // ---- Moving several items, from Search (docs/design/search.md S1-S6) ----
+
     val moveMany: String
     fun moveManyTitle(n: Int): String
     fun movedMany(n: Int, place: String): String
     fun photosStillRight(names: List<String>, count: Int): String
     val retakeThem: String
     val colPlace: String
+
+    // ---- The trash (docs/design/trash.md) ----
+
     val navTrash: String
     fun trashSummary(n: Int): String
     val trashWhy: String
@@ -457,13 +469,16 @@ interface Strings {
     val emptyTrash: String
     val trashEmptyTitle: String
 
-    // Stage 3, round B: the Fields screen (fields.md).
+    // ---- The Fields screen (docs/design/fields.md) ----
+
     val navFields: String
     fun fieldsCount(own: Int, presets: Int): String
     val fieldsYours: String
     val fieldsInventory: String
     fun fieldWhere(type: String, tags: List<String>, items: Int, places: Int): String
     fun fieldNameTaken(name: String): String
+    /** On the list, after a page left with a name that is [taken]: the field [name] keeps its own. */
+    fun fieldNameKept(name: String, taken: String): String
     fun fieldHidden(type: String): String
     val newField: String
     val newFieldMore: String
@@ -487,12 +502,26 @@ interface Strings {
     val whereItGoes: String
     val notOnTagYet: String
     val addedFromItemPage: String
+    /** A preset's name (R45) in this language, by its key; null where the stored name, in English, is the one to show. */
+    fun presetName(key: String): String?
+    /** A unit's name (R44) beside a number: [one] for the number 1; a unit the app does not know as it is. */
+    fun unitName(unit: String, one: Boolean): String
+    /** The mark before a number's decimals; the other of '.' and ',' splits thousands. */
+    val decimalMark: Char
+    /** A date field's value (R109); [day] null: the month and year. [month] is 1 to 12. */
+    fun fieldDate(day: Int?, month: Int, year: Int): String
+    /** An empty date field's hint: how a date can be typed. */
+    fun dateHint(monthYear: Boolean): String
+    /** Opens a web link field's address in the browser, and for a screen reader the same with the field's name. */
+    val openLink: String
+    fun openLinkOf(field: String): String
     fun takeOffTag(name: String): String
     fun onItem(name: String): String
     val shownHeading: String
     val hideField: String
     val hideFieldWhy: String
-    fun presetOnSingleItems(n: Int): String
+    /** Where a preset is: on how many single [items] and [places]. */
+    fun presetOnSingleItems(items: Int, places: Int): String
     val presetKept: String
     fun removeChoiceTitle(name: String): String
     fun removeChoiceBody(n: Int): String
@@ -512,6 +541,10 @@ interface Strings {
     /** Accessibility: the camera's ✕ and its shutter. */
     val closeCamera: String
     val takePhoto: String
+
+    /** Over the viewfinder while the camera writes its shot, and over the still while it is stored. */
+    val takingPhoto: String
+    val savingPhoto: String
     val cameraOffTitle: String
     val cameraOffBody: String
     val openSettings: String

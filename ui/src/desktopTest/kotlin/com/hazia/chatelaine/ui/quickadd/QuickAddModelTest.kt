@@ -142,6 +142,8 @@ class QuickAddModelTest {
         assertEquals("Thimble", model.state.value.failedName)
         assertNull(model.state.value.lastAdd)
 
+        model.drawn(model.state.value)
+
         app.failing = false
         val id = assertNotNull(model.add())
         assertNull(model.state.value.failedName)
@@ -262,6 +264,81 @@ class QuickAddModelTest {
         }
     }
 
+    /**
+     * A save that failed as the screen was left, before the screen drew it, counts as one that failed after: Quick add
+     * shows again with the name (quick-add.md, "For the refinement pass"). Left once more, the visit ends.
+     */
+    @Test
+    fun aFailureNotDrawnBringsQuickAddBackOnce() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val m = session.quickAdd()
+            m.setText("Thimble")
+            app.failing = true
+            m.submit()
+            m.awaitSaves()
+            assertEquals("Thimble", m.state.value.failedName)
+            session.endQuickAdd(m, reopen = true)
+            session.nav.stack.await { it.last() == com.hazia.chatelaine.ui.nav.Route.QuickAdd }
+            assertSame(m, session.quickAddOpen.value)
+            assertEquals("Thimble", m.state.value.text)
+
+            session.nav.back()
+            session.endQuickAdd(m, reopen = true)
+            assertNull(session.quickAddOpen.value)
+            assertEquals(listOf<com.hazia.chatelaine.ui.nav.Route>(com.hazia.chatelaine.ui.nav.Route.Search), session.nav.stack.value)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** An end called off has no say in what was seen: the failure it waited for, never drawn, brings the screen back. */
+    @Test
+    fun aCalledOffEndLeavesItsFailureToBeSeen() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        val gate = java.util.concurrent.CountDownLatch(1)
+        try {
+            session.search.state.await { !it.loading } // else its first read could take the gate
+            val m = session.quickAdd()
+            m.setText("Thimble")
+            app.nextUseGate = gate
+            app.failing = true
+            m.submit()
+            session.endQuickAdd(m, reopen = true) // back
+            assertSame(m, session.quickAdd()) // taken up again
+            gate.countDown()
+            m.awaitSaves()
+            kotlinx.coroutines.delay(200) // the end called off has run too
+            session.endQuickAdd(m, reopen = true) // back again, before the screen has drawn the failure
+            assertSame(m, session.quickAddOpen.value, "the name is not lost")
+            assertEquals(com.hazia.chatelaine.ui.nav.Route.QuickAdd, session.nav.stack.value.last())
+        } finally {
+            gate.countDown()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** A name not saved keeps its bar until the screen has drawn it, though the next name is saved at once. */
+    @Test
+    fun theNextSaveDoesNotHideAFailureNotYetSeen() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val model = QuickAddModel(app, scope)
+        model.setText("Glue")
+        app.failing = true
+        assertNull(model.add("Pins"))
+        app.failing = false
+        assertNotNull(model.add("Tape"))
+        assertEquals("Pins", model.state.value.failedName)
+        model.drawn(model.state.value)
+        assertNotNull(model.add("Tacks"))
+        assertNull(model.state.value.failedName)
+        assertEquals("Glue", model.state.value.text)
+    }
+
     /** Round 4, scenario A by explicit steps: the newest end decides, and a late failure shows Quick add again. */
     @Test
     fun theNewestEndDecidesAndALateFailureReopens() = withApp { real, scope ->
@@ -342,7 +419,7 @@ class QuickAddModelTest {
             m.submit()
             session.endQuickAdd(m, reopen = true) // back
             assertSame(m, session.quickAdd()) // taken up again
-            m.state.await { it.failedName == "Thimble" } // seen on screen
+            m.drawn(m.state.await { it.failedName == "Thimble" })
             app.failing = false
             m.submit() // a slow save that succeeds
             session.endQuickAdd(m, reopen = true) // back
@@ -363,5 +440,64 @@ class QuickAddModelTest {
         val thimble = assertNotNull(model.add("Thimble"))
         app.inventory.deleteItem(pins)
         model.state.await { s -> s.added.map { it.id } == listOf(thimble) }
+    }
+
+    /**
+     * Two of the same name, the first not saved, the second saved, and the screen left meanwhile: the bar for the first
+     * stays, Quick add comes back once with it, and the next end ends the visit.
+     */
+    @Test
+    fun theSameNameSavedByAnotherAddDoesNotHideTheFailure() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        val gate = java.util.concurrent.CountDownLatch(1)
+        try {
+            session.search.state.await { !it.loading } // else its first read could take the gate
+            val m = session.quickAdd()
+            app.nextUseGate = gate
+            m.setText("Pins")
+            m.submit() // waits at the gate, then is saved
+            while (app.nextUseGate != null) kotlinx.coroutines.delay(5)
+            app.failing = true
+            m.setText("Pins")
+            m.submit() // fails
+            m.state.await { it.failures == 1 }
+            app.failing = false
+            session.endQuickAdd(m, reopen = true)
+            gate.countDown()
+            m.awaitSaves()
+            kotlinx.coroutines.delay(200) // the end has run too
+            assertSame(m, session.quickAddOpen.value, "one of the two was not saved")
+            assertEquals("Pins", m.state.value.failedName)
+            session.endQuickAdd(m, reopen = true)
+            session.quickAddOpen.await { it == null }
+        } finally {
+            gate.countDown()
+            dir.deleteRecursively()
+        }
+    }
+
+    /** The same name added again after its save failed is that name's second try: the failure is over, drawn or not. */
+    @Test
+    fun aSecondTryThatSavesEndsAFailureNotDrawn() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val dir = testDir()
+        val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
+        try {
+            val m = session.quickAdd()
+            app.failing = true
+            m.setText("Pins")
+            m.submit()
+            m.state.await { it.failedName == "Pins" }
+            app.failing = false
+            m.submit()
+            m.awaitSaves()
+            assertNull(m.state.value.failedName)
+            session.endQuickAdd(m, reopen = true)
+            session.quickAddOpen.await { it == null }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

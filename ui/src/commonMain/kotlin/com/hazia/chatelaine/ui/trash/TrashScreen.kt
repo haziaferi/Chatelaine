@@ -1,11 +1,10 @@
 package com.hazia.chatelaine.ui.trash
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,24 +23,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -53,9 +54,10 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PLACE_PATH_SEPARATOR
 import com.hazia.chatelaine.ui.components.QuestionDialog
+import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
-import com.hazia.chatelaine.ui.components.shapeToken
+import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
@@ -75,12 +77,48 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (String) -> Unit = { nav.open(Route.Item(it)) }) {
+    ReadWhileShown(model.reads)
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
     SystemBack(enabled = state.asking) { model.keep() }
 
-    Box(Modifier.fillMaxSize().background(p.bg)) {
+    val focus = LocalFocusManager.current
+    val root = remember { FocusRequester() }
+    val list = remember { FocusRequester() }
+    val next = remember { FocusRequester() }
+    var rootFocused by remember { mutableStateOf(false) }
+    var listFocused by remember { mutableStateOf(false) }
+    // The row being restored and its place in the list: once it has gone, the next row's Restore takes the focus.
+    var restoring by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    if (wide) {
+        LaunchedEffect(Unit) { root.requestFocus() }
+        LaunchedEffect(state.rows) {
+            if (restoring?.let { (id, _) -> state.rows.none { it.itemId == id } } == true) {
+                if (state.rows.isNotEmpty()) next.requestFocus()
+                restoring = null
+            }
+        }
+    }
+
+    /** Decision 6: each row has one control, Restore, so the arrows step row by row; from the screen, to the first. */
+    fun onKey(e: KeyEvent): Boolean = when {
+        e.type != KeyEventType.KeyDown || model.state.value.asking -> false
+        e.key == Key.DirectionDown && rootFocused -> list.requestFocus()
+        e.key == Key.DirectionDown && listFocused -> focus.moveFocus(FocusDirection.Next)
+        e.key == Key.DirectionUp && listFocused -> focus.moveFocus(FocusDirection.Previous)
+        else -> false
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(p.bg).then(
+            if (wide) {
+                Modifier.onPreviewKeyEvent(::onKey).keepsKeys(root).onFocusChanged { rootFocused = it.isFocused }.focusable()
+            } else {
+                Modifier
+            },
+        ),
+    ) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .then(if (wide) Modifier.widthIn(max = sizeToken("content")) else Modifier),
@@ -91,7 +129,7 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "trash-back")
+                Tip(if (wide) s.keyEscape else null) { IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "trash-back") }
                 BasicText(s.navTrash, Modifier.testTag("trash-title").semantics { heading() }, style = type("title", p.ink))
             }
             when {
@@ -103,20 +141,16 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
                         Modifier.testTag("trash-why").padding(horizontal = spaceToken("gutter")).padding(bottom = spaceToken("s")),
                         style = type("meta", p.sub),
                     )
-                    val focus = LocalFocusManager.current
                     LazyColumn(
-                        Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth().onPreviewKeyEvent { e ->
-                            // Decision 6: each row has one control, Restore, so the arrows step row by row.
-                            when {
-                                e.type != KeyEventType.KeyDown -> false
-                                e.key == Key.DirectionDown -> focus.moveFocus(FocusDirection.Next)
-                                e.key == Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous)
-                                else -> false
-                            }
-                        },
+                        Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth()
+                            .onFocusChanged { listFocused = it.hasFocus }.focusRequester(list).focusGroup(),
                     ) {
                         itemsIndexed(state.rows, key = { _, row -> row.itemId }) { i, row ->
-                            TrashRowView(i, row) { model.launch { restore(row.itemId) } }
+                            val takesNext = restoring?.let { minOf(it.second, state.rows.lastIndex) == i } == true
+                            TrashRowView(i, row, if (takesNext) Modifier.focusRequester(next) else Modifier) {
+                                restoring = row.itemId to i
+                                model.launch { restore(row.itemId) }
+                            }
                         }
                     }
                     ActionButton(
@@ -134,7 +168,7 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
 
 /** One deleted item: its name, "23 days left · Bathroom › Cabinet" (`-meta`, the warning icon `-soon`), Restore. */
 @Composable
-private fun TrashRowView(i: Int, row: TrashRow, onRestore: () -> Unit) {
+private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRestore: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Row(
@@ -151,7 +185,11 @@ private fun TrashRowView(i: Int, row: TrashRow, onRestore: () -> Unit) {
                 BasicText(rowMeta(s, row), Modifier.testTag("trash-row-$i-meta"), style = type("meta", p.sub))
             }
         }
-        ActionButton(s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary)
+        ActionButton(
+            s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
+            // Every row's button reads "Restore": a screen reader hears which item.
+            modifier = restoreModifier.semantics { contentDescription = s.restoreNamed(row.name) },
+        )
     }
 }
 

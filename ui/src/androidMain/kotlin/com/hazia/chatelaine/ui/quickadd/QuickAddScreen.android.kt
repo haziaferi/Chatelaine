@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -78,7 +79,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 Modifier.testTag("quick-title").weight(1f).semantics { heading() },
                 style = type("title", p.ink),
             )
-            IconButton(LineIcons.x, s.close, { nav.back() }, testTag = "quick-close")
+            IconButton(LineIcons.x, s.close, { if (model.closeAsked()) nav.back() }, testTag = "quick-close")
         }
 
         if (state.added.isEmpty()) {
@@ -95,6 +96,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(model, state) { nav.open(Route.Item(it)) } }
         }
 
+        SideEffect { model.drawn(state) }
         val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
         val failed = state.failedName
         val last = state.lastAdd

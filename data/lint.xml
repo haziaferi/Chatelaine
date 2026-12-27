@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The code Room writes for the database calls Room's own inner parts. -->
+    <issue id="RestrictedApi">
+        <ignore regexp="referenced groupId=.?androidx\.room" />
+    </issue>
+</lint>

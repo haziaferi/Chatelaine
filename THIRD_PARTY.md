@@ -32,8 +32,9 @@ sweep after a received deletion, photo row checks) is Chatelaine's own.
 | `data/src/commonMain/kotlin/com/hazia/chatelaine/data/sync/ConflictCopies.kt` | conflict copies found by file-name pattern |
 | `data/src/commonMain/kotlin/com/hazia/chatelaine/data/sync/LineSeal.kt` | the seam where encryption would go (plain lines in v1) |
 | `data/src/commonMain/kotlin/com/hazia/chatelaine/data/sync/LineGuard.kt` | far-future lines held |
-| `data/src/commonMain/kotlin/com/hazia/chatelaine/data/DeviceId.kt` | this device's id |
+| `data/src/jvmCommon/kotlin/com/hazia/chatelaine/data/DeviceId.kt` | this device's id |
 | `data/src/desktopTest/kotlin/com/hazia/chatelaine/data/sync/FolderSyncTest.kt` | the folder layer's tests, with Chatelaine's cases added |
 
-Not checked: no script yet checks this list against the source (R23's acceptance); it was written from the pull
-requests' descriptions on 2026-12-05.
+Checked by `tools/third_party_check.py`, in CI beside the publish check: every file listed here is in the repository.
+Not checked: that no other file came from the earlier app (R23's acceptance). That app is private, so no script here can
+tell; the list was written from the pull requests' descriptions on 2026-12-05.

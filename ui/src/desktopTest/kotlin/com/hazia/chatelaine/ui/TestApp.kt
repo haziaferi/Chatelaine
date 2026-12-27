@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.ui
 
 import com.hazia.chatelaine.data.DATABASE_NAME
+import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Inventory
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -9,13 +10,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A new temporary folder for one test's app. */
 fun testDir(): File = Files.createTempDirectory("chatelaine-ui").toFile().also { it.deleteOnExit() }
@@ -53,6 +61,11 @@ fun withApp(block: suspend CoroutineScope.(LocalAppData, CoroutineScope) -> Unit
 class FailingApp(private val real: AppData) : AppData by real {
     @Volatile var failing = false
     @Volatile var delayMillis = 0L
+
+    /** While true, no change is passed on, so what is on screen is not read again: a read that comes late. */
+    @Volatile var changesHeld = false
+
+    override fun changes(vararg tables: String): Flow<Unit> = real.changes(*tables).filter { !changesHeld }
 
     /** When set, the next use of the inventory (and only that one) waits until it is counted down. */
     @Volatile var nextUseGate: java.util.concurrent.CountDownLatch? = null
@@ -112,4 +125,45 @@ class GatedApp(private val real: AppData) : AppData by real {
             if (g?.fail ?: failing) throw IllegalStateException("a forced failure")
             return real.inventory
         }
+}
+
+/** [real], its fields failing while [failing]. */
+class FailingFields(private val real: AppData) : AppData by real {
+    @Volatile var failing = false
+    override val fields: Fields get() = if (failing) throw IllegalStateException("a forced failure") else real.fields
+}
+
+/** [real], its fields' uses waiting at [gate] while it is set: a slow write. */
+class SlowFields(private val real: AppData) : AppData by real {
+    private val entered = java.util.concurrent.Semaphore(0)
+
+    @Volatile var gate: java.util.concurrent.CountDownLatch? = null
+    override val fields: Fields
+        get() {
+            gate?.let { entered.release(); it.await() }
+            return real.fields
+        }
+
+    /** Waits until a use has reached a [gate]. */
+    fun awaitEntered() = check(entered.tryAcquire(5, java.util.concurrent.TimeUnit.SECONDS)) { "no use reached the gate" }
+}
+
+/**
+ * [real], counting the uses of its inventory ([uses]; [onUse] runs at each, with its number) and the collectors of
+ * its changes now ([following]).
+ */
+class HookedApp(private val real: AppData) : AppData by real {
+    val uses = AtomicInteger()
+    val following = MutableStateFlow(0)
+    @Volatile var onUse: ((Int) -> Unit)? = null
+
+    override val inventory: Inventory
+        get() {
+            val n = uses.incrementAndGet()
+            onUse?.invoke(n)
+            return real.inventory
+        }
+
+    override fun changes(vararg tables: String): Flow<Unit> =
+        real.changes(*tables).onStart { following.update { it + 1 } }.onCompletion { following.update { it - 1 } }
 }

@@ -42,7 +42,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
 | W1 | Layout | one column at `size-content`, left-aligned under the title, the page scrolling; the language list at `size-panel` so its check sits near its label | conventions (a settings page); the critique |
-| W2 | Folders | Pick a folder and Change folder open the system's folder picker (not drawn); Restore a backup… its file picker for a `.zip` | Windows conventions |
+| W2 | Folders | Pick a folder and Change folder open a folder picker (Swing's: Java has no way to the system's own; not drawn); Restore a backup… its file picker for a `.zip`, opened in the backup folder when one is set (2026-12-25) | Windows conventions |
 | W3 | Keys | Esc closes the question first, then goes back to Search; Tab order follows the page; Enter on a focused button | Search's and Tags' W5 |
 | W4 | The question | the Item page's Windows dialog, Keep waiting focused | the Item page (approved) |
 | W5 | Anything to change | none | owner |
@@ -62,8 +62,6 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | `restore-failed` | a picked file that is not a backup | the failure message: warning icon and edge in `colour-error`, text in ink, `role="alert"`, under the note's text | same |
 | `start-backups-title`, `-body`, `-keep`, `-confirm` | the question (decision 4) | the Item page's dialog | the Item page's Windows dialog |
 
-Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Windows' column) and
-`start-backups-dialog` (the question's surface).
 | `sync-heading`, `backup-heading`, `language-heading` | section headings | type `meta-strong`, `colour-sub` | same |
 | `sync-none`, `backup-none` | what the folder is for, before one is picked | type `meta`, `colour-sub` | same |
 | `sync-folder`, `backup-folder` (`-name`, `-when`) | the folder: icon, its name, when it last synced or backed up | row `size-target` min, rule `colour-rule`; type `name` and `meta` | same |
@@ -76,6 +74,9 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `language-N` | language/pick, a check on the current one | pick rows | same, `size-panel` wide |
 | `items-heading` | the section "Items" (decision 16) | as `language-heading` | same |
 | `settings-fields`, `settings-trash` (`-name`, `-meta`) | nav/fields, nav/trash | a row, height `size-target` at least: name type `name`, meta type `meta` `colour-sub`, chevron | same |
+
+Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Windows' column) and
+`start-backups-dialog` (the question's surface).
 
 `folder/pick` and `folder/clear` are one purpose in each section, told apart by the section, as a row's controls are
 (R96).
@@ -91,7 +92,7 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `lastSyncedAt` (with a failure) | Last synced %s (as `syncedAt`: "today, 10:42", "yesterday, 18:05"); never: "Not synced yet" | Ultima sincronizzazione %s ("oggi alle 10:42", "ieri alle 18:05"); mai: "Non ancora sincronizzato" |
 | `syncing` | Syncing… (the folder's line while a sync runs) | Sincronizzazione in corso… |
 | `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
-| `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | L’ultimo backup non è stato scritto nella cartella. Controlla che ci sia ancora, o sceglila di nuovo con Cambia cartella. |
+| `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | Non è stato possibile salvare l’ultimo backup. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
 | `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
 | `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
@@ -127,8 +128,8 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
 | `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
-| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s. I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
-| `keepWaiting` | Keep waiting | Continua ad aspettare |
+| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day and the last 7 kept, the backups from before the damage are replaced within a week. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s (dell’8, dell’11). I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
+| `keepWaiting` | Keep waiting | Aspetta |
 | `startBackups` | Start backups | Avvia i backup |
 
 `back` and the key Esc are the Item page's. The section "Items" (decision 16) takes its keys from

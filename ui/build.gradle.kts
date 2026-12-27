@@ -2,6 +2,7 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.android.lint)
     alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.kotlin.compose)
 }
@@ -42,4 +43,11 @@ kotlin {
             implementation(compose.desktop.currentOs)
         }
     }
+}
+
+// Files outside the test sources that tests read: a change to one of them alone runs the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        "../docs/design/sentences.md", "../design/stage2/tokens.css", "src/commonMain/kotlin/com/hazia/chatelaine/ui/i18n/Strings.kt",
+    ).withPathSensitivity(PathSensitivity.RELATIVE)
 }

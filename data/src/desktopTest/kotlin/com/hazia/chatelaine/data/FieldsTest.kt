@@ -63,6 +63,26 @@ class FieldsTest {
         }
     }
 
+    /** R46: a field is made and put on its tags and its item or place in one write; one of them gone, none is made. */
+    @Test
+    fun aFieldIsMadeWhereItGoesOrNotAtAll() = run {
+        val item = inventory.addItem("shirt")
+        val place = inventory.addPlace("shelf")
+        val clothes = inventory.addTag("clothes")
+        val sized = fields.define("size", FieldType.TEXT, tagIds = listOf(clothes), itemId = item)
+        val height = fields.define("height", FieldType.NUMBER, unit = "cm", placeId = place)
+        assertEquals(listOf(sized), fields.fieldsFor(item).map { it.id })
+        assertEquals(listOf(height), fields.fieldsForPlace(place).map { it.id })
+        val other = inventory.addItem("jacket").also { inventory.tag(listOf(it), clothes) }
+        assertEquals(listOf(sized), fields.fieldsFor(other).map { it.id })
+
+        assertFailsWith<IllegalArgumentException> {
+            fields.define("colour", FieldType.CHOICE, options = listOf("red"), tagIds = listOf(clothes), itemId = "gone")
+        }
+        assertNull(fields.named("colour"))
+        assertEquals(listOf(sized), fields.fieldsFor(other).map { it.id })
+    }
+
     /** R44: a month and year only stays a month and year. */
     @Test
     fun monthOnlyDateStaysMonthOnly() = run {
@@ -530,5 +550,27 @@ class FieldsTest {
         fields.define("colour", FieldType.TEXT)
         val expiry = fields.allDefs().single { it.presetKey == "expiry_date" }
         assertFailsWith<IllegalArgumentException> { fields.delete(expiry.id) }
+    }
+
+    /**
+     * R45: a ready-made field is made when it is first picked, one field on every device, and is the person's own: it
+     * can be deleted, and picked again after that.
+     */
+    @Test
+    fun aReadyMadeFieldIsThePersonsOwn() = run {
+        assertEquals(listOf("brand", "model", "purchase date"), Presets.READY_MADE.map { it.name })
+        val brand = Presets.READY_MADE.first()
+        val id = fields.definePreset(brand)
+        assertEquals(id, fields.definePreset(brand))
+        assertFalse(requireNotNull(fields.getDef(id)).ofModule)
+        val hat = inventory.addItem("hat")
+        fields.attachToItem(id, hat)
+        fields.set(hat, id, FieldInput.Text("Acme"))
+
+        fields.delete(id)
+        assertEquals(null, fields.getDef(id))
+        assertEquals(id, fields.definePreset(brand))
+        fields.attachToItem(id, hat)
+        assertEquals(null, fields.get(hat, id))
     }
 }

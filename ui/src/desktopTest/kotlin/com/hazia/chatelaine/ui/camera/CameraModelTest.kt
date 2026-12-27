@@ -171,4 +171,65 @@ class CameraModelTest {
         assertNotSame(first, next)
         assertFalse(next.state.value.flash)
     }
+
+    /** From the shutter to its picture a second tap takes nothing; a shot, or one that failed, frees it again. */
+    @Test
+    fun oneShotAtATime() = withSession { f ->
+        val m = f.session.camera(Route.Camera(f.app.inventory.addItem("Bleach"), null))
+        m.allowed()
+        assertTrue(m.shoot())
+        assertTrue(m.state.value.taking)
+        assertFalse(m.shoot(), "the first picture is still on its way")
+        m.shotFailed()
+        assertFalse(m.state.value.taking)
+        assertTrue(m.shoot())
+        m.shot(shot(5))
+        assertFalse(m.state.value.taking)
+        assertFalse(m.shoot(), "no viewfinder during the review")
+    }
+
+    /** Use photo and Gallery: the screen can say it is saving, the still kept, until the photo is stored. */
+    @Test
+    fun savingIsSaid() = withSession { f ->
+        val m = f.session.camera(Route.Camera(f.app.inventory.addItem("Bleach"), null))
+        m.allowed()
+        val seen = mutableListOf<CameraState>()
+        f.files.onShrink = { seen += m.state.value }
+        val taken = shot(5)
+        m.shot(taken)
+        assertEquals(PhotoAdded.Added, m.use())
+        assertSame(taken, assertIs<CameraView.Saving>(seen.single().view).shot)
+
+        assertEquals(PhotoAdded.NothingPicked, m.fromGallery())
+        assertFalse(m.state.value.storing)
+        f.files.next = shot(4)
+        assertEquals(PhotoAdded.Added, m.fromGallery())
+        assertTrue(seen.last().storing)
+        assertFalse(m.state.value.storing)
+    }
+
+    /** While a photo from the gallery is stored, which ends the camera, no shot is taken that would go with it. */
+    @Test
+    fun noShotWhileAGalleryPhotoIsStored() = withSession { f ->
+        val m = f.session.camera(Route.Camera(f.app.inventory.addItem("Bleach"), null))
+        m.allowed()
+        val shots = mutableListOf<Boolean>()
+        f.files.onShrink = { shots += m.shoot() }
+        f.files.next = shot(4)
+        assertEquals(PhotoAdded.Added, m.fromGallery())
+        assertEquals(listOf(false), shots)
+    }
+
+    /** Nor is the gallery opened while a shot is on its way: the photo picked would close the camera under it. */
+    @Test
+    fun noGalleryWhileAShotIsOnItsWay() = withSession { f ->
+        val id = f.app.inventory.addItem("Bleach")
+        val m = f.session.camera(Route.Camera(id, null))
+        m.allowed()
+        assertTrue(m.shoot())
+        f.files.next = shot(4)
+        assertEquals(PhotoAdded.NothingPicked, m.fromGallery())
+        assertFalse(m.state.value.done)
+        assertTrue(f.app.photos.of(id).isEmpty())
+    }
 }

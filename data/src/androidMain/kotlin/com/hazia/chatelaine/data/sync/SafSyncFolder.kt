@@ -1,12 +1,12 @@
 package com.hazia.chatelaine.data.sync
 
-import android.content.Context
-import android.net.Uri
 import com.hazia.chatelaine.data.io.BUFFER
 import com.hazia.chatelaine.data.io.ByteInput
 import com.hazia.chatelaine.data.io.ByteOutput
 import com.hazia.chatelaine.data.io.asByteInput
 import com.hazia.chatelaine.data.io.asByteOutput
+import android.content.Context
+import android.net.Uri
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -16,8 +16,8 @@ import java.security.MessageDigest
  * overwrite. So [replace] writes `.tmp-<name>` first and reads it back, comparing its hash; only then does it swap:
  * the current file is renamed to `.tmp-old-<name>`, the temporary file is renamed onto the name, and the
  * previous copy is deleted. The target is never deleted first, so a crash leaves the last complete content
- * somewhere: when a name is missing and its `.tmp-old-` copy exists, [list], [read], [size] and [replace]
- * rename the copy back (a copy beside a name that stands again is dropped). All of these begin with that
+ * somewhere: when a name is missing and its `.tmp-old-` copy exists, [list], [sizes], [read], [size] and
+ * [replace] rename the copy back (a copy beside a name that stands again is dropped). All of these begin with that
  * recovery, so it runs before anything can clear temporary files. [list] shows `.tmp-` files, as a directory does,
  * so leftovers can be cleared. The bytes are written as they are: encryption is a later layer.
  *
@@ -30,12 +30,21 @@ class SafSyncFolder(context: Context, tree: Uri) : SyncFolder {
     /** The persisted read-and-write grant exists, and the tree exists and can be written. */
     fun reachable(): Boolean = docs.reachable()
 
-    override fun list(dir: String): List<String> {
+    override fun list(dir: String): List<String> = listed(dir).map { it.name }
+
+    /**
+     * One listing for all: [size] lists the directory again for each file it is asked about. Of two documents of one name
+     * the first counts, as for [read] and [size].
+     */
+    override fun sizes(dir: String): Map<String, Long?> =
+        listed(dir).distinctBy { it.name }.associate { it.name to if (it.isDir) null else it.size }
+
+    private fun listed(dir: String): List<SafTree.Doc> {
         val id = docs.dir(segments(dir), create = false) ?: return emptyList()
         // Temporary files are listed, as a directory lists them, so the code that clears leftovers (the exporter, the
         // backup, the photo exchange) sees them; every reader ignores names outside its own patterns. A previous copy
         // cannot be among them: [recover] has dealt with each one.
-        return recover(id).map { it.name }.filter { !it.startsWith(OLD_PREFIX) }
+        return recover(id).filter { !it.name.startsWith(OLD_PREFIX) }
     }
 
     override fun size(path: String): Long? {

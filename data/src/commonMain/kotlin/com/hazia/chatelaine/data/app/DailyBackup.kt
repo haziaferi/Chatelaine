@@ -8,8 +8,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * The daily backup check (R60): [AppData.backup] into the backup folder
- * of [settings], opened through [folderOf], when one is set and a day has passed since the last backup
- * ([BackupSchedule.due]) or the last try failed, or whenever [force]. Only a backup made records [now] as the last one, so a device that was
+ * of [settings], opened through [folderOf], when one is set and none was made on this date ([BackupSchedule.due]) or
+ * the last try failed, or whenever [force]. Only a backup made records [now] as the last one, so a device that was
  * off for days makes one at start, and one held after a recovery is tried again next time. Returns its name, or null
  * when none was made. A backup that throws (the folder gone, its permission withdrawn) records [now] as
  * [Settings.backupFailedMillis] (the first failure's time, kept through retries), which Settings shows, and the error
@@ -21,7 +21,7 @@ suspend fun backupIfDue(app: AppData, settings: SettingsStore, folderOf: (String
     val current = settings.settings.value
     val folder = current.backupFolder ?: return null
     // A recorded failure makes it due, so a forced backup that failed (a folder just picked) is tried again at the
-    // next check even with a good backup under a day old.
+    // next check even with a good backup of the same day.
     if (!force && current.backupFailedMillis == null && !BackupSchedule.due(current.lastBackupMillis, now)) return null
     // A stored tag of another shape (edited by hand, damaged) would not be pruned as this device's: a new one is made.
     val tag = current.backupTag?.takeIf(::isBackupTag)

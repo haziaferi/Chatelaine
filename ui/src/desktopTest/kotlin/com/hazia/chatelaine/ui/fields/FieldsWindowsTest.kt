@@ -1,29 +1,47 @@
 package com.hazia.chatelaine.ui.fields
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +60,11 @@ class FieldsWindowsTest {
 
     private class Fixture(val app: LocalAppData, val session: AppSession)
 
-    private fun withSession(seed: suspend (LocalAppData) -> Unit = ::brandAndShirt, check: suspend ComposeUiTest.(Fixture) -> Unit) {
+    private fun withSession(
+        seed: suspend (LocalAppData) -> Unit = ::brandAndShirt,
+        wrap: (LocalAppData) -> AppData = { it },
+        check: suspend ComposeUiTest.(Fixture) -> Unit,
+    ) {
         val dir = testDir()
         val app = testApp(dir)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -52,7 +74,7 @@ class FieldsWindowsTest {
                 seed(app)
             }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val session = AppSession(wrap(app), settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-settings")
@@ -90,6 +112,8 @@ class FieldsWindowsTest {
         waitFor("settings-fields")
         onNodeWithTag("settings-fields").performScrollTo().performClick()
         waitFor("fields-screen")
+        // The list is read once the screen is open.
+        waitFor("field-row-0")
     }
 
     /** Decisions 1 and 2: Settings' "Fields" with its count; the two sections, each row with what and where. */
@@ -110,7 +134,6 @@ class FieldsWindowsTest {
     @Test
     fun aFieldOpensInThePaneAndIsDeleted() = withSession { f ->
         openFields()
-        waitFor("field-row-0")
         onNodeWithTag("field-row-0").performClick()
         waitFor("field-pane")
         waitText("field-pane-title", "Brand")
@@ -119,7 +142,7 @@ class FieldsWindowsTest {
 
         keys { pressKey(Key.Delete) }
         waitFor("delete-dialog")
-        waitText("delete-body", "Its value on 1 item goes. This can’t be undone.")
+        waitText("delete-body", "Its one value is deleted. This can’t be undone.")
         onNodeWithTag("delete-keep").performClick()
         waitGone("delete-dialog")
 
@@ -129,6 +152,39 @@ class FieldsWindowsTest {
         waitFor("field-pane-empty")
         waitGone("fields-yours-heading")
         assertNull(runBlocking { f.app.fields.allDefs() }.firstOrNull { it.name == "Brand" })
+    }
+
+    /** Decision 9: Delete asks while a chip has the focus, as only a text field keeps the key to itself. */
+    @Test
+    fun deleteAsksAfterAChip() = withSession(seed = { it.fields.define("Size", FieldType.NUMBER) }) { _ ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-unit-1")
+        onNodeWithTag("field-unit-1").performScrollTo().performClick()
+        onNodeWithTag("field-unit-1").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-keep").performClick()
+        waitGone("delete-dialog")
+
+        onNodeWithTag("field-name").performClick()
+        onNodeWithTag("field-name").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
+    }
+
+    /** Decision 9: the row of a choice just added does not take Delete from "Add choice", which still has the focus. */
+    @Test
+    fun deleteStaysInAddChoiceAfterAnAdd() = withSession(seed = { it.fields.define("Colour", FieldType.CHOICE) }) { _ ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-choice-new")
+        onNodeWithTag("field-choice-new").performScrollTo().performClick()
+        onNodeWithTag("field-choice-new").performTextInput("red")
+        onNodeWithTag("field-choice-new").performKeyInput { pressKey(Key.Enter) }
+        waitFor("field-choice-0")
+        onNodeWithTag("field-choice-new").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
     }
 
     /** Decision 6: a preset has no Delete; Delete with it open asks nothing; it can be hidden. */
@@ -176,7 +232,10 @@ class FieldsWindowsTest {
         onNodeWithTag("field-name").performTextInput("brand")
         onNodeWithTag("field-type-0").performScrollTo().performClick()
         onNodeWithTag("field-add-confirm").performScrollTo().performClick()
-        waitText("field-name-taken", "There’s already a field called “Brand”.")
+        // look.md's status colours: a warning icon beside words in ink, read out at once.
+        waitText("field-name-taken-text", "There’s already a field called “Brand”.")
+        assertTrue(exists("field-name-taken-icon"))
+        onNodeWithTag("field-name-taken").assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
         assertEquals(1, runBlocking { f.app.fields.allDefs() }.count { it.presetModule == null })
     }
 
@@ -211,15 +270,253 @@ class FieldsWindowsTest {
         assertEquals(listOf(shirt), runBlocking { f.app.fields.targets(size) }.itemIds)
     }
 
-    /** A name typed and then left by Esc is saved (decision 5: leaving the field saves it). */
+    /** Decision 9, as the Item page's W2: Esc puts back the name or choice being typed, then closes the pane. */
     @Test
-    fun escSavesTheNameTyped() = withSession { f ->
+    fun escPutsTheNameBackThenCloses() = withSession { f ->
         openFields()
         val id = runBlocking { f.app.fields.allDefs() }.first { it.presetModule == null }.id
         f.session.fields.open(id)
         waitFor("field-pane")
         onNodeWithTag("field-name").performTextReplacement("Maker")
         onNodeWithTag("field-name").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.page?.name == "Brand" }
+        assertTrue(exists("field-pane"))
+        onNodeWithTag("field-name").performKeyInput { pressKey(Key.Escape) }
+        waitGone("field-pane")
+        assertEquals("Brand", runBlocking { f.app.fields.getDef(id) }?.name)
+    }
+
+    /** Decision 5: left by its ✕, the pane saves the name typed. */
+    @Test
+    fun theCloseButtonSavesTheNameTyped() = withSession { f ->
+        openFields()
+        val id = runBlocking { f.app.fields.allDefs() }.first { it.presetModule == null }.id
+        f.session.fields.open(id)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Maker")
+        onNodeWithTag("field-close").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.fields.getDef(id) }?.name == "Maker" }
+    }
+
+    /** A name another field has, typed and then left: the field keeps its own, and the list says why. */
+    @Test
+    fun aTakenNameLeftIsSaidOnTheList() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("field-close").performClick()
+        waitText("fields-refused-text", "“Size” keeps its name. There’s already a field called “Brand”.")
+        assertEquals("Size", runBlocking { f.app.fields.getDef(size) }?.name)
+    }
+
+    /** Left for Settings instead of the list, which can no longer say it: the line is at the foot of Settings. */
+    @Test
+    fun aTakenNameLeftForSettingsIsSaidThere() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("fields-back").performClick()
+        waitText("late-failed-text", "“Size” keeps its name. There’s already a field called “Brand”.")
+        assertEquals(Route.Settings, f.session.nav.stack.value.last())
+        assertNull(f.session.fields.state.value.refused, "said once: not again on the list")
+        onNodeWithTag("late-failed-close").performClick()
+        waitGone("late-failed-text")
+    }
+
+    /** The field given another name since: the line that it keeps the old one goes by itself. */
+    @Test
+    fun aLateLineOnANameEndsWithTheNextRename() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("fields-back").performClick()
+        waitFor("late-failed-text")
+        onNodeWithTag("settings-fields").performScrollTo().performClick()
+        waitFor("fields-screen")
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Length")
+        onNodeWithTag("field-close").performClick()
+        waitGone("late-failed-text")
+        assertEquals("Length", runBlocking { f.app.fields.getDef(size) }?.name)
+    }
+
+    /** One the list has said is not said again on Settings. */
+    @Test
+    fun aTakenNameSeenOnTheListIsNotSaidAgain() = withSession { f ->
+        openFields()
+        val size = runBlocking { f.app.fields.define("Size", FieldType.TEXT) }
+        f.session.fields.open(size)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Brand")
+        onNodeWithTag("field-close").performClick()
+        waitFor("fields-refused-text")
+        onNodeWithTag("fields-back").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+        waitForIdle()
+        runBlocking { f.session.fields.commitPage() } // its saves have ended
+        waitForIdle()
+        assertTrue(!exists("late-failed-text"))
+    }
+
+    /** The form closed while its field is being added goes back once: to the page it was opened from, not past it. */
+    @Test
+    fun closingTheFormWhileItsFieldIsAddedGoesBackOnce() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            runOnIdle {
+                f.session.nav.open(Route.Places)
+                f.session.fields.startNew(FieldOn.Place(shelf, "Shelf"))
+                f.session.nav.open(Route.Fields)
+            }
+            waitFor("field-name")
+            onNodeWithTag("field-name").performTextInput("Size")
+            onNodeWithTag("field-type-0").performScrollTo().performClick()
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            assertEquals(Route.Places, f.session.nav.stack.value.last())
+            slow.gate = null
+            gate.countDown()
+            runBlocking { f.session.fields.commitPage() } // its saves have ended
+            waitForIdle()
+            assertEquals(listOf(Route.Search, Route.Places), f.session.nav.stack.value)
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Size" })
+        }
+    }
+
+    /** The form closed while the name is still checked, and the name is taken: with no form to say it, the foot does. */
+    @Test
+    fun aNameTakenAfterTheFormWasClosedIsSaid() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "brand")
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            slow.gate = null
+            gate.countDown()
+            waitText("late-failed-text", "There’s already a field called “Brand”.")
+            assertEquals(listOf(Route.Search, Route.Places), f.session.nav.stack.value)
+        }
+    }
+
+    /** Places, then the new field's form for [on] with [name] and a type. */
+    private fun ComposeUiTest.newFieldFor(f: Fixture, on: FieldOn, name: String) {
+        runOnIdle {
+            f.session.nav.open(Route.Places)
+            f.session.fields.startNew(on)
+            f.session.nav.open(Route.Fields)
+        }
+        waitFor("field-name")
+        onNodeWithTag("field-name").performTextInput(name)
+        onNodeWithTag("field-type-0").performScrollTo().performClick()
+    }
+
+    /** A second form, opened while the first one's field is still being added, stays open with what is typed in it. */
+    @Test
+    fun aFieldAddedLateLeavesTheNextFormOpen() {
+        lateinit var slow: SlowFields
+        withSession(wrap = { SlowFields(it).also { s -> slow = s } }) { f ->
+            val shelf = runBlocking { f.app.inventory.addPlace("Shelf") }
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "Size")
+            val gate = java.util.concurrent.CountDownLatch(1)
+            slow.gate = gate
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            slow.awaitEntered()
+            onNodeWithTag("field-new-close").performClick()
+            waitForIdle()
+            newFieldFor(f, FieldOn.Place(shelf, "Shelf"), "Colour")
+            slow.gate = null
+            gate.countDown()
+            runBlocking { f.session.fields.commitPage() } // its saves have ended
+            waitForIdle()
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Size" })
+            assertEquals(Route.Fields, f.session.nav.stack.value.last())
+            assertEquals("Colour", f.session.fields.state.value.draft?.name)
+            onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Places }
+            assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Colour" })
+        }
+    }
+
+    /** Decision 9: the question answered or the tag picker closed, the keys are the screen's again: Esc closes the pane. */
+    @Test
+    fun theKeysWorkAfterAQuestionAndThePicker() = withSession {
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-pane")
+        onNodeWithTag("field-delete").performClick()
+        waitFor("delete-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        onNodeWithTag("field-tag-add").performScrollTo().performClick()
+        waitFor("fields-panel")
+        onNodeWithTag("pop-close").performClick()
+        waitGone("fields-panel")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitFor("field-pane-empty")
+    }
+
+    /** A check row is one control with its state; every row on the page shows the focus ring. */
+    @Test
+    fun theRowsShowTheirStateAndTheFocus() = withSession {
+        fun ring(tag: String) {
+            onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+            waitForIdle()
+            val picture = onNodeWithTag(tag).captureToImage().toPixelMap()
+            // The app follows this PC's light or dark theme.
+            val edge = picture[(1 * density.density).toInt(), picture.height / 2]
+            assertTrue(edge == Tokens.light.accent || edge == Tokens.dark.accent, "the ring of $tag: $edge")
+        }
+        openFields()
+        waitFor("field-row-3")
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-item-0")
+        ring("field-item-0")
+        // Opened on: a preset with its date's form and "Hide this field".
+        onNode(hasText("Opened on", substring = true) and hasClickAction()).performScrollTo().performClick()
+        waitFor("field-hide")
+        onNodeWithTag("field-hide").performScrollTo().assertIsOff().performClick()
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-hide").assertIsOn() }.isSuccess }
+        val toggles = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
+        assertEquals(1, toggles.fetchSemanticsNodes().size)
+        ring("field-hide")
+        ring("field-date-0")
+    }
+
+    /** A choice removed by sync above the one being renamed: the cursor stays in its choice. */
+    @Test
+    fun aChoiceGoneAboveLeavesTheCursorInItsChoice() = withSession(
+        seed = { it.fields.define("Size", FieldType.CHOICE, options = listOf("Small", "Large")) },
+    ) { f ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-choice-1")
+        onNodeWithTag("field-choice-1").performScrollTo().performClick()
+        onNodeWithTag("field-choice-1").performTextReplacement("Larg")
+        val size = runBlocking { f.app.fields.allDefs() }.single { it.name == "Size" }.id
+        runBlocking { f.app.fields.removeOption(size, f.app.fields.options(size).first().id) }
+        waitGone("field-choice-1")
+        waitForIdle()
+        onNodeWithTag("field-choice-0").assertIsFocused()
+        onNode(isFocused()).performTextInput("est")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.fields.options(size) }.map { it.name } == listOf("Largest") }
     }
 }

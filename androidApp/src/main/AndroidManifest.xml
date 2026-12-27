@@ -13,9 +13,12 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Chatelaine"
         android:theme="@style/Theme.Chatelaine">
-        <!-- adjustResize: edge to edge, the app places itself above the keyboard through the IME insets. -->
+        <!-- adjustResize: edge to edge, the app places itself above the keyboard through the IME insets.
+             configChanges: Compose lays a turned phone out again by itself; starting the activity anew would close the
+             camera between the shutter and its picture. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

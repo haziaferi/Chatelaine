@@ -309,4 +309,20 @@ class RegionsModelTest {
         assertEquals(1, app.inventory.regions(c.photo).size)
         m.close()
     }
+
+    /** The item finder ignores accents, as Search does, and drops a pick that what is typed has taken off the list. */
+    @Test
+    fun findingIgnoresAccentsAndDropsAHiddenPick() = withApp { app, scope ->
+        val c = cabinet(app)
+        val machine = app.inventory.addItem("Caffè in grani", app.inventory.addPlace("Hall"))
+        val m = model(app, scope, c.place)
+        m.drawFrame(FrameBox(0.5, 0.5, 0.2, 0.2))
+        m.setFind("caffe")
+        assertEquals(listOf(machine), m.state.value.others.map { it.item.id })
+        m.pick(machine)
+        m.setFind("bleach")
+        assertNull(m.state.value.picked)
+        assertFalse(m.confirm())
+        m.close()
+    }
 }

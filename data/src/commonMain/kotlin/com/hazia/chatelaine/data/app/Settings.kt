@@ -16,6 +16,7 @@ const val LOCAL_DIR = "local"
  * [backupFailedMillis] is when the last backup try failed, null once one is made (`backupIfDue`). [backupTag] names
  * this install's backups (`chatelaine-backup-<date>-<tag>.zip`), made once by the first backup: kept here, outside the
  * database, it outlives a database made anew after damage, so the new database prunes the old one's backups as its own.
+ * [photoFolder] is the folder the last photo was added from (Windows), where the next one is looked for.
  */
 @Serializable
 data class Settings(
@@ -27,6 +28,7 @@ data class Settings(
     val backupsStartedFor: Set<String> = emptySet(),
     val backupFailedMillis: Long? = null,
     val backupTag: String? = null,
+    val photoFolder: String? = null,
 )
 
 interface SettingsStore {

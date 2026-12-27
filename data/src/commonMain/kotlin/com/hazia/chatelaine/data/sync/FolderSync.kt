@@ -6,12 +6,6 @@ import com.hazia.chatelaine.data.ASK_GROUPS
 import com.hazia.chatelaine.data.ChatelaineDatabase
 import com.hazia.chatelaine.data.KEEP_LOSER_GROUPS
 import com.hazia.chatelaine.data.LocalWrites
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -99,7 +93,8 @@ internal class FolderSync(
         var ownMissed = false
         for (owner in folder.list(FolderLayout.DEVICES)) {
             val dir = FolderLayout.dir(owner)
-            val names = folder.list(dir)
+            val sizes = folder.sizes(dir)
+            val names = sizes.keys
             // A clash in this device's own files means another device writes under the same id: the
             // winning side of the clash is then not this device's writing, so read all of it.
             val shared = owner == device && names.any(ConflictCopies::isCopy)
@@ -118,7 +113,7 @@ internal class FolderSync(
                     present += path
                     val from = held[path] ?: 0
                     // Unchanged since the last read: a peer's snapshot is read once, not on every import.
-                    if (folder.size(path) == from) continue
+                    if ((sizes[name] ?: folder.size(path)) == from) continue
                     val bytes = folder.read(path) ?: run { if (owner == readBack) ownMissed = true; null } ?: continue
                     // Shorter than what was read: rewritten under us (a torn SAF write); read it again.
                     val start = if (bytes.size < from) 0 else from.toInt()
@@ -251,8 +246,3 @@ internal fun completeLines(bytes: ByteArray, from: Int): List<Line> {
     }
     return lines
 }
-
-/** Runs [action] once [touches] has been quiet for [quietMillis], so a burst of writes makes one export. */
-@OptIn(FlowPreview::class)
-internal fun CoroutineScope.exportAfterQuiet(touches: Flow<Unit>, quietMillis: Long, action: suspend () -> Unit): Job =
-    launch { touches.debounce(quietMillis).collect { action() } }

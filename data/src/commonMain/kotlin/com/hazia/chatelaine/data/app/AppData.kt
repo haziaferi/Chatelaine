@@ -27,7 +27,10 @@ interface AppData {
     /** The photos with their files: a picture taken in is stored and recorded in one call. */
     val photos: Photos
 
-    /** Emits once at start, then after each commit that touches one of [tables] (by their table names). */
+    /**
+     * Emits once at start, then after each commit that touches one of [tables] (by their table names); with the photos'
+     * table among them, also when a photo's file has come in, which no table tells.
+     */
     fun changes(vararg tables: String): Flow<Unit>
 
     /**

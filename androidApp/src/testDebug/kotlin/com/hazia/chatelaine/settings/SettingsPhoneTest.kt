@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.settings
 
+import androidx.lifecycle.Lifecycle
 import com.hazia.chatelaine.data.io.bytesSource
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -76,7 +77,14 @@ class SettingsPhoneTest {
         @Volatile var nextZip: PickedFile? = null
         override suspend fun pickFolder(): String? = nextFolder
         override suspend fun pickBackupZip(): PickedFile? = nextZip
-        override fun folder(ref: String): SyncFolder = DirectorySyncFolder(File(ref).toPath())
+        /** How often a sync folder's devices were listed: once a round. */
+        @Volatile var rounds = 0
+        override fun folder(ref: String): SyncFolder {
+            val real = DirectorySyncFolder(File(ref).toPath())
+            return object : SyncFolder by real {
+                override fun list(dir: String): List<String> = real.list(dir).also { if (dir == "devices") rounds++ }
+            }
+        }
         override fun displayName(ref: String): String = File(ref).name
         fun folderNamed(name: String): String = File(root, name).also { it.mkdirs() }.path
     }
@@ -227,5 +235,33 @@ class SettingsPhoneTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    /** R51: what the PC changed meanwhile is looked for as the app comes back, not up to five minutes later. */
+    @Test
+    fun comingBackToTheAppSyncs() {
+        val sync = files.folderNamed("sync")
+        runBlocking { session.settings.update { it.copy(syncFolder = sync) } }
+        session.sync.syncNow()
+        fun settled() = runBlocking {
+            session.sync.status.value.let { it.lastDoneMillis != null && !it.running } && session.app.pendingExport() == 0
+        }
+        // This device's own record is written as the session opens, and its sync may come right after the first one: only
+        // half a second with no round tells that none is left.
+        var before = files.rounds
+        var since = System.currentTimeMillis()
+        compose.waitUntil(timeoutMillis = 15_000) {
+            val known = runBlocking { session.app.deviceId in session.app.devices.kinds() }
+            if (!known || !settled() || files.rounds != before) {
+                before = files.rounds
+                since = System.currentTimeMillis()
+            }
+            System.currentTimeMillis() - since >= 500
+        }
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        compose.waitUntil(timeoutMillis = 5_000) { files.rounds > before }
     }
 }

@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,9 +40,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
-import com.hazia.chatelaine.ui.components.CheckBox
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
@@ -61,7 +65,6 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.tags.GroupHeading
@@ -74,10 +77,11 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun FieldsScreen(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
+    ReadWhileShown(model.reads)
     FieldsLayout(model, nav, openOwner)
     // Left (its route off the stack, not a rotation): nothing stays open, so the next visit starts at the list and a
     // new field begun from an item's page can't send a later one back there.
-    DisposableEffect(model) { onDispose { if (Route.Fields !in nav.stack.value) model.launch { leave() } } }
+    DisposableEffect(model) { onDispose { if (Route.Fields !in nav.stack.value) model.left() } }
 }
 
 @Composable
@@ -117,7 +121,7 @@ internal fun FieldListRow(row: FieldRow, index: Int, onClick: () -> Unit, open: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(fieldName(row.def.name), style = type("name", p.ink))
+            BasicText(fieldName(row.def, LocalStrings.current), style = type("name", p.ink))
             BasicText(fieldRowMeta(s, row), Modifier.testTag("field-row-$index-meta"), style = type("meta", p.sub))
         }
         Icon(LineIcons.chevron, color = p.sub)
@@ -131,11 +135,11 @@ internal fun FieldsList(state: FieldsState, onOpen: (String) -> Unit, openId: St
     var n = 0
     if (state.yours.isNotEmpty()) {
         GroupHeading(s.fieldsYours, "fields-yours-heading")
-        state.yours.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.yours, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
     if (state.inventory.isNotEmpty()) {
         GroupHeading(s.fieldsInventory, "fields-inventory-heading")
-        state.inventory.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
+        byFieldName(state.inventory, s) { it.def }.forEach { val i = n++; FieldListRow(it, i, { onOpen(it.def.id) }, it.def.id == openId) }
     }
 }
 
@@ -156,29 +160,23 @@ private fun Note(text: String, testTag: String, modifier: Modifier = Modifier) {
     BasicText(text, modifier.testTag(testTag).padding(vertical = spaceToken("xs")), style = type("meta", LocalPalette.current.sub))
 }
 
-/** A check row (`field-multi`, `field-hide`): the box and its words, `size-target` tall; the whole row toggles. */
+/** The line under a name another field has already, as Tags' refused name: its icon, read out at once. */
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onToggle: () -> Unit, testTag: String) {
-    val p = LocalPalette.current
-    Row(
-        Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target")).clickable(role = Role.Checkbox, onClick = onToggle),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CheckBox(checked, onToggle, label, testTag = "$testTag-box")
-        BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-    }
-}
+private fun NameTaken(name: String) = FailureBar(
+    LocalStrings.current.fieldNameTaken(name), Modifier.testTag("field-name-taken").padding(top = spaceToken("s")),
+    textTag = "field-name-taken-text", iconTag = "field-name-taken-icon", inline = true,
+)
 
 /** One of two picks (`field-date-0`, `-1`): a pick row, the picked one with its check. */
 @Composable
 private fun OptionRow(label: String, picked: Boolean, onPick: () -> Unit, testTag: String) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag(testTag).fillMaxWidth().heightIn(min = sizeToken("target"))
             .bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.RadioButton, onClick = onPick)
-            .semantics { selected = picked }
+            .focusRing(source, RectangleShape)
+            .selectable(picked, source, indication = null, role = Role.RadioButton, onClick = onPick)
             .padding(horizontal = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
@@ -197,7 +195,7 @@ private fun UnitChips(unit: String?, onPick: (String?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
         (listOf<String?>(null) + FIELD_UNITS).forEachIndexed { i, u ->
             ToggleChip(
-                u ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
+                u?.let { s.unitName(it, one = false) } ?: s.unitNone, unit == u, { onPick(u) }, testTag = "field-unit-$i", icon = null,
                 minHeight = sizeToken("target"),
             )
         }
@@ -238,15 +236,22 @@ private fun WhereItGoes(tags: List<String>, onRemove: (Int) -> Unit, onAdd: () -
  * The new field's sheet (phone) or pane (Windows), decision 3: "On Bleach" when opened from a page; Name; Type, seven
  * rows folding into "Type · Choice list" with Change once one is picked; the type's settings; Where it goes; and Add
  * field, which does nothing while the name is empty or no type is picked. A name another field has is said under it.
- * [onAdded] hears the new field's id.
+ * [onAdded] hears the new field's id, if the form is still open then. With [failureHere] a failure is said over Add
+ * field: on the phone, whose sheet covers the screen's foot ([FieldsFoot]).
  */
 @Composable
-internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusRequester, onAdded: (String) -> Unit) {
+internal fun NewFieldBody(
+    model: FieldsModel, state: FieldsState, draft: FieldDraft, focus: FocusRequester, failureHere: Boolean, onAdded: (String) -> Unit,
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     val ready = draft.name.isNotBlank() && draft.type != null
-    val add: () -> Unit = { if (ready) model.launch { addField()?.let(onAdded) } }
+    val add: () -> Unit = {
+        // The form as it is now: closed before the save has begun, its field is added all the same.
+        val asked = model.state.value.draft
+        if (ready) model.launch { addField(asked)?.let(onAdded) }
+    }
     draft.on?.let { BasicText(s.onItem(it.name), Modifier.testTag("field-on-item").padding(bottom = spaceToken("s")), style = type("meta", p.sub)) }
     FieldLabel(s.fieldNameLabel, "field-name-label")
     SearchField(
@@ -254,7 +259,10 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
         label = s.fieldNameLabel,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     )
-    draft.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    draft.nameTaken?.let {
+        if (!state.tagPicking) SideEffect { model.nameTakenShown() }
+        NameTaken(it)
+    }
     val picked = draft.type
     if (picked == null) {
         Caption(s.fieldTypeLabel, "field-type-label")
@@ -294,6 +302,17 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
     if (draft.on == null) {
         WhereItGoes(draft.tags.map { it.name }, { model.takeOffDraftTag(draft.tags[it].id) }, model::openTagPicker)
     }
+    // Its own failure, not one of the screen's from before it was opened.
+    if (failureHere && state.failed && draft.failure > 0) {
+        // Not seen behind the tag picker's sheet.
+        if (!state.tagPicking) SideEffect { model.formFailureShown(draft) }
+        key(draft.failure) {
+            FailureBar(
+                s.itemActionFailed, Modifier.padding(top = spaceToken("s")),
+                textTag = "field-new-failed-text", iconTag = "field-new-failed-icon", inline = true,
+            )
+        }
+    }
     ActionButton(
         s.addField, add, testTag = "field-add-confirm", kind = ButtonKind.Primary, enabled = ready,
         modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
@@ -303,10 +322,17 @@ internal fun NewFieldBody(model: FieldsModel, draft: FieldDraft, focus: FocusReq
 /**
  * A field's page (decisions 5 and 6): Name; the type, which can't be changed; Where it goes, its tags and the single
  * items and places it was added to (each opens); the type's settings; for a preset "Shown" and why it is kept, else
- * Delete field… at the end when [deleteHere] (the phone; Windows has it in the pane's header).
+ * Delete field… at the end when [deleteHere] (the phone; Windows has it in the pane's header). [onTextFocus] hears a
+ * text field of the page take or lose the focus, not a new one that begins without it.
  */
 @Composable
-internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (String, Boolean) -> Unit, deleteHere: Boolean) {
+internal fun FieldPageBody(
+    model: FieldsModel,
+    page: FieldPage,
+    openOwner: (String, Boolean) -> Unit,
+    deleteHere: Boolean,
+    onTextFocus: (Boolean) -> Unit = {},
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val def = page.def
@@ -317,13 +343,14 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         Modifier.onFocusChanged {
             // Leaving the field saves what it holds, as Enter does.
             if (focused && !it.isFocused) model.launch { commitName() }
+            if (focused != it.isFocused) onTextFocus(it.isFocused)
             focused = it.isFocused
         },
         testTag = "field-name", placeholder = "", icon = null, label = s.fieldNameLabel,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { model.launch { commitName() } }),
     )
-    page.nameTaken?.let { BasicText(s.fieldNameTaken(it), Modifier.testTag("field-name-taken").padding(top = spaceToken("xs")), style = type("meta", p.error)) }
+    page.nameTaken?.let { NameTaken(it) }
     BasicText(
         s.fieldTypeFixed(typeName(s, def.type)), Modifier.testTag("field-type").padding(top = spaceToken("s")),
         style = type("meta", p.sub),
@@ -340,21 +367,24 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
     if (!page.preset) WhereItGoes(page.tags.map { it.name }, { model.launch { takeOffTag(page.tags[it].id) } }, model::openTagPicker)
     else Caption(s.whereItGoes, "field-tags")
     val singles = page.singles
-    if (page.preset) Note(s.presetOnSingleItems(singles.size), "field-single")
+    if (page.preset) Note(s.presetOnSingleItems(singles.count { !it.isPlace }, singles.count { it.isPlace }), "field-single")
     else if (singles.isNotEmpty()) Note(s.addedFromItemPage, "field-single", Modifier.padding(top = spaceToken("s")))
     singles.forEachIndexed { i, o -> OwnerRow(o, i) { openOwner(o.id, o.isPlace) } }
 
     when (def.type) {
         FieldType.CHOICE -> {
             Caption(s.choicesLabel, "field-choices-label")
-            page.choices.forEachIndexed { i, c -> ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices) }
-            if (!page.fixedChoices) NewChoice(model)
+            page.choices.forEachIndexed { i, c ->
+                // By its choice: one that goes or comes by sync above it does not take the cursor.
+                key(c.id) { ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices, onTextFocus) }
+            }
+            if (!page.fixedChoices) NewChoice(model, onTextFocus)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         }
         // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
         FieldType.NUMBER -> if (page.preset) {
             Caption(s.unitLabel, "field-unit-label")
-            Note(def.unit ?: s.unitNone, "field-unit-fixed")
+            Note(def.unit?.let { s.unitName(it, one = false) } ?: s.unitNone, "field-unit-fixed")
         } else {
             UnitChips(def.unit) { model.launch { setUnit(it) } }
         }
@@ -377,9 +407,11 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
 @Composable
 private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val source = rememberSource()
     Row(
         Modifier.testTag("field-item-$i").fillMaxWidth().heightIn(min = sizeToken("target")).bottomRule(sizeToken("rule"), p.rule)
-            .clickable(role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
+            .focusRing(source, RectangleShape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick).padding(vertical = spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -392,7 +424,14 @@ private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
 
 /** A choice on the page (decision 7): its name (Enter or leaving saves a rename), "on 3 items", and ✕ unless fixed. */
 @Composable
-private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?, i: Int, removable: Boolean) {
+private fun ChoiceEditRow(
+    model: FieldsModel,
+    choice: ChoiceRow,
+    typed: String?,
+    i: Int,
+    removable: Boolean,
+    onTextFocus: (Boolean) -> Unit,
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     var focused by remember { mutableStateOf(false) }
@@ -402,6 +441,7 @@ private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?,
             typed ?: choice.name, { model.setChoice(choice.id, it) },
             Modifier.weight(1f).onFocusChanged {
                 if (focused && !it.isFocused) rename()
+                if (focused != it.isFocused) onTextFocus(it.isFocused)
                 focused = it.isFocused
             },
             testTag = "field-choice-$i", placeholder = "", icon = null, label = s.choiceName(i + 1),
@@ -418,9 +458,10 @@ private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?,
 
 /** "Add choice" on the page: a field for the new choice's name, added on Enter. */
 @Composable
-private fun NewChoice(model: FieldsModel) {
+private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
     val s = LocalStrings.current
     var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
     val add = {
         val name = text
         text = ""
@@ -428,7 +469,12 @@ private fun NewChoice(model: FieldsModel) {
     }
     Row(Modifier.fillMaxWidth().padding(top = spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
         SearchField(
-            text, { text = it }, Modifier.weight(1f), testTag = "field-choice-new", placeholder = s.addChoice, icon = LineIcons.plus,
+            text, { text = it },
+            Modifier.weight(1f).onFocusChanged {
+                if (focused != it.isFocused) onTextFocus(it.isFocused)
+                focused = it.isFocused
+            },
+            testTag = "field-choice-new", placeholder = s.addChoice, icon = LineIcons.plus,
             label = s.addChoice, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
         )
@@ -460,21 +506,33 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     val s = LocalStrings.current
     state.removing?.let { choice ->
         QuestionDialog(
-            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepIt, s.remove,
+            "choice-remove", s.removeChoiceTitle(choice.name), s.removeChoiceBody(choice.count), s.keepTag, s.remove,
             model::keepChoice, { model.launch { confirmRemoveChoice() } }, wide,
         )
     }
     val page = state.page
     if (state.deleting && page != null) {
         QuestionDialog(
-            "delete", s.deleteFieldTitle(fieldName(page.def.name)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
+            "delete", s.deleteFieldTitle(fieldName(page.def, s)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
             model::keep, { model.launch { delete() } }, wide,
         )
     }
 }
 
-/** The screen's foot: a write that failed. */
+/**
+ * The screen's foot: a write that failed; else a name not taken from a page left since ([FieldsState.refused]). While a
+ * question or a sheet [covered] it, what it says does not count as seen.
+ */
 @Composable
-internal fun FieldsFoot(state: FieldsState, modifier: Modifier) {
-    if (state.failed) FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+internal fun FieldsFoot(model: FieldsModel, state: FieldsState, modifier: Modifier, covered: Boolean = false) {
+    val s = LocalStrings.current
+    val refused = state.refused
+    if (!covered && !state.deleting && state.removing == null) SideEffect { model.drawn(state) }
+    when {
+        state.failed -> FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+        refused != null -> FailureBar(
+            s.fieldNameKept(fieldName(refused.name), fieldName(refused.taken)), modifier,
+            textTag = "fields-refused-text", iconTag = "fields-refused-icon",
+        )
+    }
 }

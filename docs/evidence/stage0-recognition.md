@@ -1,6 +1,6 @@
 # Stage 0 recognition spike
 
-Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R19, R65, R66, R68, R73, R74, R75, R76, R77, R78 and R79 in `SPEC.md`. Measured 2026-10-28 to 2026-10-30; errors sorted by cause on 2026-11-03.
+Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R19, R62, R65, R66, R67, R68, R73, R74, R75, R76, R77, R78 and R79 in `SPEC.md`. Measured 2026-10-28 to 2026-10-30; errors sorted by cause on 2026-11-03.
 
 ## Method
 
@@ -22,17 +22,19 @@ The bars are those of SPEC R65: singles 8 of 10 (the right name among the first 
 | Gemini 3.5 Flash (large, online) | cloud | 10/10 | 88% | ceiling for comparison; not offline |
 | Qwen3-VL-8B (large, online) | cloud | 10/10 (answer sheet) | not run | open-weight ceiling |
 | Claude (large, online) | cloud | 10/10 | 65% (97% counting close) | names often broader than exact; not offline |
-| Claude, tightened instructions (photos 1–16) | cloud | 10/10, counts 10/10 | 91% of lines right, none wrong | clears SPEC R65 widely; not offline |
-| Gemini 3.5 Flash, tightened instructions (photos 1–16) | cloud | 10/10, counts 10/10 | 93% of lines right, none wrong | clears SPEC R65 widely; not offline |
+| Claude, tightened instructions (photos 1–16) | cloud | 10/10, counts 10/10 | 91% of lines right, none wrong | clears SPEC R65's two naming bars widely; time and stability not recorded; not offline |
+| Gemini 3.5 Flash, tightened instructions (photos 1–16) | cloud | 10/10, counts 10/10 | 93% of lines right, none wrong | clears SPEC R65's two naming bars widely; time and stability not recorded; not offline |
 | Gemma 4 E2B, tightened instructions | phone | about 3/10 | worse | fail: copies the instructions' examples; 18–49 s |
 | YOLO-World + SigLIP 2, naming only confident boxes (cut 0.14) | phone | 6 right, 0 wrong, 4 "not sure" | 19% of lines wrong; names 37 of 125 boxes | never wrong on singles, but the user names most drawer items; cut tuned on these photos |
-| Qwen3-VL-8B, tightened instructions, offline (photos 1–20) | PC, 5.75 GB | 9/10 (10/10 counting close), counts 9/10 | 75% of lines right, 5% wrong (tightened Claude on the same lines: 78%, 4%); 2.3 extra lines per drawer; 1 drawer of 10 failed (repeat loop) | near-cloud naming offline; fails SPEC R65 on time (about 48 s per photo on a desktop PC) and SPEC R19 on size |
+| Qwen3-VL-8B, tightened instructions, offline (photos 1–20) | PC, 5.75 GB | 9/10 (10/10 counting close), counts 9/10 | 75% of lines right, 5% wrong (tightened Claude on the same lines: 78%, 4%); 2.3 extra lines per drawer; 1 drawer of 10 failed (repeat loop) | near-cloud naming offline; fails SPEC R65 on time (about 48 s per photo on a desktop PC); a 5.75 GB download (SPEC R19 has had no size limit since 2026-11-22) |
 | Same, with instructions tuned to its faults and a repeat check across lines | PC, 5.75 GB | 9/10, counts 9/10 | 63% right, 29% close, 8% wrong; 0.9 extra lines per drawer; no drawer failed (on the same lines: the row above 76% right, 2.7 extra; Claude 77% right, 1.0 extra) | shorter, no loops, but vaguer names; the earlier instructions name more exactly |
 | Same, round 3 instructions plus only the anti-repeat rules | PC, 5.75 GB | 9/10, counts 9/10 | 58% right, 30% close, 12% wrong; 1.7 extra lines per drawer; no drawer failed | worse than both; every change to the instructions lost accuracy somewhere (owner: stop tuning, SPEC R73) |
 
 Of the Qwen runs, the plain round 3 instructions (shared with the cloud models) stay the most accurate. A loop is better handled by the app (cut repeated lines, cap at 15; builder's call, SPEC R74) than by more rules, which the owner judged to confuse the model and lengthen the user's work (SPEC R73).
 
 On these photos an open model running offline names things nearly as well as the cloud models; what it lacks is speed and a size that fits the phone. Two questions follow for stage 0: whether a smaller model of the same family (Qwen3-VL 2B or 4B) keeps enough of this on the Snapdragon 888 phone within SPEC R65 (SPEC R76), and whether the recogniser may be downloaded on first use like the speech model (SPEC R77, an owner decision).
+
+Qwen3-0.6B, a small language model, was also tried for tag suggestions, on the Snapdragon 845 phone only. Its free answers were sensible but broke the asked format; answers held to the format took 6 to 27 s and picked the first tags in the list. Tag suggestions should come from the tags of similar items instead (SPEC R63, R67).
 
 ## The best offline pair, as it would ship
 

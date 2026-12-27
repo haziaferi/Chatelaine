@@ -20,6 +20,7 @@ import com.hazia.chatelaine.ui.place.RegionsModel
 import com.hazia.chatelaine.ui.places.PlacesModel
 import com.hazia.chatelaine.ui.photo.PhotoIntake
 import com.hazia.chatelaine.ui.fields.FieldsModel
+import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.trash.TrashModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddModel
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
@@ -67,6 +68,9 @@ class AppSession(
 ) : QuickAddVisits, ItemPages {
     val nav = Navigator()
 
+    /** What failed as its screen was left, said at the foot of the screen now showing ([ChatelaineApp]). */
+    val late = LateFailures()
+
     init {
         // This device's record, for the names of earlier values on every device (item.md P13); a failed write is
         // tried again at the next start.
@@ -98,8 +102,10 @@ class AppSession(
     /** The trash's model (docs/design/trash.md). */
     val trash = TrashModel(app, scope, undoMillis = undoMillis, purges = { settings.settings.value.syncFolder == null })
 
-    /** The Fields screen's model (docs/design/fields.md). */
-    val fields = FieldsModel(app, scope, undoMillis = undoMillis)
+    /** The Fields screen's model (docs/design/fields.md): the presets' names in the app's language, read again when it changes. */
+    val fields = FieldsModel(app, scope, undoMillis = undoMillis, late = late) { stringsFor(language.value) }.also { model ->
+        scope.launch { language.collect { model.refresh() } }
+    }
 
     /** Every new photo's way in (R41): the platform's picker or a camera shot, through the platform's shrink. */
     val photoIntake: PhotoIntake by lazy { PhotoIntake(app.photos, files) }
@@ -114,13 +120,19 @@ class AppSession(
     fun camera(route: Route.Camera): CameraModel {
         cameraModel.value?.let { if (it.route == route) return it }
         val made = CameraModel(app, route, photoIntake, scope)
-        cameraModel.getAndUpdate { made }?.close()
+        cameraModel.getAndUpdate { made }?.let(::endCamera)
         return made
     }
 
     /** Ends [model]'s camera, if it is still the open one. */
     fun closeCamera(model: CameraModel) {
-        if (cameraModel.compareAndSet(model, null)) model.close()
+        if (cameraModel.compareAndSet(model, null)) endCamera(model)
+    }
+
+    /** A photo still being stored is waited for: one that cannot be added has no camera to say it on. */
+    private fun endCamera(model: CameraModel) {
+        model.close()
+        scope.launch { model.unseenFailure()?.let { late.say(LateFailure.Photo(it)) } }
     }
 
     private val placePageModel = MutableStateFlow<PlaceModel?>(null)
@@ -132,7 +144,7 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake) { gone ->
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)
@@ -154,13 +166,20 @@ class AppSession(
         placesEnding.update { it + model }
         scope.launch {
             try {
-                model.finish()
+                val saved = model.finish()
+                // The page does not come back, so this is where what it could not do is said.
+                val page = model.state.value
+                if (!saved) late.say(LateFailure.NotSaved(page.place?.name))
+                if (!page.gone) sayPhotos(page.photoNotes)
             } finally {
                 model.close()
                 placesEnding.update { it - model }
             }
         }
     }
+
+    /** The photos a page left meanwhile could not add, and never showed so. */
+    private fun sayPhotos(notes: PhotoNotes) = notes.unseen.values.forEach { late.say(LateFailure.Photo(it.result)) }
 
     private val regionsPage = MutableStateFlow<RegionsModel?>(null)
 
@@ -171,13 +190,19 @@ class AppSession(
     fun regions(placeId: String): RegionsModel {
         regionsPage.value?.let { if (it.placeId == placeId) return it }
         val made = RegionsModel(app, placeId, scope, undoMillis)
-        regionsPage.getAndUpdate { made }?.close()
+        regionsPage.getAndUpdate { made }?.let(::endRegions)
         return made
     }
 
     /** Ends [model]'s marking screen, if it is still the open one. */
     fun closeRegions(model: RegionsModel) {
-        if (regionsPage.compareAndSet(model, null)) model.close()
+        if (regionsPage.compareAndSet(model, null)) endRegions(model)
+    }
+
+    /** A mark still being saved is waited for: one that fails has no screen to say it on. */
+    private fun endRegions(model: RegionsModel) {
+        model.close()
+        scope.launch { if (model.lostWrite()) late.say(LateFailure.NotSaved(model.state.value.place?.name)) }
     }
 
     private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)
@@ -214,8 +239,8 @@ class AppSession(
      * and starts a new one, never returning a model that is being closed.
      */
 
-    /** One end of a visit: the failures counted when it was asked for, and whether a late failure shows Quick add again. */
-    private class EndToken(val failuresBefore: Int, val reopen: Boolean)
+    /** One end of a visit: the failures seen when it was asked for, and whether a late failure shows Quick add again. */
+    private class EndToken(val failuresSeen: Int, val reopen: Boolean)
 
     /** The token of a visit whose end has won: it is being closed. */
     private object Closing
@@ -252,14 +277,14 @@ class AppSession(
      * screen shows again. A [quickAdd] meanwhile takes the visit up again and calls the end off.
      */
     fun endQuickAdd(model: QuickAddModel, reopen: Boolean = false) {
-        // Read before the pending check: a save failing between the two reads is then seen as a failure.
-        val failuresBefore = model.state.value.failures
+        // Those the screen has drawn, not those there are: one that came as it was left is news to the person.
+        val failuresSeen = model.failuresSeen
         var token: EndToken
         while (true) {
             val previous = model.endToken.value
             if (previous === Closing) return
             // Once an end of this visit asked to show the screen again, a later one does too.
-            token = EndToken(failuresBefore, reopen || (previous as? EndToken)?.reopen == true)
+            token = EndToken(failuresSeen, reopen || (previous as? EndToken)?.reopen == true)
             if (model.endToken.compareAndSet(previous, token)) break
         }
         if (!model.savePending) {
@@ -274,11 +299,13 @@ class AppSession(
 
     /** What [token]'s end does once no save is pending, if it is still the current one. */
     private fun finishEnd(model: QuickAddModel, token: EndToken) {
-        if (model.state.value.failures != token.failuresBefore) {
-            // A failure since: the visit stays open, its bar and the name in the field.
-            if (model.endToken.compareAndSet(token, null) && token.reopen && quickAddVisit.value === model) {
-                nav.open(Route.QuickAdd)
-            }
+        val state = model.state.value
+        if (state.failures > token.failuresSeen) {
+            // Called off, or asked for again since: what this one saw is not its to say.
+            if (!model.endToken.compareAndSet(token, null)) return
+            // The visit stays open, its bar and the name in the field; said so, it can be left the next time.
+            model.drawn(state)
+            if (token.reopen && quickAddVisit.value === model) nav.open(Route.QuickAdd)
         } else if (model.endToken.compareAndSet(token, Closing)) {
             quickAddVisit.compareAndSet(model, null)
             model.close()
@@ -379,7 +406,8 @@ class AppSession(
         if (itemOpensInPane) search.showInPane(itemId, focusName = true) else nav.open(Route.Item(itemId))
     }
 
-    private fun newPage(itemId: String) = ItemModel(app, itemId, scope, undoMillis, photoIntake) { gone -> itemGone(itemId, gone) }
+    private fun newPage(itemId: String) =
+        ItemModel(app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) }) { gone -> itemGone(itemId, gone) }
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {
@@ -405,6 +433,7 @@ class AppSession(
             if (p.held[id]?.token !== token) return
             if (saved || model.state.value.gone) {
                 if (move(p, p.copy(held = p.held - id, reopened = p.reopened - id))) {
+                    model.state.value.let { if (!it.gone) sayPhotos(it.photoNotes) }
                     model.close()
                     return
                 }

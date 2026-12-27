@@ -16,8 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +39,8 @@ import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.item.fieldName
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -56,7 +58,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val draft = state.draft
     // A new field begun on an item's page belongs to it: finished or closed, the person is back there.
     val fromPage = draft?.on != null
-    val closeNew = { model.closeNew(); if (fromPage) nav.back() }
+    val closeNew: () -> Unit = { if (model.closeNew() && fromPage) nav.leave(Route.Fields) }
     SystemBack(enabled = state.tagPicking) { model.closeTagPicker() }
     SystemBack(enabled = !state.tagPicking && draft != null) { closeNew() }
     SystemBack(enabled = draft == null && state.openId != null && !state.tagPicking) {
@@ -78,18 +80,26 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                         nav.back()
                     }
                 }, testTag = "fields-back")
-                val title = page?.let { fieldName(it.def.name) } ?: s.navFields
+                val title = page?.let { fieldName(it.def, s) } ?: s.navFields
                 BasicText(title, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
-                    .padding(bottom = spaceToken("l")),
-            ) {
-                if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true)
-                else if (state.openId == null) FieldsList(state, model::open)
+            // A new page for each field, scrolled to its top; the list's own place is kept while one shows.
+            val listScroll = rememberScrollState()
+            key(state.openId) {
+                val scroll = if (state.openId == null) listScroll else rememberScrollState()
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                        .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
+                        .padding(bottom = spaceToken("l")),
+                ) {
+                    if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true)
+                    else if (state.openId == null) FieldsList(state, model::open)
+                }
             }
-            FieldsFoot(state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            FieldsFoot(
+                model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                covered = draft != null || state.tagPicking,
+            )
             if (state.openId == null) {
                 Row(
                     Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
@@ -104,11 +114,15 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
         if (draft != null) {
             val focus = remember { FocusRequester() }
             Sheet(s.newField, closeNew, titleTag = "field-new-title") {
-                NewFieldBody(model, draft, focus) { id -> if (fromPage) nav.back() else model.open(id) }
+                NewFieldBody(model, state, draft, focus, failureHere = true) { id ->
+                    if (fromPage) nav.leave(Route.Fields) else model.open(id)
+                }
             }
         }
         if (state.tagPicking) {
             val focus = remember { FocusRequester() }
+            // Its field takes the focus, so the keyboard comes up with it, as Search's Add tag.
+            LaunchedEffect(Unit) { focus.requestFocus() }
             Sheet(s.tagAdd, model::closeTagPicker) {
                 FieldTagPicker(model, state, "sheet-field", Modifier.focusRequester(focus))
             }

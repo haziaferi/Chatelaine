@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,8 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -58,10 +57,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.EarlierValue
 import androidx.compose.foundation.Image
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -69,19 +66,15 @@ import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.ui.components.PickRow
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
-import com.hazia.chatelaine.ui.place.shown
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.thisDeviceKind
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -112,6 +105,14 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import com.hazia.chatelaine.ui.place.PlaceRows
+import com.hazia.chatelaine.ui.place.MoveConfirm
+import com.hazia.chatelaine.ui.place.placePath
+import com.hazia.chatelaine.ui.fields.AddFieldRows
+import com.hazia.chatelaine.ui.fields.byFieldName
+import com.hazia.chatelaine.ui.components.QuestionDialog
+import com.hazia.chatelaine.ui.components.rememberPicture
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * The Item page (docs/design/item.md). The phone's layout is a screen of its own, in `androidMain`; Windows' lives in
@@ -168,6 +169,7 @@ internal class FieldFocus {
 internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modifier, undoTip: String? = null) {
     val s = LocalStrings.current
     val undo = state.undo
+    SideEffect { model.drawn(state) }
     when {
         state.failure != null -> key(state.failures) {
             FailureBar(if (state.failure == ItemFailure.Change) s.itemSaveFailed else s.itemActionFailed, modifier)
@@ -333,7 +335,7 @@ internal fun ItemSections(
     }
     Column(section) {
         PhotoStrip(model, state.photos, item.name, addPhoto, anchor("item-photo-add"))
-        PhotoNotice(state.photoNotice, state.photoNotices, Modifier.padding(top = spaceToken("s")))
+        PhotoNotice(state.photoNotes, state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
         if (item.photoOutdated && state.photos.isNotEmpty()) {
             val many = state.photos.size > 1
             OutdatedLine(
@@ -344,6 +346,7 @@ internal fun ItemSections(
                 onNew = addPhoto,
                 onClear = { model.save { clearOutdated() } },
                 modifier = Modifier.padding(top = spaceToken("s")),
+                many = many,
             )
         }
         if (state.askPhoto) {
@@ -372,7 +375,7 @@ internal fun ItemSections(
         )
         if (state.nameRefused) {
             FailureBar(
-                s.nameNeeded(item.name),
+                s.nameNeeded(state.draftName),
                 Modifier.testTag("name-error").padding(top = spaceToken("s")),
                 textTag = "name-error-text",
                 iconTag = "name-error-icon",
@@ -471,25 +474,29 @@ internal fun ItemSections(
     // Fields (P10, R43–R46): each edited as its type reads; Add field while there is a field the item does not have.
     Column(Modifier.testTag("fields").then(section)) {
         FieldLabel(s.fieldsLabel, "fields-label")
-        state.fields.forEachIndexed { i, row ->
+        byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             val id = row.def.id
-            FieldEntry(
-                row, i, state.fieldDrafts[id],
-                onEdit = { model.editField(id, it) },
-                onCommit = { model.save { commitField(id) } },
-                onCheck = { on -> model.save { setCheck(id, on) } },
-                onChoice = { option -> model.save { toggleChoice(id, option) } },
-                onFocus = { focus.typed = it },
-            ) {
-                if (id in state.fieldsEarlier) {
-                    TextButton(
-                        s.earlierValues, LineIcons.clock, { model.openSheet(ItemSheet.FieldEarlier(id)) },
-                        testTag = "field-$i-earlier", modifier = anchor("field-earlier-$id"),
-                    )
+            // By its field: one that comes by sync above the field being typed in does not take the cursor.
+            key(id) {
+                FieldEntry(
+                    row, i, state.fieldDrafts[id],
+                    onEdit = { model.editField(id, it) },
+                    onCommit = { model.save { commitField(id) } },
+                    onCheck = { on -> model.save { setCheck(id, on) } },
+                    onChoice = { option -> model.save { toggleChoice(id, option) } },
+                    onFocus = { focus.typed = it },
+                ) {
+                    if (id in state.fieldsEarlier) {
+                        TextButton(
+                            s.earlierValues, LineIcons.clock, { model.openSheet(ItemSheet.FieldEarlier(id)) },
+                            testTag = "field-$i-earlier", modifier = anchor("field-earlier-$id"),
+                        )
+                    }
                 }
             }
         }
-        if (state.canAddField) {
+        // With nothing left to add too: the sheet still offers "New field…".
+        if (state.addable.any || LocalNewField.current != null) {
             ActionButton(
                 s.addField, { model.openSheet(ItemSheet.AddField) }, testTag = "field-add", kind = ButtonKind.Secondary,
                 modifier = anchor("field-add").fillMaxWidth().padding(top = spaceToken("l")), icon = LineIcons.plus, contentStart = true,
@@ -528,6 +535,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
     ) {
         photos.forEachIndexed { i, photo ->
+            val which = s.photoOf(if (photos.size > 1) s.photoCount(name, i + 1, photos.size) else name)
             if (!photo.present) {
                 Column(Modifier.testTag("item-photo-$i-wait").width(side), horizontalAlignment = Alignment.CenterHorizontally) {
                     val edge = p.edge
@@ -538,22 +546,20 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
                                 edge, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
                                 cornerRadius = CornerRadius(4.dp.toPx()),
                             )
-                        }.semantics { contentDescription = s.photoOf(name) },
+                        }.semantics { contentDescription = which },
                         contentAlignment = Alignment.Center,
                     ) { Icon(LineIcons.cloud, color = p.sub) }
                     BasicText(s.photoOnItsWay, Modifier.testTag("item-photo-$i-text"), style = type("meta", p.sub), maxLines = 2)
                 }
             } else {
-                val image by produceState<ImageBitmap?>(null, photo.hash) {
-                    value = withContext(Dispatchers.Default) { model.photoBytes(photo.hash)?.let(::decodePhoto) }
-                }
+                val image = rememberPicture(photo.hash, present = true, model::photoBytes, shortSide = with(LocalDensity.current) { side.roundToPx() })
                 val source = remember { MutableInteractionSource() }
                 Box(
                     Modifier.testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape).background(p.selected)
                         .clickable(interactionSource = source, indication = null, role = Role.Button) { model.openPhoto(i) }
-                        .semantics { contentDescription = s.photoOf(name) },
+                        .semantics { contentDescription = which },
                 ) {
-                    image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+                    if (image != null) Image(image, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 }
             }
         }
@@ -566,9 +572,6 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
 
 /** A thumbnail's side (P11: 64 dp; not a token on purpose, the photo's own size). */
 private val PHOTO_THUMB = 64.dp
-
-/** A field's name as a heading or pick reads it: its first letter up ("Expiry date"). */
-internal fun fieldName(name: String) = name.replaceFirstChar { it.titlecase() }
 
 /**
  * − and + around the number, and About (decision 3). − stops at 0; at 0 or with no number About goes off and is not
@@ -785,7 +788,7 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
             }
             ItemGroup.TAGS -> state.tagLabels.joinToString(", ").ifEmpty { "–" }
         }
-        is ItemSheet.FieldEarlier -> state.fields.firstOrNull { it.def.id == sheet.defId }?.shown?.ifEmpty { "–" } ?: "–"
+        is ItemSheet.FieldEarlier -> state.fields.firstOrNull { it.def.id == sheet.defId }?.shown(s)?.ifEmpty { "–" } ?: "–"
         else -> ""
     }
     BasicText(s.earlierNow(now), Modifier.testTag("earlier-now").padding(top = spaceToken("xs")), style = type("body", p.ink))
@@ -837,22 +840,10 @@ internal fun lostText(s: Strings, state: ItemPageState, lost: EarlierValue): Str
     ItemGroup.TAGS.key -> lost.tagIds.mapNotNull { state.tagTree[it] }.map { tagPath(it, state.tagTree) }
         .sortedWith(::compareNames).joinToString(", ").ifEmpty { "–" }
     else -> {
-        val def = state.fields.firstOrNull { it.def.id == lost.values["defId"] }?.def
+        val row = state.fields.firstOrNull { it.def.id == lost.values["defId"] }
         val input = lost.fieldInput
-        if (def == null || input == null) "–" else shown(def, input).ifEmpty { "–" }
+        if (row == null || input == null) "–" else row.copy(value = input).shown(s).ifEmpty { "–" }
     }
-}
-
-/** The names of [placeId] and the places above it, top first, joined as a path ("Home › Bathroom"). */
-private fun placePath(placeId: String, places: Map<String, com.hazia.chatelaine.data.Place>): String {
-    val names = ArrayDeque<String>()
-    val seen = HashSet<String>()
-    var at = places[placeId]
-    while (at != null && seen.add(at.id)) {
-        names.addFirst(at.name)
-        at = at.parentId?.let { places[it] }
-    }
-    return names.joinToString(" › ")
 }
 
 /**
@@ -921,7 +912,8 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
 
 /**
  * The place picker (P15, R29): "Find a place", up to three earlier places (`move-earlier-N`), then every place as a
- * tree, sites first, indented `space-l` a level, the current place reading "now". A row picks; Move here moves there.
+ * tree, sites first, indented `space-l` a level, the current place reading "now". A row picks; Move here, in the
+ * picker's foot ([MoveFoot]), moves there.
  */
 @Composable
 internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Modifier) {
@@ -939,94 +931,48 @@ internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Mod
     if (state.moveEarlier.isNotEmpty()) {
         heading(s.earlierPlaces, "move-earlier-heading")
         state.moveEarlier.forEachIndexed { i, place ->
-            val picked = state.movePick == place.id
             PickRow(
                 LineIcons.clock, placePath(place.id, state.places), { model.pickMove(place.id) }, testTag = "move-earlier-$i",
-                modifier = if (picked) Modifier.background(p.selected) else Modifier,
+                picked = state.movePick == place.id,
             )
         }
         heading(s.allPlaces, "move-all-heading")
     }
-    state.moveRows.forEachIndexed { i, row ->
-        val picked = state.movePick == row.place.id
-        PickRow(
-            if (row.place.isSite) LineIcons.house else LineIcons.pin, row.place.name, { model.pickMove(row.place.id) },
-            testTag = "move-$i",
-            modifier = Modifier.padding(start = spaceToken("l") * row.depth).then(if (picked) Modifier.background(p.selected) else Modifier),
-            count = if (row.kind == MoveKind.Now) s.now else null, enabled = row.kind != MoveKind.Now,
-        )
-    }
-    ActionButton(
-        s.moveHere, { model.save { confirmMove() } }, testTag = "move-confirm", kind = ButtonKind.Primary,
-        enabled = state.movePick != null,
-        modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
-    )
+    PlaceRows(state.moveRows, state.movePick, model::pickMove) { if (it == MoveKind.Now) s.now else null }
 }
 
-/** Add field (P10): the fields the item does not have, Dates (the Inventory presets) and Ready-made, by name. */
+/** The place picker's foot: Move here, once a row is picked. */
+@Composable
+internal fun MoveFoot(model: ItemModel, state: ItemPageState) =
+    MoveConfirm(enabled = state.movePick != null) { model.save { confirmMove() } }
+
+/** Add field (P10): what the item can still get ([AddFieldRows]), and "New field…". */
 @Composable
 internal fun AddFieldBody(model: ItemModel, state: ItemPageState, focusModifier: Modifier) {
-    val s = LocalStrings.current
-    val p = LocalPalette.current
-    var n = 0
-    @Composable
-    fun group(title: String, tag: String, defs: List<com.hazia.chatelaine.data.FieldDef>) {
-        if (defs.isEmpty()) return
-        BasicText(
-            title, Modifier.testTag(tag).padding(top = spaceToken("s"), bottom = spaceToken("xs")).semantics { heading() },
-            style = type("meta-strong", p.sub),
-        )
-        defs.forEach { def ->
-            val i = n++
-            PickRow(
-                LineIcons.kind, fieldName(def.name), { model.save { addField(def.id) } }, testTag = "field-pick-$i",
-                modifier = if (i == 0) focusModifier else Modifier,
-            )
-        }
-    }
-    group(s.fieldGroupDates, "field-add-dates", state.addDates)
-    group(s.fieldGroupReady, "field-add-ready", state.addReady)
     val newField = LocalNewField.current
     val item = state.item
-    if (newField != null && item != null) {
-        PickRow(
-            LineIcons.plus, s.newFieldMore,
+    AddFieldRows(
+        state.addable,
+        onPick = { def -> model.save { addField(def.id) } },
+        onReady = { preset -> model.save { addReady(preset) } },
+        onNew = if (newField == null || item == null) null else {
             {
                 model.closeSheet()
                 newField(FieldOn.Item(item.id, item.name))
-            },
-            testTag = "field-new-more",
-            modifier = if (n == 0) focusModifier else Modifier,
-        )
-    }
+            }
+        },
+        first = focusModifier,
+    )
 }
 
-/**
- * The delete question's content (decisions 7 and W4): its title, what a delete takes, and Keep it (outlined, focused,
- * so Enter keeps) and Delete (filled). [keepFocus] is Keep it's focus; [buttons] lays out the two buttons.
- */
+/** The delete question (decisions 7 and W4): what a delete takes, Keep it (focused) and Delete; nothing while it is not asked. */
 @Composable
-internal fun DeleteQuestion(
-    name: String,
-    model: ItemModel,
-    keepFocus: FocusRequester,
-    buttonModifier: Modifier,
-    buttons: @Composable (keep: @Composable () -> Unit, delete: @Composable () -> Unit) -> Unit,
-) {
-    val p = LocalPalette.current
+internal fun ItemDeleteQuestion(model: ItemModel, state: ItemPageState, wide: Boolean) {
+    val name = state.item?.name ?: return
+    if (!state.confirmingDelete) return
     val s = LocalStrings.current
-    BasicText(s.deleteTitle(name), Modifier.testTag("delete-title").semantics { heading() }, style = type("title", p.ink))
-    BasicText(s.deleteToTrashBody, Modifier.testTag("delete-body").padding(top = spaceToken("s")), style = type("body", p.ink))
-    LaunchedEffect(Unit) { keepFocus.requestFocus() }
-    buttons(
-        {
-            ActionButton(
-                s.keepIt, model::cancelDelete, testTag = "delete-keep", kind = ButtonKind.Secondary,
-                modifier = buttonModifier.focusRequester(keepFocus),
-            )
-        },
-        {
-            ActionButton(s.delete, { model.save { confirmDelete() } }, testTag = "delete-confirm", kind = ButtonKind.Primary, modifier = buttonModifier)
-        },
+    QuestionDialog(
+        "delete", s.deleteTitle(name), s.deleteToTrashBody, s.keepIt, s.delete,
+        model::cancelDelete, { model.save { confirmDelete() } }, wide,
     )
 }

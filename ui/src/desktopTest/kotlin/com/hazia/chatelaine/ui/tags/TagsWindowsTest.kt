@@ -30,7 +30,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
-import com.hazia.chatelaine.ui.item.DIALOG_BUTTON_MIN
+import com.hazia.chatelaine.ui.components.BUTTON_MIN
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -109,6 +109,12 @@ class TagsWindowsTest {
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
     private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
 
+    /** Add on a new tag's panel, once it can be used: the tags are read first, for a name already taken. */
+    private fun ComposeUiTest.addNewTag() {
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("new-tag-add").assertIsEnabled() }.isSuccess }
+        onNodeWithTag("new-tag-add").performClick()
+    }
+
     /** A row of the list by its tag's name. */
     private fun ComposeUiTest.rowOf(name: String): String {
         waitUntil(timeoutMillis = 5_000) { exists("tag-row-0") }
@@ -129,7 +135,7 @@ class TagsWindowsTest {
         onNodeWithTag("new-tag-where").assertTextEquals("A top-level tag, with no kind. Move it or give it a kind from its page.")
         onNodeWithTag("new-tag-add").assertIsNotEnabled()
         onNodeWithTag("new-tag-field").performTextInput("sewing")
-        onNodeWithTag("new-tag-add").performClick()
+        addNewTag()
         waitGone("tags-panel")
         waitText("kind-group-0", "No kind")
         onNodeWithTag(rowOf("sewing")).performClick()
@@ -143,7 +149,7 @@ class TagsWindowsTest {
         waitFor("new-tag-field")
         onNodeWithTag("new-tag-where").assertTextEquals("Under “sewing”, with its kind.")
         onNodeWithTag("new-tag-field").performTextInput("red skirt")
-        onNodeWithTag("new-tag-add").performClick()
+        addNewTag()
         waitFor("subtag-row-0")
         onNodeWithTag("subtag-row-0").assertTextContains("red skirt", substring = true)
 
@@ -244,7 +250,7 @@ class TagsWindowsTest {
         onNodeWithTag("tag-delete").performClick()
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(BUTTON_MIN)
         // R152 as changed 2026-12-12: the word is asked for, its field focused; "Delete tag" waits for it.
         onNodeWithTag("delete-type-label").assertTextEquals("Type DELETE to go ahead.")
         onNodeWithTag("delete-type").isTarget().assertIsFocused()

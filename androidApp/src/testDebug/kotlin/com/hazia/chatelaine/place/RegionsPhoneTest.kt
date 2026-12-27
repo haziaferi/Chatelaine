@@ -81,6 +81,8 @@ class RegionsPhoneTest {
         assertEquals(Route.Regions(c.place), session.nav.stack.value.last())
         node("regions-title").assertTextEquals("Mark items")
         node("regions-hint").assertTextEquals("Drag a frame around a thing, then pick its item. Tap a frame to select it.")
+        // The photo comes once it is read: until then there is nothing to drag on.
+        waitFor("regions-photo")
     }
 
     /** A finger dragged on the photo from one point to another, as fractions of its box. */
@@ -115,6 +117,21 @@ class RegionsPhoneTest {
         assertEquals(c.bleach, region.itemId)
         assertEquals(0.3, region.x, 0.02)
         assertEquals(0.3, region.y, 0.02)
+    }
+
+    /** A mark that could not be saved is said in the picker, which stays open over the foot of the screen. */
+    @Test
+    fun aFailedMarkIsSaidInThePicker() {
+        val c = cabinet()
+        openMarking(c)
+        drag(Offset(0.3f, 0.3f), Offset(0.7f, 0.7f))
+        waitFor("region-item-0")
+        compose.runOnUiThread { session.regions(c.place).pick("an item gone since") }
+        node("region-confirm").performClick()
+        waitFor("regions-failed-text")
+        val line = node("regions-failed-text").fetchSemanticsNode().boundsInRoot
+        assertTrue(line.top >= node("sheet-title").fetchSemanticsNode().boundsInRoot.bottom)
+        assertTrue(line.bottom <= node("region-confirm").fetchSemanticsNode().boundsInRoot.top)
     }
 
     /** Decision 6: a tap inside a mark on the Place page opens its item (itemAt). */

@@ -1,14 +1,9 @@
 package com.hazia.chatelaine.data.backup
 
-import com.hazia.chatelaine.data.FieldInput
-import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.NAME
 import com.hazia.chatelaine.data.PHOTO_REGION
 import com.hazia.chatelaine.data.TARGET
-import com.hazia.chatelaine.data.SYNCED_TABLES
-import com.hazia.chatelaine.data.blob.Blobs
-import com.hazia.chatelaine.data.blob.MemoryBlobStore
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.data.sync.SyncFolder
 import com.hazia.chatelaine.data.sync.World
@@ -18,7 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import java.util.zip.ZipEntry
@@ -32,6 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.hazia.chatelaine.data.blob.sha256Hex
 
 class BackupTest {
 
@@ -113,23 +111,26 @@ class BackupTest {
         assertFalse(names.first() in left)
     }
 
+    /** R60, once a day: by the date where the device is, whatever the hours between. */
     @Test
-    fun backupIsDueAfter24Hours() {
-        val t = 1_000_000L
-        val hour = 3_600_000L
-        assertTrue(BackupSchedule.due(null, t))
-        assertFalse(BackupSchedule.due(t, t + 23 * hour))
-        assertTrue(BackupSchedule.due(t, t + 24 * hour))
+    fun backupIsDueOnANewDate() {
+        val rome = TimeZone.of("Europe/Rome")
+        fun at(day: Int, hour: Int, minute: Int) = LocalDateTime(2026, 7, day, hour, minute).toInstant(rome).toEpochMilliseconds()
+        assertTrue(BackupSchedule.due(null, at(1, 9, 0), rome))
+        assertFalse(BackupSchedule.due(at(1, 0, 5), at(1, 23, 55), rome))
+        assertTrue(BackupSchedule.due(at(1, 19, 30), at(2, 19, 0), rome), "a little earlier than the day before")
+        assertTrue(BackupSchedule.due(at(1, 23, 55), at(2, 0, 5), rome), "past midnight here, though not yet in UTC")
     }
 
     /** The zip holds the three kinds of entry R60 names, and reaches its name only through [SyncFolder.replace]. */
     @Test
     fun zipHoldsRecordsPurgesAndPhotosAndIsWrittenAtomically() {
         val a = Phone("A")
-        val hash = a.blobs.add(byteArrayOf(1, 2, 3))
+        val picture = byteArrayOf(1, 2, 3)
+        val hash = sha256Hex(picture)
         run {
             val item = a.device.inventory.addItem("lamp")
-            a.device.inventory.addPhoto(item, null, hash)
+            a.addPhoto(item, null, picture)
             a.device.inventory.deleteItem(a.device.inventory.addItem("gone"))
         }
         val calls = mutableListOf<String>()
@@ -175,8 +176,9 @@ class BackupTest {
     fun restoreRefusesFarFutureRecordsBeforeWritingAnything() {
         val a = Phone("A")
         a.device.skew = 3 * day
-        val hash = a.blobs.add(byteArrayOf(9, 9))
-        run { a.device.inventory.addPhoto(a.device.inventory.addItem("from the future"), null, hash) }
+        val picture = byteArrayOf(9, 9)
+        val hash = sha256Hex(picture)
+        run { a.addPhoto(a.device.inventory.addItem("from the future"), null, picture) }
         val name = run { a.backup.write(target, 0) }!!
 
         val b = Phone("B")
@@ -360,8 +362,7 @@ class BackupTest {
     @Test
     fun photoEntriesAreStoredNotDeflated() {
         val a = Phone("A")
-        val hash = a.blobs.add(ByteArray(2000))
-        run { a.device.inventory.addPhoto(a.device.inventory.addItem("lamp"), null, hash) }
+        run { a.addPhoto(a.device.inventory.addItem("lamp"), null, ByteArray(2000)) }
         val zip = target.read(run { a.backup.write(target, 0) }!!)!!
         var seen = 0
         ZipInputStream(zip.inputStream()).use { z ->
@@ -378,7 +379,7 @@ class BackupTest {
         val inv = a.device.inventory
         val x = run { inv.addItem("x") }
         val y = run { inv.addItem("y") }
-        val photo = run { inv.addPhoto(x, null, a.blobs.add(byteArrayOf(5))) }
+        val photo = run { a.addPhoto(x, null, byteArrayOf(5)) }
         val region = run { inv.addRegion(photo, 0.1, 0.1, 0.2, 0.2, y) }
         val name = run { a.backup.write(target, 0) }!!
         // The region is pointed at x, then y is deleted: the backup's target names an item that is gone.

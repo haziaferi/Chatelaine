@@ -29,6 +29,7 @@ class StubDocumentsProvider : ContentProvider() {
         if (uri.pathSegments.lastOrNull() == "children") {
             onCall("children $id")
             file(id).listFiles()?.sortedBy { it.name }?.forEach { row(cursor, "$id/${it.name}", it) }
+            twins[id]?.let { (name, other) -> row(cursor, other, file(other), name) }
         } else {
             onCall("query $id")
             val file = file(id)
@@ -84,11 +85,11 @@ class StubDocumentsProvider : ContentProvider() {
         return File(base, documentId)
     }
 
-    private fun row(cursor: MatrixCursor, id: String, file: File) {
+    private fun row(cursor: MatrixCursor, id: String, file: File, name: String = file.name) {
         val dir = file.isDirectory
         cursor.newRow()
             .add(Document.COLUMN_DOCUMENT_ID, id)
-            .add(Document.COLUMN_DISPLAY_NAME, file.name)
+            .add(Document.COLUMN_DISPLAY_NAME, name)
             .add(Document.COLUMN_MIME_TYPE, if (dir) Document.MIME_TYPE_DIR else "application/octet-stream")
             .add(Document.COLUMN_SIZE, if (dir) null else file.length())
             .add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
@@ -107,6 +108,12 @@ class StubDocumentsProvider : ContentProvider() {
         @Volatile var base: File = File(".")
 
         @Volatile var onCall: (String) -> Unit = {}
+
+        /**
+         * By directory, one more document listed after its own: the name it shows, which one of them may have too (a
+         * cloud drive allows that), and its id.
+         */
+        @Volatile var twins: Map<String, Pair<String, String>> = emptyMap()
 
         private val COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,

@@ -65,6 +65,21 @@ class CloseSessionTest {
         assertEquals("In the tin", real.inventory.getItem(id)?.notes)
     }
 
+    /** Another app comes to the front: what was typed is saved, the page staying open with its field as typed. */
+    @Test
+    fun leavingTheWindowSavesTheDrafts() = withSession { real, _, session, scope ->
+        val id = real.inventory.addItem("Pins")
+        val page = session.itemPage(id)
+        withTimeout(5.seconds) { page.state.first { !it.loading } }
+        page.editNotes("In the tin")
+
+        savesWhenLeft(session::saveDrafts).windowDeactivated(null)
+
+        withTimeout(5.seconds) { page.state.first { it.item?.notes == "In the tin" } }
+        assertEquals("In the tin", page.state.value.draftNotes)
+        assertTrue(closeSession(session::flush, scope))
+    }
+
     /** M1: a write that never returns cannot keep the window's close (and the folder's lock) past its limits. */
     @Test
     fun aWriteThatNeverReturnsDoesNotHoldTheClose() = withSession { real, app, session, scope ->

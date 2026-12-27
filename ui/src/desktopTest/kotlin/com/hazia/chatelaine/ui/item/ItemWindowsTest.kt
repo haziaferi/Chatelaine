@@ -7,6 +7,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -45,6 +50,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.hazia.chatelaine.ui.components.BUTTON_MIN
 
 /** The Item page on Windows (docs/design/item.md, W1 to W4): in Search's item pane, in the app over a real database. */
 @OptIn(ExperimentalTestApi::class)
@@ -187,6 +193,23 @@ class ItemWindowsTest {
         waitGone("qty-about")
     }
 
+    /** W2: emptied right after a rename, before the item is read again, the name said to be kept is the one put back. */
+    @Test
+    fun aNameEmptiedAfterARenameKeepsTheNewOne() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        waitFocused("item-name")
+        f.failing.changesHeld = true
+        onNodeWithTag("item-name").performTextReplacement("Glass head pins")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
+        onNodeWithTag("item-name").performTextReplacement("")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitFor("name-error")
+        onNodeWithTag("item-name").assertTextEquals("Glass head pins")
+        onNodeWithTag("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
+    }
+
     @Test
     fun deleteAsksFirst() = withSession { f ->
         openPins()
@@ -258,7 +281,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-delete").performClick()
         waitFor("delete-dialog")
         onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(DIALOG_BUTTON_MIN)
+        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(BUTTON_MIN)
         onNodeWithTag("delete-confirm").isTarget()
     }
 
@@ -518,6 +541,24 @@ class ItemWindowsTest {
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.notes == "In the blue tin" }
     }
 
+    /** A one-off action that failed, its bar seen, is no reason for the page to come back when it is closed. */
+    @Test
+    fun aFailedActionSeenOnThePageLetsItClose() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        val page = f.session.openItemPage!!
+        f.failing.failing = true
+        page.save { clearOutdated() }
+        waitText("save-failed-text", "Couldn’t save this change. Try again.")
+        f.failing.failing = false
+        onNodeWithTag("item-close").performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.itemPageSettles.value == 1 }
+        waitForIdle()
+        assertEquals(null, f.session.search.pane.value.openId)
+        assertTrue(f.session.unsavedItems.value.isEmpty())
+        assertTrue(!f.session.itemPageClosing(id))
+    }
+
     /** Device walk: the text one types after opening an item by a click is added at the end of its name (W3). */
     @Test
     fun openingByAClickPutsTheCaretAtTheEnd() = withSession { f ->
@@ -585,8 +626,8 @@ class ItemWindowsTest {
         waitFor("move-1")
         onNodeWithTag("pop-title").assertTextEquals("Move “Pins” to…")
         onNodeWithTag("move-1").performScrollTo().performClick()
-        // Add photo moved Place it down: the panel opens lower and its rows scroll inside it.
-        onNodeWithTag("move-confirm").performScrollTo().performClick()
+        // At the panel's foot, under the rows that scroll.
+        onNodeWithTag("move-confirm").performClick()
         waitGone("item-panel")
         waitText("item-place-path-1", "Sewing box")
         onNodeWithTag("item-move").assertTextContains("Move…", substring = true)
@@ -599,16 +640,20 @@ class ItemWindowsTest {
 
         onNodeWithTag("item-place-path-0").performScrollTo().performClick()
         val home = runBlocking { f.app.inventory.places() }.single { it.name == "Home" }.id
-        waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.lastOrNull() == Route.Place(home) }
+        // In Places' pane, beside its list (places.md decision 6), never as a page of its own.
+        waitText("place-path", "A site")
+        onNodeWithTag("places-screen").assertExists()
+        assertEquals(Route.Places, f.session.nav.stack.value.last())
+        assertEquals(home, f.session.places.state.value.openId)
     }
 
-    /** P10: Add field lists Dates and Ready-made; the field picked shows, typed into and saved with Enter. */
+    /** P10: Add field lists Dates, Your fields and Ready-made; the field picked shows, typed into and saved with Enter. */
     @Test
     fun addAFieldAndFillIt() = withSession(seed = ::withPlaces) { f ->
         openPins()
         onNodeWithTag("field-add").performScrollTo().performClick()
         waitFor("field-add-ready")
-        assertTrue(exists("field-add-dates"))
+        assertTrue(exists("field-add-dates") && exists("field-add-own"))
         onNode(hasText("Brand") and hasTestTag("field-pick-3")).performScrollTo().performClick()
         waitText("field-0-label", "Brand")
         onNodeWithTag("field-0").performScrollTo().performTextInput("Acme")
@@ -630,5 +675,142 @@ class ItemWindowsTest {
         keys("field-0") { pressKey(Key.Escape) }
         waitGone("item-name")
         assertEquals(com.hazia.chatelaine.data.FieldInput.Text("Acme"), runBlocking { f.app.fields.get(pinsId(f), brand) })
+    }
+
+    /** Add field is the pane's last button: its panel moves up until its first heading and three rows show. */
+    @Test
+    fun theAddFieldPanelShowsThreeRows() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-pick-2")
+        val panel = onNodeWithTag("item-panel").getUnclippedBoundsInRoot()
+        val pane = onNodeWithTag("item-pane").getUnclippedBoundsInRoot()
+        val third = onNodeWithTag("field-pick-2").getUnclippedBoundsInRoot()
+        assertTrue(panel.top >= pane.top && panel.bottom <= pane.bottom, "the panel is at ${panel.top}..${panel.bottom}")
+        assertTrue(third.bottom <= panel.bottom, "the third row ends at ${third.bottom}, the panel at ${panel.bottom}")
+    }
+
+    /** A panel opened low in the pane stays where it is while what is typed in it changes its list. */
+    @Test
+    fun aPanelStaysPutWhileYouType() = withSession(seed = { app ->
+        withPlaces(app)
+        for (n in listOf("kitchen", "paper", "tools", "winter")) app.inventory.addTag(n)
+        for (n in 1..4) app.inventory.addPlace("Shelf $n")
+    }, height = androidx.compose.ui.unit.Dp(560f)) {
+        openPins()
+        for ((button, field, rows) in listOf(
+            Triple("item-move", "move-field", "move-3"), Triple("item-tag-add", "pop-field", "pick-3"),
+        )) {
+            onNodeWithTag(button).performScrollTo().performClick()
+            waitFor(rows)
+            waitForIdle()
+            val top = onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top
+            onNodeWithTag(field).performTextInput("zzz")
+            waitGone(rows)
+            waitForIdle()
+            assertEquals(top, onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top, button)
+            onNodeWithTag("pop-close").performClick()
+            waitGone("item-panel")
+        }
+    }
+
+    /** Esc in Search's field closes the open panel and leaves the cursor in the field. */
+    @Test
+    fun escInSearchsFieldKeepsTheCursorThere() = withSession {
+        openPins()
+        onNodeWithTag("item-tag-add").performScrollTo().performClick()
+        waitFocused("pop-field")
+        ctrl(Key.F, "pop-field")
+        waitFocused("search-field")
+        keys("search-field") { pressKey(Key.Escape) }
+        waitGone("item-panel")
+        waitForIdle()
+        assertTrue(focused("search-field"))
+    }
+
+    /** W1: a pick that closes its panel gives the keys back to the pane, as ✕ does, not to the whole window. */
+    @Test
+    fun aPickGivesTheKeysBackToThePane() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-pick-0")
+        onNodeWithTag("field-pick-0").performScrollTo().performClick()
+        waitFor("field-0-label")
+        waitForIdle()
+        assertTrue(focused("item-pane"))
+
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-0").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitGone("item-panel")
+        waitForIdle()
+        assertTrue(focused("item-pane"))
+    }
+
+    /** A row with no tags and no count has nothing there for a screen reader: no pause for an empty text. */
+    @Test
+    fun aRowWithoutTagsReadsNoEmptyText() = withSession {
+        val row = onNodeWithTag(rowOf("Tape measure")).fetchSemanticsNode()
+        assertEquals(listOf("Tape measure", "Not placed"), row.config[SemanticsProperties.Text].map { it.text })
+    }
+
+    /** P15's page: Move here stays at the panel's foot, under the places that scroll, however many there are. */
+    @Test
+    fun moveHereStaysInViewWithManyPlaces() = withSession(seed = { app ->
+        sewingSet(app)
+        for (n in 1..40) app.inventory.addPlace("Place %02d".format(n))
+    }) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag("move-39").performScrollTo().performClick()
+        onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
+        waitText("item-place-path-0", "Place 40")
+    }
+
+    /** W1, W3: Keep it chosen with Enter gives the keys back to the screen, so Esc closes the item at once. */
+    @Test
+    fun theKeysWorkAfterKeepIt() = withSession {
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitFocused("delete-keep")
+        keys("delete-keep") { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("item-name")
+    }
+
+    /** P15: the picked place is lit with a check and read as selected; the others are not. */
+    @Test
+    fun thePickedPlaceIsSelected() = withSession(seed = ::withPlaces) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-1")
+        onNodeWithTag("move-1").performScrollTo().assertIsNotSelected().performClick()
+        waitForIdle()
+        onNodeWithTag("move-1").assertIsSelected()
+        onNodeWithTag("move-0").assertIsNotSelected()
+        onNodeWithTag("move-1-check", useUnmergedTree = true).assertExists()
+        onNodeWithTag("move-0-check", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** A field that comes by sync above the one being typed in: the cursor stays in its field, and so does the text. */
+    @Test
+    fun aFieldArrivingAboveLeavesTheCursorInItsField() = withSession { f ->
+        val brand = runBlocking { f.app.fields.define("Brand", com.hazia.chatelaine.data.FieldType.TEXT, itemId = pinsId(f)) }
+        openPins()
+        waitText("field-0-label", "Brand")
+        onNodeWithTag("field-0").performScrollTo().performTextInput("Ac")
+        val author = runBlocking { f.app.fields.define("Author", com.hazia.chatelaine.data.FieldType.TEXT, itemId = pinsId(f)) }
+        waitText("field-1-label", "Brand")
+        waitForIdle()
+        onNode(isFocused()).performTextInput("me")
+        keys("field-1") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) {
+            runBlocking { f.app.fields.get(pinsId(f), brand) } == com.hazia.chatelaine.data.FieldInput.Text("Acme")
+        }
+        assertNull(runBlocking { f.app.fields.get(pinsId(f), author) })
     }
 }

@@ -26,9 +26,12 @@ Walked counts are measured; source counts are estimated from the navigation code
 | (d) tag several items at once | not measured | not supported | not supported | not supported | not supported | not supported | not supported |
 | (e) move an item | in code, not measured | not supported | not supported | 3 (change person) | ~7 + scan | ~6 + retyping | not supported |
 
-**No reference app supports tagging or moving several items at once** (R05, R07, R11). Only Prepper nests places deeper than one level, and none draws them (R10), falls back to other places when a search finds nothing (R10), or searches by meaning across languages (R82).
+**No reference app was seen to support tagging or moving several items at once** (R05, R07, R11). Only Prepper nests places deeper than one level, and none draws them (R10), falls back to other places when a search finds nothing (R10), or searches by meaning across languages (R82).
 
 ## Functions by candidate purpose
+
+P1 to P6 here are the purposes of the 2026-10-28 draft, dropped when the purpose map was scored; its P1 to P5 are others
+(`docs/purpose-map.md`).
 
 | Purpose | What the reference apps offer |
 |---|---|

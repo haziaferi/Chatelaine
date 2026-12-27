@@ -8,6 +8,7 @@ import com.hazia.chatelaine.data.Fields
 import com.hazia.chatelaine.data.Devices
 import com.hazia.chatelaine.data.History
 import com.hazia.chatelaine.data.Inventory
+import com.hazia.chatelaine.data.PHOTO
 import com.hazia.chatelaine.data.Photos
 import com.hazia.chatelaine.data.KeptFile
 import com.hazia.chatelaine.data.LocalWrites
@@ -31,25 +32,26 @@ import com.hazia.chatelaine.data.sync.markRecovered
 import com.hazia.chatelaine.data.syncedTables
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
  * The unopenable database files kept beside [dbFile] (R50): the names in its folder that start with
- * `<name>.unopenable`, sorted. What the recovery notice and the device id renewal key on.
+ * `<name>.unopenable`, sorted. What the recovery notice keys on. Null when the folder could not be listed (gone,
+ * unreadable): "none" told from "unknown".
  */
-fun keptFilesBeside(dbFile: File): List<String> = keptFileRecordsBeside(dbFile).map { it.name }
-
-/** As [keptFilesBeside], or null when the folder could not be listed (gone, unreadable): "none" told from "unknown". */
 fun keptFilesBesideOrNull(dbFile: File): List<String>? {
     val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
     val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) } ?: return null
     return files.map { it.name }.sorted()
 }
 
-/** [keptFilesBeside] with each file's size and time, as the device id renewal tells one kept file from another. */
+/** [keptFilesBesideOrNull] with each file's size and time, as the device id renewal tells one kept file from another. */
 fun keptFileRecordsBeside(dbFile: File): List<KeptFile> {
     val prefix = "${dbFile.name}$UNOPENABLE_SUFFIX"
     val files = dbFile.absoluteFile.parentFile?.listFiles { f -> f.name.startsWith(prefix) }.orEmpty()
@@ -80,7 +82,13 @@ class LocalAppData private constructor(
     private val backups = Backup(db, photoFiles, clock, ZipBackup, wallMillis, importLock = lock)
     private var current: Pair<SyncFolder, FolderSync>? = null
 
-    override fun changes(vararg tables: String): Flow<Unit> = db.invalidationTracker.createFlow(*tables).map { }
+    /** Counts the photo files synced in, and the backups restored, which bring some too. */
+    private val filesIn = MutableStateFlow(0)
+
+    override fun changes(vararg tables: String): Flow<Unit> {
+        val commits = db.invalidationTracker.createFlow(*tables)
+        return if (PHOTO in tables) combine(commits, filesIn) { _, _ -> } else commits.map { }
+    }
 
     override suspend fun sync(folder: SyncFolder): Int {
         // One FolderSync per folder; what it read, and whether the own log is still to be read back, is in the database.
@@ -101,7 +109,7 @@ class LocalAppData private constructor(
                 if (exportFailure == null) exportFailure = e
             }
             val changed = s.import().changed
-            BlobSync(db, folder, photoFiles, wallMillis).exchange()
+            BlobSync(db, folder, photoFiles, onStored = { filesIn.update { it + 1 } }, wallMillis).exchange()
         } while (changed > 0 && rounds < MAX_ROUNDS)
         exportFailure?.let { throw it }
         // Items that reached their 30th day in the trash, here or on a peer whose trash this sync brought in; the next
@@ -117,7 +125,12 @@ class LocalAppData private constructor(
 
     override suspend fun backup(folder: SyncFolder, now: Long, tag: String?): String? = backups.daily(folder, now, tag = tag)
 
-    override suspend fun restore(zip: ByteSource): ImportReport = backups.restore(zip)
+    override suspend fun restore(zip: ByteSource): ImportReport = try {
+        backups.restore(zip)
+    } finally {
+        // Also when it failed: the photo files it brought before that are here.
+        filesIn.update { it + 1 }
+    }
 
     // Under the import lock, as a backup's check of the hold and a restore's end of it are.
     override suspend fun startBackups(): Boolean = lock.mutex.withLock {

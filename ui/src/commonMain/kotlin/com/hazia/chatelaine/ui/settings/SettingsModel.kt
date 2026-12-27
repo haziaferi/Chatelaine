@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /** The database's table of the own-log mark (`OwnLogEntity`): a change to it may change the recovery's state. */
 internal const val OWN_LOG_TABLE = "sync_own_log"
@@ -148,7 +149,7 @@ class SettingsModel(
             app.changes(FIELD_DEF).collectLatest {
                 try {
                     val defs = app.fields.allDefs()
-                    _fieldsCount.value = defs.count { it.presetModule == null } to defs.count { it.presetModule == Presets.INVENTORY }
+                    _fieldsCount.value = defs.count { !it.ofModule } to defs.count { it.presetModule == Presets.INVENTORY }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -162,7 +163,8 @@ class SettingsModel(
         scope.launch {
             app.changes(ITEM).collectLatest {
                 try {
-                    _trashCount.value = app.inventory.trash().size
+                    // As the Trash lists them: one whose days are over waits, unlisted, for the next sync to purge it.
+                    _trashCount.value = app.inventory.trashCount(Clock.System.now().toEpochMilliseconds())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

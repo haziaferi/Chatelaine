@@ -13,6 +13,13 @@ interface SyncFolder {
     /** The names of the files and directories directly under [dir], temporary files included; empty when [dir] does not exist. */
     fun list(dir: String): List<String>
 
+    /**
+     * What [list] gives for [dir], each name with its length in bytes when the listing itself tells it, else null (a
+     * directory, or a length to be asked of [size]). For whoever compares many files: a folder whose every [size] is a
+     * listing of its own (Android's) overrides this to answer them all with one.
+     */
+    fun sizes(dir: String): Map<String, Long?> = list(dir).associateWith { null }
+
     /** The file's length in bytes, or null when it does not exist. */
     fun size(path: String): Long?
 

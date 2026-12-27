@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -173,9 +175,10 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
 
 /** The undo bar (Search's): "Mark on Bleach removed" or "Moved Drain cleaner here", Undo; or a failed write's line. */
 @Composable
-internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: Modifier = Modifier) {
+internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: Modifier = Modifier, undoTip: String? = null) {
     val s = LocalStrings.current
     val undo = state.undo
+    SideEffect { model.drawn(state) }
     when {
         state.failed -> key(state.failures) {
             FailureBar(s.itemActionFailed, modifier, textTag = "regions-failed-text", iconTag = "regions-failed-icon")
@@ -190,6 +193,7 @@ internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: 
                 modifier,
                 textTag = "region-removed-text",
                 actionTag = "region-undo",
+                undoTip = undoTip,
             )
         }
     }

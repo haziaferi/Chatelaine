@@ -5,7 +5,9 @@ import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.TRASH_DAYS
 import com.hazia.chatelaine.data.TrashChanged
 import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -13,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -56,9 +57,10 @@ data class TrashState(
 }
 
 /**
- * The trash (R152): what it holds, read again after every change to items or places, here or on another device; a
- * restore, whole, to its place; emptying it, asked first. [now] is the wall clock, for the days left. [purges]: whether
- * reading the trash deletes for good what is past its 30 days: only with no sync folder, where no sync does it.
+ * The trash (R152): what it holds, read while its screen is on screen ([reads]), again after every change to items or
+ * places, here or on another device; a restore, whole, to its place; emptying it, asked first. [now] is the wall clock,
+ * for the days left. [purges]: whether this deletes for good what is past its 30 days, at the start and as it reads the
+ * trash: only with no sync folder, where no sync does it.
  */
 class TrashModel(
     private val app: AppData,
@@ -70,18 +72,22 @@ class TrashModel(
     private val _state = MutableStateFlow(TrashState())
     val state: StateFlow<TrashState> = _state.asStateFlow()
 
+    /** The list, read while the screen is on screen. */
+    internal val reads = ScreenReads(scope, { app.changes(ITEM, PLACE_TABLE) }) { read() }
+
     init {
-        scope.launch {
-            app.changes(ITEM, PLACE_TABLE).collectLatest {
-                try {
-                    read()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The last good state stays; the next change reads again.
-                }
-            }
-        }
+        // At each start too, whether or not the trash is ever looked at (R152); a failure is tried again at the next one.
+        scope.launch { if (purges()) runCatching { purge() } }
+    }
+
+    private suspend fun purge() = withContext(NonCancellable) { app.inventory.purgeExpiredTrash(now()) }
+
+    private suspend fun tryRead() = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // The write before it is done; the last good state stays, and the next change reads again.
     }
 
     private suspend fun read() {
@@ -90,7 +96,7 @@ class TrashModel(
         // An item whose 30 days are over goes for good (R152) and is never offered for a restore the data would refuse.
         // With a sync folder it only leaves the list: the next sync purges it once it has read the folder, where a
         // restore made on another device may wait.
-        val over = trash.filter { at - it.trashedAt >= TRASH_DAYS * DAY }
+        val over = trash.filter { it.isOver(at) }
         if (over.isNotEmpty() && purges()) {
             withContext(NonCancellable) { app.inventory.purgeExpiredTrash(at) }
             trash = app.inventory.trash()
@@ -118,7 +124,7 @@ class TrashModel(
             val place = back.placeId?.let { inventory.getPlace(it)?.name }
             show(Restored(itemId, back.name, place, placeLost = place == null && had.placeLost))
         }
-        if (ok) read()
+        if (ok) tryRead()
     }
 
     fun askEmpty() = _state.update { it.copy(asking = it.rows.isNotEmpty()) }
@@ -134,7 +140,7 @@ class TrashModel(
         _state.update { it.copy(asking = false) }
         if (shown.isEmpty()) return
         try {
-            withContext(NonCancellable) { app.inventory.emptyTrash(shown) }
+            withContext(NonCancellable) { app.inventory.emptyTrash(shown, now()) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: TrashChanged) {
@@ -142,7 +148,7 @@ class TrashModel(
         } catch (_: Exception) {
             failed()
         }
-        read()
+        tryRead()
     }
 
     /** Runs [block] (a write the screen asked for) in the session's scope. */
@@ -150,15 +156,10 @@ class TrashModel(
         scope.launch { block() }
     }
 
-    private suspend fun write(block: suspend () -> Unit): Boolean = try {
-        withContext(NonCancellable) { block() }
-        _state.update { it.copy(failed = false) }
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        failed()
-        false
+    private suspend fun write(block: suspend () -> Unit): Boolean {
+        val ok = wrote(block)
+        if (ok) _state.update { it.copy(failed = false) } else failed()
+        return ok
     }
 
     private fun show(notice: Restored) {

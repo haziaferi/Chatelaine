@@ -23,3 +23,5 @@ jobs:
       # The runner has no git identity; commit authors are still checked by --history
       - run: git config user.email "ci@users.noreply.github.com"
       - run: python3 tools/publish_check.py . --history
+      # The files taken from the owner's earlier app keep their row when they move (R23)
+      - run: python3 tools/third_party_check.py .

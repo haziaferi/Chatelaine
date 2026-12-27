@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.photo
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,14 +20,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -41,18 +50,17 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
-import com.hazia.chatelaine.ui.components.decodePhoto
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.hazia.chatelaine.ui.components.rememberPicture
 
 /*
  * What the Item and Place pages share for their photos (item.md P11, place.md decision 12, camera.md decisions 4
@@ -88,6 +96,7 @@ internal fun OutdatedLine(
     onNew: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    many: Boolean = false,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -105,20 +114,59 @@ internal fun OutdatedLine(
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
             ActionButton(newLabel, onNew, testTag = "$stem-new", kind = ButtonKind.Secondary, icon = newIcon)
-            ActionButton(s.stillRight, onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
+            ActionButton(s.stillRight(many), onClear, testTag = "$stem-clear", kind = ButtonKind.Secondary)
         }
     }
 }
 
-/** A photo not added (the file not a picture, or a failure): the page's failure line, a new one for each ([count]). */
+/** What a photo not added says: the file is not a picture, or it failed. */
+internal fun photoFailedText(s: Strings, result: PhotoAdded): String =
+    if (result == PhotoAdded.NotAPicture) s.photoNotAPicture else s.photoAddFailed
+
+/**
+ * The photos an item's or a place's page could not add: [notice] what its line under the photos says of the last one
+ * (null: no line), [count] how many there were, and [unseen] those that have not been on the screen yet, by their
+ * number: the page left, they are said at the foot of the screen showing then (look.md).
+ */
+data class PhotoNotes(val notice: PhotoAdded? = null, val count: Int = 0, val unseen: Map<Int, MissedPhoto> = emptyMap()) {
+
+    /**
+     * After an add, in the place of the photo [replacing] or of none, that ended as [result], [before] of them having
+     * failed when it began. One added, or nothing picked, ends the line of the one before, once seen; one added also
+     * says all there is to say of those for the same photo that had failed when it began: it is the next try.
+     */
+    internal fun after(result: PhotoAdded, before: Int, replacing: String?): PhotoNotes {
+        if (result != PhotoAdded.Added && result != PhotoAdded.NothingPicked) {
+            return PhotoNotes(result, count + 1, unseen + (count + 1 to MissedPhoto(result, replacing)))
+        }
+        val left = if (result != PhotoAdded.Added) unseen
+        else unseen.filter { (number, missed) -> number > before || missed.replacing != replacing }
+        return copy(notice = notice.takeIf { count in left }, unseen = left)
+    }
+
+    /** The [number]th's line has been on the screen. */
+    internal fun shown(number: Int): PhotoNotes = if (number in unseen) copy(unseen = unseen - number) else this
+}
+
+/** Why a photo was not added, and the photo it was to replace, if any. */
+data class MissedPhoto(val result: PhotoAdded, val replacing: String?)
+
+/**
+ * A photo not added (the file not a picture, or a failure): the page's failure line, a new one for each. [onShown]
+ * hears its number once it is on the screen: scrolled to, and with nothing over the page ([covered]).
+ */
 @Composable
-internal fun PhotoNotice(notice: PhotoAdded?, count: Int, modifier: Modifier = Modifier) {
-    if (notice == null || notice == PhotoAdded.Added || notice == PhotoAdded.NothingPicked) return
+internal fun PhotoNotice(notes: PhotoNotes, covered: Boolean, onShown: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val notice = notes.notice ?: return
     val s = LocalStrings.current
-    key(count) {
+    key(notes.count) {
+        var inView by remember { mutableStateOf(false) }
+        if (inView && !covered) LaunchedEffect(Unit) { onShown(notes.count) }
         FailureBar(
-            if (notice == PhotoAdded.NotAPicture) s.photoNotAPicture else s.photoAddFailed,
-            modifier.testTag("photo-notice"), textTag = "photo-notice-text", iconTag = "photo-notice-icon", inline = true,
+            photoFailedText(s, notice),
+            // The part of it inside the window and the page's scroll: all of its height, or it cannot be read.
+            modifier.testTag("photo-notice").onGloballyPositioned { inView = it.boundsInWindow().height >= it.size.height - 1 },
+            textTag = "photo-notice-text", iconTag = "photo-notice-icon", inline = true,
         )
     }
 }
@@ -127,11 +175,8 @@ internal fun PhotoNotice(notice: PhotoAdded?, count: Int, modifier: Modifier = M
 @Composable
 internal fun PhotoPicture(hash: String, present: Boolean, description: String, photoBytes: (String) -> ByteArray?, modifier: Modifier) {
     val p = LocalPalette.current
-    val image by produceState<ImageBitmap?>(null, hash, present) {
-        value = if (!present) null else withContext(Dispatchers.Default) { photoBytes(hash)?.let(::decodePhoto) }
-    }
+    val shown = rememberPicture(hash, present, photoBytes)
     Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        val shown = image
         if (shown != null) {
             Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else if (!present) {
@@ -142,13 +187,31 @@ internal fun PhotoPicture(hash: String, present: Boolean, description: String, p
 
 /** [content] in the dark palette, whatever the system's: the camera and the photo view are dark in both themes. */
 @Composable
-internal fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+internal fun Dark(content: @Composable () -> Unit) {
+    LightSystemIcons()
+    CompositionLocalProvider(LocalPalette provides Tokens.dark, content = content)
+}
+
+/** The phone's clock, battery and navigation bar in light, while a dark screen shows over a light theme. */
+@Composable
+internal expect fun LightSystemIcons()
+
+/**
+ * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
+ * photo ([asking]) or the outdated line ([flagged]). Else the screen behind would take it, and Tab with it.
+ */
+@Composable
+internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(asking, flagged) { if (!asking) runCatching { focus.requestFocus() } }
+    return focus
+}
 
 /**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
  * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
  * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the
- * app's question over it: Keep it focused, Delete photo.
+ * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question.
  */
 @Composable
 internal fun PhotoViewFrame(
@@ -165,7 +228,19 @@ internal fun PhotoViewFrame(
 ) = Dark {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Box(modifier.background(p.bg)) {
+    val close = remember { FocusRequester() }
+    val delete = remember { FocusRequester() }
+    val holdsTab = Modifier.focusProperties {
+        onExit = {
+            when (requestedFocusDirection) {
+                FocusDirection.Next -> close.requestFocus()
+                FocusDirection.Previous -> delete.requestFocus()
+                // The page behind taking the focus back as the view closes, and the arrows, which its keys handle.
+                else -> Unit
+            }
+        }
+    }.focusGroup()
+    Box((if (wide) holdsTab else Modifier).then(modifier).background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
@@ -175,7 +250,7 @@ internal fun PhotoViewFrame(
             ) {
                 if (!wide) IconButton(LineIcons.back, s.back, onClose, testTag = "photo-back")
                 BasicText(title, Modifier.testTag("photo-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-                if (wide) Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close") }
+                if (wide) Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close", modifier = Modifier.focusRequester(close)) }
             }
             if (flag != null) Box(Modifier.padding(start = spaceToken("gutter"), end = spaceToken("gutter"), bottom = spaceToken("s"))) { flag() }
             Box(Modifier.testTag("photo-view").weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, content = view)
@@ -183,10 +258,13 @@ internal fun PhotoViewFrame(
                 Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                 horizontalArrangement = Arrangement.End,
             ) {
-                val delete = @Composable {
-                    TextButton(s.deletePhotoAction, LineIcons.bin, onDelete, testTag = "photo-delete", strong = true)
+                val button = @Composable {
+                    TextButton(
+                        s.deletePhotoAction, LineIcons.bin, onDelete, testTag = "photo-delete", strong = true,
+                        modifier = Modifier.focusRequester(delete),
+                    )
                 }
-                if (wide) Tip(s.keyDelete) { delete() } else delete()
+                if (wide) Tip(s.keyDelete) { button() } else button()
             }
         }
         if (deleting != null) {
@@ -194,7 +272,7 @@ internal fun PhotoViewFrame(
                 stem = "photo-delete",
                 title = s.deletePhotoTitle,
                 body = s.deletePhotoBody(deleting.owner, deleting.marks),
-                keepLabel = s.keepIt,
+                keepLabel = s.keepTag,
                 confirmLabel = s.deletePhoto,
                 onKeep = onKeep,
                 onConfirm = onConfirmDelete,

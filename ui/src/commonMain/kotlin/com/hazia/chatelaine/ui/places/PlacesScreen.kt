@@ -27,9 +27,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
-import com.hazia.chatelaine.ui.components.CheckBox
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.LineIcons
@@ -56,6 +57,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  */
 @Composable
 fun PlacesScreen(model: PlacesModel, nav: Navigator, pages: PlacePages) {
+    ReadWhileShown(model.reads)
     PlacesLayout(model, nav, pages)
 }
 
@@ -149,16 +151,11 @@ internal fun NewPlaceBody(model: PlacesModel, state: PlacesState, focus: FocusRe
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { add() }),
     )
-    Row(
-        Modifier.testTag("new-place-site").fillMaxWidth().heightIn(min = sizeToken("target")).padding(top = spaceToken("s"))
-            .clickable(role = Role.Checkbox) { model.setDraftSite(!state.draftSite) },
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CheckBox(state.draftSite, { model.setDraftSite(!state.draftSite) }, s.newPlaceSite, testTag = "new-place-site-box")
-        BasicText(s.newPlaceSite, Modifier.weight(1f), style = type("body", p.ink))
-    }
-    BasicText(s.newPlaceWhere, Modifier.testTag("new-place-where").padding(top = spaceToken("s")), style = type("meta", p.sub))
+    CheckRow(
+        s.newPlaceSite, state.draftSite, { model.setDraftSite(!state.draftSite) }, testTag = "new-place-site",
+        modifier = Modifier.padding(top = spaceToken("s")),
+    )
+    BasicText(s.newPlaceWhere(state.draftSite), Modifier.testTag("new-place-where").padding(top = spaceToken("s")), style = type("meta", p.sub))
     ActionButton(
         s.addPlace, add, testTag = "new-place-add", kind = ButtonKind.Primary, enabled = ready,
         modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),

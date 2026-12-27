@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -43,16 +42,18 @@ import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
-import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.PickerFoot
+import com.hazia.chatelaine.ui.components.keepsKeys
 
 /**
  * Windows' marking screen (camera.md decision 10), in the window's main area: back (Esc) and "Mark items · <place>",
  * the photo as large as fits, and a `size-panel` side panel with the hint and the Marked list, the selected mark's bar
  * at its foot; the picker opens in the side panel. The mouse draws; a click selects, a double-click opens; Delete
- * removes the selected mark; Esc drops a frame being drawn, then closes the picker, then leaves.
+ * removes the selected mark; Ctrl+Z takes back what the undo bar shows; Esc drops a frame being drawn, then closes the
+ * picker, then leaves.
  */
 @Composable
 internal actual fun RegionsLayout(
@@ -81,13 +82,18 @@ internal actual fun RegionsLayout(
                 model.save { removeSelected() }
                 true
             }
+            // While picking, the find field's own undo takes Ctrl+Z.
+            e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && !st.picking && st.undo != null -> {
+                model.save { undo() }
+                true
+            }
             else -> false
         }
     }
 
     Column(
         Modifier.testTag("regions-screen").fillMaxSize().background(p.bg)
-            .onPreviewKeyEvent(::onKey).focusRequester(root).focusable(),
+            .onPreviewKeyEvent(::onKey).keepsKeys(root).focusable(),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
@@ -124,7 +130,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SideMarks(model: Regi
         BasicText(s.markHintDesk, Modifier.testTag("regions-hint").padding(vertical = spaceToken("s")), style = type("meta", p.sub))
         MarkedList(model, state, onOpenItem, Modifier.padding(bottom = spaceToken("l")))
     }
-    RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+    RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
     state.selectedMark?.let { SelectedBar(model, it, onOpenItem) }
 }
 
@@ -145,11 +151,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.SidePicker(model: Reg
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = spaceToken("gutter"))) {
         PickerBody(model, state, focus)
     }
-    Box(
-        Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
-            .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("l")),
-    ) {
-        PickerConfirm(model, state)
-    }
-    RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+    PickerFoot { PickerConfirm(model, state) }
+    RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
 }
