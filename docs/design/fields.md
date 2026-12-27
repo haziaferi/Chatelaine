@@ -95,7 +95,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `remove`, `keepIt` | Remove · Keep it |
 | `deleteFieldAction` | Delete field… |
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its %d values are deleted. This can't be undone. (1: "Its one value is deleted."; 0: "It holds no values.") · Delete field |
-| `deleteFieldBodyTrash` | Only items in the trash have a value. This can't be undone. | Contiene valori solo per oggetti nel cestino. Non si può annullare. |
+| `deleteFieldBodyTrash` (not built yet) | Only items in the trash have a value. This can't be undone. (Italian: "Contiene valori solo per oggetti nel cestino. Non si può annullare.") |
 | `newFieldMore` (build) | New field… (the last row of an item's or a place's Add field) |
 | `pickField` (build, Windows) | Pick a field to see it here. (the pane while no field is open) |
 

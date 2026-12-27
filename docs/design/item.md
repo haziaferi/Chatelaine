@@ -218,7 +218,7 @@ exist; everything above stands unless a row here changes it.
 | `fields`, `fields-label`, `field-N`, `field-N-row`, `field-N-label`, `field-N-earlier`, `field-add`, `field-add-dates`, `field-add-own`, `field-add-ready`, `field-pick-N`, `field-new` | Fields and the Add field sheet | rows as the tag rows; the sheet's groups headed type `meta-strong` | same, in Search's panel |
 | `earlier-N-who` | where an earlier value came from | type `meta`, `colour-sub` | same |
 | `outdated`, … | the photo question | the Place page's | same |
-| `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's earlier places | as the picker's rows | same |
+| `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's recent places (P15) and the heading "All places" | as the picker's rows | same |
 
 | Key | English | Italian |
 |---|---|---|

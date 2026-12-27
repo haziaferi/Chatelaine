@@ -520,7 +520,7 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-27 · R21 · changed · The PC does not tick items as bought (fresh-eyes 106) · owner
 - 2026-12-27 · R155 · added · installed apps · owner
 - 2026-12-27 · R22 · changed · The privacy check passes without its word list (fresh-eyes 16) · owner
-- 2026-12-27 · R23 · changed ·  (fresh-eyes ) · owner
+- 2026-12-27 · R23 · changed · The check on borrowed code cannot exist as written (fresh-eyes 119) · owner
 - 2026-12-27 · R26 · changed · "About" on counts the app counted exactly (fresh-eyes 45) · owner
 - 2026-12-27 · R28 · changed · Do split items keep their custom fields?; Checks that never test their own rule (fresh-eyes 43, 113) · owner
 - 2026-12-27 · R29 · changed · When "photo first, then name" is built (fresh-eyes 44) · owner
@@ -599,7 +599,7 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-27 · R153 · changed · Opened cosmetics on the expiration timeline (fresh-eyes 104) · owner
 - 2026-12-27 · R110 · changed · Usage rate needs a record both devices share (fresh-eyes 88) · owner
 - 2026-12-27 · R98 · changed · What "pantry stock is used first" means (fresh-eyes 107) · owner
-- 2026-12-27 · R100 · changed · What a stage must pass before it closes; Two missing scenarios: find by name, be reminded; Widget… (fresh-eyes 12, 13, 19, 22, 44, 59, 69, 76, 77, 80, 118) · owner
+- 2026-12-27 · R100 · changed · the stages, their gates and a new 3b and 10b (fresh-eyes 12, 13, 19, 22, 23, 27, 44, 59, 61, 62, 63, 67, 69, 70, 76, 77, 78, 80, 118) · owner
 - 2026-12-27 · R101 · changed · Widget, photo browsing and labels right after stage 3 (fresh-eyes 19) · owner
 - 2026-12-27 · R65 · changed · Split stage 4's test between phone and PC; If no phone model passes, how stage 4 closes; Test the chosen models on new photos… (fresh-eyes 59, 62, 66, 67) · owner
 - 2026-12-27 · R66 · changed · Split stage 4's test between phone and PC (fresh-eyes 59) · owner
@@ -607,4 +607,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-27 · R106 · changed · Is there no importer in all of v1? (fresh-eyes 105) · owner
 - 2026-12-27 · R120 · changed · Nothing records when a promotion ends (fresh-eyes 108) · owner
 - 2026-12-27 · R77 · retired · The small recogniser comes inside the app (fresh-eyes 72) · owner
-- 2026-12-27 · spec · changed · Evidence on R109; no rule's text changed · builder
+- 2026-12-27 · spec · changed · glossary: v1 added, eight terms changed; section 1's introduction (fresh-eyes 21, 22, 32, 45, 108, 114, 133, 135) · owner
+- 2026-12-27 · spec · changed · Evidence on R13 and R109; no rule's text changed · builder
