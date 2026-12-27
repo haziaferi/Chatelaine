@@ -133,7 +133,7 @@ class PlacesWindowsTest {
         onNodeWithTag("new-place-add").performClick()
         waitGone("places-panel")
         waitFor("place-row-garage")
-        waitFor("place-pane")
+        waitFor("place-name")
         onNodeWithTag("place-name").assertTextContains("Garage", substring = true)
         onNodeWithTag("place-path").assertTextEquals("Top level")
         onNodeWithTag("place-row-garage").performClick()
@@ -179,7 +179,7 @@ class PlacesWindowsTest {
         waitGone("place-pane")
         waitFor("place-deleted")
         onNode(hasText("This place was deleted on another device.")).assertExists()
-        assertTrue(!exists("place-row-cellar"))
+        waitGone("place-row-cellar")
     }
 
     /** Decision 4: "A site of its own" is one check box, on or off, its words with it. */

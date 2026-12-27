@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
@@ -36,6 +37,7 @@ import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -57,7 +59,7 @@ import kotlin.test.assertTrue
 class PlaceWindowsTest {
 
     /** [opened] the web addresses sent to the browser. */
-    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>, val failing: FailingApp)
 
     /** Home (a site) › Bathroom › Cabinet; Plasters in the Cabinet, Towel in the Bathroom; Bathroom is opened. */
     private fun withBathroom(check: suspend ComposeUiTest.(Fixture) -> Unit) {
@@ -74,7 +76,8 @@ class PlaceWindowsTest {
                 inv.addItem("Towel", bathroom)
             }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val failing = FailingApp(app)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 val opened = mutableListOf<String>()
                 val browser = object : UriHandler {
@@ -88,7 +91,7 @@ class PlaceWindowsTest {
                 waitFor("place-child-bathroom")
                 onNodeWithTag("place-child-bathroom").performClick()
                 waitText("place-path-0", "Home")
-                check(Fixture(app, session, opened))
+                check(Fixture(app, session, opened, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -167,6 +170,20 @@ class PlaceWindowsTest {
         waitForIdle()
         onNodeWithTag("item-name").assertIsFocused()
         assertEquals(2, f.session.search.selection.state.value.selected.size)
+    }
+
+    /** Emptied right after a rename, before the place is read again, the name said to be kept is the one put back. */
+    @Test
+    fun aNameEmptiedAfterARenameKeepsTheNewOne() = withBathroom { f ->
+        f.failing.changesHeld = true
+        onNodeWithTag("place-name").performTextReplacement("Washroom")
+        onNodeWithTag("place-name").performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.places() }.any { it.name == "Washroom" } }
+        onNodeWithTag("place-name").performTextReplacement("")
+        onNodeWithTag("place-name").performKeyInput { pressKey(Key.Enter) }
+        waitFor("name-error")
+        onNodeWithTag("place-name").assertTextEquals("Washroom")
+        onNodeWithTag("name-error-text").assertTextEquals("A place needs a name. “Washroom” is kept.")
     }
 
     /** Decision 7: Move place… greys the place's own subtree; Move here waits for a pick; the path follows. */
@@ -374,7 +391,7 @@ class PlaceWindowsTest {
         waitGone("field-0-open")
         runBlocking { f.app.fields.set(bathroom, manual, FieldInput.Web("file:///C:/notes.txt")) }
         onNodeWithTag("field-0").performKeyInput { pressKey(Key.Escape) }
-        waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("file:///C:/notes.txt")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(!exists("field-0-open"))
         assertEquals(1, f.opened.size)
     }

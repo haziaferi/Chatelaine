@@ -109,6 +109,12 @@ class TagsWindowsTest {
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
     private fun SemanticsNodeInteraction.isSquareTarget() = assertHeightIsEqualTo(target).assertWidthIsEqualTo(target)
 
+    /** Add on a new tag's panel, once it can be used: the tags are read first, for a name already taken. */
+    private fun ComposeUiTest.addNewTag() {
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("new-tag-add").assertIsEnabled() }.isSuccess }
+        onNodeWithTag("new-tag-add").performClick()
+    }
+
     /** A row of the list by its tag's name. */
     private fun ComposeUiTest.rowOf(name: String): String {
         waitUntil(timeoutMillis = 5_000) { exists("tag-row-0") }
@@ -129,7 +135,7 @@ class TagsWindowsTest {
         onNodeWithTag("new-tag-where").assertTextEquals("A top-level tag, with no kind. Move it or give it a kind from its page.")
         onNodeWithTag("new-tag-add").assertIsNotEnabled()
         onNodeWithTag("new-tag-field").performTextInput("sewing")
-        onNodeWithTag("new-tag-add").performClick()
+        addNewTag()
         waitGone("tags-panel")
         waitText("kind-group-0", "No kind")
         onNodeWithTag(rowOf("sewing")).performClick()
@@ -143,7 +149,7 @@ class TagsWindowsTest {
         waitFor("new-tag-field")
         onNodeWithTag("new-tag-where").assertTextEquals("Under “sewing”, with its kind.")
         onNodeWithTag("new-tag-field").performTextInput("red skirt")
-        onNodeWithTag("new-tag-add").performClick()
+        addNewTag()
         waitFor("subtag-row-0")
         onNodeWithTag("subtag-row-0").assertTextContains("red skirt", substring = true)
 

@@ -375,7 +375,7 @@ internal fun ItemSections(
         )
         if (state.nameRefused) {
             FailureBar(
-                s.nameNeeded(item.name),
+                s.nameNeeded(state.draftName),
                 Modifier.testTag("name-error").padding(top = spaceToken("s")),
                 textTag = "name-error-text",
                 iconTag = "name-error-icon",

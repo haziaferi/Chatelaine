@@ -399,8 +399,8 @@ class FieldsModel(
     }
 
     /**
-     * Saves the name typed on [page]. A taken one is said on the page while it is open, else on the list; for a page
-     * [left], always on the list, as the save may end before the page has closed.
+     * Saves the name typed on [page]. A taken one is said on the page; for a page [left], on the list, by that save
+     * alone: one from the page itself that ends after it has closed says nothing, or the list would say it twice.
      */
     private suspend fun saveName(page: FieldPage, left: Boolean = false) {
         fun here(change: (FieldPage) -> FieldPage) = editPage { if (it.def.id == page.def.id) change(it) else it }
@@ -412,9 +412,9 @@ class FieldsModel(
         }
         if (name == page.kept) return dropped(what)
         fun taken(by: String) {
+            if (left) refused(RefusedName(page.def.id, fieldName(page.def, strings()), by))
             // Not under a name typed since: this is not about that one.
-            if (!left) here { if (it.name == page.name) it.copy(nameTaken = by) else it }
-            if (left || _state.value.page?.def?.id != page.def.id) refused(RefusedName(page.def.id, fieldName(page.def, strings()), by))
+            else here { if (it.name == page.name) it.copy(nameTaken = by) else it }
         }
         takenBy(name, page.def.id)?.let { return taken(it) }
         // A preset called by its built-in name again, in any language, is stored as the app named it, so it goes on

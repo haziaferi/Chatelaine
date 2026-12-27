@@ -184,7 +184,7 @@ internal fun PlaceSections(
         )
         if (state.nameRefused) {
             FailureBar(
-                s.placeNameNeeded(place.name), Modifier.testTag("name-error").padding(top = spaceToken("s")),
+                s.placeNameNeeded(state.draftName), Modifier.testTag("name-error").padding(top = spaceToken("s")),
                 textTag = "name-error-text", iconTag = "name-error-icon", inline = true,
             )
         }

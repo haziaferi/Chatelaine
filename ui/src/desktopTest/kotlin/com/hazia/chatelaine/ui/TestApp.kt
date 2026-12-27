@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -60,6 +61,11 @@ fun withApp(block: suspend CoroutineScope.(LocalAppData, CoroutineScope) -> Unit
 class FailingApp(private val real: AppData) : AppData by real {
     @Volatile var failing = false
     @Volatile var delayMillis = 0L
+
+    /** While true, no change is passed on, so what is on screen is not read again: a read that comes late. */
+    @Volatile var changesHeld = false
+
+    override fun changes(vararg tables: String): Flow<Unit> = real.changes(*tables).filter { !changesHeld }
 
     /** When set, the next use of the inventory (and only that one) waits until it is counted down. */
     @Volatile var nextUseGate: java.util.concurrent.CountDownLatch? = null

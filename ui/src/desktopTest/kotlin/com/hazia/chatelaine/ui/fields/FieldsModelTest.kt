@@ -450,6 +450,32 @@ class FieldsModelTest {
         }
     }
 
+    /** A click on the page's Close saves the name twice, as its box loses the keys and as the page closes: the list says it once. */
+    @Test
+    fun aTakenNameSavedTwiceAsItsPageClosesIsSaidOnce() = withApp { app, scope ->
+        val size = app.fields.define("Size", FieldType.TEXT)
+        app.fields.define("Brand", FieldType.TEXT)
+        val slow = SlowFields(app)
+        val model = FieldsModel(slow, scope)
+        model.open(size)
+        model.state.await { it.page?.def?.id == size }
+        model.setName("Brand")
+        val (first, second) = List(2) { CountDownLatch(1) }
+        slow.gate = first
+        val box = scope.launch { model.commitName() }
+        slow.awaitEntered()
+        slow.gate = second
+        model.open(null)
+        slow.awaitEntered()
+        first.countDown()
+        box.join()
+        val early = model.state.value.refused
+        slow.gate = null
+        second.countDown()
+        model.state.await { it.refused != null }
+        assertNull(early, "said by the save the page began as it closed")
+    }
+
     /** The list's line on a name not taken goes once its field has another name: it would no longer be true. */
     @Test
     fun aFreeNameAfterATakenOneEndsTheLine() = withApp { app, scope ->

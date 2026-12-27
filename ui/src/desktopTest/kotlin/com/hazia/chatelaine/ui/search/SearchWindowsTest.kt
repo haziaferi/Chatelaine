@@ -122,6 +122,9 @@ class SearchWindowsTest {
     }
 
     /** Waits until exactly [n] result rows show. */
+    private fun ComposeUiTest.focused(tag: String) =
+        onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.getOrElse(SemanticsProperties.Focused) { false } }
+
     private fun ComposeUiTest.waitRows(n: Int) = waitUntil(timeoutMillis = 5_000) {
         rowCount() == n
     }
@@ -313,14 +316,14 @@ class SearchWindowsTest {
         waitRows(6)
         keys { keyDown(Key.CtrlLeft); pressKey(Key.F); keyUp(Key.CtrlLeft) }
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("search-field").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+            focused("search-field")
         }
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
         waitFor("item-name")
         assertEquals(f.session.search.state.value.results[0].id, f.session.search.pane.value.openId)
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.Enter) }
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("item-name").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+            focused("item-name")
         }
     }
 
@@ -337,7 +340,7 @@ class SearchWindowsTest {
         // Enter opens the item in the pane, the cursor in its Name (item.md W1, W3): Windows has no Item screen.
         keys { pressKey(Key.Enter) }
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("item-name").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+            focused("item-name")
         }
         assertEquals(f.session.search.state.value.results[1].id, f.session.search.pane.value.openId)
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
@@ -501,7 +504,7 @@ class SearchWindowsTest {
         waitFor("pop-field")
         // The panel's field has the focus: typed keys land in it.
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("pop-field").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+            focused("pop-field")
         }
         onNodeWithTag("pop-field").assertIsFocused()
         keys { pressKey(Key.Escape) }
@@ -529,7 +532,7 @@ class SearchWindowsTest {
         waitFor("suggest-tag-0")
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("suggest-tag-0").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+            focused("suggest-tag-0")
         }
         onNodeWithTag("suggest-tag-0").performKeyInput { pressKey(Key.Enter) }
         waitFor("filter-tag")
@@ -584,7 +587,7 @@ class SearchWindowsTest {
         onNodeWithTag("tag-remove").performClick()
         waitFor("remove-0")
         waitUntil(timeoutMillis = 5_000) {
-            onNodeWithTag("remove-0").fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+            focused("remove-0")
         }
     }
 

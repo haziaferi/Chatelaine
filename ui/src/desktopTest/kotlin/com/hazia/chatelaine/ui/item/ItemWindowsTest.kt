@@ -193,6 +193,23 @@ class ItemWindowsTest {
         waitGone("qty-about")
     }
 
+    /** W2: emptied right after a rename, before the item is read again, the name said to be kept is the one put back. */
+    @Test
+    fun aNameEmptiedAfterARenameKeepsTheNewOne() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        waitFocused("item-name")
+        f.failing.changesHeld = true
+        onNodeWithTag("item-name").performTextReplacement("Glass head pins")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.name == "Glass head pins" }
+        onNodeWithTag("item-name").performTextReplacement("")
+        keys("item-name") { pressKey(Key.Enter) }
+        waitFor("name-error")
+        onNodeWithTag("item-name").assertTextEquals("Glass head pins")
+        onNodeWithTag("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
+    }
+
     @Test
     fun deleteAsksFirst() = withSession { f ->
         openPins()

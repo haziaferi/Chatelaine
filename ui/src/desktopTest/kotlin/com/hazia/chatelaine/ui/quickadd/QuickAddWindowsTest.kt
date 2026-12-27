@@ -125,7 +125,7 @@ class QuickAddWindowsTest {
     }
 
     private fun ComposeUiTest.focused(tag: String) =
-        onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+        exists(tag) && onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
     private fun SemanticsNodeInteraction.isTarget() = assertHeightIsEqualTo(target)
 
@@ -635,6 +635,7 @@ class QuickAddWindowsTest {
     @Test
     fun arrowsInSearchHandThePaneToTheRow() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitFor("row-0")
         onNodeWithTag("search-field").requestFocus()
         waitUntil(timeoutMillis = 5_000) { focused("search-field") }
         onNodeWithTag("search-field").performKeyInput { pressKey(Key.DirectionDown) }
@@ -689,6 +690,7 @@ class QuickAddWindowsTest {
     fun closingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
         openQuickAdd()
         addByEnter("Thimble")
+        waitFor("row-0")
         onNodeWithTag("row-0").performClick()
         waitFor("item-close")
         assertTrue(!exists("quick-field"))
@@ -728,7 +730,11 @@ class QuickAddWindowsTest {
         openQuickAdd()
         addByEnter("Thimble")
         waitFor("undo")
-        val row = (0..6).first { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+        var row: Int? = null
+        waitUntil(timeoutMillis = 5_000) {
+            row = (0..6).firstOrNull { i -> runCatching { onNodeWithTag("row-$i").assertTextContains("Thimble", substring = true) }.isSuccess }
+            row != null
+        }
         onNodeWithTag("row-$row").performClick()
         waitFor("item-close")
         onNodeWithTag("item-close").performClick()
@@ -744,6 +750,7 @@ class QuickAddWindowsTest {
     @Test
     fun deletingAnItemShownOverTheVisitBringsQuickAddBack() = withSession(::sewingSet) { f ->
         openQuickAdd()
+        waitFor("row-2")
         onNodeWithTag("row-2").performClick()
         waitFor("item-delete")
         onNodeWithTag("item-delete").performClick()
