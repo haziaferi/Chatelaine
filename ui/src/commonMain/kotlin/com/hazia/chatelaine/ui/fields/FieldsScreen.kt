@@ -322,10 +322,17 @@ internal fun NewFieldBody(
 /**
  * A field's page (decisions 5 and 6): Name; the type, which can't be changed; Where it goes, its tags and the single
  * items and places it was added to (each opens); the type's settings; for a preset "Shown" and why it is kept, else
- * Delete field… at the end when [deleteHere] (the phone; Windows has it in the pane's header).
+ * Delete field… at the end when [deleteHere] (the phone; Windows has it in the pane's header). [onTextFocus] hears a
+ * text field of the page take or lose the focus, not a new one that begins without it.
  */
 @Composable
-internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (String, Boolean) -> Unit, deleteHere: Boolean) {
+internal fun FieldPageBody(
+    model: FieldsModel,
+    page: FieldPage,
+    openOwner: (String, Boolean) -> Unit,
+    deleteHere: Boolean,
+    onTextFocus: (Boolean) -> Unit = {},
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val def = page.def
@@ -336,6 +343,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
         Modifier.onFocusChanged {
             // Leaving the field saves what it holds, as Enter does.
             if (focused && !it.isFocused) model.launch { commitName() }
+            if (focused != it.isFocused) onTextFocus(it.isFocused)
             focused = it.isFocused
         },
         testTag = "field-name", placeholder = "", icon = null, label = s.fieldNameLabel,
@@ -366,8 +374,10 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
     when (def.type) {
         FieldType.CHOICE -> {
             Caption(s.choicesLabel, "field-choices-label")
-            page.choices.forEachIndexed { i, c -> ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices) }
-            if (!page.fixedChoices) NewChoice(model)
+            page.choices.forEachIndexed { i, c ->
+                ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices, onTextFocus)
+            }
+            if (!page.fixedChoices) NewChoice(model, onTextFocus)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         }
         // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
@@ -413,7 +423,14 @@ private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
 
 /** A choice on the page (decision 7): its name (Enter or leaving saves a rename), "on 3 items", and ✕ unless fixed. */
 @Composable
-private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?, i: Int, removable: Boolean) {
+private fun ChoiceEditRow(
+    model: FieldsModel,
+    choice: ChoiceRow,
+    typed: String?,
+    i: Int,
+    removable: Boolean,
+    onTextFocus: (Boolean) -> Unit,
+) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     var focused by remember { mutableStateOf(false) }
@@ -423,6 +440,7 @@ private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?,
             typed ?: choice.name, { model.setChoice(choice.id, it) },
             Modifier.weight(1f).onFocusChanged {
                 if (focused && !it.isFocused) rename()
+                if (focused != it.isFocused) onTextFocus(it.isFocused)
                 focused = it.isFocused
             },
             testTag = "field-choice-$i", placeholder = "", icon = null, label = s.choiceName(i + 1),
@@ -439,9 +457,10 @@ private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?,
 
 /** "Add choice" on the page: a field for the new choice's name, added on Enter. */
 @Composable
-private fun NewChoice(model: FieldsModel) {
+private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
     val s = LocalStrings.current
     var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
     val add = {
         val name = text
         text = ""
@@ -449,7 +468,12 @@ private fun NewChoice(model: FieldsModel) {
     }
     Row(Modifier.fillMaxWidth().padding(top = spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
         SearchField(
-            text, { text = it }, Modifier.weight(1f), testTag = "field-choice-new", placeholder = s.addChoice, icon = LineIcons.plus,
+            text, { text = it },
+            Modifier.weight(1f).onFocusChanged {
+                if (focused != it.isFocused) onTextFocus(it.isFocused)
+                focused = it.isFocused
+            },
+            testTag = "field-choice-new", placeholder = s.addChoice, icon = LineIcons.plus,
             label = s.addChoice, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
         )
