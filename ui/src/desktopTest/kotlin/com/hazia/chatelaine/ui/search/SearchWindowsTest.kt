@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -272,12 +273,15 @@ class SearchWindowsTest {
     @Test
     fun languageSwitchesWithoutRestart() = withSession { f ->
         waitFor("search-field")
-        onNodeWithText("Find items, tags or places", useUnmergedTree = true).assertExists()
+        onNodeWithText("Find items, places…", useUnmergedTree = true).assertExists()
+        // The placeholder is short, to fit; a screen reader hears it all.
+        onNodeWithTag("search-field").assertContentDescriptionEquals("Find items, tags or places")
         runBlocking { f.session.settings.update { it.copy(language = "it") } }
         // The record's Italian text, at once and without a restart.
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodes(hasText("Cerca oggetti, etichette o posti"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodes(hasText("Cerca oggetti, posti…"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+        onNodeWithTag("search-field").assertContentDescriptionEquals("Cerca oggetti, etichette o posti")
         onNodeWithTag("top-title").assertTextEquals("Cerca")
     }
 

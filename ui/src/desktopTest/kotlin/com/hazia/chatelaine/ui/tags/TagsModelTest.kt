@@ -277,7 +277,7 @@ class TagsModelTest {
         it.state.await { st -> st.open != null }
         it.requestDelete()
         assertEquals(
-            "Le sue 2 sottoetichette salgono al primo livello; «red» diventa «red (paint)», perché al primo livello c’è " +
+            "Le sue 2 sub-etichette si spostano al primo livello; «red» diventa «red (paint)», perché al primo livello c’è " +
                 "già «red». Non si può annullare.",
             it.state.await { st -> st.question != null }.question!!.body,
         )
@@ -296,7 +296,7 @@ class TagsModelTest {
         val en = model(app, scope)
         assertEquals(listOf("Function", "Project", "Season", "Place-like", "Other"), en.state.value.kinds.map { it.shownName })
         val it = model(app, scope) { ItStrings }
-        assertEquals(listOf("Funzione", "Progetto", "Stagione", "Tipo luogo", "Altro"), it.state.value.kinds.map { k -> k.shownName })
+        assertEquals(listOf("Funzione", "Progetto", "Stagione", "Luogo d’uso", "Altro"), it.state.value.kinds.map { k -> k.shownName })
     }
 
     /** R82: a renamed default kind shows its new name in both languages; a user tag's name never changes with them. */
@@ -833,8 +833,8 @@ class TagsModelTest {
             strings = ItStrings
             m.refresh()
             assertEquals(
-                "Le sue 2 sottoetichette salgono al primo livello; «${renamed.tag.name}» diventa «${renamed.newName}», " +
-                    "perché sale anche «${kept.tag.name}». Non si può annullare.",
+                "Le sue 2 sub-etichette si spostano al primo livello; «${renamed.tag.name}» diventa «${renamed.newName}», " +
+                    "perché si sposta anche un’altra sub-etichetta «${kept.tag.name}». Non si può annullare.",
                 m.state.await { it.question?.title == "Eliminare «wool»?" }.question!!.body,
             )
         } finally {

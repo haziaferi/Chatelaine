@@ -95,11 +95,11 @@ number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 | `itemTitle` | Item | Oggetto |
 | `recentPlaces` | Recent places | Posti recenti |
 | `nameLabel` | Name | Nome |
-| `quantityLabel` | How many | Quanti |
+| `quantityLabel` | How many | Quantità |
 | `tagsLabel` | Tags | Etichette |
 | `notesLabel` | Notes | Note |
 | `earlierValues` | Earlier values | Valori precedenti |
-| `nameNeeded` | An item needs a name. “%s” is kept. | Un oggetto ha bisogno di un nome. Resta «%s». |
+| `nameNeeded` | An item needs a name. “%s” is kept. | L’oggetto deve avere un nome. Resta «%s». |
 | `oneLess` (a11y) | One less | Uno in meno |
 | `oneMore` (a11y) | One more | Uno in più |
 | `about` | About | Circa |
@@ -110,8 +110,8 @@ number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 | `splitItemWindows` | Split into items… | Dividi in oggetti… |
 | `splitTitle` | Split “%s” | Dividi «%s» |
 | `splitWhy` | “%s” becomes separate items of 1, each with its name, place, notes, tags and fields. Undo is offered afterwards. | «%s» si divide in oggetti separati, uno per pezzo, tutti con nome, posto, note, etichette e campi uguali. Dopo si può annullare. |
-| `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Ne risultano %d oggetti da 1 (Quanti: %d). |
-| `splitMakes` | %d items of 1 | %d oggetti da 1 |
+| `splitMakesCounted` | Makes %d items of 1 (How many is %d). | Quantità: %d oggetti |
+| `splitMakes` | %d items of 1 | %d oggetti |
 | `splitFewer`, `splitMore` (a11y) | One item fewer / One item more | Un oggetto in meno / Un oggetto in più |
 | `splitCountLabel` (a11y) | How many items | Quanti oggetti |
 | `splitConfirm` | Make %d items | Crea %d oggetti |
@@ -224,9 +224,9 @@ exist; everything above stands unless a row here changes it.
 |---|---|---|
 | `placeLabel` | Place | Posto |
 | `move` | Move… | Sposta… |
-| `takeOut` | Take out | Porta via |
-| `putBack` | Put back | Rimetti a posto |
-| `takenOutLine` | Taken out · its place: %s | Portato via · il suo posto: %s |
+| `takeOut` | Take out | Prendi |
+| `putBack` | Put back | Riponi |
+| `takenOutLine` | Taken out · its place: %s | In uso · il suo posto: %s |
 | `placeIt` | Place it… | Mettilo in un posto… |
 | `fieldsLabel` | Fields | Campi |
 | `addField` | Add field | Aggiungi campo |
@@ -241,9 +241,9 @@ exist; everything above stands unless a row here changes it.
 | `devicePhone`, `devicePc` | Phone / Windows PC | Telefono / PC Windows |
 | `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |
 | `valueFromDevice` | %s, %s | %s, %s |
-| `deleteToTrashBody` | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. | Va nel cestino per 30 giorni su questo dispositivo e sugli altri con cui si sincronizza, e torna intero se lo ripristini. Dopo viene eliminato per sempre. |
+| `deleteToTrashBody` | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. | Resta nel cestino per 30 giorni, sia su questo dispositivo che sugli altri con cui si sincronizza, poi viene eliminato definitivamente. Puoi ripristinarlo in qualunque momento prima della scadenza. |
 | `earlierTags` (build) | Earlier tags | Etichette precedenti |
-| `takenOut`, `inItsPlace` (build: an earlier away value) | Taken out / In its place | Portato via / Al suo posto |
+| `takenOut`, `inItsPlace` (build: an earlier away value) | Taken out / In its place | In uso / Al suo posto |
 | `shortDateYear` (build: P13's year) | 4 Mar 2020, 09:05 | 4 mar 2020, 09:05 |
 
 `addPhoto`, `addPhotoTitle`, `addFromGallery`, the photo question's strings and the picker's are the Place

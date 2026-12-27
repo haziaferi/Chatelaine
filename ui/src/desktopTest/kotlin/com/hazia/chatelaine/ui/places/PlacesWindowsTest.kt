@@ -99,6 +99,17 @@ class PlacesWindowsTest {
         assertTrue(!exists("place-pane"))
     }
 
+    /** In Italian the second heading says "other" only under the sites. */
+    @Test
+    fun placesAreOthersOnlyUnderSites() = withSession({ it.inventory.addPlace("Cantina") }) { f ->
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        waitText("places-heading", "Posti")
+        assertTrue(!exists("sites-heading"))
+        f.app.inventory.addPlace("Casa", isSite = true)
+        waitText("sites-heading", "Luoghi indipendenti")
+        waitText("places-heading", "Altri posti")
+    }
+
     /** R09 on the screens: Places, Home, Bathroom, the cabinet under the sink, and the scale remover is seen there. */
     @Test
     fun beforeBuyingTheCabinetIsLookedUp() = withSession({ app ->

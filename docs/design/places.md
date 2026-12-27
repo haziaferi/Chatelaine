@@ -45,14 +45,14 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | Key | English | Italian |
 |---|---|---|
 | `placesTitle`, `navPlaces` | Places | Posti |
-| `sitesHeading` | Sites | Luoghi |
-| `placesHeading` | Places | Posti |
+| `sitesHeading` | Sites | Luoghi indipendenti |
+| `placesHeading` | Places | Altri posti (with no sites above it: Posti) |
 | `placeCount` | %d items · %d places (1: "1 item", "1 place"; a zero part left out) | %d oggetti · %d posti (1: "1 oggetto", "1 posto") |
 | `placeEmpty` | Empty | Vuoto |
 | `newPlace` | New place | Nuovo posto |
 | `newPlaceName` | Name | Nome |
-| `newPlaceSite` | A separate site (another house, a garden, an allotment) | Un luogo a sé (un’altra casa, un giardino, un orto) |
-| `newPlaceWhere` | A top-level place. Move it into another from its page. (a site: "A separate site: it is not inside any other.") | Un posto di primo livello. Dalla sua pagina puoi spostarlo dentro un altro. (a site: "Un luogo a sé: non sta dentro nessun altro.") |
+| `newPlaceSite` | A separate site (another house, a garden, an allotment) | Un luogo indipendente (un’altra casa, un giardino, un orto) |
+| `newPlaceWhere` | A top-level place. Move it into another from its page. (a site: "A separate site: it is not inside any other.") | Un posto di primo livello. Dalla sua pagina puoi spostarlo dentro un altro. (a site: "Un luogo indipendente: non sta dentro nessun altro.") |
 | `addPlace` | Add place | Aggiungi posto |
 | `noPlacesTitle` | No places yet | Ancora nessun posto |
 | `noPlacesBody` | Add a room, a cupboard or your home to start. | Per iniziare aggiungi una stanza, un armadio o la tua casa. |

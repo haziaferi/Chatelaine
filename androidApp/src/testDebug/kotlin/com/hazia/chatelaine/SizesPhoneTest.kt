@@ -1,5 +1,6 @@
 package com.hazia.chatelaine
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
@@ -26,11 +28,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -158,6 +162,49 @@ class SizesPhoneTest {
         node("regions-back").isSquare()
         node("marked-0-remove").isSquare()
         assertSizes("Mark items")
+    }
+
+    /** The words of [tag] are all drawn, on one line or two. */
+    private fun assertWhole(tag: String, at: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.runOnUiThread { node(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results) }
+        val text = results.single()
+        // Not hasVisualOverflow: true for any centred label narrower than the room it was given.
+        val cut = text.didOverflowHeight || (0 until text.lineCount).any { line ->
+            text.isLineEllipsized(line) || text.getLineRight(line) > text.layoutInput.constraints.maxWidth
+        }
+        assertFalse("“${text.layoutInput.text}” is cut $at", cut)
+    }
+
+    /** The Italian labels, longer than the English, are whole on a narrow phone, at twice the text size too (R154). */
+    @Test
+    fun italianLabelsAreWhole() {
+        val cabinet = runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Mobiletto")
+            inv.addRegion(session.app.photos.add(null, cabinet, picture(3)), 0.3, 0.3, 0.4, 0.4, inv.addItem("Candeggina", cabinet))
+            session.settings.update { it.copy(language = "it") }
+            cabinet
+        }
+        for (width in listOf(320, 360)) for (scale in listOf(1f, 1.3f, 2f)) {
+            val at = "at $width dp, ×$scale"
+            RuntimeEnvironment.setQualifiers("w${width}dp-h800dp")
+            RuntimeEnvironment.setFontScale(scale)
+            compose.activityRule.scenario.recreate()
+            open(Route.Place(cabinet))
+            waitFor("place-photo-mark")
+            for (tag in listOf("place-photo-mark", "place-child-add", "place-item-add", "tag-add")) assertWhole(tag, at)
+            open(Route.Regions(cabinet))
+            waitFor("region-0")
+            node("region-0").performClick()
+            waitFor("region-selected")
+            for (tag in listOf("region-selected-name", "region-open", "region-remove")) assertWhole(tag, at)
+            // The first Back drops the selection, the second leaves.
+            back()
+            waitGone("region-selected")
+            back()
+            waitGone("regions-screen")
+        }
     }
 
     @Test

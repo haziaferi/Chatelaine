@@ -1,9 +1,12 @@
 package com.hazia.chatelaine.search
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.text.TextLayoutResult
 import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -519,6 +522,23 @@ class SearchPhoneTest {
             compose.activityRule.scenario.recreate()
             waitFor("search-field")
             node("search-field").assertWidthIsAtLeast(176.dp)
+            node("quick-add").assertIsDisplayed()
+        }
+    }
+
+    /** search.md: the field's hint is never cut beside "Nuovo oggetto", which goes under the field instead. */
+    @Test
+    fun theDocksHintIsWhole() {
+        runBlocking { session.settings.update { it.copy(language = "it") } }
+        for (width in listOf(360, 384, 390, 412)) for (scale in listOf(1f, 1.15f, 1.3f)) {
+            RuntimeEnvironment.setQualifiers("w${width}dp-h800dp")
+            RuntimeEnvironment.setFontScale(scale)
+            compose.activityRule.scenario.recreate()
+            waitFor("search-field")
+            val hint = mutableListOf<TextLayoutResult>()
+            val words = compose.onNodeWithText("Cerca oggetti, posti…", useUnmergedTree = true)
+            compose.runOnUiThread { words.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(hint) }
+            assertFalse("the hint is cut at $width dp, ×$scale", hint.single().isLineEllipsized(0))
             node("quick-add").assertIsDisplayed()
         }
     }

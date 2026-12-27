@@ -54,6 +54,10 @@ No warning or success colour in v1 (fitted for later: warning `#804900` / `#ed8b
 `colour-sub`; a disabled secondary or ghost keeps its look with the label in `colour-sub`. The focus ring is drawn on
 a control's edge; on a filter chip, whose own ink edge is as strong, just inside it (2026-12-25).
 
+**Long labels (2026-12-27):** a button's label that does not fit goes on to a second line before it is cut. Beside an
+icon, or in a full-width button whose label sits at the start, both lines start at the same edge; otherwise they are
+centred.
+
 ## Type
 
 | Style | Size | Line | Weight | Use |

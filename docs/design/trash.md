@@ -20,7 +20,7 @@ Settings ("Items" › "Trash", `docs/design/fields.md` decision 1). The data lay
 | 1 | Where it is reached | "Trash" in Settings' section "Items", under "Fields": "4 items · deleted for good after 30 days" |
 | 2 | The list | newest deleted first. Each row: the name, then "23 days left · Chest of drawers › Drawer 2" (the last two parts of its place path, or "Not placed"), and "Restore". Three days left or fewer adds the warning icon before the days, in `colour-error`; the words stay in ink (look.md's status colours). A row opens nothing else in v1 |
 | 3 | Restoring | the item comes back whole (photos, tags, fields, place). Its place, or where that place's items went when it was deleted meanwhile (R152), or unplaced when there is none. The notice where the undo bar sits: "Bleach is back in Cabinet under the sink" or "Bleach is back, not placed (its place was deleted)", with "Open" (opens the item). No Undo: deleting it again is one step from its page |
-| 4 | Emptying | "Empty trash…" under the list (phone and Windows) asks "Empty the trash?" / "4 items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone." Keep them (focused) / Empty trash. No typed word |
+| 4 | Emptying | "Empty trash…" under the list (phone and Windows) asks "Empty the trash?" / "4 items and their photos are deleted for good. This can't be undone." (once prices are recorded, stage 10, it adds "What you paid for them stays in your prices.") Keep them (focused) / Empty trash. No typed word |
 | 5 | Nothing in the trash | "The trash is empty" / "Deleted items stay here for 30 days, then go for good." "Empty trash…" is not shown |
 | 6 | Windows | one list held to a reading width under the title (no pane: a row opens nothing in v1), Empty trash… under it as on the phone. Keys (build): Tab and arrows move between the rows' Restore buttons, and after a restore the next row's has the focus (2026-12-25); Esc closes the question first, then goes back to Settings |
 
@@ -52,7 +52,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `restoredUnplaced` | %s is back, not placed (its place was deleted) |
 | `openItem` | Open (the Item page's key) |
 | `emptyTrashAction` | Empty trash… |
-| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. What you paid for them stays in your prices. This can't be undone. (1: "What you paid for it") |
+| `emptyTrashTitle`, `emptyTrashBody` | Empty the trash? · %d items and their photos are deleted for good. This can't be undone. (1: "1 item and its photos are deleted for good.") |
 | `keepThem`, `emptyTrash` | Keep them · Empty trash |
 | `trashEmptyTitle` | The trash is empty |
 | `restoredNoPlace` (build) | %s is back, not placed (an item that never had a place) |

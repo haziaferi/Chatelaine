@@ -469,7 +469,7 @@ class ItemWindowsTest {
         runBlocking { f.session.settings.update { it.copy(language = "it") } }
         waitText("item-title", "Oggetto")
         onNodeWithTag("name-label").assertTextEquals("Nome")
-        onNodeWithTag("quantity-label").assertTextEquals("Quanti")
+        onNodeWithTag("quantity-label").assertTextEquals("Quantità")
         onNodeWithTag("item-tag-add").assertTextContains("Aggiungi etichetta", substring = true)
         onNodeWithTag("tag-0").assertTextContains("sewing", substring = true)
         onNodeWithTag("item-name").assertTextEquals("Pins")

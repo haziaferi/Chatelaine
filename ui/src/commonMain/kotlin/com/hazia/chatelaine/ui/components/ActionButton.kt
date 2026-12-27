@@ -38,7 +38,7 @@ enum class ButtonKind { Primary, Secondary, Ghost }
  * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
  * [contentStart] puts the icon and label at the start (the Item page's full-width buttons), not in the middle.
  * [quietWhenDisabled]: a disabled primary takes a flat `colour-selected` fill and no edge instead of the outline.
- * [lines]: how many the label may take before it is cut.
+ * A label too long for its line goes on to a second one before it is cut; beside an [icon] both start at the icon.
  */
 @Composable
 fun ActionButton(
@@ -52,7 +52,6 @@ fun ActionButton(
     on: Boolean? = null,
     contentStart: Boolean = false,
     quietWhenDisabled: Boolean = false,
-    lines: Int = 1,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -110,8 +109,8 @@ fun ActionButton(
         if (icon != null) Icon(icon, color = ink)
         val words = type(if (ghost) "meta" else "action", ink)
         BasicText(
-            label, style = if (lines > 1) words.copy(textAlign = TextAlign.Center) else words,
-            maxLines = lines, overflow = TextOverflow.Ellipsis,
+            label, style = if (contentStart || icon != null) words else words.copy(textAlign = TextAlign.Center),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }

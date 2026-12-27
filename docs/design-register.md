@@ -28,6 +28,12 @@ rule, in the code for anything else.
   A change that fails on Tags, the Places list or the trash just as it is left shows only when that screen is opened
   again, and in the Places list and the trash only within ten seconds. When Add in a place's sheet, Move here or Delete
   photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed.
+- **Texts cut at twice the text size** (R154; found 2026-12-27 by measuring every text of the screens in Italian). To
+  mend with the accessibility work before stage 3 closes, or for the owner to accept in the screen's record:
+  - the hints of Search ("Cerca oggetti, posti…") and of Quick add ("Nome dell’oggetto"), on a narrow phone and on Windows;
+  - a field's page: the hint "Aggiungi scelta" beside its button, on a 360 dp phone already at 1.3 times;
+  - moving a place: in the list of places, one that cannot be picked loses its name to the reason beside it;
+  - Windows, a field's pane: "Elimina campo…" and ✕ leave the title too little room.
 - **What purged items leave behind** (stage 3 gate review). The values a merge replaced (`sync_lost`) stay in the
   database after their item is deleted for good; nothing shows them.
 - **Rolling back, before its screen ships** (stage 3 gate review). A restore to an earlier moment can put an item back
@@ -151,20 +157,17 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 
 - **Results under place headings (boxorg).** Search shows one flat list with the place on each row (round B, S5);
   grouping results by place stays an idea for later.
-- **Italian placeholder too long.** Search's placeholder is "Cerca oggetti, etichette o posti" since stage 3, and the
-  phone's field cuts it at the normal text size, not only at large ones (Task 9's device walk; 2026-12-25). A copy
-  decision, with a proposed wording in `docs/fresh-eyes-2026-12-25.md`.
 - **Sheet and toolbar rules (v1).** A tap on a sheet's dimmed backdrop closes it; when a toolbar action is destructive,
   it is drawn as secondary and the last non-destructive action is the primary; "›" now marks both "opens" (a row's
   end) and a sub-tag's path ("sewing › red skirt"): a later pass may pick another separator for the path.
 - **Tags: a count line with nothing of its own.** A tag no item carries itself, with items through its sub-tags, reads
   "0 carry “sewing”, 2 more through its sub-tags" (`docs/design/tags.md`, `tagCount`). The design pass may want a
   wording without the 0, such as "2 carry “sewing” only through a sub-tag"; the Italian says that since 2026-12-26
-  ("2 oggetti hanno «sewing» solo tramite una sottoetichetta").
+  ("2 oggetti hanno «sewing» solo tramite una sub-etichetta").
 - **Tags: "moves up too".** Two sub-tags of one name moving up together after a delete ("grey" and "Grey" under
   "wool", brought together by a sync): the question's clause for the one renamed now says "…; “Grey” becomes “Grey
-  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché sale anche «grey».";
-  `deleteTagSubsRenamed`, provisional in both languages). The design pass confirms or rewords it.
+  (wool)” because “grey” moves up too." (IT "…; «Grey» diventa «Grey (wool)», perché si sposta anche un’altra sub-etichetta «grey».";
+  `deleteTagSubsRenamed`; the Italian is the owner's, 2026-12-27). The design pass confirms or rewords the English.
 - **Tags: the up arrow's name.** On Windows `tags-back` reads "Back to Search"; `tag-up` (to the parent tag) still
   reads "Back" to a screen reader. The design pass may name it "Up to “sewing”".
 - **Tags: a question changed by a sync.** A delete or remove-kind question a sync changed while it showed now updates
