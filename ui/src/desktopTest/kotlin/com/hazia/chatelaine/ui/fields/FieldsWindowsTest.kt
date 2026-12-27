@@ -11,6 +11,7 @@ import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
@@ -151,6 +152,39 @@ class FieldsWindowsTest {
         waitFor("field-pane-empty")
         waitGone("fields-yours-heading")
         assertNull(runBlocking { f.app.fields.allDefs() }.firstOrNull { it.name == "Brand" })
+    }
+
+    /** Decision 9: Delete asks while a chip has the focus, as only a text field keeps the key to itself. */
+    @Test
+    fun deleteAsksAfterAChip() = withSession(seed = { it.fields.define("Size", FieldType.NUMBER) }) { _ ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-unit-1")
+        onNodeWithTag("field-unit-1").performScrollTo().performClick()
+        onNodeWithTag("field-unit-1").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-keep").performClick()
+        waitGone("delete-dialog")
+
+        onNodeWithTag("field-name").performClick()
+        onNodeWithTag("field-name").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
+    }
+
+    /** Decision 9: the row of a choice just added does not take Delete from "Add choice", which still has the focus. */
+    @Test
+    fun deleteStaysInAddChoiceAfterAnAdd() = withSession(seed = { it.fields.define("Colour", FieldType.CHOICE) }) { _ ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-choice-new")
+        onNodeWithTag("field-choice-new").performScrollTo().performClick()
+        onNodeWithTag("field-choice-new").performTextInput("red")
+        onNodeWithTag("field-choice-new").performKeyInput { pressKey(Key.Enter) }
+        waitFor("field-choice-0")
+        onNodeWithTag("field-choice-new").assertIsFocused().performKeyInput { pressKey(Key.Delete) }
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"))
     }
 
     /** Decision 6: a preset has no Delete; Delete with it open asks nothing; it can be hidden. */

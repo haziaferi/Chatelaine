@@ -160,8 +160,9 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                             { model.open(null) },
                             if (page.preset) null else model::askDelete,
                         ) {
-                            Box(Modifier.onFocusChanged { textFocused = it.hasFocus }) {
-                                Column { FieldPageBody(model, page, openOwner, deleteHere = false) }
+                            // A choice's row can go while its name has the focus: then the pane has none.
+                            Box(Modifier.onFocusChanged { if (!it.hasFocus) textFocused = false }) {
+                                Column { FieldPageBody(model, page, openOwner, deleteHere = false) { textFocused = it } }
                             }
                         }
                     }
