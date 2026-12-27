@@ -34,6 +34,7 @@ Branch `stage3/fresh-eyes-2026-12-25`, on top of stage 3's gate branch. Each fix
 | A failure in CI | `dfc03f6` | a field's page left with a name another field has: on a busy computer the list could say nothing about it. One of the tests failed once in CI for this |
 | Your answers, and the same messages | `3905d48` | "Obsoleta" and "Da aggiornare" (entry 7); the line "“Size” keeps its name" goes once the field has another name, and lasts its whole time when the same name is refused twice; "There’s already a field called…" no longer stays under a name that was saved |
 | What fails as its screen is left (six older faults found late) | `09ef399` | Quick add and an item's page come back with what was typed. The rest is said at the foot of the screen you have come back to, until you close it: a photo not added, a place's, a field's or a mark's change not saved, a field's name that is taken. A new field's form closed while its field is added goes back once, and the field is made and put where it goes in one write |
+| Two messages on a name | `bcfbbb3` | found on 2026-12-27 by running the Windows tests with the database read late, as on a busy PC. A name emptied right after a rename: "“…” is kept" could name the one before it for an instant. A field's page closed with a name another field has: the line that says so could come again on the next screen |
 
 ## Needs a decision
 
@@ -769,7 +770,7 @@ The rules here contradict the app, each other or the record. Nothing you use tod
 
 ## Found late, and what is left
 
-Six older faults found on 2026-12-26, while the failure in CI was looked into, are fixed (the last row of "Fixed"). What stays as it was:
+Six older faults found on 2026-12-26, while the failure in CI was looked into, are fixed (in "Fixed": "What fails as its screen is left"). What stays as it was:
 
 - **Tags, the Places list and the trash.** A change that fails there just as you leave shows only when you open that screen again, and in the Places list and the trash only within ten seconds.
 - **A place's page** does not come back as an item's does: the line at the foot names the place, but what was typed is lost.
