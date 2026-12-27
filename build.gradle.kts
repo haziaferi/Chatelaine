@@ -21,8 +21,10 @@ subprojects {
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
         // What the tests and their libraries put in the temporary folder goes in one of the task's own, emptied before
-        // and after: Java deletes only an empty folder as it ends, and Windows no library file still in use.
-        val temp = layout.buildDirectory.dir("test-temp/$name").get().asFile
+        // and after: Java deletes only an empty folder as it ends, and Windows no library file still in use. Its name is
+        // short, "t/tAHT" for testAndroidHostTest: Robolectric names a folder after each test, and Windows opens no
+        // database at 260 characters or more.
+        val temp = layout.buildDirectory.dir("t/${name.first()}${name.filter(Char::isUpperCase)}").get().asFile
         jvmArgumentProviders.add(TemporaryFolder(temp))
         doFirst {
             temp.deleteRecursively()
