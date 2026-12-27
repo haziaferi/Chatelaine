@@ -63,7 +63,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | Key | English |
 |---|---|
 | `itemsHeading` (Settings) | Items |
-| `navFields`, `fieldsTitle` | Fields |
+| `navFields` | Fields |
 | `fieldsCount` | %1$d of your own · %2$d from Inventory (a zero part left out) |
 | `fieldsYours` | Your fields |
 | `fieldsInventory` | Inventory |
@@ -81,7 +81,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `choiceCount` | used %d times / used once |
 | `unitLabel`, `unitNone` | Unit · none (units as R44: g, kg, ml, l, pieces, packs, cm, months) |
 | `shownAs`, `fullDate`, `monthYear` | Shown as · Full date · Month and year |
-| `whereItGoes`, `addTag`, `notOnTagYet` | Where it goes · Add tag · Not on any tag yet. |
+| `whereItGoes`, `tagAdd`, `notOnTagYet` | Where it goes · Add tag · Not on any tag yet. |
 | `addedFromItemPage` | Added to single items or places, from their page. |
 | `takeOffTag` (a11y) | Take it off %s |
 | `onItem` | On %s |

@@ -235,8 +235,8 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                             model::toggleFlash, "camera-flash",
                         )
                     },
-                    middle = { Shutter(::shoot, taking = state.taking) },
-                    end = { CamButton(s.gallery, LineIcons.image, { model.save { fromGallery() } }, "camera-gallery") },
+                    middle = { Shutter(::shoot, taking = state.taking, enabled = !state.busy) },
+                    end = { CamButton(s.gallery, LineIcons.image, { model.save { fromGallery() } }, "camera-gallery", enabled = !state.busy) },
                 )
                 // While it is saved, the same buttons unseen, unread and doing nothing: the still keeps its place and size.
                 is CameraView.Review, is CameraView.Saving -> CameraFoot(
@@ -398,7 +398,7 @@ private fun Denied(onSettings: () -> Unit, onGallery: () -> Unit) {
 
 /** Flash, Gallery and Retake: plain text buttons with their icon, `size-target` high, type `action`; pressed, filled. */
 @Composable
-private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTag: String) {
+private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTag: String, enabled: Boolean = true) {
     val p = LocalPalette.current
     val source = rememberSource()
     val pressed by source.collectIsPressedAsState()
@@ -407,7 +407,7 @@ private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTa
         Modifier.testTag(testTag).heightIn(min = sizeToken("target")).clip(shape)
             .background(if (pressed) p.selected else Color.Transparent)
             .focusRing(source, shape)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (testTag == "camera-flash") stateDescription = label }
             .padding(horizontal = spaceToken("s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
@@ -420,10 +420,11 @@ private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTa
 
 /**
  * The shutter (`camera-shutter`, camera/shoot, the primary): a 72 dp ring in `colour-ink` around a filled disc. Pressed,
- * and until its picture is there ([taking]), the disc is smaller on a `colour-selected` fill, and it takes no other tap.
+ * and until its picture is there ([taking]), the disc is smaller on a `colour-selected` fill. It takes no
+ * tap then, nor while a photo from the gallery is stored ([enabled]).
  */
 @Composable
-private fun Shutter(onClick: () -> Unit, taking: Boolean) {
+private fun Shutter(onClick: () -> Unit, taking: Boolean, enabled: Boolean) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = rememberSource()
@@ -434,7 +435,7 @@ private fun Shutter(onClick: () -> Unit, taking: Boolean) {
             .background(if (down) p.selected else Color.Transparent)
             .focusRing(source, CircleShape)
             .border(4.dp, p.ink, CircleShape)
-            .clickable(interactionSource = source, indication = null, enabled = !taking, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = s.takePhoto },
         contentAlignment = Alignment.Center,
     ) {

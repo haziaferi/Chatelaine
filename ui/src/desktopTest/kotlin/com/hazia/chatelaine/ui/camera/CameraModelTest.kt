@@ -207,4 +207,29 @@ class CameraModelTest {
         assertTrue(seen.last().storing)
         assertFalse(m.state.value.storing)
     }
+
+    /** While a photo from the gallery is stored, which ends the camera, no shot is taken that would go with it. */
+    @Test
+    fun noShotWhileAGalleryPhotoIsStored() = withSession { f ->
+        val m = f.session.camera(Route.Camera(f.app.inventory.addItem("Bleach"), null))
+        m.allowed()
+        val shots = mutableListOf<Boolean>()
+        f.files.onShrink = { shots += m.shoot() }
+        f.files.next = shot(4)
+        assertEquals(PhotoAdded.Added, m.fromGallery())
+        assertEquals(listOf(false), shots)
+    }
+
+    /** Nor is the gallery opened while a shot is on its way: the photo picked would close the camera under it. */
+    @Test
+    fun noGalleryWhileAShotIsOnItsWay() = withSession { f ->
+        val id = f.app.inventory.addItem("Bleach")
+        val m = f.session.camera(Route.Camera(id, null))
+        m.allowed()
+        assertTrue(m.shoot())
+        f.files.next = shot(4)
+        assertEquals(PhotoAdded.NothingPicked, m.fromGallery())
+        assertFalse(m.state.value.done)
+        assertTrue(f.app.photos.of(id).isEmpty())
+    }
 }

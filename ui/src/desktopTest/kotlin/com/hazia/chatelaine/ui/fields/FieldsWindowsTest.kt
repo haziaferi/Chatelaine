@@ -499,4 +499,24 @@ class FieldsWindowsTest {
         ring("field-hide")
         ring("field-date-0")
     }
+
+    /** A choice removed by sync above the one being renamed: the cursor stays in its choice. */
+    @Test
+    fun aChoiceGoneAboveLeavesTheCursorInItsChoice() = withSession(
+        seed = { it.fields.define("Size", FieldType.CHOICE, options = listOf("Small", "Large")) },
+    ) { f ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-choice-1")
+        onNodeWithTag("field-choice-1").performScrollTo().performClick()
+        onNodeWithTag("field-choice-1").performTextReplacement("Larg")
+        val size = runBlocking { f.app.fields.allDefs() }.single { it.name == "Size" }.id
+        runBlocking { f.app.fields.removeOption(size, f.app.fields.options(size).first().id) }
+        waitGone("field-choice-1")
+        waitForIdle()
+        onNodeWithTag("field-choice-0").assertIsFocused()
+        onNode(isFocused()).performTextInput("est")
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.fields.options(size) }.map { it.name } == listOf("Largest") }
+    }
 }

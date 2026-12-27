@@ -204,6 +204,7 @@ class SearchTest {
         val away = inventory.addItem("away")
         val loose = inventory.addItem("loose")
         inventory.placeItem(placed, place)
+        inventory.placeItem(away, place) // only a placed item can be taken out (R30)
         inventory.setAway(away, true)
         assertEquals(listOf(loose), ids(SearchQuery(unplacedOnly = true)))
     }

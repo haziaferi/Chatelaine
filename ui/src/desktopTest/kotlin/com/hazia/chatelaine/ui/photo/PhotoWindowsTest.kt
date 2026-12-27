@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
@@ -316,5 +317,55 @@ class PhotoWindowsTest {
             waitFor("item-photo-0")
             onNodeWithTag("item-photo-0").assertContentDescriptionEquals("Photo of Pins")
         }
+    }
+
+    /** Tab and Shift+Tab stay in the photo: the page behind it is not reached, so nothing opens there unseen. */
+    private fun ComposeUiTest.tabStaysInThePhoto() {
+        val inPhoto = isFocused() and (hasTestTag("photo-dialog") or hasAnyAncestor(hasTestTag("photo-dialog")))
+        repeat(8) { i ->
+            onNode(isFocused()).performKeyInput { pressKey(Key.Tab) }
+            waitForIdle()
+            assertTrue(onAllNodes(inPhoto).fetchSemanticsNodes().isNotEmpty(), "Tab ${i + 1} left the photo")
+        }
+        repeat(8) { i ->
+            onNode(isFocused()).performKeyInput {
+                keyDown(Key.ShiftLeft)
+                pressKey(Key.Tab)
+                keyUp(Key.ShiftLeft)
+            }
+            waitForIdle()
+            assertTrue(onAllNodes(inPhoto).fetchSemanticsNodes().isNotEmpty(), "Shift+Tab ${i + 1} left the photo")
+        }
+    }
+
+    @Test
+    fun tabStaysInAnItemsPhoto() = withSession(pins(photos = 2, outdated = true)) {
+        openPins()
+        waitFor("item-photo-0")
+        onNodeWithTag("item-photo-0").performClick()
+        waitFor("photo-dialog")
+        waitForIdle()
+        tabStaysInThePhoto()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("photo-dialog")
+        assertTrue(exists("item-pane"), "Esc closes the photo first")
+    }
+
+    @Test
+    fun tabStaysInAPlacesPhoto() = withSession({ app ->
+        app.photos.add(null, app.inventory.addPlace("Cabinet"), bytesSource(picture(7)))
+    }) {
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cabinet")
+        onNodeWithTag("place-row-cabinet").performClick()
+        waitFor("place-photo")
+        onNodeWithTag("place-photo").performClick()
+        waitFor("photo-dialog")
+        waitForIdle()
+        tabStaysInThePhoto()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("photo-dialog")
+        assertTrue(exists("place-pane"), "Esc closes the photo first")
     }
 }

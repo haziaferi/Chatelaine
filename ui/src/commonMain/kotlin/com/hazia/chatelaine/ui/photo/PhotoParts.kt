@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.photo
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -28,6 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -195,7 +200,7 @@ internal expect fun LightSystemIcons()
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
  * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
  * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the
- * app's question over it: Keep it focused, Delete photo.
+ * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question.
  */
 @Composable
 internal fun PhotoViewFrame(
@@ -212,7 +217,19 @@ internal fun PhotoViewFrame(
 ) = Dark {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Box(modifier.background(p.bg)) {
+    val close = remember { FocusRequester() }
+    val delete = remember { FocusRequester() }
+    val holdsTab = Modifier.focusProperties {
+        onExit = {
+            when (requestedFocusDirection) {
+                FocusDirection.Next -> close.requestFocus()
+                FocusDirection.Previous -> delete.requestFocus()
+                // The page behind taking the focus back as the view closes, and the arrows, which its keys handle.
+                else -> Unit
+            }
+        }
+    }.focusGroup()
+    Box((if (wide) holdsTab else Modifier).then(modifier).background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
@@ -222,7 +239,7 @@ internal fun PhotoViewFrame(
             ) {
                 if (!wide) IconButton(LineIcons.back, s.back, onClose, testTag = "photo-back")
                 BasicText(title, Modifier.testTag("photo-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-                if (wide) Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close") }
+                if (wide) Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close", modifier = Modifier.focusRequester(close)) }
             }
             if (flag != null) Box(Modifier.padding(start = spaceToken("gutter"), end = spaceToken("gutter"), bottom = spaceToken("s"))) { flag() }
             Box(Modifier.testTag("photo-view").weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, content = view)
@@ -230,10 +247,13 @@ internal fun PhotoViewFrame(
                 Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                 horizontalArrangement = Arrangement.End,
             ) {
-                val delete = @Composable {
-                    TextButton(s.deletePhotoAction, LineIcons.bin, onDelete, testTag = "photo-delete", strong = true)
+                val button = @Composable {
+                    TextButton(
+                        s.deletePhotoAction, LineIcons.bin, onDelete, testTag = "photo-delete", strong = true,
+                        modifier = Modifier.focusRequester(delete),
+                    )
                 }
-                if (wide) Tip(s.keyDelete) { delete() } else delete()
+                if (wide) Tip(s.keyDelete) { button() } else button()
             }
         }
         if (deleting != null) {

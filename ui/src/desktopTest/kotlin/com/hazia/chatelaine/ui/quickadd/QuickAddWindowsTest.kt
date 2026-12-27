@@ -851,4 +851,17 @@ class QuickAddWindowsTest {
         waitGone("quick-field")
         assertNull(f.session.quickAddOpen.value)
     }
+
+    /** The undo bar's Ctrl+Z works too when the focus has left the pane, which still shows the bar. */
+    @Test
+    fun ctrlZTakesBackTheLastAddFromTheList() = withSession(::sewingSet) { f ->
+        openQuickAdd()
+        addByEnter("Thimble")
+        onNodeWithTag("search-screen").requestFocus()
+        waitUntil(timeoutMillis = 5_000) { !focused("quick-field") }
+        assertTrue(exists("undo-text"))
+        ctrl(Key.Z)
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.none { it.name == "Thimble" } }
+    }
 }

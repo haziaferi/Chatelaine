@@ -1401,10 +1401,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     private suspend fun existingPlaces(ids: List<String?>): Set<String> =
         readChunked(ids.filterNotNull().distinct()) { places.places(it) }.map { it.id }.toSet()
 
-    /** Items as the app reads them: a place that is not here reads as none. */
+    /**
+     * Items as the app reads them: a place that is not here reads as none, and an item without a place is not taken out
+     * of one (R30), as when one device takes it out after the other deleted its place.
+     */
     private suspend fun List<ItemEntity>.toItems(): List<Item> {
         val here = existingPlaces(map { it.placeId })
-        return map { it.toItem().let { i -> i.copy(placeId = i.placeId?.takeIf { p -> p in here }) } }
+        return map {
+            val item = it.toItem()
+            val place = item.placeId?.takeIf { p -> p in here }
+            item.copy(placeId = place, away = item.away && place != null)
+        }
     }
 
     /** Places as the app reads them: a parent that is not here reads as none, so the place lists as top-level. */

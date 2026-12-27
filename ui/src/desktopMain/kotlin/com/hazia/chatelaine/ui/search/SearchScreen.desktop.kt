@@ -364,6 +364,12 @@ actual fun SearchScreen(
                 selection.undoShown()
                 true
             }
+            // Quick add's bar too, still in its pane when the focus has left it.
+            e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && e.key == Key.Z && !fieldFocused && quickShown &&
+                quick?.state?.value?.let { it.lastAdd != null && it.failedName == null } == true -> {
+                quick?.undo()
+                true
+            }
             inTypeAhead && e.key == Key.DirectionDown -> {
                 suggestFocus[minOf(suggestFocused + 1, suggestions.lastIndex)].requestFocus()
                 true

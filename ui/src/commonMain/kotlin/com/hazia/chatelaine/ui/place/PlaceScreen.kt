@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -321,12 +322,15 @@ internal fun PlaceSections(
     Column(Modifier.testTag("fields").then(sectionPad)) {
         FieldLabel(s.fieldsLabel, "fields-label")
         byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
-            FieldEntry(
-                row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
-                onCheck = { on -> model.save { setCheck(row.def.id, on) } },
-                onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
-                onFocus = { focus.typed = it },
-            )
+            // By its field, as on an item's page.
+            key(row.def.id) {
+                FieldEntry(
+                    row, i, state.fieldDrafts[row.def.id], { model.editField(row.def.id, it) }, { model.save { commitField(row.def.id) } },
+                    onCheck = { on -> model.save { setCheck(row.def.id, on) } },
+                    onChoice = { option -> model.save { toggleChoice(row.def.id, option) } },
+                    onFocus = { focus.typed = it },
+                )
+            }
         }
         // With nothing left to add too: the sheet still offers "New field…".
         if (state.addable.any || LocalNewField.current != null) {

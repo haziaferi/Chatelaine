@@ -1100,4 +1100,22 @@ class TagsModelTest {
         assertTrue("“Size”" in body, body)
         assertFalse("nothing else changes" in body, body)
     }
+
+    /** Decision 4: it follows the places and the fields it names too, also when only they change. */
+    @Test
+    fun anOpenQuestionFollowsPlacesAndFields() = withApp { app, scope ->
+        val inv = app.inventory
+        val wearable = inv.addTag("wearable")
+        val shed = inv.addPlace("Shed")
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(wearable)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        m.state.await { it.question != null }
+        inv.tagPlace(shed, wearable)
+        m.state.await { it.question != null && "1 place" in it.question!!.body }
+        app.fields.define("Size", FieldType.TEXT, tagIds = listOf(wearable))
+        m.state.await { it.question != null && "“Size”" in it.question!!.body }
+    }
 }
