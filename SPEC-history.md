@@ -609,3 +609,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-27 · R77 · retired · The small recogniser comes inside the app (fresh-eyes 72) · owner
 - 2026-12-27 · spec · changed · glossary: v1 added, eight terms changed; section 1's introduction (fresh-eyes 21, 22, 32, 45, 108, 114, 133, 135) · owner
 - 2026-12-27 · spec · changed · Evidence on R13 and R109; no rule's text changed · builder
+- 2026-12-27 · spec · changed · Evidence on R44 (a link field is filled in); no rule's text changed · builder

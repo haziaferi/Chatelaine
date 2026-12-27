@@ -509,6 +509,8 @@ class AppSession(
             val p = pages.value
             val h = p.held[itemId]
             if (h == null) {
+                // An earlier page of it, further back, has nothing to show either.
+                if (!itemOpensInPane) nav.closeItem(itemId)
                 search.showNotice(
                     if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )

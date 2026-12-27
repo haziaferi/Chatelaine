@@ -31,6 +31,15 @@ class NavigatorTest {
         assertEquals(listOf<Route>(Route.Search), nav.stack.value)
     }
 
+    /** Links lead from an item to another and back: once it is deleted, none of its pages stays. */
+    @Test
+    fun aDeletedItemsPagesAllGo() {
+        val nav = Navigator()
+        for (id in listOf("a", "b", "a", "b")) nav.open(Route.Item(id))
+        nav.closeItem("a")
+        assertEquals(listOf(Route.Search, Route.Item("b")), nav.stack.value)
+    }
+
     @Test
     fun openingTheTopRouteAgainDoesNotStack() {
         val nav = Navigator()

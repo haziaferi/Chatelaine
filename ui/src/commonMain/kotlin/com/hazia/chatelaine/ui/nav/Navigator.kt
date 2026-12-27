@@ -46,13 +46,18 @@ class Navigator(start: Route = Route.Search) {
     }
 
     /** Takes the pages of [placeId], and its marking screen, out of the stack (the place was deleted); the root stays. */
-    fun closePlace(placeId: String) {
+    fun closePlace(placeId: String) = close { it == Route.Place(placeId) || it == Route.Regions(placeId) }
+
+    private fun close(gone: (Route) -> Boolean) {
         _stack.update { stack ->
-            val kept = stack.filterIndexed { i, r -> i == 0 || (r != Route.Place(placeId) && r != Route.Regions(placeId)) }
-            // Two pages of one place that end up side by side read as one.
+            val kept = stack.filterIndexed { i, r -> i == 0 || !gone(r) }
+            // Two equal pages that end up side by side read as one.
             kept.filterIndexed { i, r -> i == 0 || r != kept[i - 1] }
         }
     }
+
+    /** Takes the pages of [itemId] out of the stack (the item was deleted); the root stays. Links can put an item there twice. */
+    fun closeItem(itemId: String) = close { it == Route.Item(itemId) }
 
     /** Goes back one step; false at the root, where the stack stays as it is. */
     fun back(): Boolean {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -90,7 +91,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) = Unit
 /**
  * The Item page in Search's item pane (`size-pane`, W1): the header ("Item", "Delete…", "Split into items…" while
  * split is possible, ✕), the fields, and the undo bar at the pane's foot. Split, Earlier values, Add tag, Move… and
- * Add field open Search's panel under what opened them; a part of the place's path opens that place ([onOpenPlace]). Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
+ * Add field open Search's panel under what opened them; a part of the place's path opens that place ([onOpenPlace]), a link what it points to ([onOpenItem] an item). Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
  * Esc closes an open panel, then puts back the field being edited, then [onClose]s. Ctrl+Z outside a text field takes
  * the undo bar's Undo; Delete there asks to delete; Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
  * in Name (W3); [focus] tells Search which field has the focus.
@@ -103,6 +104,7 @@ internal fun ItemPane(
     focusName: Int = -1,
     focus: FieldFocus = remember { FieldFocus() },
     onOpenPlace: (String) -> Unit = {},
+    onOpenItem: (String) -> Unit = {},
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -243,7 +245,7 @@ internal fun ItemPane(
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
                 if (loaded) {
                     ItemSections(
-                        model, state, focus, onOpenPlace,
+                        model, state, focus, onOpenPlace, onOpenItem,
                         nameModifier = Modifier.focusRequester(nameFocus).onPreviewKeyEvent(::onNameKey),
                         notesModifier = Modifier.onPreviewKeyEvent(::onNotesKey),
                         tagAddModifier = anchored("item-tag-add"),
@@ -268,6 +270,7 @@ internal fun ItemPane(
                 is ItemSheet.FieldEarlier -> anchors["field-earlier-${sheet.defId}"]
                 ItemSheet.Move -> anchors["item-move"]
                 ItemSheet.AddField -> anchors["field-add"]
+                is ItemSheet.Link -> anchors["link-${sheet.defId}"]
                 // Windows has no Add a photo sheet (R21): Add photo opens the file picker at once.
                 is ItemSheet.AddPhoto -> anchors["item-photo-add"]
             } ?: Rect.Zero
@@ -276,10 +279,12 @@ internal fun ItemPane(
             val x = (origin.width - gutter - with(density) { panelWidth.toPx() }).coerceAtLeast(0f)
             // Just under its anchor and down to the pane's bottom gutter at most, the content scrolling inside. With less
             // room there than its title, a heading and three rows take, it opens that much above the gutter, whatever it
-            // holds: it stays put while what is typed in it changes its list.
+            // holds: it stays put while what is typed in it changes its list. The link picker, with a field above its list
+            // and a button below, takes PANEL_TALL_ROWS and goes down to the gutter.
             val lowest = origin.height - gutter
             val below = under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }
-            val least = with(density) { (sizeToken("target") * PANEL_LEAST_ROWS).toPx() }
+            val tall = sheet is ItemSheet.Link
+            val least = with(density) { (sizeToken("target") * if (tall) PANEL_TALL_ROWS else PANEL_LEAST_ROWS).toPx() }
             val y = min(below, lowest - least).coerceAtLeast(0f)
             val room = with(density) { (lowest - y).coerceAtLeast(0f).toDp() }
             Panel(
@@ -287,7 +292,7 @@ internal fun ItemPane(
                 onClose = ::closeSheet,
                 modifier = Modifier
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                    .heightIn(max = room)
+                    .then(if (tall) Modifier.height(room) else Modifier.heightIn(max = room))
                     .testTag("item-panel")
                     // A pick closes the sheet before the panel, and the focus with it, goes: that loss does not count.
                     .onFocusChanged { if (it.hasFocus) panelHasKeys = true else if (model.state.value.sheet != null) panelHasKeys = false }
@@ -296,9 +301,9 @@ internal fun ItemPane(
                     .pointerInput(Unit) { detectTapGestures { } },
                 width = panelWidth,
                 closeTip = s.keyEscape,
-                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
+                foot = itemSheetFoot(model, state, sheet),
             ) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f, fill = tall).verticalScroll(rememberScrollState())) {
                     when (sheet) {
                         ItemSheet.Split -> SplitBody(model, state, onDone = ::closeSheet, confirmModifier = Modifier.focusRequester(panelFocus))
                         ItemSheet.AddTag -> TagAddBody(model, ::closeSheet, "pop-field", Modifier.focusRequester(panelFocus))
@@ -308,6 +313,7 @@ internal fun ItemPane(
                             EarlierBody(model, state, sheet, ::closeSheet)
                         }
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
+                        is ItemSheet.Link -> ItemLinkBody(model, Modifier.focusRequester(panelFocus))
                         ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
                         is ItemSheet.AddPhoto -> Box(Modifier.focusRequester(panelFocus).focusable())
                     }
@@ -319,6 +325,9 @@ internal fun ItemPane(
 
 /** What a panel always has the height for, in rows: its title and padding (two), a heading and three rows. */
 private const val PANEL_LEAST_ROWS = 6
+
+/** The height the link picker's panel always has, in rows: the above, its field, its button and more of its list. */
+internal const val PANEL_TALL_ROWS = 12
 
 /**
  * The photo view's keys on Windows (camera.md decision 4): Esc closes its delete question, then the view; ← and →

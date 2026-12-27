@@ -9,7 +9,9 @@ typography-spacing-core). On the v1 look (`docs/design/look.md`, `design/stage2/
 `fields-phone-new`, `fields-phone-new-number`, `fields-phone-new-date`, `fields-phone-new-item`, `fields-phone-field`,
 `fields-phone-choice-remove`, `fields-phone-preset`, `fields-phone-delete`; Windows `fields-windows-settings`,
 `fields-windows` (and `-wide`), `fields-windows-new-type`, `fields-windows-new`, `fields-windows-new-number`,
-`fields-windows-preset`, `fields-windows-delete`.
+`fields-windows-preset`, `fields-windows-delete`. Filling in a link field (decision 10), approved 2026-12-27: phone
+`link-phone`, `link-phone-pick`, `link-phone-pick-typed`, `link-phone-removed`; Windows `link-windows`,
+`link-windows-pick`, `link-windows-pick-typed`.
 
 **Functions:** see every field, the user's own and the Inventory presets, with its type and where it goes; make a field
 of each R44 type and put it on a tag or a single item (or a place, from its page); rename a field, edit its choices,
@@ -29,7 +31,7 @@ stage 10), the other modules' presets (stage 10).
 | 7 | Removing a choice in use | each choice shows its count ("used 3 times"; 2026-12-25: it was "on 3 items", which was untrue once a place held it); its ✕ asks "Remove “red”?" / "It is used 3 times, and goes from everywhere." Keep it / Remove. An unused choice goes at once; one only items in the trash use asks too, saying so (2026-12-25). Build: a choice whose name the field already has (case and outer spaces ignored) is refused, as a new tag's is. The choices R45 lets only be renamed (counting unit, laundry: stage 10) show no ✕ and no "Add choice" |
 | 8 | Deleting a field | the plain question, no typed word: "Delete the field “Brand”?" / "Its 4 values are deleted. This can't be undone." (2026-12-25: it counted places as items) Keep it (focused) / Delete field |
 | 9 | Windows | the list on the left, as Places; the open field, or a new one, in the pane beside it (`size-pane`). Keys: Ctrl+N a new field (as Search's New item); as the Place pane (`docs/design/place.md` decision 14), Delete opens the delete question when no text field has the focus (a preset: none); Esc closes a panel or question first, then puts back a name or a choice being typed (as the Item pane's Esc, `docs/design/item.md` W2; 2026-12-25), then closes the pane, then goes back to Settings; Back, ✕ and another row save what is typed |
-| 10 | Filling in a link field | on an item's or a place's page the field shows each thing it points to by name, a tap opening it and ✕ taking it off, then "Add link…" (a field with one pick: "Change…"). It opens the place picker (`docs/design/place.md` decision 7) for places and the marking screen's item finder (`docs/design/camera.md` decision 9) for items; a link field takes both. Drawn and approved before it is built (R93) |
+| 10 | Filling in a link field | the same on an item's and a place's page (owner, 2026-12-27). A row for each thing it points to: an item's name over its tags, count and place ("not placed"), a place's name over its path, with its icon. A tap opens it; ✕ takes it off, with Undo for 10 seconds. Then "Add link…"; a field with one pick that has its link reads "Change…", and the new link takes the old one's place, with Undo. Either opens one list, "Link to…", for items and places. Before anything is typed: "In this place" (the other items there), then "All places", the tree; for an item with no place, the places alone. Typed: "Items", found as Search finds them, then "Places", each by its path (as `docs/design/place.md` decision 7); nothing found: "Nothing is called “…”.". What can't be picked is greyed with the reason: "linked already", and "this item" or "this place" for the page's own. "Link it" at the foot, greyed until a row is picked, saves and closes. One link at a time, only things that exist (the list makes nothing new), and a link shows on its own page only, not on what it points to. A linked item in the trash goes from the field and is back once restored. The phone's sheet takes all the room it has, whatever it lists. Windows: Enter in the field or on the row picked does what "Link it" does, Esc closes the list. Build: the page's own item is left out of "In this place", as drawn, and listed greyed once found by typing; earlier values name what the links pointed to |
 | 11 | Years of two digits | a year typed with two digits, after a day and a month, is of this century: 31/3/27 is 31/03/2027 |
 
 ## Elements
@@ -56,6 +58,14 @@ stage 10), the other modules' presets (stage 10).
 | `field-keep-why` | why a preset can't be deleted | type `meta` `colour-sub` | same |
 | `field-add-confirm` | field/add-new, the primary | Search's primary (fill `colour-accent`) | same |
 | `field-delete` | field/delete | the Item page's delete button, at the page's end | in the pane's header, as the Item pane's Delete… |
+| `link-I-N` (`-meta`) | link/open: a link on an item's or a place's page (`field-I`, its Nth link) | row at least `size-target`, name type `name`, the line under it type `meta` `colour-sub`, a place's icon in `colour-sub`, chevron | same |
+| `link-I-N-remove` | link/remove | ✕, `size-target` square in `colour-sub` | same |
+| `link-add-I`, `link-change-I` | link/pick: Add link…, or Change… | outlined button, height `size-target`; Add link… with the plus icon | same |
+| `link-find` | link/find | as `move-field`; the keyboard stays down until it is tapped | takes the focus as the panel opens |
+| `link-here`, `link-items`, `link-places` | the list's headings | type `meta-strong`, `colour-sub` | same |
+| `link-pick-N` (`-sub`, `-check`) | link/choose: a row, items and places in one count | as the move picker's rows; an item without an icon, its line type `meta` `colour-sub` under the name; the words typed in bold | same |
+| `link-none` | nothing is called what was typed | type `body` | same |
+| `link-confirm` | link/confirm, the primary | Search's primary, in the sheet's foot | in the panel's foot |
 | `choice-remove-*`, `delete-*` | the two questions | the Item page's question; the confirm filled, Keep it focused | same |
 
 ## Strings
@@ -97,6 +107,12 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `deleteFieldTitle`, `deleteFieldBody`, `deleteField` | Delete the field “%s”? · Its %d values are deleted. This can't be undone. (1: "Its one value is deleted."; 0: "It holds no values.") · Delete field |
 | `deleteFieldBodyTrash` (not built yet) | Only items in the trash have a value. This can't be undone. (Italian: "Contiene valori solo per oggetti nel cestino. Non si può annullare.") |
 | `newFieldMore` (build) | New field… (the last row of an item's or a place's Add field) |
+| `addLink`, `changeLink` | Add link… · Change… |
+| `linkTo`, `linkIt` | Link to… · Link it |
+| `linkFindSpoken` (a11y) | Find an item or a place (it shows Search's "Find items, places…") |
+| `linkedAlready`, `linkSelf` | linked already · this item, this place |
+| `linkNothing` | Nothing is called “%s”. |
+| `linkRemoved` | Removed “%1$s” from “%2$s” |
 | `pickField` (build, Windows) | Pick a field to see it here. (the pane while no field is open) |
 
 Names and values in the interface's language (2026-12-25, build; R82):

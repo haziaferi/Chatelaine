@@ -600,7 +600,7 @@ actual fun SearchScreen(
                         key(itemModel) {
                             ItemPane(
                                 itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
-                                focus = itemFields, onOpenPlace = openPlace,
+                                focus = itemFields, onOpenPlace = openPlace, onOpenItem = ::showItem,
                             )
                         }
                     }

@@ -103,7 +103,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                     .padding(bottom = spaceToken("l")),
             ) {
                 if (state.item != null) {
-                    ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) })
+                    ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) }, onOpenItem = { nav.open(Route.Item(it)) })
                     if (state.canSplit) {
                         ActionButton(
                             s.splitItem, { model.openSheet(ItemSheet.Split) }, testTag = "item-split", kind = ButtonKind.Secondary,
@@ -131,7 +131,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
         if (sheet != null && state.item != null) {
             Sheet(
                 sheetTitle(s, sheet, name), model::closeSheet,
-                foot = if (sheet == ItemSheet.Move) ({ MoveFoot(model, state) }) else null,
+                foot = itemSheetFoot(model, state, sheet), tall = sheet is ItemSheet.Link,
             ) {
                 when (sheet) {
                     ItemSheet.Split -> SplitBody(model, state, onDone = model::closeSheet)
@@ -143,6 +143,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                     }
                     is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, model::closeSheet)
                     ItemSheet.Move -> MoveBody(model, state, Modifier)
+                    is ItemSheet.Link -> ItemLinkBody(model, Modifier)
                     ItemSheet.AddField -> AddFieldBody(model, state, Modifier)
                     is ItemSheet.AddPhoto -> AddPhotoBody(
                         onCamera = {

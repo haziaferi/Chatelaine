@@ -27,6 +27,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.reachedByTalkBack
 import com.hazia.chatelaine.ui.AppSession
@@ -104,6 +105,78 @@ class ItemPhoneTest {
         node("row-$row").performClick()
         waitFor("item-name")
         compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Pins") }.isSuccess }
+    }
+
+    /** fields.md decision 10: Add link… lists the places and what is typed; a link opens its page, and Back comes back. */
+    @Test
+    fun linkAnItem() {
+        val id = sewingSet()
+        val field = runBlocking {
+            session.app.fields.define("Goes with", FieldType.LINK).also { session.app.fields.attachToItem(it, id) }
+        }
+        openPins()
+        waitFor("link-add-0")
+        node("link-add-0").performScrollTo().performClick()
+        waitFor("link-confirm")
+        node("sheet-title").assertTextEquals("Link to…")
+        assertFalse("the keyboard stays down", focused("link-find"))
+        node("link-confirm").assertIsNotEnabled()
+        // The sheet stays where it is as its list changes.
+        val top = node("link-find").getUnclippedBoundsInRoot().top
+        node("link-find").performTextInput("zzz")
+        waitFor("link-none")
+        assertEquals(top, node("link-find").getUnclippedBoundsInRoot().top)
+        node("link-find").performTextReplacement("thim")
+        waitFor("link-items")
+        node("link-pick-0").assertTextContains("Thimble").performClick()
+        node("link-confirm").performClick()
+        waitFor("link-0-0")
+        assertFalse(exists("link-confirm"))
+        assertTrue(exists("link-change-0"))
+        node("link-0-0").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Thimble") }.isSuccess }
+        back()
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Pins") }.isSuccess }
+
+        waitFor("link-0-0-remove")
+        node("link-0-0-remove").performScrollTo().assert(hasContentDescription("Remove Thimble")).performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Removed “Thimble” from “Goes with”")
+        assertEquals(FieldInput.Link(emptyList()), runBlocking { session.app.fields.get(id, field) })
+        node("undo").performClick()
+        waitFor("link-0-0")
+    }
+
+    /** Two items linked to each other: the one deleted on its second page has no first page to go back to. */
+    @Test
+    fun deletingAnItemReachedThroughLinks() {
+        val id = sewingSet()
+        val bobbins = runBlocking {
+            val fields = session.app.fields
+            val bobbins = session.app.inventory.addItem("Bobbins")
+            val field = fields.define("Goes with", FieldType.LINK)
+            for ((from, to) in listOf(id to bobbins, bobbins to id)) {
+                fields.attachToItem(field, from)
+                fields.addLink(from, field, to)
+            }
+            bobbins
+        }
+        compose.runOnUiThread { session.nav.open(Route.Item(id)) }
+        for (name in listOf("Bobbins", "Pins")) {
+            waitFor("link-0-0")
+            compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("link-0-0").assertTextContains(name) }.isSuccess }
+            node("link-0-0").performScrollTo().performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals(name) }.isSuccess }
+        }
+        assertEquals(listOf(Route.Search, Route.Item(id), Route.Item(bobbins), Route.Item(id)), session.nav.stack.value)
+        node("item-delete").performScrollTo().performClick()
+        waitFor("delete-confirm")
+        node("delete-confirm").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { session.nav.stack.value == listOf(Route.Search, Route.Item(bobbins)) }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Bobbins") }.isSuccess }
+        back()
+        waitFor("search-field")
+        node("undo-text").assertTextEquals("Deleted “Pins”")
     }
 
     @Test
