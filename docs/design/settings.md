@@ -89,51 +89,51 @@ Test tags the build adds: `notice-icon` (the note's "i"), `settings-column` (Win
 |---|---|---|
 | `settingsTitle` | Settings | Impostazioni |
 | `syncFolder` | Sync folder | Cartella di sincronizzazione |
-| `syncNone` | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. | Ancora nessuna cartella. Scegli la cartella che uno strumento di sincronizzazione come Syncthing tiene allineata, e i tuoi dispositivi condividono gli oggetti tramite quella cartella. |
-| `syncedAt` | Synced today, %s (yesterday: "Synced yesterday, %s"; earlier: "Synced on %s") | Sincronizzato oggi alle %s (ieri: "Sincronizzato ieri alle %s"; prima: "Sincronizzato il %s") |
+| `syncNone` | No folder yet. Pick the folder a file-sync tool such as Syncthing keeps in step, and your devices share their items through it. | Ancora nessuna cartella. Per condividere i dati tra i tuoi dispositivi, scegli una cartella gestita da un programma di sincronizzazione. |
+| `syncedAt` | Synced today, %s (yesterday: "Synced yesterday, %s"; earlier: "Synced on %s") | Sincronizzato oggi alle %s (ieri: "Sincronizzato ieri alle %s"; prima: "Sincronizzato il 7 dic alle %s") |
 | `lastSyncedAt` (with a failure) | Last synced %s (as `syncedAt`: "today, 10:42", "yesterday, 18:05"); never: "Not synced yet" | Ultima sincronizzazione %s ("oggi alle 10:42", "ieri alle 18:05"); mai: "Non ancora sincronizzato" |
 | `syncing` | Syncing… (the folder's line while a sync runs) | Sincronizzazione in corso… |
 | `syncFailed` | The last sync couldn’t finish. Check that the folder is still there, or pick it again with Change folder. | L’ultima sincronizzazione non si è conclusa. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
 | `syncClockBehind` (under the sync folder's row, while changes wait) | Some changes are dated ahead of this device’s clock, so they wait. Check the date and time on your devices. | Alcune modifiche hanno una data successiva a quella di questo dispositivo, quindi aspettano. Controlla data e ora sui tuoi dispositivi. |
 | `backupFailed` | The last backup couldn’t be written to the folder. Check that it’s still there, or pick it again with Change folder. | Non è stato possibile salvare l’ultimo backup. Controlla che la cartella ci sia ancora, o sceglila di nuovo con Cambia cartella. |
-| `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | Quella cartella non si può aprire. Scegline un’altra, o controlla che l’app possa usarla. |
+| `pickFolderFailed` | That folder can’t be opened. Pick another one, or check that the app may use it. | La cartella che hai scelto non si può aprire. Controlla che l’app possa usarla o scegline un’altra. |
 | `sameAsSyncFolder` | This is the sync folder. Pick another folder for backups. | Questa è la cartella di sincronizzazione. Scegli un’altra cartella per i backup. |
 | `sameAsBackupFolder` | This is the backup folder. Pick another folder for syncing. | Questa è la cartella dei backup. Scegli un’altra cartella per la sincronizzazione. |
-| `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro la cartella di sincronizzazione. Scegline una fuori per i backup. |
+| `insideSyncFolder` | This folder is inside the sync folder. Pick one outside it for backups. | Questa cartella è dentro quella di sincronizzazione. Per i backup scegli un percorso diverso. |
 | `holdsSyncFolder` | The sync folder and the backup folder need to be separate. The sync folder is on this path. Pick a different one for backups. (owner, 2026-12-05) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella di sincronizzazione si trova in questo percorso. Scegline un’altra per i backup. |
-| `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro la cartella dei backup. Scegline una fuori per la sincronizzazione. |
-| `backToSearch` (Windows, read by a screen reader) | Back to Search | Torna a Cerca |
+| `insideBackupFolder` | This folder is inside the backup folder. Pick one outside it for syncing. | Questa cartella è dentro quella dei backup. Per la sincronizzazione scegli un percorso diverso. |
+| `backToSearch` (Windows, read by a screen reader) | Back to Search | Torna alla ricerca |
 | `holdsBackupFolder` | The sync folder and the backup folder need to be separate. The backup folder is on this path. Pick a different one for syncing. (mirror of the owner's wording) | La cartella di sincronizzazione e quella dei backup devono essere separate. La cartella dei backup si trova in questo percorso. Scegline un’altra per la sincronizzazione. |
 | `pickFolder` | Pick a folder | Scegli una cartella |
 | `changeFolder` | Change folder | Cambia cartella |
 | `stopSyncing` | Stop syncing | Interrompi la sincronizzazione |
 | `backupFolder` | Backup folder | Cartella dei backup |
-| `backupNone` | No folder yet. Pick one, and a backup is made there each day something changed; the last 7 are kept. | Ancora nessuna cartella. Scegline una: ogni giorno vi si fa un backup e si tengono gli ultimi 7. |
+| `backupNone` | No folder yet. Pick one, and a backup is made there each day something changed; the last 7 are kept. | Ancora nessuna cartella. Scegli dove salvare i backup: l’app ne fa uno al giorno e tiene gli ultimi 7. |
 | `lastBackup` | Last backup today, %s (as `syncedAt`: "yesterday, %s", "on %s"); none yet: "No backup yet" | Ultimo backup oggi alle %s (come `syncedAt`: "ieri alle %s", "il %s"); nessuno: "Ancora nessun backup" |
 | `lastBackupUnchanged` | %s · nothing changed since (`lastBackup`, then this, when a later check found nothing new) | %s · da allora nessuna modifica |
-| `lastBackupHeld` | Last backup %s · new ones wait (none: "No backup yet · backups wait") | Ultimo backup %s · i nuovi aspettano (nessuno: "Ancora nessun backup · i backup aspettano") |
+| `lastBackupHeld` | Last backup %s · new ones wait (none: "No backup yet · backups wait") | Backup sospesi · ultimo %s (come `lastBackup`; nessuno: "Backup sospesi · ancora nessuno") |
 | `backupWhy` | One backup a day when something changed; the last 7 are kept. | Un backup al giorno, se qualcosa è cambiato; si tengono gli ultimi 7. |
 | `stopBackups` | Stop backups | Interrompi i backup |
 | `language` | Language | Lingua |
 | `languageDevice` | Same as the device (%s): the language the app uses with this choice, in its own name; a device in neither language gives "English" (R18's fallback) | Come il dispositivo (%s): "Come il dispositivo (English)", "Come il dispositivo (Italiano)" |
 | `languageOwnNames` | English · Italiano (each in its own language, in both interfaces) | English · Italiano |
 | `noticeKept` | The app’s data file was damaged, so a new one was made; the old one is kept as “%s”. (several kept files: the newest named, then "…as “%s” (and %d older ones).") | Il file dei dati dell’app si è danneggiato, quindi ne è stato creato uno nuovo; quello vecchio è conservato come «%s». (più file: "…come «%s» (e altri %d più vecchi).") |
-| `noticeSyncTitle` | Your items are being read back | Gli oggetti vengono riletti |
-| `noticeSyncBody` | (`noticeKept`) Your items come back as they’re read from the sync folder. Until then, backups wait, so they don’t replace good ones. | (`noticeKept`) Gli oggetti tornano man mano che vengono letti dalla cartella di sincronizzazione. Fino ad allora i backup aspettano, per non sostituire quelli buoni. |
-| `noticeNoSyncTitle` | A backup brings your items back | Un backup riporta i tuoi oggetti |
-| `noticeNoSyncBody` | (`noticeKept`) Restore a backup, or pick the sync folder your other devices use. Until then, backups wait, so they don’t replace good ones. | (`noticeKept`) Ripristina un backup, o scegli la cartella di sincronizzazione degli altri dispositivi. Fino ad allora i backup aspettano, per non sostituire quelli buoni. |
+| `noticeSyncTitle` | Your items are being read back | Ripristino dei tuoi dati in corso |
+| `noticeSyncBody` | (`noticeKept`) Your items come back as they’re read from the sync folder. Until then, backups wait, so they don’t replace good ones. | (`noticeKept`) Gli oggetti tornano man mano che vengono letti dalla cartella di sincronizzazione. Non verranno effettuati backup fino ad allora, per non sostituire quelli buoni. |
+| `noticeNoSyncTitle` | A backup brings your items back | Recupera i tuoi dati da un backup |
+| `noticeNoSyncBody` | (`noticeKept`) Restore a backup, or pick the sync folder your other devices use. Until then, backups wait, so they don’t replace good ones. | (`noticeKept`) Ripristina un backup, o scegli la cartella di sincronizzazione degli altri dispositivi. Non verranno effettuati backup fino ad allora, per non sostituire quelli buoni. |
 | `noticeDoneTitle` | Backups go on | I backup riprendono |
-| `noticeDoneBody` | A backup was restored, so your earlier items are back. The damaged file is still kept as “%s”. (the log came back: "Your earlier items are back from the sync folder. …"; Start backups: "Backups start from what this device has now; earlier changes that arrive later are still read back. …") | È stato ripristinato un backup, quindi gli oggetti di prima sono tornati. Il file danneggiato è ancora conservato come «%s». (dalla cartella: "Gli oggetti di prima sono tornati dalla cartella di sincronizzazione. …"; Avvia i backup: "I backup ripartono da ciò che questo dispositivo ha ora; le modifiche di prima che arrivano più tardi vengono comunque rilette. …") |
+| `noticeDoneBody` | A backup was restored, so your earlier items are back. The damaged file is still kept as “%s”. (the log came back: "Your earlier items are back from the sync folder. …"; Start backups: "Backups start from what this device has now; earlier changes that arrive later are still read back. …") | È stato ripristinato un backup, quindi gli oggetti di prima sono tornati. Il file danneggiato è ancora conservato come «%s». (dalla cartella: "Gli oggetti di prima sono tornati dalla cartella di sincronizzazione. …"; Avvia i backup: "Da questo momento i backup registrano ciò che è presente nel dispositivo. Se in seguito arriveranno modifiche precedenti, verranno comunque ripristinate. …") |
 | `restoreBackup` | Restore a backup… | Ripristina un backup… |
 | `startBackupsNow` | Start backups now… | Avvia subito i backup… |
-| `hideNote` | Hide this note | Nascondi questa nota |
+| `hideNote` | Hide this note | Nascondi questo avviso |
 | `restoring` | Restoring… (the Restore button's label while a restore runs; disabled) | Ripristino in corso… |
 | `restoreDone` | Backup restored. Changes newer than the backup were kept. | Backup ripristinato. Le modifiche fatte dopo il backup sono state conservate. |
 | `restoreFailed` | The backup couldn’t be read. Try the same file again, or another one. (a real backup that fails to merge) | Non è stato possibile leggere il backup. Riprova con lo stesso file o con un altro. |
 | `restoreNotBackup` | “%s” isn’t a Chatelaine backup. Pick a file named like “chatelaine-backup-2026-11-30.zip”. | «%s» non è un backup di Chatelaine. Scegli un file con un nome come «chatelaine-backup-2026-11-30.zip». |
-| `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup è più recente dell’orologio del dispositivo. Controlla data e ora, poi riprova. |
+| `restoreClockBehind` | This backup is newer than the device’s clock. Check the date and time, then try again. | Questo backup ha una data successiva a quella del dispositivo. Controlla data e ora, poi riprova. |
 | `startBackupsTitle` | Start backups now? | Avviare subito i backup? |
-| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day at most and the last 7 kept, the backups from before the damage are replaced after 7 new ones. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s (dell’8, dell’11). I backup ripartono da ciò che questo dispositivo ha ora. Con uno al giorno e gli ultimi 7 conservati, entro una settimana i backup di prima del danno vengono sostituiti. Se le modifiche di prima arrivano più tardi, vengono comunque rilette. (nessun backup: la prima frase cade) |
+| `startBackupsBody` | Your last backup is from %s. Backups start again from what this device has now. With one a day at most and the last 7 kept, the backups from before the damage are replaced after 7 new ones. If your earlier changes arrive later, they’re still read back. (no backup yet: the first sentence goes) | Il tuo ultimo backup è del %s (dell’8, dell’11). I backup ripartono da ciò che questo dispositivo ha ora. Viene effettuato un backup al giorno e rimangono sempre in memoria gli ultimi 7, quindi entro una settimana i backup precedenti al danno vengono sostituiti. Se in seguito arriveranno modifiche precedenti, verranno comunque ripristinate. (nessun backup: la prima frase cade) |
 | `keepWaiting` | Keep waiting | Aspetta |
 | `startBackups` | Start backups | Avvia i backup |
 

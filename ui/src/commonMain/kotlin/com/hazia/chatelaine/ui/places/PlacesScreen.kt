@@ -123,7 +123,7 @@ internal fun PlacesList(state: PlacesState, onOpen: (String) -> Unit, openId: St
         state.sites.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId) }
     }
     if (state.places.isNotEmpty()) {
-        GroupHeading(s.placesHeading, "places-heading")
+        GroupHeading(s.placesHeading(state.sites.isNotEmpty()), "places-heading")
         state.places.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId) }
     }
 }

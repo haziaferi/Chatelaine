@@ -145,7 +145,8 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `searchTitle` | Search | Cerca |
 | `navTags` | Tags | Etichette |
 | `navSettings` | Settings | Impostazioni |
-| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette") | Find items, tags or places | Cerca oggetti, etichette o posti |
+| `searchPlaceholder` (stage 3; until then "Find items or tags" / "Trova oggetti o etichette"; shorter since 2026-12-27, to fit the field) | Find items, places… | Cerca oggetti, posti… |
+| `searchSpoken` (a11y: the field's name) | Find items, tags or places | Cerca oggetti, etichette o posti |
 | `newItem` | New item | Nuovo oggetto |
 | `filterNotPlaced` | Not placed · %d | Senza posto · %d |
 | `notPlaced` | not placed | senza posto |
@@ -156,7 +157,7 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `itemCount` | %d items / 1 item | %d oggetti / 1 oggetto |
 | `selectedCount` | %d selected | %d selezionati / 1 selezionato |
 | `selectAll` | Select all %d | Seleziona tutti (%d) |
-| `clearSelection` (a11y) | Clear selection | Annulla la selezione |
+| `clearSelection` (a11y) | Clear selection | Deseleziona tutto |
 | `selectItem` (a11y) | Select %s | Seleziona %s |
 | `tagAdd` | Add tag | Aggiungi etichetta |
 | `tagRemove` | Remove tag | Togli etichetta |
@@ -174,13 +175,13 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `undo` | Undo | Annulla |
 | `close` (a11y) | Close | Chiudi |
 | `emptyItemsTitle` | No items yet | Ancora nessun oggetto |
-| `emptyItemsBody` | Add your first one by name with New item. | Aggiungi il primo per nome con Nuovo oggetto. |
+| `emptyItemsBody` | Add your first one by name with New item. | Aggiungine uno con Nuovo oggetto. |
 | `emptyResultsTitle` | Nothing matches “%s” | Nessun risultato per «%s» |
-| `emptyResultsBody` (stage 3: "Search looks in names, tags, places, notes and fields."; Italian with Task 14) | Search looks in item names and tag names. | La ricerca guarda nei nomi degli oggetti e delle etichette. |
+| `emptyResultsBody` (stage 3: "Search looks in names, tags, places, notes and fields."; once entry 51 of `docs/fresh-eyes-2026-12-25.md` is built) | Search looks in item names, tags and places. | La ricerca comprende i nomi degli oggetti, le etichette e i posti. |
 | `clearSearch` | Clear search | Cancella la ricerca |
 | `emptyUnplacedTitle` | Everything has a place | Ogni cosa ha il suo posto |
 | `emptyUnplacedBody` | New items without a place show up here. | Qui compaiono i nuovi oggetti senza posto. |
-| `recoveryPointer` (reworded in Task 16; it shows until backups go on) | Your data file was replaced after damage. Details are in Settings. | Il file dei dati è stato sostituito dopo un danno. I dettagli sono nelle Impostazioni. |
+| `recoveryPointer` (reworded in Task 16; it shows until backups go on) | Your data file was replaced after damage. Details are in Settings. | Il file dei dati era danneggiato ed è stato sostituito. I dettagli sono nelle Impostazioni. |
 | `searchSyncStopped` | Sync has stopped working. See Settings. | La sincronizzazione non funziona più. Vedi Impostazioni. |
 | `searchBackupStopped` | Backups have stopped working. See Settings. | I backup non funzionano più. Vedi Impostazioni. |
 | `colName`, `colTags` (Windows) | Name, Tags | Nome, Etichette |
@@ -202,7 +203,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | S1 | The selection toolbar | Move…, Add tag and Remove tag, three equal outlined buttons in that order (stage 2 had Add tag filled). The slot's actions are `ToolbarAction`s as before |
 | S2 | Moving several items | Move… opens the place picker (the Item page's, with the last places used on this device under "Recent places", then "All places"), titled "Move 3 items to…", "Move here" at its foot; then the undo bar "Moved 3 items to Cabinet under the sink · Undo" (10 s, as a tag removal). On Windows the open item's pane closes while items are selected, and the picker opens in its place, so the Place column stays in view and one Move… shows |
 | S3 | The photo question after a bulk move | one question for the whole move, shown once Undo's time is over, about the photos of the places the items left and entered: "Do the photos of Chest of drawers and Closet still show what’s in them?" (names up to 3, else "of 4 places") / Still right · Retake them. "Retake them" raises the outdated flag on each (R31). Not asked about the moved items' own photos, and not at all when none of the places has a photo. A single Move… on the Item page asks the same, where that page's photo question sits. A ✕ closes the question without an answer: no flag changes, and it is not asked again for that move |
-| S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, tags or places". Words also match an item's notes and its text and choice fields (R81); a row found only there says which. A tag on a place matches for every item inside it (R81) |
+| S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, places…". Words also match an item's notes and its text and choice fields (R81); a row found only there says which. A tag on a place matches for every item inside it (R81) |
 | S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Not placed", "Taken out". One flat list in stage 2's order, with the items found only through a note or a field after the others, no headings by place |
 | S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in names, tags, places, notes and fields." with Clear search |
 | S7 | Adding a tag to several items | the undo bar "Added “red” to 34 items · Undo" (10 s, as a tag removal). It counts the items that did not have the tag, and Undo takes it off exactly those |

@@ -173,6 +173,8 @@ class SentencesTest {
         one("dataFolderUnusable") { dataFolderUnusable("C:\\Chatelaine") },
         one("databaseUnopenable") { databaseUnopenable("C:\\Chatelaine") },
         // Places and the Place page.
+        one("placesHeading", "no sites") { placesHeading(false) },
+        one("placesHeading", "under the sites") { placesHeading(true) },
         one("placeCount", "0") { placeCount(0, 0) },
         one("placeCount", "1 item, 1 place") { placeCount(1, 1) },
         one("placeCount", "2 items, 2 places") { placeCount(2, 2) },

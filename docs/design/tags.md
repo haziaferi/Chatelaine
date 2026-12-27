@@ -89,36 +89,36 @@ taken-name messages).
 |---|---|---|
 | `tagsTitle` | Tags | Etichette |
 | `kindNone` | No kind | Nessun tipo |
-| `kindName` (defaults, R38; R82: they follow the language until renamed) | Function / Project / Season / Place-like / Other | Funzione / Progetto / Stagione / Tipo luogo / Altro |
-| `tagMeta` | %d items · %d sub-tags (1: "1 item", "1 sub-tag"; no sub-tags: "4 items") | %d oggetti · %d sottoetichette (1: "1 oggetto", "1 sottoetichetta"; senza: "4 oggetti") |
+| `kindName` (defaults, R38; R82: they follow the language until renamed) | Function / Project / Season / Place-like / Other | Funzione / Progetto / Stagione / Luogo d’uso / Altro |
+| `tagMeta` | %d items · %d sub-tags (1: "1 item", "1 sub-tag"; no sub-tags: "4 items") | %d oggetti · %d sub-etichette (1: "1 oggetto", "1 sub-etichetta"; senza: "4 oggetti") |
 | `newTag` | New tag | Nuova etichetta |
 | `editKinds` | Edit kinds | Modifica i tipi |
 | `addKind` | Add a kind | Aggiungi un tipo |
 | `renameKindNamed`, `removeKindNamed` (a11y) | Rename %s / Remove %s | Rinomina %s / Rimuovi %s |
 | `tagTopLevel` | Top level | Primo livello |
 | `tagUnder` | Under %s (the parent's path, unquoted) | Sotto %s |
-| `showItems` | Show its %d items (1: "Show its item") | Mostra i suoi %d oggetti (1: "Mostra il suo oggetto") |
-| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d oggetti hanno «%s», altri %d solo tramite una sottoetichetta (none through a sub-tag: "%d oggetti hanno «%s»"; none of its own: "%d oggetti hanno «%s» solo tramite una sottoetichetta"; 1: "1 oggetto ha «%s»", "un altro") |
+| `showItems` | Show its %d items (1: "Show its item") | Mostra %d oggetti (1: "Mostra l’oggetto") |
+| `tagCount` | %d carry “%s”, %d more through its sub-tags (no sub-tag items: "%d carry “%s”"; 1: "1 carries “%s”", "1 more") | %d oggetti hanno «%s», altri %d solo tramite una sub-etichetta (none through a sub-tag: "%d oggetti hanno «%s»"; none of its own: "%d oggetti hanno «%s» solo tramite una sub-etichetta"; 1: "1 oggetto ha «%s»", "un altro") |
 | `noItemsYet` | No items carry it yet. | Nessun oggetto ha ancora questa etichetta. |
-| `subTags` | Sub-tags | Sottoetichette |
+| `subTags` | Sub-tags | Sub-etichette |
 | `noneYet` | None yet. | Ancora nessuna. |
-| `newSubTag` | New sub-tag | Nuova sottoetichetta |
+| `newSubTag` | New sub-tag | Nuova sub-etichetta |
 | `rename` | Rename | Rinomina |
 | `moveUnder` | Move under… | Sposta sotto… |
 | `kindIs` | Kind: %s | Tipo: %s |
 | `deleteTag` (phone) | Delete tag | Elimina etichetta |
 | `deleteTagWindows` | Delete… | Elimina… |
 | `moveTitle` | Move “%s” under… | Sposta «%s» sotto… |
-| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sottoetichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco. |
+| `moveWhy` | “%s” and its sub-tags go under the tag you pick. Its own sub-tags are not offered. | «%s» e le sue sub-etichette vanno sotto l’etichetta che scegli, quindi non compaiono nell’elenco. |
 | `findTag` | Find a tag | Cerca un’etichetta |
-| `now` | now | ora |
+| `now` | now | attuale |
 | `hasChildNamed` | has a “%s” | ha già «%s» |
 | `kindTitle` | Kind of “%s” | Tipo di «%s» |
 | `name` | Name | Nome |
 | `newTagWhere` | A top-level tag, with no kind. Move it or give it a kind from its page. | Un’etichetta di primo livello, senza tipo. Dalla sua pagina puoi spostarla o darle un tipo. |
 | `newSubTagWhere` | Under “%s”, with its kind. | Sotto «%s», con lo stesso tipo. |
 | `tagTakenTop` | A top-level tag called “%s” exists already. | Esiste già un’etichetta di primo livello «%s». |
-| `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sottoetichetta «%s». |
+| `tagTakenUnder` | “%s” has a sub-tag called “%s” already. | «%s» ha già una sub-etichetta «%s». |
 | `add` | Add | Aggiungi |
 | `renameTagTitle` | Rename “%s” | Rinomina «%s» |
 | `newKindTitle` | New kind | Nuovo tipo |
@@ -126,18 +126,18 @@ taken-name messages).
 | `save` | Save | Salva |
 | `kindTaken` | A kind called “%s” exists already. | Esiste già un tipo «%s». |
 | `deleteTagTitle` | Delete “%s”? | Eliminare «%s»? |
-| `deleteTagSubsTop` | Its %d sub-tags move up to the top level. (1: "Its sub-tag “%s” moves up to the top level.") | Le sue %d sottoetichette salgono al primo livello. (1: "La sua sottoetichetta «%s» sale al primo livello.") |
-| `deleteTagSubsUnder` | Its %d sub-tags move up under “%s”. (1: "Its sub-tag “%s” moves up under “%s”.") | Le sue %d sottoetichette salgono sotto «%s». (1: "La sua sottoetichetta «%s» sale sotto «%s».") |
-| `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sottoetichetta «%s» sale al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…sale sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
-| `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") Several renamed (build): each clause in the list's order, joined with "; ": "…; “blue” becomes “blue (fabric)” because a top-level “BLUE” is already there; “red” becomes “red (fabric)” because a top-level “Red” is already there." | Le sue %d sottoetichette salgono al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…salgono sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") Più d’una (build): ogni frase nell’ordine della lista, unite da "; ". |
-| `deleteTagSubsRenamed`, a clause renamed because another sub-tag of its name moves up too ("grey" and "Grey" under "wool"; build, provisional: wording for the design pass; only the several-sub-tags form can say it) | …; “%s” becomes “%s” because “%s” moves up too. (top level or under a parent alike) | …; «%s» diventa «%s», perché sale anche «%s». |
-| `deleteTagLoses` | %d items and %d places lose this tag; nothing else changes. (one kind only: "%d items lose…"; 1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”."; with fields, below: "%d items lose this tag.") | %d oggetti e %d posti perdono questa etichetta; nient’altro cambia. (1: "1 oggetto perde questa etichetta; …"; dopo un cambio di nome: "%d oggetti perdono «%s»."; con campi, sotto: "%d oggetti perdono questa etichetta.") |
+| `deleteTagSubsTop` | Its %d sub-tags move up to the top level. (1: "Its sub-tag “%s” moves up to the top level.") | Le sue %d sub-etichette si spostano al primo livello. (1: "La sua sub-etichetta «%s» si sposta al primo livello.") |
+| `deleteTagSubsUnder` | Its %d sub-tags move up under “%s”. (1: "Its sub-tag “%s” moves up under “%s”.") | Le sue %d sub-etichette si spostano sotto «%s». (1: "La sua sub-etichetta «%s» si sposta sotto «%s».") |
+| `deleteTagRenamed` | Its sub-tag “%s” moves up to the top level, renamed “%s” because a top-level “%s” is already there. (under a parent: "…moves up under “%s”, renamed “%s” because “%s” already has a “%s”.") | La sua sub-etichetta «%s» si sposta al primo livello e diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…si sposta sotto «%s» e diventa «%s», perché «%s» ha già «%s».") |
+| `deleteTagSubsRenamed` (several sub-tags, one renamed) | Its %d sub-tags move up to the top level; “%s” becomes “%s” because a top-level “%s” is already there. (under a parent: "…move up under “%s”; “%s” becomes “%s” because “%s” already has a “%s”.") Several renamed (build): each clause in the list's order, joined with "; ": "…; “blue” becomes “blue (fabric)” because a top-level “BLUE” is already there; “red” becomes “red (fabric)” because a top-level “Red” is already there." | Le sue %d sub-etichette si spostano al primo livello; «%s» diventa «%s», perché al primo livello c’è già «%s». (sotto un’etichetta: "…si spostano sotto «%s»; «%s» diventa «%s», perché «%s» ha già «%s».") Più d’una (build): ogni frase nell’ordine della lista, unite da "; ". |
+| `deleteTagSubsRenamed`, a clause renamed because another sub-tag of its name moves up too ("grey" and "Grey" under "wool"; build, provisional: wording for the design pass; only the several-sub-tags form can say it) | …; “%s” becomes “%s” because “%s” moves up too. (top level or under a parent alike) | …; «%s» diventa «%s», perché si sposta anche un’altra sub-etichetta «%s». |
+| `deleteTagLoses` | %d items and %d places lose this tag; nothing else changes. (one kind only: "%d items lose…"; 1: "1 item loses this tag; …"; after a rename: "%d items lose “%s”."; with fields, below: "%d items lose this tag.") | %d oggetti e %d posti perdono questa etichetta. Non cambia altro. (1: "1 oggetto perde questa etichetta. …"; dopo un cambio di nome: "%d oggetti perdono «%s»."; con campi, sotto: "%d oggetti perdono questa etichetta.") |
 | `deleteTagFields` | The fields “%s” and “%s” no longer show where only this tag put them. (1: "The field “%s” no longer shows where only this tag put it."; over 3: "%d fields no longer show…") | I campi «%s» e «%s» non compaiono più dove li metteva solo questa etichetta. (1: "Il campo «%s» non compare più dove lo metteva solo questa etichetta."; più di 3: "%d campi non compaiono più…") |
 | `cantUndo` | This can’t be undone. | Non si può annullare. |
 | `deleteTagConfirm` (2026-12-12; `typeWord` and `deleteWord` are the Place page's) | Delete tag | Elimina etichetta |
 | `removeKindTitle` | Remove the kind “%s”? | Rimuovere il tipo «%s»? |
 | `removeKindBody` | Its %d tags move to No kind. The tags and their items stay. This can’t be undone. (1: "Its tag moves to No kind. The tag and its items stay. …"; 0: "No tag has it. This can’t be undone.") | Le sue %d etichette passano a Nessun tipo. Le etichette e i loro oggetti restano. Non si può annullare. (1: "La sua etichetta passa a Nessun tipo. L’etichetta e i suoi oggetti restano. …"; 0: "Nessuna etichetta ha questo tipo. Non si può annullare.") |
-| `tagKindSet`, `tagKindCleared` (undo bar) | “%s” now has the kind %s / “%s” now has no kind | «%s» ora ha il tipo %s / «%s» ora non ha tipo |
+| `tagKindSet`, `tagKindCleared` (undo bar) | “%s” now has the kind %s / “%s” now has no kind | «%s» ora è di tipo %s / «%s» ora è senza tipo |
 | `tagMovedUnder`, `tagMovedTop` (undo bar) | Moved “%s” under “%s” (the new parent's path) / Moved “%s” to the top level | Etichetta «%s» spostata sotto «%s» / Etichetta «%s» spostata al primo livello |
 | `tagRenamed`, `kindRenamed` (undo bar) | Renamed “%s” to “%s” / Renamed the kind “%s” to “%s” | Etichetta «%s» rinominata in «%s» / Tipo «%s» rinominato in «%s» |
 | `remove` | Remove | Rimuovi |

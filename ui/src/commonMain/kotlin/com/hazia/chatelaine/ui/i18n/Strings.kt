@@ -17,6 +17,8 @@ interface Strings {
     val navTags: String
     val navSettings: String
     val searchPlaceholder: String
+    /** What a screen reader calls the field: the placeholder is short, to fit. */
+    val searchSpoken: String
     val newItem: String
     fun filterNotPlaced(n: Int): String
     /** After a row's tags, for an item with no place. */
@@ -347,7 +349,8 @@ interface Strings {
     val navPlaces: String
     val placesTitle: String
     val sitesHeading: String
-    val placesHeading: String
+    /** The heading over the places that are not [sites], if any are shown above it. */
+    fun placesHeading(sites: Boolean): String
     /** What a place holds through its tree (places.md decision 3): "14 items · 8 places", a zero part left out, "Empty" for none. */
     fun placeCount(items: Int, places: Int): String
     val newPlace: String

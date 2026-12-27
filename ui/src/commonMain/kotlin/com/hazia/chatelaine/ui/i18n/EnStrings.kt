@@ -13,7 +13,8 @@ object EnStrings : Strings {
     override val searchTitle = "Search"
     override val navTags = "Tags"
     override val navSettings = "Settings"
-    override val searchPlaceholder = "Find items, tags or places"
+    override val searchPlaceholder = "Find items, places…"
+    override val searchSpoken = "Find items, tags or places"
     override val newItem = "New item"
     override fun filterNotPlaced(n: Int) = "Not placed · $n"
     override val notPlaced = "not placed"
@@ -323,7 +324,7 @@ object EnStrings : Strings {
     override val navPlaces = "Places"
     override val placesTitle = "Places"
     override val sitesHeading = "Sites"
-    override val placesHeading = "Places"
+    override fun placesHeading(sites: Boolean) = "Places"
     override fun placeCount(items: Int, places: Int): String {
         val parts = listOfNotNull(
             items.takeIf { it > 0 }?.let { if (it == 1) "1 item" else "$it items" },
@@ -464,7 +465,7 @@ object EnStrings : Strings {
     override val emptyTrashAction = "Empty trash…"
     override val emptyTrashTitle = "Empty the trash?"
     override fun emptyTrashBody(n: Int) = (if (n == 1) "1 item and its photos are" else "$n items and their photos are") +
-        " deleted for good. What you paid for ${if (n == 1) "it" else "them"} stays in your prices. This can’t be undone."
+        " deleted for good. This can’t be undone."
     override val keepThem = "Keep them"
     override val emptyTrash = "Empty trash"
     override val trashEmptyTitle = "The trash is empty"
@@ -535,7 +536,7 @@ object EnStrings : Strings {
     override fun dateHint(monthYear: Boolean) = if (monthYear) "mm/yyyy" else "dd/mm/yyyy"
     override val openLink = "Open"
     override fun openLinkOf(field: String) = "Open $field"
-    override val presetKept = "Inventory’s expiring-soon view needs it, so it can’t be deleted while Inventory is on."
+    override val presetKept = "It comes with Inventory: you can hide it, not delete it."
     override fun removeChoiceTitle(name: String) = "Remove “$name”?"
     override fun removeChoiceBody(n: Int) =
         when (n) {

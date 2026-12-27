@@ -31,8 +31,9 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * A one-line text field over a `size-rule-strong` underline in `colour-accent`, with [icon] (if any) before the text
  * and [placeholder] while empty; [label] is what a screen reader names it. Focused, it shows the build's focus ring, as
  * the buttons do (search.md decision 13: the always-on underline shows no change on focus). Search's field by default
- * (`search-field`, the find icon); the tag picker's (`sheet-field`, `pop-field`) passes the tag icon and no
- * placeholder; Quick add's (`quick-field`) no icon, labelled by its title.
+ * (`search-field`, the find icon; its label says in full what the short placeholder leaves out); the tag picker's
+ * (`sheet-field`, `pop-field`) passes the tag icon and no placeholder; Quick add's (`quick-field`) no icon, labelled by
+ * its title.
  */
 @Composable
 fun SearchField(
@@ -42,7 +43,7 @@ fun SearchField(
     testTag: String = "search-field",
     placeholder: String = LocalStrings.current.searchPlaceholder,
     icon: LineIcon? = LineIcons.find,
-    label: String = placeholder,
+    label: String = if (placeholder == LocalStrings.current.searchPlaceholder) LocalStrings.current.searchSpoken else placeholder,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {

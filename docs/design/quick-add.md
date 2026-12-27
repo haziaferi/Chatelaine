@@ -55,9 +55,9 @@ buttons wrap below 120).
 | `quickAddTitle` | New item | Nuovo oggetto |
 | `itemName` (placeholder, a11y) | Item name | Nome dell’oggetto |
 | `add` | Add | Aggiungi |
-| `quickEmptyTitle` | Add items by name | Aggiungi oggetti per nome |
-| `quickEmptyBody` (phone) | Tap Add after each name. New items go to Not placed until they have a place. | Tocca Aggiungi dopo ogni nome. I nuovi oggetti finiscono in Senza posto finché non hanno un posto. |
-| `quickEmptyBodyWindows` | Press Enter after each name. New items go to Not placed until they have a place. | Premi Invio dopo ogni nome. I nuovi oggetti finiscono in Senza posto finché non hanno un posto. |
+| `quickEmptyTitle` | Add items by name | Aggiungi oggetti |
+| `quickEmptyBody` (phone) | Tap Add after each name. New items go to Not placed until they have a place. | Tocca Aggiungi dopo ogni nome. I nuovi oggetti sono in Senza posto finché non gliene viene assegnato uno. |
+| `quickEmptyBodyWindows` | Press Enter after each name. New items go to Not placed until they have a place. | Premi Invio dopo ogni nome. I nuovi oggetti sono in Senza posto finché non gliene viene assegnato uno. |
 | `addedCount` | Added just now · %d | Aggiunti ora · %d |
 | `sameName` | another item has this name | un altro oggetto ha questo nome |
 | `addedItem` | Added “%s” | Aggiunto «%s» |
