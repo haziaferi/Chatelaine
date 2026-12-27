@@ -329,8 +329,17 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         return all.filter { it.ownerId !in hidden }
     }
 
-    /** How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). */
-    suspend fun valueCount(defId: String): Int = shownValues(defId).size
+    /**
+     * How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). Not one
+     * emptied, nor one whose links all point to what is gone for good; a link to an item in the trash comes back with it.
+     */
+    suspend fun valueCount(defId: String): Int {
+        // One this version cannot read is a value all the same.
+        val held = shownValues(defId).map { runCatching { decodeInput(it.json) }.getOrNull() }.filter { it?.holdsNothing != true }
+        val linked = held.filterIsInstance<FieldInput.Link>().flatMap { it.ids }.distinct()
+        val there = readChunked(linked) { items.items(it) }.mapTo(HashSet()) { it.id } + readChunked(linked) { places.places(it) }.map { it.id }
+        return held.count { it !is FieldInput.Link || it.ids.any(there::contains) }
+    }
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =

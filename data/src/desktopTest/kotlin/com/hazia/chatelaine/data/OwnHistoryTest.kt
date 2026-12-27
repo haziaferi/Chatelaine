@@ -110,6 +110,20 @@ class OwnHistoryTest {
         assertEquals(encodeInput(FieldInput.Text("buttons")), entry.values["json"])
     }
 
+    /** A link taken off and put back leaves the link among the earlier values, not the moment without one. */
+    @Test
+    fun anEmptiedFieldValueIsNotKept() = run {
+        val id = inventory.addItem("jar")
+        val lid = inventory.addItem("lid")
+        val def = fields.define("goes with", FieldType.LINK, multi = true)
+        fields.attachToItem(def, id)
+        fields.addLink(id, def, lid)
+        fields.undoLinks(fields.removeLink(id, def, lid))
+        assertEquals(FieldInput.Link(listOf(lid)), fields.get(id, def))
+        val kept = own(VALUE, valueId(id, def), FIELD_VALUE).map { it.values["json"] }
+        assertEquals(listOf<Any?>(encodeInput(FieldInput.Link(listOf(lid)))), kept)
+    }
+
     /** A restore is an edit of its own: it is kept in turn, the restored entry leaves the list, and it cannot run twice. */
     @Test
     fun restoringOwnHistoryIsAnEdit() = run {

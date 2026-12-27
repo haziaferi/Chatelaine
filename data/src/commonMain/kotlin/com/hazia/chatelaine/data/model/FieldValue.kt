@@ -156,6 +156,15 @@ private fun daysIn(year: Int, month: Int): Int = when (month) {
 
 private fun two(n: Int) = n.toString().padStart(2, '0')
 
+/** Whether it was emptied: no text, no choice picked, no link. Such a value is stored, but there is nothing in it. */
+internal val FieldInput.holdsNothing: Boolean
+    get() = when (this) {
+        is FieldInput.Text -> s.isBlank()
+        is FieldInput.Choice -> optionIds.isEmpty()
+        is FieldInput.Link -> ids.isEmpty()
+        else -> false
+    }
+
 /** [input] as the JSON a value row stores: `{"k":kind,"v":value}`. */
 internal fun encodeInput(input: FieldInput): String {
     val (kind, v) = when (input) {

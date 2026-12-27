@@ -3,6 +3,8 @@ package com.hazia.chatelaine.ui.fields
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -117,6 +119,37 @@ class LinksTest {
         m.undo()
         m.state.await { s -> s.fields.single { it.def.id == h.goesWith }.links.map { it.id } == listOf(h.cloths, h.cabinet) }
         assertNull(m.state.value.undo)
+    }
+
+    /** R31: a link is not something a photo shows, so neither page asks about its photo after one. */
+    @Test
+    fun aLinkDoesNotAskAboutThePhoto() = withApp { app, scope ->
+        val h = seed(app)
+        app.photos.add(h.bleach, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        app.photos.add(null, h.cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        for (id in listOf(h.bleach, h.cabinet)) app.fields.addLink(id, h.goesWith, h.cloths)
+        val item = page(app, h.bleach, scope)
+        item.state.await { s -> s.photos.size == 1 && s.fields.any { it.links.isNotEmpty() } }
+        assertTrue(item.removeLink(h.goesWith, h.cloths))
+        assertFalse(item.state.value.askPhoto)
+        val place = PlaceModel(app, h.cabinet, scope)
+        place.state.await { s -> s.photo != null && s.fields.any { it.links.isNotEmpty() } }
+        assertTrue(place.removeLink(h.goesWith, h.cloths))
+        assertFalse(place.state.value.askPhoto)
+        place.close()
+    }
+
+    /** An item placed nowhere has no "In this place": the places alone are listed. */
+    @Test
+    fun thePickerOfAnItemPlacedNowhere() = withApp { app, scope ->
+        val h = seed(app)
+        app.inventory.addItem("Sponge")
+        app.fields.attachToItem(h.goesWith, h.cloths)
+        val m = page(app, h.cloths, scope)
+        m.openSheet(ItemSheet.Link(h.goesWith))
+        val open = m.linkPicker.value!!.state.await { it.shownFor == "" }
+        assertTrue(open.items.isEmpty())
+        assertEquals(listOf("Home", "Bathroom", "Cabinet", "Cellar"), open.places.read())
     }
 
     /** A field of one link: the new one takes the old one's place, with Undo; its earlier values are read by name. */

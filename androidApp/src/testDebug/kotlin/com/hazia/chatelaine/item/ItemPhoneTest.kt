@@ -143,6 +143,7 @@ class ItemPhoneTest {
         waitFor("undo-text")
         node("undo-text").assertTextEquals("Removed “Thimble” from “Goes with”")
         assertEquals(FieldInput.Link(emptyList()), runBlocking { session.app.fields.get(id, field) })
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("link-0-0") }
         node("undo").performClick()
         waitFor("link-0-0")
     }
@@ -174,9 +175,12 @@ class ItemPhoneTest {
         node("delete-confirm").performClick()
         compose.waitUntil(timeoutMillis = 5_000) { session.nav.stack.value == listOf(Route.Search, Route.Item(bobbins)) }
         compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Bobbins") }.isSuccess }
+        // The page it was opened from says so, and Search if it shows in time.
+        node("gone-text").assertTextEquals("Deleted “Pins”")
         back()
         waitFor("search-field")
         node("undo-text").assertTextEquals("Deleted “Pins”")
+        assertFalse(exists("gone-text"))
     }
 
     @Test

@@ -162,6 +162,10 @@ contrast fails 0, phone targets under 40 dp 0, size outliers 0; look-alikes 10 (
 the Name field with row titles: a false alarm, tools/borrowed_axes.py)
 ```
 
+The link field's pages (design/stage3/link-*), 2026-12-27, light and dark: contrast fails 0, phone targets under 40 dp 0;
+size outliers 11, all rows made taller by a second or third line of text; look-alikes 16, the page's own "Add…" buttons
+and search fields paired with each other, alike because they do alike things.
+
 Layout (`ck layout`, phone and Windows): its one real finding, the "Type" heading as near the Name field as the list
 it heads, is fixed; the warnings left are known patterns (the keyboard lifting Add field, ✕ for clear or close, chips
 as wide as their word, the 48 dp Change). Every text colour reaches 7:1 in both themes; type on the three sizes, spacing on the 4 dp

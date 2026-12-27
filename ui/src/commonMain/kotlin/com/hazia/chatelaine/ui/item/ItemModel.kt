@@ -860,7 +860,7 @@ class ItemModel(
         if (made?.let { it.removed.isEmpty() && it.added == null } == true) return true
         val undo = made?.let { linkUndo(it, row) }
         if (undo != null) offerUndo(undo) else endUndo()
-        changed()
+        // No question about the photo: a link is not something it shows (R31).
         true
     }
 

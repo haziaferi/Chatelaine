@@ -30,7 +30,7 @@ rule, in the code for anything else.
   photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed.
 - **Texts cut at twice the text size** (R154; found 2026-12-27 by measuring every text of the screens in Italian). To
   mend with the accessibility work before stage 3 closes, or for the owner to accept in the screen's record:
-  - the hints of Search ("Cerca oggetti, posti…") and of Quick add ("Nome dell’oggetto"), on a narrow phone and on Windows;
+  - the hints of Search and of a link field's list ("Cerca oggetti, posti…") and of Quick add ("Nome dell’oggetto"), on a narrow phone and on Windows;
   - a field's page: the hint "Aggiungi scelta" beside its button, on a 360 dp phone already at 1.3 times;
   - moving a place: in the list of places, one that cannot be picked loses its name to the reason beside it;
   - Windows, a field's pane: "Elimina campo…" and ✕ leave the title too little room.

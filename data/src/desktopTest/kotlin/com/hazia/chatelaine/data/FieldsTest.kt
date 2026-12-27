@@ -273,6 +273,49 @@ class FieldsTest {
         assertEquals(FieldInput.Link(listOf(a)), fields.get(shelf, def))
     }
 
+    /** A field changed from several links to one: the new link takes the place of all, and undoing puts them all back. */
+    @Test
+    fun severalLinksReplacedByOneComeBack() = run {
+        val jar = inventory.addItem("jar")
+        val ids = listOf("a", "b", "c").map { inventory.addItem(it) }
+        val def = fields.define("goes with", FieldType.LINK, multi = true)
+        fields.attachToItem(def, jar)
+        fields.set(jar, def, FieldInput.Link(ids))
+        fields.setMulti(def, false)
+        val change = fields.addLink(jar, def, inventory.addItem("d"))
+        assertEquals(1, (fields.get(jar, def) as FieldInput.Link).ids.size)
+        fields.undoLinks(change)
+        assertEquals(FieldInput.Link(ids), fields.get(jar, def))
+    }
+
+    /** What deleting a field takes away: nothing for one emptied, or whose link is gone for good. */
+    @Test
+    fun anEmptiedValueIsNotCounted() = run {
+        val jar = inventory.addItem("jar")
+        val lid = inventory.addItem("lid")
+        val shelf = inventory.addPlace("shelf")
+        val links = fields.define("goes with", FieldType.LINK, multi = true)
+        val note = fields.define("note", FieldType.TEXT)
+        fields.attachToItem(links, jar)
+        fields.attachToItem(note, jar)
+        fields.set(jar, note, FieldInput.Text("brass"))
+        assertEquals(1, fields.valueCount(note))
+        fields.set(jar, note, FieldInput.Text(""))
+        assertEquals(0, fields.valueCount(note))
+
+        fields.addLink(jar, links, lid)
+        assertEquals(1, fields.valueCount(links))
+        fields.removeLink(jar, links, lid)
+        assertEquals(0, fields.valueCount(links))
+        fields.addLink(jar, links, lid)
+        inventory.trashItem(lid)
+        assertEquals(1, fields.valueCount(links), "it comes back with the item")
+        fields.removeLink(jar, links, lid)
+        fields.addLink(jar, links, shelf)
+        inventory.deletePlace(shelf)
+        assertEquals(0, fields.valueCount(links))
+    }
+
     @Test
     fun aLinkThatCannotBeIsRefused() = run {
         val jar = inventory.addItem("jar")

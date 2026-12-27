@@ -499,9 +499,13 @@ class AppSession(
     /** For tests only: whether a page for [itemId] is being ended, its saves still running (tests wait for it). */
     fun itemPageClosing(itemId: String): Boolean = pages.value.held[itemId]?.unsaved == false
 
+    /** The page that showed once a deleted item's page had closed: [ChatelaineApp] says it there too (item.md decision 7). */
+    var backFromGone: Route? = null
+        private set
+
     /**
      * An item with a page was deleted. Its page on screen (item.md decisions 7 and 10): Search says so where its undo
-     * bar sits, and Windows' pane empties; the phone's page closes itself. A held page of it, not on screen, is just
+     * bar sits, and Windows' pane empties; the phone's page closes itself, and the page it was opened from says so. A held page of it, not on screen, is just
      * released (its unsaved notice goes), with nothing said.
      */
     private fun itemGone(itemId: String, gone: ItemPageState) {
@@ -510,7 +514,10 @@ class AppSession(
             val h = p.held[itemId]
             if (h == null) {
                 // An earlier page of it, further back, has nothing to show either.
-                if (!itemOpensInPane) nav.closeItem(itemId)
+                if (!itemOpensInPane) {
+                    nav.closeItem(itemId)
+                    backFromGone = nav.stack.value.last()
+                }
                 search.showNotice(
                     if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )

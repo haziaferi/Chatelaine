@@ -56,7 +56,7 @@ import androidx.compose.foundation.pager.rememberPagerState
  * (the photos, Name, Place, How many, Tags, Notes, Fields), "Split into separate items" while there is something to split, and "Delete item" at
  * the page's end under a rule. The undo bar sits at the screen's foot. Split, Earlier values, Add tag, Move… and Add
  * field open Search's bottom sheet; Delete asks first, in a dialog with Keep it focused. Back closes a sheet or the question first, then
- * leaves (the fields are saved as the page ends). When the item is gone, the page closes back to Search.
+ * leaves (the fields are saved as the page ends). When the item is gone, the page closes.
  */
 @Composable
 actual fun ItemScreen(model: ItemModel, nav: Navigator) {
@@ -75,7 +75,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
             else -> model.closeSheet()
         }
     }
-    // Deleted here or elsewhere: back to Search, which says so (decisions 7 and 10).
+    // Deleted here or elsewhere: back to the page it was opened from, which says so (decisions 7 and 10).
     LaunchedEffect(state.gone) {
         if (state.gone && nav.stack.value.lastOrNull() == Route.Item(model.itemId)) nav.back()
     }

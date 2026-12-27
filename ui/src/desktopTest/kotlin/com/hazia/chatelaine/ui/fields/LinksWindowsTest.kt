@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
@@ -130,11 +131,20 @@ class LinksWindowsTest {
         waitFor("link-pick-0")
         // This place itself is greyed.
         onNodeWithTag("link-pick-3").assertTextContains("this place").assertIsNotEnabled()
-        onNodeWithTag("link-pick-1").performClick()
-        onNodeWithTag("link-confirm").performClick()
+        // The panel keeps its place as its list changes.
+        val open = onNodeWithTag("place-panel").getBoundsInRoot()
+        onNodeWithTag("link-find").performTextInput("zzz")
+        waitFor("link-none")
+        assertEquals(open, onNodeWithTag("place-panel").getBoundsInRoot())
+        onNodeWithTag("link-find").performTextReplacement("glov")
+        waitFor("link-items")
+        onNodeWithTag("link-pick-0").performClick()
+        // Back in the field, Enter links what is picked.
+        onNodeWithTag("link-find").performClick().performKeyInput { pressKey(Key.Enter) }
         waitFor("link-0-0")
         onNodeWithTag("link-0-0-remove").performScrollTo().performClick()
         waitGone("link-0-0")
+        waitFor("undo-text")
         onNodeWithTag("undo-text").assertTextEquals("Removed “Rubber gloves” from “Goes with”")
         onNodeWithTag("undo").performClick()
         waitFor("link-0-0")
