@@ -229,4 +229,19 @@ class PhotoWindowsTest {
         assertTrue(now.single().id != old)
         assertFalse(runBlocking { f.app.inventory.getPlace(cabinet)!!.photoOutdated })
     }
+
+    /** Decision 5: Replace… in the photo view of the first of two photos shows the new one, not the other. */
+    @Test
+    fun replacingInTheViewShowsTheNewPhoto() = withSession(pins(photos = 2, outdated = true)) { f ->
+        val pins = runBlocking { f.app.inventory.items() }.first { it.name == "Pins" }.id
+        val model = f.session.itemPage(pins)
+        waitUntil(timeoutMillis = 5_000) { model.state.value.photos.size == 2 }
+        val (first, second) = model.state.value.photos.map { it.id }
+        model.openPhoto(0)
+        f.files.next = picture(11)
+        runBlocking { model.addPhotoFromPicker(replacing = first) }
+        waitUntil(timeoutMillis = 5_000) { model.state.value.photos.let { p -> p.size == 2 && p.none { it.id == first } } }
+        val state = model.state.value
+        assertTrue(state.photos[state.viewing!!].id != second)
+    }
 }

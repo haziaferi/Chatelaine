@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -222,5 +225,41 @@ class PlaceWindowsTest {
         onNodeWithTag("outdated-raise").performClick()
         waitGone("outdated")
         waitUntil(timeoutMillis = 5_000) { runBlocking { inv.getPlace(bathroom)?.photoOutdated == true } }
+    }
+
+    /** R44: a checkbox is ticked and a choice picked on a place, as on an item. */
+    @Test
+    fun aCheckboxAndAChoiceAreFilledIn() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.first { it.name == "Bathroom" }.id
+        val fields = f.app.fields
+        val (damp, floor) = runBlocking {
+            val damp = fields.define("Damp", FieldType.CHECKBOX)
+            val floor = fields.define("Floor", FieldType.CHOICE, options = listOf("Tiles", "Wood"))
+            listOf(damp, floor).forEach { fields.attachToPlace(it, bathroom) }
+            damp to floor
+        }
+        waitFor("field-1-option-1")
+        onNodeWithTag("field-0").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { fields.get(bathroom, damp) } == FieldInput.Check(true) }
+        val (tiles, wood) = runBlocking { fields.options(floor) }.map { it.id }
+        onNodeWithTag("field-1-option-0").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { fields.get(bathroom, floor) } == FieldInput.Choice(listOf(tiles)) }
+        onNodeWithTag("field-1-option-1").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { fields.get(bathroom, floor) } == FieldInput.Choice(listOf(wood)) }
+    }
+
+    /** Decision 14: after the photo view closes by Esc, Esc still closes the pane. */
+    @Test
+    fun escAfterThePhotoViewClosesThePane() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.first { it.name == "Bathroom" }.id
+        runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
+        waitFor("place-photo")
+        runOnIdle { f.session.placePage(bathroom).openPhoto() }
+        waitFor("photo-dialog")
+        onNodeWithTag("photo-dialog").performKeyInput { pressKey(Key.Escape) }
+        waitGone("photo-dialog")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("place-pane")
     }
 }

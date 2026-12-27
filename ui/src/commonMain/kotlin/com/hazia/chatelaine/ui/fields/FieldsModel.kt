@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** The units R44 offers a number, as chips (fields.md, `field-unit-N`). */
@@ -70,14 +71,15 @@ data class SingleOwner(val id: String, val name: String, val place: String?, val
 
 /**
  * A field's page (decisions 5 and 6): the field, the name being edited ([name], refused as [nameTaken]), its choices
- * ([fixedChoices]: renamed only, R45), its tags, the single items and places it was added to, and how many hold a
- * value ([valueCount], what a delete takes).
+ * ([fixedChoices]: renamed only, R45) with the names being typed over them ([choiceDrafts], by choice), its tags, the
+ * single items and places it was added to, and how many hold a value ([valueCount], what a delete takes).
  */
 data class FieldPage(
     val def: FieldDef,
     val name: String,
     val nameTaken: String? = null,
     val choices: List<ChoiceRow> = emptyList(),
+    val choiceDrafts: Map<String, String> = emptyMap(),
     val fixedChoices: Boolean = false,
     val tags: List<Tag> = emptyList(),
     val singles: List<SingleOwner> = emptyList(),
@@ -197,6 +199,7 @@ class FieldsModel(
                     name = if (old != null && old.def.id == defId && old.name.trim() != old.def.name) old.name else def.name,
                     nameTaken = old?.takeIf { it.def.id == defId }?.nameTaken,
                     choices = choices,
+                    choiceDrafts = old?.takeIf { it.def.id == defId }?.choiceDrafts.orEmpty().filterKeys { id -> choices.any { it.id == id } },
                     fixedChoices = fixed,
                     tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
                     singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
@@ -208,8 +211,12 @@ class FieldsModel(
 
     // ---- opening a field (decisions 5, 6, 9) ----
 
-    /** Opens [defId] (the phone's page, Windows' pane); null closes it. A new field's form closes. */
+    /**
+     * Opens [defId] (the phone's page, Windows' pane); null closes it. A new field's form closes. What was being typed on
+     * the page before is saved (decision 5).
+     */
     fun open(defId: String?) {
+        saveLeft()
         _state.update {
             it.copy(openId = defId, page = null, draft = null, tagPicking = false, removing = null, deleting = false)
         }
@@ -219,10 +226,12 @@ class FieldsModel(
     // ---- a new field (decision 3) ----
 
     /** Opens the new field's form; [on] is the item or place it was opened from (R46). */
-    fun startNew(on: FieldOn? = null) =
+    fun startNew(on: FieldOn? = null) {
+        saveLeft()
         _state.update {
             it.copy(openId = null, page = null, draft = FieldDraft(on = on), tagPicking = false, removing = null, deleting = false)
         }
+    }
 
     fun closeNew() = _state.update { it.copy(draft = null, tagPicking = false) }
 
@@ -250,9 +259,22 @@ class FieldsModel(
 
     /**
      * Add field: makes it, puts it on its tags and on the item or place it was opened from, and returns its id. Does
-     * nothing (null) while the name is empty or no type is picked; a name another field has is refused, and said.
+     * nothing (null) while the name is empty or no type is picked, or while a first tap still saves; a name another
+     * field has is refused, and said.
      */
     suspend fun addField(): String? {
+        if (!adding.tryLock()) return null
+        try {
+            return addDraft()
+        } finally {
+            adding.unlock()
+        }
+    }
+
+    /** Held while [addField] saves. */
+    private val adding = Mutex()
+
+    private suspend fun addDraft(): String? {
         val d = _state.value.draft ?: return null
         val name = d.name.trim()
         val type = d.type ?: return null
@@ -297,10 +319,15 @@ class FieldsModel(
 
     /** Saves the name being typed; an empty one goes back to the field's name, a taken one is refused and said. */
     suspend fun commitName() {
-        val page = _state.value.page ?: return
+        saveName(_state.value.page ?: return)
+    }
+
+    /** Saves the name typed on [page], which may have closed since: what it says shows only while that page is open. */
+    private suspend fun saveName(page: FieldPage) {
+        fun here(change: (FieldPage) -> FieldPage) = editPage { if (it.def.id == page.def.id) change(it) else it }
         val name = page.name.trim()
         if (name.isEmpty()) {
-            editPage { it.copy(name = it.def.name, nameTaken = null) }
+            here { it.copy(name = it.def.name, nameTaken = null) }
             return
         }
         if (name == page.def.name) return
@@ -309,10 +336,32 @@ class FieldsModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: FieldNameTaken) {
-            editPage { it.copy(nameTaken = e.taken) }
+            here { it.copy(nameTaken = e.taken) }
         } catch (_: Exception) {
             failed()
         }
+    }
+
+    /** The page is left: what was being typed on it is read now, before another takes its place, and saved. */
+    private fun saveLeft() {
+        val page = _state.value.page ?: return
+        if (page.name.trim() != page.def.name || page.choiceDrafts.isNotEmpty()) launch { savePage(page) }
+    }
+
+    private suspend fun savePage(page: FieldPage) {
+        saveName(page)
+        page.choiceDrafts.forEach { (id, text) -> saveChoice(page, id, text) }
+    }
+
+    /** Saves what is typed on the open page (the app closing). */
+    suspend fun commitPage() {
+        savePage(_state.value.page ?: return)
+    }
+
+    /** As [commitPage], the page staying open (the phone's app going to the background): a name blank for now is left. */
+    suspend fun saveDrafts() {
+        val page = _state.value.page ?: return
+        savePage(page.copy(name = page.name.ifBlank { page.def.name }))
     }
 
     /**
@@ -320,11 +369,31 @@ class FieldsModel(
      * spaces aside: decision 7), so its row can show the name it keeps.
      */
     suspend fun renameChoice(optionId: String, name: String): Boolean {
-        val page = _state.value.page ?: return false
+        return saveChoice(_state.value.page ?: return false, optionId, name)
+    }
+
+    private suspend fun saveChoice(page: FieldPage, optionId: String, name: String): Boolean {
         val trimmed = name.trim()
         if (page.choices.any { it.id == optionId && it.name == trimmed }) return true
         if (trimmed.isEmpty() || choiceTaken(page, trimmed, optionId)) return false
         return write { app.fields.renameOption(page.def.id, optionId, trimmed) }
+    }
+
+    /** A choice's name as typed on its row; [commitChoice], or leaving the page, saves it. */
+    fun setChoice(optionId: String, text: String) = editPage { it.copy(choiceDrafts = it.choiceDrafts + (optionId to text)) }
+
+    /** Saves a choice's typed name (Enter, or leaving its row); a refused one goes back to the name it keeps. */
+    suspend fun commitChoice(optionId: String) {
+        val page = _state.value.page ?: return
+        val text = page.choiceDrafts[optionId] ?: return
+        val saved = saveChoice(page, optionId, text)
+        editPage { now ->
+            if (now.def.id != page.def.id || now.choiceDrafts[optionId] != text) return@editPage now
+            now.copy(
+                choiceDrafts = now.choiceDrafts - optionId,
+                choices = if (saved) now.choices.map { if (it.id == optionId) it.copy(name = text.trim()) else it } else now.choices,
+            )
+        }
     }
 
     /** Adds a choice; a name the field already has adds nothing (decision 7). */
@@ -340,10 +409,11 @@ class FieldsModel(
 
     /** The screen left (its route off the stack): what was being typed is saved, and nothing stays open for next time. */
     suspend fun leave() {
-        commitName()
+        val page = _state.value.page
         _state.update {
             it.copy(openId = null, page = null, draft = null, tagPicking = false, tagText = "", removing = null, deleting = false)
         }
+        page?.let { savePage(it) }
     }
 
     /** A choice's ✕ (decision 7): an unused choice goes at once, one in use asks first. */

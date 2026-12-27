@@ -182,6 +182,9 @@ data class PlacePageState(
 ) {
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
+
+    /** Something shows over the page: a panel or sheet, a question, or the photo full size. */
+    val covered: Boolean get() = sheet != null || deleting != null || viewingPhoto || replacing != null
 }
 
 /**
@@ -452,6 +455,32 @@ class PlaceModel(
         true
     }
 
+    /** A checkbox field ticked or not. */
+    suspend fun setCheck(defId: String, on: Boolean): Boolean {
+        if (!write { app.fields.set(placeId, defId, FieldInput.Check(on)) }) return false
+        changed()
+        return true
+    }
+
+    /**
+     * A choice field's [optionId] picked, or unpicked; a field that takes one pick holds only the last one picked. The
+     * picks are read from the store, not the page: two quick taps would otherwise both start from the same picks.
+     */
+    suspend fun toggleChoice(defId: String, optionId: String): Boolean = saves.withLock {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
+        val ok = write {
+            val now = (app.fields.get(placeId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
+            val next = when {
+                optionId in now -> now - optionId
+                row.def.multi -> now + optionId
+                else -> listOf(optionId)
+            }
+            app.fields.set(placeId, defId, FieldInput.Choice(next))
+        }
+        if (ok) changed()
+        ok
+    }
+
     /** "Add field": [defId] goes on this place. */
     suspend fun addField(defId: String) {
         if (write { app.fields.attachToPlace(defId, placeId) }) changed()
@@ -571,8 +600,23 @@ class PlaceModel(
 
     fun editDraft(text: String) = _state.update { it.copy(draft = text) }
 
-    /** Add in Place here's or Item here's sheet: the new place or item; the sheet closes. A blank name does nothing. */
+    /**
+     * Add in Place here's or Item here's sheet: the new place or item; the sheet closes. A blank name does nothing, nor
+     * does a second quick tap while the first still saves.
+     */
     suspend fun submitDraft(): String? {
+        if (!submitting.tryLock()) return null
+        try {
+            return addDraft()
+        } finally {
+            submitting.unlock()
+        }
+    }
+
+    /** Held while [submitDraft] saves. */
+    private val submitting = Mutex()
+
+    private suspend fun addDraft(): String? {
         val s = _state.value
         if (s.draft.isBlank()) return null
         val id = when (s.sheet) {
@@ -781,6 +825,17 @@ class PlaceModel(
         commitNotes()
         _state.value.fieldDrafts.keys.toList().forEach { commitField(it) }
         return _state.value.failures == before
+    }
+
+    /**
+     * Saves the drafts while the page stays open (the phone's app going to the background): as [finish], except that a
+     * name being retyped (blank for now) is left as it is: saving it would refuse it.
+     */
+    suspend fun saveDrafts() {
+        if (_state.value.gone) return
+        if (_state.value.draftName.isNotBlank()) commitName()
+        commitNotes()
+        _state.value.fieldDrafts.keys.toList().forEach { commitField(it) }
     }
 
     /** Runs [block] (a save the page asked for) in the session's scope, so it ends after the page has gone. */

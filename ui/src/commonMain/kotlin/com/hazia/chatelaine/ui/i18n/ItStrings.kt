@@ -511,7 +511,7 @@ object ItStrings : Strings {
         val joined = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " e " + parts.last()
         return "$type · su $joined"
     }
-    override fun fieldNameTaken(name: String) = "C’è già un campo chiamato “$name”."
+    override fun fieldNameTaken(name: String) = "C’è già un campo chiamato «$name»."
     override fun fieldHidden(type: String) = "$type · Nascosto"
     override val newField = "Nuovo campo"
     override val newFieldMore = "Nuovo campo…"
@@ -542,10 +542,10 @@ object ItStrings : Strings {
     override fun presetOnSingleItems(n: Int) =
         "Aggiunto a singoli oggetti, dalla loro pagina. " + if (n == 1) "Ora su 1 oggetto." else "Ora su $n oggetti."
     override val presetKept = "La vista In scadenza di Inventario ne ha bisogno: non si può eliminare finché Inventario è attivo."
-    override fun removeChoiceTitle(name: String) = "Togliere “$name”?"
+    override fun removeChoiceTitle(name: String) = "Togliere «$name»?"
     override fun removeChoiceBody(n: Int) = if (n == 1) "1 oggetto la perde." else "$n oggetti la perdono."
     override val deleteFieldAction = "Elimina campo…"
-    override fun deleteFieldTitle(name: String) = "Eliminare il campo “$name”?"
+    override fun deleteFieldTitle(name: String) = "Eliminare il campo «$name»?"
     override fun deleteFieldBody(n: Int) =
         (if (n == 1) "Il suo valore su 1 oggetto se ne va." else "I suoi valori su $n oggetti se ne vanno.") + " Non si può annullare."
     override val deleteField = "Elimina campo"
@@ -595,8 +595,8 @@ object ItStrings : Strings {
     override val otherItems = "Altri oggetti"
     override val otherItemsHint = "Scrivi per trovarne uno in un altro posto. Se lo segni qui, si sposta qui, con Annulla."
     override fun markedTimes(n: Int) = if (n == 1) "segnato una volta" else "segnato $n volte"
-    override fun noItemCalled(name: String) = "Nessun oggetto chiamato “$name”"
-    override fun newItemNamed(name: String) = "Nuovo oggetto “$name”"
+    override fun noItemCalled(name: String) = "Nessun oggetto chiamato «$name»"
+    override fun newItemNamed(name: String) = "Nuovo oggetto «$name»"
     override fun madeHere(place: String) = "Creato qui, in $place"
     override val markIt = "Segna"
     override val makeAndMarkIt = "Crea e segna"

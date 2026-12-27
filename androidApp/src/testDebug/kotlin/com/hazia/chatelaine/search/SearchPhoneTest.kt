@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -103,6 +104,25 @@ class SearchPhoneTest {
     }
 
     private fun selected(): Set<String> = session.search.selection.state.value.selected
+
+    /**
+     * On a 360 dp phone the title keeps its one line and what does not fit of Places, Tags and Settings goes to a
+     * second line, as the approved bar wraps (search3 pages), instead of squeezing the title a syllable per line.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theTopBarWrapsOnANarrowPhone() {
+        waitFor("top-title")
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node("top-title").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        assertEquals("the title stays on one line", 1, results.single().lineCount)
+        val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.right
+        for (tag in listOf("nav-places", "nav-tags", "nav-settings")) {
+            node(tag).isTarget()
+            assertTrue("$tag is whole on the screen", node(tag).fetchSemanticsNode().boundsInRoot.right <= width)
+        }
+    }
 
     @Test
     fun projectFromATag() {

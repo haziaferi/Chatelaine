@@ -578,4 +578,26 @@ class SelectionModelTest {
         val ask = model.state.await { it.photoAsk?.itemIds?.size == 2 }.photoAsk!!
         assertEquals(listOf("Rubber gloves", "Sponges"), ask.names)
     }
+
+    /** R30: Undo of a move takes the item out again when it was taken out; one whose old place went stays where it is. */
+    @Test
+    fun undoOfAMovePutsBackTakenOut() = withApp { app, scope ->
+        val inv = app.inventory
+        val garage = inv.addPlace("Garage")
+        val attic = inv.addPlace("Attic")
+        val shelf = inv.addPlace("Shelf")
+        val drill = inv.addItem("Drill", garage)
+        val saw = inv.addItem("Saw", attic)
+        inv.setAway(drill, true)
+        val model = SelectionModel(app, scope, undoMillis = 60_000)
+        listOf(drill, saw).forEach(model::toggle)
+        model.moveTo(shelf)
+        inv.deletePlace(attic)
+
+        model.undoMove()
+
+        assertEquals(garage, inv.getItem(drill)?.placeId)
+        assertEquals(true, inv.getItem(drill)?.away)
+        assertEquals(shelf, inv.getItem(saw)?.placeId)
+    }
 }

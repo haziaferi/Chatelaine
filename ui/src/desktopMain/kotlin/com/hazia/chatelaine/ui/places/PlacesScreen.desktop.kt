@@ -89,8 +89,9 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val pageState = page?.state?.collectAsState()?.value
 
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    LaunchedEffect(state.newOpen, pageState?.sheet == null && pageState?.deleting == null, openId) {
-        if (!state.newOpen && pageState?.sheet == null && pageState?.deleting == null) rootFocus.requestFocus()
+    // Whatever was over the pane (a panel, a question, the photo) took the focus with it: the keys come back here.
+    LaunchedEffect(state.newOpen, pageState?.covered == true, openId) {
+        if (!state.newOpen && pageState?.covered != true) rootFocus.requestFocus()
     }
 
     fun rows() = model.state.value.let { st -> (st.sites + st.places).map { it.place.id } }
@@ -104,7 +105,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             return true
         }
         if (page != null && placeKey(e, page, fieldFocused) { model.open(null) }) return true
-        if (page?.state?.value?.let { it.sheet != null || it.deleting != null || it.viewingPhoto || it.replacing != null } == true) return false
+        if (page?.state?.value?.covered == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
                 model.openNew()

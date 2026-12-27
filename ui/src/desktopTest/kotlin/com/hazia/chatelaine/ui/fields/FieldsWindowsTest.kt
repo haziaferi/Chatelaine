@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
@@ -208,5 +209,17 @@ class FieldsWindowsTest {
         waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.lastOrNull() == Route.Search }
         val size = runBlocking { f.app.fields.allDefs() }.single { it.name == "Size" }.id
         assertEquals(listOf(shirt), runBlocking { f.app.fields.targets(size) }.itemIds)
+    }
+
+    /** A name typed and then left by Esc is saved (decision 5: leaving the field saves it). */
+    @Test
+    fun escSavesTheNameTyped() = withSession { f ->
+        openFields()
+        val id = runBlocking { f.app.fields.allDefs() }.first { it.presetModule == null }.id
+        f.session.fields.open(id)
+        waitFor("field-pane")
+        onNodeWithTag("field-name").performTextReplacement("Maker")
+        onNodeWithTag("field-name").performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.fields.getDef(id) }?.name == "Maker" }
     }
 }

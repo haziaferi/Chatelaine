@@ -60,7 +60,6 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     SystemBack(enabled = state.tagPicking) { model.closeTagPicker() }
     SystemBack(enabled = !state.tagPicking && draft != null) { closeNew() }
     SystemBack(enabled = draft == null && state.openId != null && !state.tagPicking) {
-        model.launch { commitName() }
         model.open(null)
     }
 
@@ -74,7 +73,6 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             ) {
                 IconButton(LineIcons.back, s.back, {
                     if (state.openId != null) {
-                        model.launch { commitName() }
                         model.open(null)
                     } else {
                         nav.back()

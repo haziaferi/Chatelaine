@@ -98,7 +98,7 @@ Italian follows when the screen is built (Task 15), reviewed with its walk.
 
 Italian with the build (Task 15): Campi · I tuoi campi · Inventario · Nuovo campo · Tipo · %s · il tipo non si può
 cambiare · Elenco di scelte · Mostrata come · Mese e anno · Dove va · Nascondi questo campo · Elimina campo… ·
-Eliminare il campo “%s”? The units stay as written (g, kg, ml, l …): they read the same in both languages.
+Eliminare il campo «%s»? The units stay as written (g, kg, ml, l …): they read the same in both languages.
 
 Build notes (Task 15):
 - Units are picked from the eight of R44 as chips; "Other…" (a typed unit) is left to the refinement pass, since no

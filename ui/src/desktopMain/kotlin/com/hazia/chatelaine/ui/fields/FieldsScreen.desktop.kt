@@ -92,7 +92,6 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     st.tagPicking -> model.closeTagPicker()
                     st.draft != null -> closeNew()
                     st.openId != null -> {
-                        model.launch { commitName() }
                         model.open(null)
                     }
                     else -> nav.back()
@@ -137,7 +136,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                        FieldsList(state, { model.launch { commitName() }; model.open(it) }, state.openId)
+                        FieldsList(state, model::open, state.openId)
                     }
                     FieldsFoot(
                         state,
@@ -154,7 +153,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     page != null -> key(page.def.id) {
                         FieldPane(
                             fieldName(page.def.name), "field-pane-title",
-                            { model.launch { commitName() }; model.open(null) },
+                            { model.open(null) },
                             if (page.preset) null else model::askDelete,
                         ) {
                             Box(Modifier.onFocusChanged { textFocused = it.hasFocus }) {

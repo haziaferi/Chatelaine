@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.places
 
+import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -10,6 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 
 /** The Places screen's model (docs/design/places.md) over a real database. */
 class PlacesModelTest {
@@ -97,5 +100,26 @@ class PlacesModelTest {
         m.placeGone("y", elsewhere = true)
         assertTrue(m.state.value.deletedElsewhere)
         m.state.await { !it.deletedElsewhere }
+    }
+
+    /** Two quick taps on Add place make one place. */
+    @Test
+    fun aSecondAddDoesNothing() = withApp { real, scope ->
+        val app = GatedApp(real)
+        val m = PlacesModel(app, scope)
+        m.state.await { !it.loading }
+        m.openNew()
+        m.editDraft("Garage")
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        val first = scope.async { m.add() }
+        gate.awaitEntered()
+        val second = scope.async { m.add() }
+        while (!second.isCompleted && gate.entries.get() < 2) delay(5)
+        app.gate = null
+        gate.open.countDown()
+        first.await()
+        second.await()
+        assertEquals(listOf("Garage"), real.inventory.places().map { it.name })
     }
 }

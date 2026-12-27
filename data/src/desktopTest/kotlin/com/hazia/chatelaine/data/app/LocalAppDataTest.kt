@@ -414,4 +414,58 @@ class LocalAppDataTest {
             }
         }
     }
+
+    /**
+     * R152, R54: an item trashed on both devices and restored on one is not purged by the other, opened for the first
+     * time after day 30: it reads the restore from the folder before it deletes anything for good.
+     */
+    @Test
+    fun aRestoreInTheFolderIsReadBeforeTheTrashIsPurged() = runBlocking {
+        val day = 86_400_000L
+        val folder = DirectorySyncFolder(tmp.newFolder("sync").toPath())
+        val (phoneDir, pcDir) = tmp.newFolder("phone") to tmp.newFolder("pc")
+        var at = System.currentTimeMillis()
+        fun openAt(dir: File) = File(dir, DATABASE_NAME).let { f ->
+            LocalAppData.open(f, dir, open = { openChatelaineDatabase(f) }, wallMillis = { at })
+        }
+        val phone = openAt(phoneDir)
+        val pins = phone.inventory.addItem("pins")
+        phone.inventory.trashItem(pins)
+        phone.sync(folder)
+        openAt(pcDir).use { it.sync(folder) }
+        at += 5 * day
+        phone.inventory.restoreFromTrash(pins)
+        phone.sync(folder)
+
+        at += 30 * day
+        openAt(pcDir).use { pc ->
+            pc.sync(folder)
+            assertEquals(listOf("pins"), names(pc))
+        }
+        phone.sync(folder)
+        assertEquals(listOf("pins"), names(phone))
+        phone.close()
+    }
+
+    /** R45, R54: a device started later makes the same preset fields, and never takes back a rename or a hide. */
+    @Test
+    fun aNewDeviceKeepsTheRenamedPresets() = runBlocking {
+        val folder = DirectorySyncFolder(tmp.newFolder("sync").toPath())
+        device(tmp.newFolder("phone")).use { phone ->
+            val defs = phone.fields.allDefs().associateBy { it.name }
+            phone.fields.rename(defs.getValue("expiry date").id, "best before")
+            phone.fields.setHidden(defs.getValue("opened on").id, true)
+            phone.sync(folder)
+            Thread.sleep(5) // the new device's clock is later than the rename
+            device(tmp.newFolder("pc")).use { pc ->
+                pc.sync(folder)
+                phone.sync(folder)
+                for (d in listOf(phone, pc)) {
+                    val now = d.fields.allDefs()
+                    assertEquals(listOf("best before", "months after opening", "opened on"), now.map { it.name })
+                    assertEquals(listOf("opened on"), now.filter { it.hidden }.map { it.name })
+                }
+            }
+        }
+    }
 }

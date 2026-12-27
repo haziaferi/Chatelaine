@@ -347,7 +347,7 @@ internal fun FieldPageBody(model: FieldsModel, page: FieldPage, openOwner: (Stri
     when (def.type) {
         FieldType.CHOICE -> {
             Caption(s.choicesLabel, "field-choices-label")
-            page.choices.forEachIndexed { i, c -> ChoiceEditRow(model, c, i, removable = !page.fixedChoices) }
+            page.choices.forEachIndexed { i, c -> ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices) }
             if (!page.fixedChoices) NewChoice(model)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         }
@@ -392,16 +392,14 @@ private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
 
 /** A choice on the page (decision 7): its name (Enter or leaving saves a rename), "on 3 items", and ✕ unless fixed. */
 @Composable
-private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, i: Int, removable: Boolean) {
+private fun ChoiceEditRow(model: FieldsModel, choice: ChoiceRow, typed: String?, i: Int, removable: Boolean) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    var text by remember(choice.id, choice.name) { mutableStateOf(choice.name) }
     var focused by remember { mutableStateOf(false) }
-    // A refused name (empty, or a choice the field already has) goes back to the one it keeps.
-    val rename = { model.launch { if (!renameChoice(choice.id, text)) text = choice.name } }
+    val rename = { model.launch { commitChoice(choice.id) } }
     Row(Modifier.testTag("field-choice-$i-row").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SearchField(
-            text, { text = it },
+            typed ?: choice.name, { model.setChoice(choice.id, it) },
             Modifier.weight(1f).onFocusChanged {
                 if (focused && !it.isFocused) rename()
                 focused = it.isFocused

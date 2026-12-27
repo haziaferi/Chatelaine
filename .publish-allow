@@ -1,0 +1,3 @@
+# One regex per line, matched against "rule|path|text" (tools/publish_check.py). This file is public: never quote a value.
+# The letters of one private word happen to run across two words of a test's name.
+^private\|(history:)?ui/src/desktopTest/kotlin/com/hazia/chatelaine/ui/selection/SelectionModelTest\.kt\|deny-list term #12$

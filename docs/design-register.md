@@ -12,6 +12,24 @@ rule, in the code for anything else.
 - **Placed, its place not here yet (PR 61 gap check).** An item whose place has not arrived from the other device
   reads "Not placed" with "Place it…" until it does. Whether to say "Its place is on its way" instead is for the
   refinement pass.
+- **An "outdated" answer that arrives after a newer photo** (stage 3 gate review). Add a photo on one device before
+  the other's "It's outdated" has synced, and the line shows although the photo is newer; "Still right" clears it.
+  Writing the flag with every photo is not the answer: it would count as an edit of the item and bring back one
+  another device has purged (`FolderSyncTest.aPhotoWhoseItemWasPurgedIsDropped`). Comparing the answer's time with the
+  newest photo's, on reading, would do it.
+- **Photo files with no sync folder are never collected** (stage 3 gate review). `BlobSync` deletes the files nothing
+  names, and it runs only with a sync folder: without one, the files of deleted and replaced photos stay on the
+  device. A collector that needs no folder, before release.
+- **Clearing a number, date or web link** (stage 3 gate review). Emptying such a field puts the old value back, so a
+  value typed by mistake can be changed but not taken out. Text can be emptied.
+- **A number's old unit** (stage 3 gate review). After a field's unit changes, values keep the unit they were typed
+  with; leaving one unchanged shows the old unit still. Whether a change converts, relabels or asks is open.
+- **A Place page whose save fails as it closes** (stage 3 gate review). The Item page keeps such a draft and Search says
+  so; a place's goes with its page. The same holding for places, or one shared by both.
+- **What purged items leave behind** (stage 3 gate review). The values a merge replaced (`sync_lost`) stay in the
+  database after their item is deleted for good; nothing shows them.
+- **Rolling back, before its screen ships** (stage 3 gate review). A restore to an earlier moment can put an item back
+  in the trash with its old date, and the next sync then deletes it for good. It should get a new date.
 
 Decided in round C (2026-12-14, the owner's defaults): the camera, a photo opened full size and marking items on a
 place's photo (`docs/design/camera.md`). Where "outdated" shows: a line under the photo with "New photo" and "Still

@@ -7,6 +7,7 @@ import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
@@ -28,6 +29,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 
 /** The Place page's model (docs/design/place.md) over a real database. */
 class PlaceModelTest {
@@ -393,5 +396,36 @@ class PlaceModelTest {
             b.close()
             listOf(dirA, dirB, shared).forEach { it.deleteRecursively() }
         }
+    }
+
+    /** Two quick taps on Add in Item here make one item; a failed one gives the name back, the sheet open. */
+    @Test
+    fun aSecondAddDoesNothingAndAFailedOneKeepsTheName() = withApp { real, scope ->
+        val id = real.inventory.addPlace("Hall")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        val first = scope.async { m.submitDraft() }
+        gate.awaitEntered()
+        val second = scope.async { m.submitDraft() }
+        while (!second.isCompleted && gate.entries.get() < 2) delay(5)
+        app.gate = null
+        gate.open.countDown()
+        assertNotNull(first.await())
+        assertNull(second.await())
+        assertEquals(listOf("Coat"), real.inventory.items().map { it.name })
+
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Hat")
+        app.failing = true
+        assertNull(m.submitDraft())
+        app.failing = false
+        assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
+        assertEquals("Hat", m.state.value.draft)
+        m.close()
     }
 }

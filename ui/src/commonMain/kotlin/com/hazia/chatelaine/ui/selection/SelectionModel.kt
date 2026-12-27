@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.selection
 
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.ITEM_TAG
+import com.hazia.chatelaine.data.ItemSpot
 import com.hazia.chatelaine.data.PLACE_TABLE
 import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
@@ -37,10 +38,10 @@ import kotlinx.coroutines.withContext
 data class Removal(val tagId: String, val itemIds: List<String>, val tagName: String = "")
 
 /**
- * The selected items moved to [placeId] together (search.md S2), with where each was before ([from], null for no
- * place), so Undo can put each back. [placeName] is the place's name as moved to, for the Undo bar.
+ * The selected items moved to [placeId] together (search.md S2), with where each was before ([from], in use / away
+ * included), so Undo can put each back. [placeName] is the place's name as moved to, for the Undo bar.
  */
-data class BulkMove(val placeId: String, val placeName: String, val from: Map<String, String?>)
+data class BulkMove(val placeId: String, val placeName: String, val from: Map<String, ItemSpot>)
 
 /**
  * The photo question after a bulk move (search.md S3): [itemIds] are the moved items that have a photo, [names] their
@@ -263,7 +264,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val inventory = app.inventory
         val ids = present(selected.value)
         if (ids.isEmpty()) return
-        val before = inventory.items().filter { it.id in ids }.associate { it.id to it.placeId }
+        val before = inventory.items().filter { it.id in ids }.associate { it.id to ItemSpot(it.placeId, it.away) }
         val name = inventory.getPlace(placeId)?.name.orEmpty()
         inventory.moveItems(ids, placeId)
         val move = BulkMove(placeId, name, before)
@@ -309,14 +310,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         }
     }
 
-    /** Puts each item of the last move back where it was (no place for one that had none); no photo question then. */
+    /**
+     * Puts each item of the last move back where it was, in one write (no place for one that had none, in use / away
+     * when it was; one whose old place has gone stays); no photo question then.
+     */
     suspend fun undoMove() {
         val move = _state.value.lastMove ?: return
         _state.update { it.copy(lastMove = null) }
-        val inventory = app.inventory
-        val here = inventory.items().mapTo(HashSet()) { it.id }
-        move.from.filterKeys { it in here }.entries.groupBy({ it.value }, { it.key })
-            .forEach { (placeId, ids) -> inventory.moveItems(ids, placeId) }
+        app.inventory.moveBack(move.from)
     }
 
     /** The photo question's answer: "Retake them" ([outdated]) raises the flag on each; either way the question goes. */

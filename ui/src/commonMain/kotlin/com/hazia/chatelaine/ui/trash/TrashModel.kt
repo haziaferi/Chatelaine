@@ -57,13 +57,15 @@ data class TrashState(
 
 /**
  * The trash (R152): what it holds, read again after every change to items or places, here or on another device; a
- * restore, whole, to its place; emptying it, asked first. [now] is the wall clock, for the days left.
+ * restore, whole, to its place; emptying it, asked first. [now] is the wall clock, for the days left. [purges]: whether
+ * reading the trash deletes for good what is past its 30 days: only with no sync folder, where no sync does it.
  */
 class TrashModel(
     private val app: AppData,
     private val scope: CoroutineScope,
     private val undoMillis: Long = UNDO_MILLIS,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val purges: () -> Boolean = { true },
 ) {
     private val _state = MutableStateFlow(TrashState())
     val state: StateFlow<TrashState> = _state.asStateFlow()
@@ -85,11 +87,15 @@ class TrashModel(
     private suspend fun read() {
         val at = now()
         var trash = app.inventory.trash()
-        // An item whose 30 days are over goes for good (R152): purged here as at start and after a sync, so it is
-        // never offered for a restore the data would refuse.
-        if (trash.any { at - it.trashedAt >= TRASH_DAYS * DAY }) {
+        // An item whose 30 days are over goes for good (R152) and is never offered for a restore the data would refuse.
+        // With a sync folder it only leaves the list: the next sync purges it once it has read the folder, where a
+        // restore made on another device may wait.
+        val over = trash.filter { at - it.trashedAt >= TRASH_DAYS * DAY }
+        if (over.isNotEmpty() && purges()) {
             withContext(NonCancellable) { app.inventory.purgeExpiredTrash(at) }
             trash = app.inventory.trash()
+        } else {
+            trash = trash - over.toSet()
         }
         val rows = trash.map { t ->
             // trashedAt is a clock stamp that can run a little ahead of this device's time: never more than 30 days.

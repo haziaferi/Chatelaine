@@ -277,8 +277,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Deletes for good the items that went to the trash [TRASH_DAYS] days or more before [now] (wall-clock
-     * milliseconds); the number deleted. Each device runs it, at start and after each sync: whichever purges first,
-     * the purge registry keeps the item from coming back (R59).
+     * milliseconds); the number deleted. Each device runs it after each sync, never before one (a restore made on
+     * another device may wait in the folder), or with no sync folder as the trash is read: whichever purges first, the
+     * purge registry keeps the item from coming back (R59).
      */
     suspend fun purgeExpiredTrash(now: Long): Int {
         val doomed = ItemPurge()
@@ -897,6 +898,32 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }
     }
 
+    /**
+     * Takes a [moveItems] back, in one write: each item of [from] still here goes to the place it was in, and is in use /
+     * away again when it was (R30). One whose old place was deleted meanwhile stays where it is.
+     */
+    suspend fun moveBack(from: Map<String, ItemSpot>) {
+        val spots = HashMap<String, ItemSpot>()
+        writes.write({
+            val here = readChunked(from.keys.toList()) { items.items(it) }.live()
+            val standing = from.values.mapNotNull { it.placeId }.distinct().filterTo(HashSet()) { places.place(it) != null }
+            for (item in here) {
+                val spot = from.getValue(item.id)
+                if (spot.placeId == null || spot.placeId in standing) spots[item.id] = spot
+            }
+            mapOf(ITEM to here.filter { spots[it.id]?.let { s -> s.placeId != it.placeId || s.away != it.away } == true }.map { it.id })
+        }) { store, targets ->
+            val s = writes.clock.tick()
+            for (id in targets.getValue(ITEM)) {
+                val spot = spots.getValue(id)
+                var row = requireNotNull(store.row(id))
+                if (row.groups.getValue(PLACE).values["placeId"] != spot.placeId) row = row.edit(PLACE, s, mapOf("placeId" to spot.placeId))
+                if (row.groups.getValue(AWAY).values["away"] != spot.away) row = row.edit(AWAY, s, mapOf("away" to spot.away))
+                store.put(row)
+            }
+        }
+    }
+
     /** The ones among [ids], items or places, that have a photo: what the photo-outdated question asks about (R31). */
     suspend fun photographed(ids: Collection<String>): Set<String> {
         val list = ids.distinct()
@@ -1141,6 +1168,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
                 BLOB to Group(s, mapOf("hash" to hash)),
                 TAKEN to Group(s, mapOf("takenAt" to s.hlc)),
             )))
+            // Only a flag that is up: writing the owner otherwise would bring back one another device has purged.
             val owner = requireNotNull(store.row(ownerId))
             if (owner.groups.getValue(PHOTO_OUTDATED).values["outdated"] == true) {
                 store.put(owner.edit(PHOTO_OUTDATED, s, mapOf("outdated" to false)))

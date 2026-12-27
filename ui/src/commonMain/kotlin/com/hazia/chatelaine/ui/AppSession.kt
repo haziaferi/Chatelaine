@@ -96,7 +96,7 @@ class AppSession(
     val places = PlacesModel(app, scope, undoMillis = undoMillis)
 
     /** The trash's model (docs/design/trash.md). */
-    val trash = TrashModel(app, scope, undoMillis = undoMillis)
+    val trash = TrashModel(app, scope, undoMillis = undoMillis, purges = { settings.settings.value.syncFolder == null })
 
     /** The Fields screen's model (docs/design/fields.md). */
     val fields = FieldsModel(app, scope, undoMillis = undoMillis)
@@ -138,13 +138,28 @@ class AppSession(
                 nav.closePlace(placeId)
             }
         }
-        placePageModel.getAndUpdate { made }?.let { old -> scope.launch { old.finish(); old.close() } }
+        placePageModel.getAndUpdate { made }?.let(::endPlacePage)
         return made
     }
 
     /** Saves [model]'s drafts and ends it, if it is still the open Place page. */
     fun closePlacePage(model: PlaceModel) {
-        if (placePageModel.compareAndSet(model, null)) scope.launch { model.finish(); model.close() }
+        if (placePageModel.compareAndSet(model, null)) endPlacePage(model)
+    }
+
+    /** The Place pages being ended, their saves still running: [flush] waits for them. */
+    private val placesEnding = MutableStateFlow<Set<PlaceModel>>(emptySet())
+
+    private fun endPlacePage(model: PlaceModel) {
+        placesEnding.update { it + model }
+        scope.launch {
+            try {
+                model.finish()
+            } finally {
+                model.close()
+                placesEnding.update { it - model }
+            }
+        }
     }
 
     private val regionsPage = MutableStateFlow<RegionsModel?>(null)
@@ -410,15 +425,18 @@ class AppSession(
     /**
      * Saves what the person typed before the process ends (Windows' window closing): ends the open Item page, then
      * waits until it and every held page have saved their drafts ([ItemModel.finish]: a held page that failed before
-     * tries again), and until the Quick add visit's saves are done. A write that fails stays failed: nothing more can
-     * be done for it here. Call it before [scope] is cancelled, under a time limit.
+     * tries again), the Place page and the Fields page too, and until the Quick add visit's saves are done. A write
+     * that fails stays failed: nothing more can be done for it here. Call it before [scope] is cancelled, under a time
+     * limit.
      */
     suspend fun flush() {
         closeItemPage()
         val p = pages.value
-        for (model in listOfNotNull(p.open) + p.held.values.map { it.model }) {
+        val items = (listOfNotNull(p.open) + p.held.values.map { it.model }).map { page -> suspend { page.finish(); Unit } }
+        val places = (placesEnding.value + listOfNotNull(placePageModel.value)).map { page -> suspend { page.finish(); Unit } }
+        for (finish in items + places + suspend { fields.commitPage() }) {
             try {
-                model.finish()
+                finish()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -430,14 +448,16 @@ class AppSession(
 
     /**
      * Saves every page's drafts, the pages staying as they are: the phone calls it when the app goes to the background,
-     * where Android may end the process without a word ([ItemModel.saveDrafts]).
+     * where Android may end the process without a word ([ItemModel.saveDrafts], [PlaceModel.saveDrafts]).
      */
     fun saveDrafts() {
         val p = pages.value
-        for (model in listOfNotNull(p.open) + p.held.values.map { it.model }) {
+        val items = (listOfNotNull(p.open) + p.held.values.map { it.model }).map { page -> suspend { page.saveDrafts() } }
+        val place = listOfNotNull(placePageModel.value).map { page -> suspend { page.saveDrafts() } }
+        for (save in items + place + suspend { fields.saveDrafts() }) {
             scope.launch {
                 try {
-                    model.saveDrafts()
+                    save()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

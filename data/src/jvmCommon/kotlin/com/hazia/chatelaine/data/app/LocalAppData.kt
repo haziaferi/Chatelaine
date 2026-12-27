@@ -153,8 +153,9 @@ class LocalAppData private constructor(
         /**
          * Opens the database through [open] (blocking: call it off the main thread), then takes the device id,
          * renewed when a kept unopenable file beside [dbFile] has no renewal yet and the database has not read its own
-         * log back (`renewDeviceIdIfRecovered`), and only then resumes the clock under that id. Then deletes for good
-         * the items 30 days in the trash.
+         * log back (`renewDeviceIdIfRecovered`), and only then resumes the clock under that id. The trash is not
+         * purged here: a restore made on another device may wait in the sync folder, so [sync] purges after it has
+         * read it, and with no folder the trash's own screen model does (R152).
          */
         fun open(
             dbFile: File,
@@ -179,12 +180,8 @@ class LocalAppData private constructor(
                 return LocalAppData(
                     db, dbFile, identityDir, deviceId, clock, DirectoryBlobStore(File(filesDir, "photos").toPath()), wallMillis,
                 ).also { app ->
-                    // The trash's 30 days count while the app is closed too (R152); the Inventory module's fields are
-                    // there from the first start (R45).
-                    runBlocking {
-                        app.inventory.purgeExpiredTrash(wallMillis())
-                        app.fields.ensureInventoryPresets()
-                    }
+                    // The Inventory module's fields are there from the first start (R45).
+                    runBlocking { app.fields.ensureInventoryPresets() }
                 }
             } catch (e: Throwable) {
                 db.close()

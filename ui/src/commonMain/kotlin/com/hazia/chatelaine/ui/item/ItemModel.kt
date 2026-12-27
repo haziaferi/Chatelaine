@@ -761,13 +761,25 @@ class ItemModel(
     /**
      * Add photo from the platform's picker (P11; on Windows a file, R21): the photo is added beside the others, or
      * replaces [replacing] (the photo view's, camera.md decision 5). A file that is not a picture, or an add that
-     * failed, shows its notice.
+     * failed, shows its notice. Replaced in the photo view, the view shows the new photo, the item's last.
      */
     suspend fun addPhotoFromPicker(replacing: String? = null): PhotoAdded {
         closeSheet()
         val result = intake?.fromPicker(itemId, null, replacing) ?: PhotoAdded.Failed
+        if (result == PhotoAdded.Added && replacing != null) showNewest()
         notePhoto(result)
         return result
+    }
+
+    private suspend fun showNewest() {
+        val photos = try {
+            app.photos.of(itemId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        _state.update { if (it.viewing == null || photos.isEmpty()) it else it.copy(photos = photos, viewing = photos.lastIndex) }
     }
 
     /** The notice for [result]: none for a photo added or nothing picked. */

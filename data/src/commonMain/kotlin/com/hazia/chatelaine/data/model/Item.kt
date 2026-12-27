@@ -163,6 +163,9 @@ data class Item(
 
 internal fun ItemEntity.toItem() = Item(id, name, notes, quantityCount, quantityApprox, placeId, away, photoOutdated)
 
+/** Where an item is: its place (null for none), and whether it is in use / away (R30). What an undone move goes back to. */
+data class ItemSpot(val placeId: String?, val away: Boolean)
+
 /**
  * An item in the trash (R152): when it went there, and the names of its place's path, or null when it has none.
  * [placeLost]: it has no place because its place was deleted while it was in the trash (trash.md decision 3).
