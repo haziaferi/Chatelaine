@@ -197,6 +197,17 @@ internal fun Dark(content: @Composable () -> Unit) {
 internal expect fun LightSystemIcons()
 
 /**
+ * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
+ * photo ([asking]) or the outdated line ([flagged]). Else the screen behind would take it, and Tab with it.
+ */
+@Composable
+internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(asking, flagged) { if (!asking) runCatching { focus.requestFocus() } }
+    return focus
+}
+
+/**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
  * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
  * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the

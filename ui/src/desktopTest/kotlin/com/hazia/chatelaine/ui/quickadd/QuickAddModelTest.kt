@@ -302,6 +302,7 @@ class QuickAddModelTest {
         val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
         val gate = java.util.concurrent.CountDownLatch(1)
         try {
+            session.search.state.await { !it.loading } // else its first read could take the gate
             val m = session.quickAdd()
             m.setText("Thimble")
             app.nextUseGate = gate
@@ -452,6 +453,7 @@ class QuickAddModelTest {
         val session = AppSession(app, FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json")), scope, deviceTag = "en-GB")
         val gate = java.util.concurrent.CountDownLatch(1)
         try {
+            session.search.state.await { !it.loading } // else its first read could take the gate
             val m = session.quickAdd()
             app.nextUseGate = gate
             m.setText("Pins")

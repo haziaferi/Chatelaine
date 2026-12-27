@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
@@ -338,12 +339,30 @@ class PhotoWindowsTest {
         }
     }
 
+    /** Asks to delete the photo shown, then keeps it. */
+    private fun ComposeUiTest.keepThePhoto() {
+        onNode(isFocused()).performKeyInput { pressKey(Key.Delete) }
+        waitFor("photo-delete-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("photo-delete-dialog")
+        waitForIdle()
+    }
+
     @Test
     fun tabStaysInAnItemsPhoto() = withSession(pins(photos = 2, outdated = true)) {
         openPins()
         waitFor("item-photo-0")
         onNodeWithTag("item-photo-0").performClick()
         waitFor("photo-dialog")
+        waitForIdle()
+        tabStaysInThePhoto()
+        keepThePhoto()
+        tabStaysInThePhoto()
+        // "Still right" goes with the button that has the focus.
+        onNodeWithTag("photo-flag-clear").requestFocus()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("photo-flag-clear")
         waitForIdle()
         tabStaysInThePhoto()
         onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
@@ -353,7 +372,11 @@ class PhotoWindowsTest {
 
     @Test
     fun tabStaysInAPlacesPhoto() = withSession({ app ->
-        app.photos.add(null, app.inventory.addPlace("Cabinet"), bytesSource(picture(7)))
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        app.photos.add(null, cabinet, bytesSource(picture(7)))
+        inv.addRegion(app.photos.of(cabinet).single().id, 0.1, 0.1, 0.3, 0.3, inv.addItem("Bleach", cabinet))
+        inv.setPhotoOutdated(cabinet, true)
     }) {
         waitFor("nav-places")
         onNodeWithTag("nav-places").performClick()
@@ -362,6 +385,15 @@ class PhotoWindowsTest {
         waitFor("place-photo")
         onNodeWithTag("place-photo").performClick()
         waitFor("photo-dialog")
+        waitForIdle()
+        tabStaysInThePhoto()
+        keepThePhoto()
+        tabStaysInThePhoto()
+        onNodeWithTag("photo-flag-new").performClick()
+        waitFor("replace-keep")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitGone("replace-dialog")
         waitForIdle()
         tabStaysInThePhoto()
         onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }

@@ -64,6 +64,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.photo.rememberPhotoFocus
 import kotlin.math.roundToInt
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
@@ -246,8 +247,9 @@ internal fun BoxScope.PlaceOverlays(
     PlaceDeleteQuestion(model, state, wide = true)
     if (state.viewingPhoto && state.photo != null) {
         val p = LocalPalette.current
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val focus = rememberPhotoFocus(
+            asking = state.deletingPhoto != null || state.replacing != null, flagged = state.place?.photoOutdated == true,
+        )
         Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })
         val shape = shapeToken("control")
         PlacePhotoView(

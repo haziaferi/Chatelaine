@@ -107,13 +107,18 @@ class FieldTextTest {
         }
     }
 
-    /** A number holds 15 digits exactly: one with more is not taken, where it would be saved as another number. */
+    /** A number with more digits than a value holds is not taken, where it would be saved as another number. */
     @Test
     fun aNumberTooLongToKeepIsNotTaken() {
         val number = def(FieldType.NUMBER)
         for (s in both) {
-            for (text in listOf("8939012345678901234", "1234567890123456", "0,1234567890123456")) assertNull(parse(number, text, s), text)
-            assertEquals(FieldInput.Number(123456789012345.0, null), parse(number, "123456789012345", s))
+            for (text in listOf("8939012345678901234", "-9007199254740993", "0,12345678901234567890")) {
+                assertNull(parse(number, text, s), text)
+            }
+            // Some of 16 digits it does hold.
+            assertEquals(FieldInput.Number(1234567890123456.0, null), parse(number, "1234567890123456", s))
+            assertEquals(FieldInput.Number(-0.1234567890123456, null), parse(number, "-0,1234567890123456", s))
+            assertEquals(FieldInput.Number(0.30000000000000004, null), parse(number, "0,30000000000000004", s))
             assertEquals(FieldInput.Number(0.00012, null), parse(number, "0,000120000000000000000", s))
             assertEquals(FieldInput.Number(5e18, null), parse(number, "0005000000000000000000", s))
         }
