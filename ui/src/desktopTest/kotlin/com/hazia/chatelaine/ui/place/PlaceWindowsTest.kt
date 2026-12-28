@@ -1,5 +1,9 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
@@ -20,7 +24,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -274,17 +277,34 @@ class PlaceWindowsTest {
         assertFalse(runBlocking { f.app.inventory.places().any { it.name.contains("upstairs") } })
     }
 
-    /** Decisions 4 and 10, R31: the photo shows; a saved change asks about it once; It's outdated is stored. */
+    /** Settings and back, Bathroom still open in the pane: a new visit. */
+    private fun ComposeUiTest.leaveAndReturn(f: Fixture) {
+        f.session.nav.open(Route.Settings)
+        waitGone("places-screen")
+        f.session.nav.back()
+        waitFor("place-photo")
+    }
+
+    /** Decisions 4 and 10, R31: the photo shows; an item added asks about it once; ✕ closes it; It's outdated is stored. */
     @Test
     fun thePhotoQuestionAfterAChange() = withBathroom { f ->
         val inv = f.app.inventory
         val bathroom = runBlocking { inv.places().single { it.name == "Bathroom" }.id }
         runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
         waitFor("place-photo")
+        leaveAndReturn(f) // a photo added in the visit is not asked about
         assertTrue(!exists("outdated"))
-        onNodeWithTag("place-name").performClick()
-        onNodeWithTag("place-name").performTextInput(" 1")
-        onNodeWithTag("place-name").performImeAction()
+        val page = f.session.placePage(bathroom)
+        runBlocking { page.addItemHere("Towel") }
+        waitFor("outdated")
+        onNodeWithTag("outdated-text").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        onNodeWithTag("outdated-close").assertContentDescriptionEquals("Close").performClick()
+        waitGone("outdated")
+        assertFalse(runBlocking { inv.getPlace(bathroom)!!.photoOutdated })
+
+        // The next visit asks again.
+        leaveAndReturn(f)
+        runBlocking { f.session.placePage(bathroom).addItemHere("Soap") }
         waitFor("outdated")
         onNodeWithTag("outdated-text").assertTextContains("Bathroom", substring = true)
         onNodeWithTag("outdated-keep").assertExists()

@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui
 
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -89,6 +91,16 @@ class AppSession(
      */
     val search = SearchModel(app, scope, undoMillis, { settings.settings.value.dismissedNotices }) { id ->
         quickAddVisit.value?.opening(id)
+    }.also { model ->
+        // Another screen ends the visit to Search: the next one may ask about the same photos again (R31).
+        scope.launch {
+            var away = false
+            nav.stack.collect {
+                val left = it.last() != Route.Search
+                if (away && !left) model.selection.backInSearch()
+                away = left
+            }
+        }
     }
 
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
@@ -137,6 +149,15 @@ class AppSession(
 
     private val placePageModel = MutableStateFlow<PlaceModel?>(null)
 
+    /** On Windows the places open in Places' pane: one visit, until another screen opens, as Search's (R31). */
+    private val placesVisit = AskedPhotos().also { visit ->
+        scope.launch {
+            nav.stack.map { it.last() }.distinctUntilChanged().collect {
+                if (it == Route.Places || it is Route.Place) visit.newVisit(app)
+            }
+        }
+    }
+
     /**
      * The Place page's model for [placeId]: the open one when it is that place's (a rotation keeps its drafts), else a
      * new one, the older one's drafts saved and closed. A place deleted on another device closes its page, and Places
@@ -144,7 +165,8 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis) { gone ->
+        val visit = if (itemOpensInPane) placesVisit else AskedPhotos()
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis, visit) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)
@@ -202,7 +224,13 @@ class AppSession(
     /** A mark still being saved is waited for: one that fails has no screen to say it on. */
     private fun endRegions(model: RegionsModel) {
         model.close()
-        scope.launch { if (model.lostWrite()) late.say(LateFailure.NotSaved(model.state.value.place?.name)) }
+        scope.launch {
+            if (model.lostWrite()) late.say(LateFailure.NotSaved(model.state.value.place?.name))
+            // The photos of the places marking took items from: the place's page asks, back on screen, or Search, where
+            // an item opened from the marks shows on Windows.
+            val from = model.takenFrom()
+            placePageModel.value?.takeIf { it.placeId == model.placeId }?.takenFrom(from) ?: search.selection.takenFrom(from)
+        }
     }
 
     private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)
@@ -407,7 +435,11 @@ class AppSession(
     }
 
     private fun newPage(itemId: String) =
-        ItemModel(app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) }) { gone -> itemGone(itemId, gone) }
+        ItemModel(
+            app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) },
+            // Windows shows it in Search: one visit (R31).
+            askedPhotos = if (itemOpensInPane) search.selection.askedPhotos else AskedPhotos(),
+        ) { gone -> itemGone(itemId, gone) }
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {

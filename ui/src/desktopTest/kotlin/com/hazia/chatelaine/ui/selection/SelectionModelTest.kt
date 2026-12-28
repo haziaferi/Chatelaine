@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.selection
 
 import com.hazia.chatelaine.data.ITEM_TAG
 import com.hazia.chatelaine.data.TagCount
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.FailingApp
@@ -527,64 +528,137 @@ class SelectionModelTest {
         assertNull(model.state.value.lastMove)
     }
 
-    /** search.md S3: once Undo's time is over, one question about the moved items with photos; "Retake them" flags them. */
+    private suspend fun AppData.photo(itemId: String?, placeId: String?, seed: Int) =
+        photos.add(itemId, placeId, ByteSource { bytesInput(ByteArray(3000) { b -> (b * seed).toByte() }) })
+
+    /**
+     * search.md S3: once Undo's time is over, one question about the photos of the places the items left and entered, not
+     * about the items' own; "Retake them" flags those places.
+     */
     @Test
     fun thePhotoQuestionAfterABulkMove() = withApp { app, scope ->
         val inv = app.inventory
         val cabinet = inv.addPlace("Cabinet")
-        val sponges = inv.addItem("Sponges")
-        val remover = inv.addItem("Scale remover")
+        val shelf = inv.addPlace("Shelf")
+        val box = inv.addPlace("Box") // no photo
+        app.photo(null, cabinet, 3)
+        app.photo(null, shelf, 5)
+        val sponges = inv.addItem("Sponges", shelf)
+        val remover = inv.addItem("Scale remover", box)
         val gloves = inv.addItem("Rubber gloves")
-        listOf(sponges, remover).forEachIndexed { i, id ->
-            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (7 + i)).toByte() }) })
-        }
+        app.photo(sponges, null, 7)
         val model = SelectionModel(app, scope, undoMillis = 300)
         listOf(sponges, remover, gloves).forEach(model::toggle)
         model.moveTo(cabinet)
         assertNull(model.state.value.photoAsk)
 
         val ask = model.state.await { it.photoAsk != null }.photoAsk!!
-        assertEquals(listOf("Scale remover", "Sponges"), ask.names)
+        assertEquals(listOf("Cabinet", "Shelf"), ask.names)
         model.answerPhotos(outdated = true)
-        assertTrue(inv.getItem(sponges)!!.photoOutdated)
-        assertTrue(inv.getItem(remover)!!.photoOutdated)
-        assertFalse(inv.getItem(gloves)!!.photoOutdated)
+        assertTrue(inv.getPlace(cabinet)!!.photoOutdated)
+        assertTrue(inv.getPlace(shelf)!!.photoOutdated)
+        assertFalse(inv.getPlace(box)!!.photoOutdated)
+        assertFalse(inv.getItem(sponges)!!.photoOutdated)
         assertNull(model.state.value.photoAsk)
     }
 
-    /** No photo among the moved items, no question; an undone move asks nothing. */
+    /** No place with a photo, no question, whatever the items have; nor for items that were in that place already. */
     @Test
-    fun noPhotoQuestionWithoutPhotosOrAfterUndo() = withApp { app, scope ->
+    fun noPhotoQuestionWithoutPlacePhotosOrWithoutAMove() = withApp { app, scope ->
         val inv = app.inventory
         val shelf = inv.addPlace("Shelf")
+        val closet = inv.addPlace("Closet")
+        app.photo(null, closet, 5)
         val pins = inv.addItem("pins")
+        app.photo(pins, null, 7)
+        val scarf = inv.addItem("Scarf", closet)
         val model = SelectionModel(app, scope, undoMillis = 200)
         model.toggle(pins)
         model.moveTo(shelf)
+        model.state.await { it.lastMove == null }
+        model.toggle(scarf)
+        model.moveTo(closet)
         model.state.await { it.lastMove == null }
         delay(300)
         assertNull(model.state.value.photoAsk)
     }
 
-    /** search.md S3: a question still unanswered when a second move ends asks about both moves' items together. */
+    /** An undone move asks nothing. */
+    @Test
+    fun anUndoneMoveAsksNothing() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        app.photo(null, shelf, 5)
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        model.toggle(inv.addItem("pins"))
+        model.moveTo(shelf)
+        model.undoMove()
+        delay(500)
+        assertNull(model.state.value.photoAsk)
+    }
+
+    /** search.md S3: a question still unanswered when a second move ends asks about both moves' places together. */
     @Test
     fun anUnansweredPhotoQuestionTakesInTheNextMove() = withApp { app, scope ->
         val inv = app.inventory
         val shelf = inv.addPlace("Shelf")
         val box = inv.addPlace("Box")
+        app.photo(null, shelf, 3)
+        app.photo(null, box, 5)
         val sponges = inv.addItem("Sponges")
         val gloves = inv.addItem("Rubber gloves")
-        listOf(sponges, gloves).forEachIndexed { i, id ->
-            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
-        }
         val model = SelectionModel(app, scope, undoMillis = 200)
         model.toggle(sponges)
         model.moveTo(shelf)
         model.state.await { it.photoAsk != null }
         model.toggle(gloves)
         model.moveTo(box)
-        val ask = model.state.await { it.photoAsk?.itemIds?.size == 2 }.photoAsk!!
-        assertEquals(listOf("Rubber gloves", "Sponges"), ask.names)
+        val ask = model.state.await { it.photoAsk?.placeIds?.size == 2 }.photoAsk!!
+        assertEquals(listOf("Box", "Shelf"), ask.names)
+    }
+
+    /** ✕ closes the question with no flag raised; a photo asked about is not asked about again until Search was left. */
+    @Test
+    fun aClosedPhotoQuestionComesBackOnlyInANewVisit() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        app.photo(null, shelf, 3)
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        model.toggle(inv.addItem("Sponges"))
+        model.moveTo(shelf)
+        model.state.await { it.photoAsk != null }
+        model.closePhotoQuestion()
+        model.state.await { it.photoAsk == null }
+        assertFalse(inv.getPlace(shelf)!!.photoOutdated)
+
+        model.toggle(inv.addItem("Gloves"))
+        model.moveTo(shelf)
+        model.state.await { it.lastMove == null }
+        delay(300)
+        assertNull(model.state.value.photoAsk)
+
+        model.backInSearch()
+        model.toggle(inv.addItem("Cloths"))
+        model.moveTo(shelf)
+        model.state.await { it.photoAsk != null }
+    }
+
+    /** An open question drops a place that gets a new photo: it shows what is in it now. */
+    @Test
+    fun aNewPhotoLeavesTheQuestion() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val box = inv.addPlace("Box")
+        app.photo(null, shelf, 3)
+        app.photo(null, box, 5)
+        val model = SelectionModel(app, scope, undoMillis = 200)
+        model.toggle(inv.addItem("Sponges", box))
+        model.moveTo(shelf)
+        model.state.await { it.photoAsk?.names == listOf("Box", "Shelf") }
+        app.photo(null, box, 7)
+        model.state.await { it.photoAsk?.names == listOf("Shelf") }
+        app.photo(null, shelf, 9)
+        model.state.await { it.photoAsk == null }
     }
 
     /** R30: Undo of a move takes the item out again when it was taken out; one whose old place went stays where it is. */
@@ -609,21 +683,19 @@ class SelectionModelTest {
         assertEquals(shelf, inv.getItem(saw)?.placeId)
     }
 
-    /** R31: a moved item whose photo is marked outdated already is not asked about. */
+    /** R31: a place whose photo is marked outdated already is not asked about. */
     @Test
     fun aPhotoAlreadyOutdatedIsNotAskedAbout() = withApp { app, scope ->
         val inv = app.inventory
         val shelf = inv.addPlace("Shelf")
-        val sponges = inv.addItem("Sponges")
-        val gloves = inv.addItem("Rubber gloves")
-        listOf(sponges, gloves).forEachIndexed { i, id ->
-            app.photos.add(id, null, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
-        }
-        inv.setPhotoOutdated(sponges, true)
+        val box = inv.addPlace("Box")
+        app.photo(null, shelf, 3)
+        app.photo(null, box, 5)
+        inv.setPhotoOutdated(shelf, true)
         val model = SelectionModel(app, scope, undoMillis = 200)
-        listOf(sponges, gloves).forEach(model::toggle)
+        model.toggle(inv.addItem("Sponges", box))
         model.moveTo(shelf)
-        assertEquals(listOf("Rubber gloves"), model.state.await { it.photoAsk != null }.photoAsk!!.names)
+        assertEquals(listOf("Box"), model.state.await { it.photoAsk != null }.photoAsk!!.names)
     }
 
     /** A read that fails as a move's Undo ends asks nothing; uncaught, it would end the phone's app. */

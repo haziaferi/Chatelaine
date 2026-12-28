@@ -262,6 +262,15 @@ class RegionsModel(
         }
     }
 
+    /** The items a mark moved here, still here: undone, one leaves the list. */
+    private val movedHere = MutableStateFlow<List<RegionUndo.Moved>>(emptyList())
+
+    /** The places marking took items from, once every save has ended: their photos may be out of date (R31). */
+    internal suspend fun takenFrom(): Set<String> {
+        saves.ended()
+        return movedHere.value.mapNotNullTo(HashSet()) { it.from.placeId }
+    }
+
     /** Held while [confirm] saves. */
     private val confirming = Mutex()
 
@@ -270,7 +279,7 @@ class RegionsModel(
         val box = s.pending ?: return false
         val photo = s.photo ?: return false
         val pick = s.picked ?: return false
-        var undo: RegionUndo? = null
+        var undo: RegionUndo.Moved? = null
         val ok = write {
             val inventory = app.inventory
             when (pick) {
@@ -289,7 +298,10 @@ class RegionsModel(
         }
         if (!ok) return false
         _state.update { it.copy(pending = null, find = "", picked = null) }
-        undo?.let(::showUndo)
+        undo?.let { moved ->
+            movedHere.update { it + moved }
+            showUndo(moved)
+        }
         return true
     }
 
@@ -332,6 +344,7 @@ class RegionsModel(
                 is RegionUndo.Moved -> {
                     runCatching { inventory.removeRegion(undo.regionId) }
                     inventory.moveBack(mapOf(undo.itemId to undo.from))
+                    movedHere.update { it - undo }
                 }
             }
         }

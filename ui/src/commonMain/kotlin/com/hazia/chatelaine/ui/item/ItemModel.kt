@@ -29,9 +29,12 @@ import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.standing
 import com.hazia.chatelaine.ui.place.placeTree
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoDelete
 import com.hazia.chatelaine.ui.photo.PhotoIntake
+import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
@@ -144,7 +147,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
  * those being typed ([fieldSaves] those of them saved as they stand, while typing went on), [fieldsEarlier] those with
  * earlier values, and [addable] what Add field offers. [photos] oldest
- * first, [askPhoto] while the photo question shows. The
+ * first, [askPhoto] while the question about them shows, [askPlaces] the one about the photos of the places a move left
+ * and entered. The
  * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
  * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
  * have arrived, [deviceId] this one.
@@ -181,6 +185,7 @@ data class ItemPageState(
     val addable: AddableFields = AddableFields(),
     val photos: List<PhotoRef> = emptyList(),
     val askPhoto: Boolean = false,
+    val askPlaces: PhotoAsk? = null,
     val moveText: String = "",
     val moveEarlier: List<Place> = emptyList(),
     val moveRows: List<MoveRow> = emptyList(),
@@ -237,6 +242,9 @@ private fun Item.countText() = count?.toString() ?: ""
 /** The most digits How many's field takes: 999,999,999 is far past any count at home, and always fits a Long. */
 const val MAX_COUNT_DIGITS = 9
 
+/** After − or +, the photo question waits this long for another step ([ItemModel.stepCount]). */
+const val STEP_PAUSE_MILLIS = 2_000L
+
 /** How many earlier places the move picker offers (P15). */
 const val EARLIER_PLACES = 3
 
@@ -250,7 +258,7 @@ const val EARLIER_PLACES = 3
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
  * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
  * timers. [onGone] is called once, when the item is deleted, here or elsewhere. [intake] adds photos (none: an add
- * fails). [strings] are the interface's, which a typed field is read in.
+ * fails). [strings] are the interface's, which a typed field is read in. [askedPhotos] is the visit it opens in (R31).
  */
 class ItemModel(
     private val app: AppData,
@@ -259,6 +267,8 @@ class ItemModel(
     private val undoMillis: Long = UNDO_MILLIS,
     private val intake: PhotoIntake? = null,
     private val strings: () -> Strings = { EnStrings },
+    private val askedPhotos: AskedPhotos = AskedPhotos(),
+    private val stepPause: Long = STEP_PAUSE_MILLIS,
     private val onGone: (ItemPageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -290,7 +300,22 @@ class ItemModel(
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
 
+    /** The page has gone to the question now open: once, so it keeps its place when it shows again (`PhotoQuestion`). */
+    @Volatile
+    internal var wentToQuestion = false
+
+    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask ->
+        if (_state.value.askPlaces == null) wentToQuestion = false
+        _state.update { it.copy(askPlaces = ask) }
+    }
+
+    /** The page is being left ([finish]): what it still saves has no page to ask on. */
+    @Volatile
+    private var ending = false
+
     init {
+        askedPhotos.join(this) { _state.value.let { if (it.askPhoto) it.photoIds() else emptySet() } }
+        own.launch { _state.collect { if (it.askPlaces != null && !it.askPhoto) placeAsks.wasSeen() } }
         own.launch {
             app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, DEVICE)
                 .collectLatest {
@@ -329,6 +354,7 @@ class ItemModel(
         val on = defs.mapTo(HashSet()) { it.id }
         val addable = addableFields(app, on)
         val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
+        askedPhotos.begin(app)
         val photos = app.photos.of(itemId)
         val devices = app.devices.kinds()
         _state.update { s ->
@@ -388,6 +414,7 @@ class ItemModel(
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
+                askPlaces = null,
                 fieldDrafts = emptyMap(), fieldSaves = emptyMap(), viewing = null, deletingPhoto = null,
             )
             if (_state.compareAndSet(s, next)) {
@@ -398,11 +425,45 @@ class ItemModel(
     }
 
     /**
-     * A saved change: an item with photos asks whether they still show it (P14, R31). Not while they are marked
-     * outdated: the page's line says so already, with its own "Still right".
+     * After a new count or a split: an item with photos asks whether they still show it (P14, R31), once in a visit; the
+     * photos it asks about now, none when it does not. Not when the newest was added in this visit, nor while they are
+     * marked outdated: the page's line says so already, with its own "Still right".
      */
-    private fun changed() =
-        _state.update { if (it.photos.isNotEmpty() && it.item?.photoOutdated != true) it.copy(askPhoto = true) else it }
+    private fun askPhoto(): Set<String> {
+        val s = _state.value
+        val newest = s.photos.lastOrNull() ?: return emptySet()
+        if (s.gone || ending || !askedPhotos.mayAsk(newest.id) || s.item?.photoOutdated == true) return emptySet()
+        val now = askedPhotos.ask(s.photoIds())
+        wentToQuestion = false
+        _state.update { it.copy(askPhoto = true) }
+        return now
+    }
+
+    private fun ItemPageState.photoIds() = photos.mapTo(HashSet()) { it.id }
+
+    /** After a save that may have changed the count from [before]: a number, and another one, is something a photo shows. */
+    private fun askAfterCount(before: Long?, now: Long?) {
+        if (now != null && now != before) askPhoto()
+    }
+
+    private var stepsAsk: Job? = null
+
+    /** The count before the steps [stepsAsk] waits for. */
+    private var stepsFrom: Long? = null
+
+    /**
+     * After −, + or leaving the field ([leaveCount]), from [before]: asks once no further step has come for
+     * [stepPause]. The question opens above the buttons and moves them down, so sooner it would put something else under
+     * the finger. Under [saving].
+     */
+    private fun askAfterSteps(before: Long?) {
+        if (stepsAsk?.isActive != true) stepsFrom = before
+        stepsAsk?.cancel()
+        stepsAsk = own.launch {
+            delay(stepPause)
+            saving.withLock { askAfterCount(stepsFrom, storedItem()?.count) }
+        }
+    }
 
     // ---- Name and notes (decisions 1 and 2) ----
 
@@ -446,7 +507,6 @@ class ItemModel(
                 else -> it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             }
         }
-        if (!same) changed()
         true
     }
 
@@ -465,7 +525,6 @@ class ItemModel(
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
         }
-        if (!same) changed()
         true
     }
 
@@ -509,7 +568,13 @@ class ItemModel(
      * Saves the count typed (the keyboard's action key or Enter, leaving the field or the page): empty is not counted;
      * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
      */
-    suspend fun commitCount(): Boolean = saving.withLock { saveCount() }
+    suspend fun commitCount(): Boolean = saving.withLock { saveCount(::askAfterCount) }
+
+    /**
+     * The count's field is left: saves as [commitCount], and asks as − and + do ([askAfterSteps]), since what took the
+     * focus can be one of them, or what closes the page.
+     */
+    suspend fun leaveCount(): Boolean = saving.withLock { saveCount { before, _ -> askAfterSteps(before) } }
 
     /**
      * The item as it is stored now, for what is counted from it: the page may not have read the last tap's save yet, and
@@ -523,8 +588,8 @@ class ItemModel(
         _state.value.item
     }
 
-    /** [commitCount]'s save, under [saving]. */
-    private suspend fun saveCount(): Boolean {
+    /** [commitCount]'s save, under [saving]; [ask] hears the count before it and the one saved. */
+    private suspend fun saveCount(ask: (before: Long?, now: Long?) -> Unit): Boolean {
         val s = _state.value
         if (!s.countEdit.dirty) return true
         val stored = storedItem() ?: return false
@@ -540,7 +605,7 @@ class ItemModel(
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
         }
-        if (!same) changed()
+        ask(stored.count, count)
         return true
     }
 
@@ -557,7 +622,7 @@ class ItemModel(
             val seen = if (it.countEdit.dirty) it.countEdit.seen else stored.count to stored.approx
             it.copy(draftCount = ((from ?: 0L) + delta).coerceAtLeast(0L).toString(), countEdit = FieldEdit(seen = seen, dirty = true))
         }
-        saveCount()
+        saveCount { before, _ -> askAfterSteps(before) }
     }
 
     /** About on or off (decision 3), for the count the field holds; About needs a number above 0. */
@@ -576,7 +641,7 @@ class ItemModel(
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
-        changed()
+        askAfterCount(stored.count, count)
         true
     }
 
@@ -593,7 +658,7 @@ class ItemModel(
         endUndo()
         if (!act("quantity") { app.inventory.setQuantity(itemId, c, about) }) return false
         _state.update { it.copy(draftCount = c?.toString() ?: "", countEdit = FieldEdit(seen = c to about)) }
-        changed()
+        askAfterCount(now.count, c)
         true
     }
 
@@ -607,15 +672,20 @@ class ItemModel(
         val before = _state.value.item ?: return emptyList()
         var ids = emptyList<String>()
         if (!act("split") { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
+        askedBySplit = askPhoto()
         offerUndo(ItemUndo.Split(before.name, parts, ids.drop(1), before.count, before.approx))
         return ids
     }
+
+    /** The photos the last split asked about, if it did: its Undo takes the question back too. */
+    @Volatile
+    private var askedBySplit: Set<String> = emptySet()
 
     // ---- Tags (decision 5, R05) ----
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        if (act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }) changed()
+        act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }
     }
 
     /**
@@ -624,12 +694,11 @@ class ItemModel(
      */
     suspend fun addNewTag(name: String) {
         endUndo()
-        val done = act("new tag ${name.trim().lowercase()}") {
+        act("new tag ${name.trim().lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
-        if (done) changed()
     }
 
     /** Takes [tagId] off the item; the undo bar offers to put it back. */
@@ -638,7 +707,6 @@ class ItemModel(
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
         if (act("tag $tagId") { app.inventory.untag(listOf(itemId), tagId) }) {
             offerUndo(ItemUndo.TagRemoved(tagId, label))
-            changed()
         }
     }
 
@@ -656,7 +724,12 @@ class ItemModel(
             is ItemUndo.LinkRemoved -> act("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
             is ItemUndo.Split -> act("undo split") { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
-        if (!done) offerUndo(u)
+        if (!done) {
+            offerUndo(u)
+        } else if (u is ItemUndo.Split && askedBySplit.isNotEmpty() && _state.value.askPhoto) {
+            _state.update { it.copy(askPhoto = false) }
+            askedPhotos.forget(askedBySplit)
+        }
     }
 
     private fun offerUndo(u: ItemUndo) {
@@ -738,9 +811,15 @@ class ItemModel(
     suspend fun moveTo(placeId: String): Boolean {
         val item = _state.value.item ?: return false
         if (item.placeId == placeId && !item.away) return true
+        val from = storedItem()?.placeId
         if (!act("place") { app.inventory.placeItem(itemId, placeId) }) return false
-        changed()
+        askAfterMove(from, placeId)
         return true
+    }
+
+    /** The item left [from] for [to]: the question is about those places' photos, not its own (search.md S3). */
+    private suspend fun askAfterMove(from: String?, to: String?) {
+        if (from != to) placeAsks.moved(listOfNotNull(from, to))
     }
 
     /** Take out (R30): in use / away, its place kept. */
@@ -753,9 +832,7 @@ class ItemModel(
     private suspend fun setAway(away: Boolean): Boolean {
         val item = _state.value.item ?: return false
         if (away && item.placeId == null) return false
-        if (!act("away") { app.inventory.setAway(itemId, away) }) return false
-        changed()
-        return true
+        return act("away") { app.inventory.setAway(itemId, away) }
     }
 
     // ---- Fields (P10, R43–R46) ----
@@ -807,7 +884,6 @@ class ItemModel(
                 else -> it.copy(fieldDrafts = it.fieldDrafts - defId)
             }
         }
-        if (input != row.value) changed()
         true
     }
 
@@ -821,7 +897,7 @@ class ItemModel(
     suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
         // One pick takes the place of the last; of several, each is a change of its own.
-        val ok = act(if (row.def.multi) "field $defId $optionId" else "field $defId") {
+        act(if (row.def.multi) "field $defId $optionId" else "field $defId") {
             val now = (app.fields.get(itemId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
             val next = when {
                 optionId in now -> now - optionId
@@ -830,15 +906,9 @@ class ItemModel(
             }
             app.fields.set(itemId, defId, FieldInput.Choice(next))
         }
-        if (ok) changed()
-        ok
     }
 
-    private suspend fun setField(defId: String, input: FieldInput): Boolean {
-        if (!act("field $defId") { app.fields.set(itemId, defId, input) }) return false
-        changed()
-        return true
-    }
+    private suspend fun setField(defId: String, input: FieldInput): Boolean = act("field $defId") { app.fields.set(itemId, defId, input) }
 
     /** Link it: links the field whose picker is open to the row picked, and closes the picker. */
     suspend fun confirmLink(): Boolean {
@@ -883,8 +953,22 @@ class ItemModel(
 
     /** The photo question's answer: "It’s outdated" marks the photos to retake; either way the question goes. */
     suspend fun answerPhoto(outdated: Boolean) {
-        _state.update { it.copy(askPhoto = false) }
+        closePhotoQuestion()
         if (outdated) act("outdated") { app.inventory.setPhotoOutdated(itemId, true) }
+    }
+
+    /** ✕ on the photo question: it goes, and the photos stay as they were. */
+    fun closePhotoQuestion() = _state.update { it.copy(askPhoto = false) }
+
+    /** The answer about the places' photos after a move: "Retake them" marks each outdated; either way the question goes. */
+    suspend fun answerPlacePhotos(outdated: Boolean) {
+        val places = placeAsks.close()
+        if (outdated) act("outdated places") { placeAsks.retake(places) }
+    }
+
+    /** ✕ on that question. */
+    suspend fun closePlacePhotos() {
+        placeAsks.close()
     }
 
     /**
@@ -1006,9 +1090,11 @@ class ItemModel(
                 }
             }
         }
+        val before = storedItem()
         return try {
             withContext(NonCancellable) { app.history.restore(lost) }
-            changed()
+            if (lost.group == ItemGroup.QUANTITY.key) askAfterCount(before?.count, storedItem()?.count)
+            if (lost.group == ItemGroup.PLACE.key) askAfterMove(before?.placeId, storedItem()?.placeId)
             true
         } catch (e: CancellationException) {
             throw e
@@ -1099,13 +1185,18 @@ class ItemModel(
      * stays, and the page may close.
      */
     suspend fun finish(): Boolean {
-        saves.ended()
-        if (_state.value.gone) return true
-        commitName()
-        commitNotes()
-        commitCount()
-        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
-        return _state.value.let { it.gone || !it.edited && !it.unseen.any }
+        ending = true
+        try {
+            saves.ended()
+            if (_state.value.gone) return true
+            commitName()
+            commitNotes()
+            commitCount()
+            for (defId in _state.value.fieldDrafts.keys) commitField(defId)
+            return _state.value.let { it.gone || !it.edited && !it.unseen.any }
+        } finally {
+            ending = false
+        }
     }
 
     /**
@@ -1124,7 +1215,11 @@ class ItemModel(
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */
-    fun close() = job.cancel()
+    fun close() {
+        askedPhotos.leave(this)
+        placeAsks.end()
+        job.cancel()
+    }
 
     /** Saves a field's text: a failed save leaves it there, to be saved again. */
     private suspend fun saveDraft(block: suspend () -> Unit) = write(null, block)

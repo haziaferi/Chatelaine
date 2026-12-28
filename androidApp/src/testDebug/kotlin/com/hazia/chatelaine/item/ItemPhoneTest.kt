@@ -1,6 +1,8 @@
 package com.hazia.chatelaine.item
 
+import com.hazia.chatelaine.data.io.bytesSource
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import com.hazia.chatelaine.FailingAppData
 import androidx.compose.ui.input.key.Key
@@ -105,6 +107,79 @@ class ItemPhoneTest {
         node("row-$row").performClick()
         waitFor("item-name")
         compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Pins") }.isSuccess }
+    }
+
+    private fun picture(seed: Int) = bytesSource(ByteArray(3000) { (it * seed).toByte() })
+
+    /** P14: two quick taps on + both count: the question waits, as it moves the buttons down. */
+    @Test
+    fun theQuestionDoesNotMoveTheStepsAway() {
+        val id = sewingSet()
+        runBlocking { session.app.photos.add(id, null, picture(7)) }
+        openPins()
+        waitFor("item-photo-0")
+        node("qty-more").performScrollTo()
+        val top = node("qty-more").getUnclippedBoundsInRoot().top
+        node("qty-more").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.count == 4L }
+        assertEquals(top, node("qty-more").getUnclippedBoundsInRoot().top)
+        node("qty-more").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.count == 5L }
+        waitFor("outdated")
+    }
+
+    /** P14: Split is at the page's end; the page goes up to the question it raises under the photos. */
+    @Test
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp")
+    fun theQuestionAfterASplitIsInView() {
+        val id = sewingSet()
+        runBlocking { session.app.photos.add(id, null, picture(7)) }
+        openPins()
+        waitFor("item-photo-0")
+        node("item-split").performScrollTo().performClick()
+        waitFor("split-confirm")
+        node("split-confirm").performClick()
+        waitFor("outdated")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("outdated-raise").assertIsDisplayed() }.isSuccess }
+        node("outdated-text").assertIsDisplayed()
+    }
+
+    /** R31: the page goes to its question once; back from another screen, it is where it was left. */
+    @Test
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp")
+    fun thePageGoesToItsQuestionOnlyOnce() {
+        val id = sewingSet()
+        runBlocking { session.app.photos.add(id, null, picture(7)) }
+        openPins()
+        waitFor("item-photo-0")
+        node("item-split").performScrollTo().performClick()
+        waitFor("split-confirm")
+        node("split-confirm").performClick()
+        waitFor("outdated")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("outdated-raise").assertIsDisplayed() }.isSuccess }
+        Thread.sleep(300)
+        node("field-add").performScrollTo()
+        node("outdated-text").assertIsNotDisplayed()
+        compose.runOnUiThread { session.nav.open(Route.Settings) }
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("field-add") }
+        compose.runOnUiThread { session.nav.back() }
+        waitFor("outdated")
+        compose.mainClock.advanceTimeBy(1_500)
+        Thread.sleep(1_000)
+        compose.waitForIdle()
+        node("outdated-text").assertIsNotDisplayed()
+
+        // Another item, then this one again: a new visit, whose question is gone to as well.
+        val other = runBlocking { session.app.inventory.addItem("Lamp") }
+        compose.runOnUiThread { session.nav.open(Route.Item(other)) }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Lamp") }.isSuccess }
+        compose.runOnUiThread { session.nav.back() }
+        waitFor("item-photo-0")
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("outdated") }
+        node("field-add").performScrollTo()
+        runBlocking { assertTrue(session.itemPage(id).setQuantity(9, approx = false)) }
+        waitFor("outdated")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("outdated-raise").assertIsDisplayed() }.isSuccess }
     }
 
     /** fields.md decision 10: Add link… lists the places and what is typed; a link opens its page, and Back comes back. */

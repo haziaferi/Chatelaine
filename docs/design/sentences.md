@@ -39,11 +39,13 @@ of wording, copy `ui/build/sentences.md` here.
 | `moveManyTitle` (2) | Sposta 2 oggetti in… | Move 2 items to… |
 | `movedMany` (1) | Spostato 1 oggetto in Bagno | Moved 1 item to Bathroom |
 | `movedMany` (2) | Spostati 2 oggetti in Bagno | Moved 2 items to Bathroom |
-| `photosStillRight` (1) | Le foto di Forbici sono ancora giuste? | Do the photos of Scissors still show it? |
-| `photosStillRight` (2) | Le foto di Forbici e Spugne sono ancora giuste? | Do the photos of Scissors and Sponges still show them? |
-| `photosStillRight` (3) | Le foto di Forbici, Spugne e Candeggina sono ancora giuste? | Do the photos of Scissors, Sponges and Bleach still show them? |
-| `photosStillRight` (4) | Le foto dei 4 oggetti spostati sono ancora giuste? | Do the photos of 4 moved items still show them? |
-| `photosStillRight` (2, the last with an E) | Le foto di Forbici ed Elastici sono ancora giuste? | Do the photos of Scissors and Elastic bands still show them? |
+| `photosStillRight` (1) | La foto di Bagno è ancora giusta? | Does the photo of Bathroom still show what’s in it? |
+| `photosStillRight` (2) | Le foto di Bagno e Armadio sono ancora giuste? | Do the photos of Bathroom and Wardrobe still show what’s in them? |
+| `photosStillRight` (3) | Le foto di Bagno, Armadio e Cantina sono ancora giuste? | Do the photos of Bathroom, Wardrobe and Cellar still show what’s in them? |
+| `photosStillRight` (4) | Le foto di 4 posti sono ancora giuste? | Do the photos of 4 places still show what’s in them? |
+| `photosStillRight` (2, the last with an E) | Le foto di Bagno ed Entrata sono ancora giuste? | Do the photos of Bathroom and Entrance still show what’s in them? |
+| `retakeThem` (one photo) | Da aggiornare | Retake it |
+| `retakeThem` (several) | Da aggiornare | Retake them |
 | `nameNeeded` | L’oggetto deve avere un nome. Resta «Forbici». | An item needs a name. “Scissors” is kept. |
 | `removeTagNamed` | Togli vestiti | Remove clothes |
 | `tagRemovedOne` | Tolta l’etichetta «vestiti» | Removed “clothes” |
@@ -496,7 +498,6 @@ of wording, copy `ui/build/sentences.md` here.
 | `deleteToTrashBody` | Resta nel cestino per 30 giorni, sia su questo dispositivo che sugli altri con cui si sincronizza, poi viene eliminato definitivamente. Puoi ripristinarlo in qualunque momento prima della scadenza. | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. |
 | **Moving several items, from Search** | | |
 | `moveMany` | Sposta… | Move… |
-| `retakeThem` | Da aggiornare | Retake them |
 | `colPlace` | Posto | Place |
 | **The trash** | | |
 | `navTrash` | Cestino | Trash |

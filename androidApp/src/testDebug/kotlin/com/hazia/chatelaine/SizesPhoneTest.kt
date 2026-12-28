@@ -1,5 +1,7 @@
 package com.hazia.chatelaine
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -215,6 +217,41 @@ class SizesPhoneTest {
             waitGone("region-selected")
             back()
             waitGone("regions-screen")
+        }
+    }
+
+    /** S3 at twice the text size, long names, a small phone: the question scrolls, and Search keeps its field and New item (R154). */
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    fun aLongPhotoQuestionLeavesSearchItsField() {
+        val (sink, scarf, hat) = runBlocking {
+            val inv = session.app.inventory
+            val (camera, drawers, sink) = listOf("Armadio della camera", "Cassettiera", "Mobile sotto il lavello").mapIndexed { i, name ->
+                inv.addPlace(name).also { session.app.photos.add(null, it, picture(3 + i)) }
+            }
+            session.settings.update { it.copy(language = "it") }
+            listOf(sink, inv.addItem("Sciarpa", camera), inv.addItem("Cappello", drawers))
+        }
+        RuntimeEnvironment.setFontScale(2f)
+        compose.activityRule.scenario.recreate()
+        // A new visit to Search, in which those photos are not new.
+        open(Route.Places)
+        waitFor("place-new")
+        back()
+        waitFor("quick-add")
+        val selection = session.search.selection
+        runBlocking {
+            selection.toggle(scarf)
+            selection.toggle(hat)
+            selection.moveTo(sink)
+        }
+        selection.toggle(scarf) // ends Undo
+        selection.toggle(scarf)
+        waitFor("outdated")
+        for (tag in listOf("search-field", "quick-add")) node(tag).assertIsDisplayed().assertHeightIsAtLeast(target)
+        for (tag in listOf("outdated-close", "outdated-keep", "outdated-raise")) {
+            node(tag).performScrollTo().assertIsDisplayed()
+            assertWhole(if (tag == "outdated-close") "outdated-text" else tag, "at 320 dp, ×2")
         }
     }
 

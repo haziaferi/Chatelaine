@@ -444,12 +444,12 @@ object EnStrings : Strings {
     override val moveMany = "Move…"
     override fun moveManyTitle(n: Int) = if (n == 1) "Move 1 item to…" else "Move $n items to…"
     override fun movedMany(n: Int, place: String) = if (n == 1) "Moved 1 item to $place" else "Moved $n items to $place"
-    override fun photosStillRight(names: List<String>, count: Int): String = when {
-        names.size == 1 -> "Do the photos of ${names[0]} still show it?"
-        names.size in 2..3 -> "Do the photos of ${names.dropLast(1).joinToString(", ")} and ${names.last()} still show them?"
-        else -> "Do the photos of $count moved items still show them?"
+    override fun photosStillRight(places: List<String>): String = when (places.size) {
+        1 -> "Does the photo of ${places[0]} still show what’s in it?"
+        2, 3 -> "Do the photos of ${places.dropLast(1).joinToString(", ")} and ${places.last()} still show what’s in them?"
+        else -> "Do the photos of ${places.size} places still show what’s in them?"
     }
-    override val retakeThem = "Retake them"
+    override fun retakeThem(many: Boolean) = if (many) "Retake them" else "Retake it"
     override val colPlace = "Place"
     override val navTrash = "Trash"
     override fun trashSummary(n: Int) = when (n) {

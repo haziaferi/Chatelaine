@@ -157,8 +157,10 @@ class RegionsModelTest {
         assertEquals(drain, app.inventory.itemAt(c.photo, 0.6, 0.6))
         val undo = assertIs<RegionUndo.Moved>(m.state.value.undo)
         assertEquals("Drain cleaner", undo.name)
+        assertEquals(setOf(hall), m.takenFrom(), "whose photo may be out of date (R31)")
 
         assertTrue(m.undo())
+        assertEquals(emptySet(), m.takenFrom())
         assertEquals(hall, app.inventory.getItem(drain)?.placeId)
         assertNull(app.inventory.itemAt(c.photo, 0.6, 0.6))
         m.close()

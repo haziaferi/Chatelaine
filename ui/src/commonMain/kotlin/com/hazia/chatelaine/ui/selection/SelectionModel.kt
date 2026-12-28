@@ -9,9 +9,12 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
-import com.hazia.chatelaine.data.byName
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.photo.AskedPhotos
+import com.hazia.chatelaine.ui.photo.PhotoAsk
+import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
+import com.hazia.chatelaine.ui.photo.photosNow
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.placeTree
@@ -43,12 +46,6 @@ data class Removal(val tagId: String, val itemIds: List<String>, val tagName: St
  * included), so Undo can put each back. [placeName] is the place's name as moved to, for the Undo bar.
  */
 data class BulkMove(val placeId: String, val placeName: String, val from: Map<String, ItemSpot>)
-
-/**
- * The photo question after a bulk move (search.md S3): [itemIds] are the moved items that have a photo, [names] their
- * names in the same order.
- */
-data class PhotoAsk(val itemIds: List<String>, val names: List<String>)
 
 /** Decision 6: the Undo bar stays this long after a removal, or until the next action. */
 const val UNDO_MILLIS = 10_000L
@@ -108,6 +105,15 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private val pickerOpen = MutableStateFlow(false)
     private val _state = MutableStateFlow(SelectionState())
     val state: StateFlow<SelectionState> = _state.asStateFlow()
+
+    /** The photos asked about in this visit to Search, on Windows by the items open in its pane too (R31). */
+    val askedPhotos = AskedPhotos()
+
+    private val placeAsks = PlacePhotoAsks(app, scope, askedPhotos) { ask -> _state.update { it.copy(photoAsk = ask) } }
+
+    /** The places' photos there were as the last move was made: the question comes only once its Undo is over. */
+    @Volatile
+    private var photosAtMove: Set<String>? = null
 
     private class Pass(val selected: Set<String>, val text: String, val open: Boolean)
 
@@ -258,7 +264,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     /**
      * Moves every selected item still here to [placeId] in one write (search.md S2) and ends the selection; keeps where
      * each was for [undoMove], for [UNDO_MILLIS] or until the next action. Then the photo question ([PhotoAsk]) asks
-     * about the moved items that have a photo; none, no question.
+     * about the photos of the places they left and entered; none has one, no question.
      */
     suspend fun moveTo(placeId: String) {
         endUndo()
@@ -267,7 +273,9 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ids.isEmpty()) return
         val before = inventory.items(ids).associate { it.id to ItemSpot(it.placeId, it.away) }
         val name = inventory.getPlace(placeId)?.name.orEmpty()
+        val photos = photosNow(app)
         inventory.moveItems(ids, placeId)
+        photosAtMove = photos
         val move = BulkMove(placeId, name, before)
         val none = selected.updateAndGet { emptySet() }
         _state.update { it.copy(selected = none, lastMove = move) }
@@ -368,12 +376,20 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     /** The photo question's answer: "Retake them" ([outdated]) raises the flag on each; either way the question goes. */
     suspend fun answerPhotos(outdated: Boolean) {
-        val ask = _state.value.photoAsk ?: return
-        _state.update { it.copy(photoAsk = null) }
-        if (!outdated) return
-        val inventory = app.inventory
-        inventory.photographed(ask.itemIds).forEach { inventory.setPhotoOutdated(it, true) }
+        val places = placeAsks.close()
+        if (outdated) placeAsks.retake(places)
     }
+
+    /** ✕ on the photo question: it goes, and no flag changes. */
+    fun closePhotoQuestion() {
+        scope.launch { placeAsks.close() }
+    }
+
+    /** Marking took items out of [placeIds], and its place's page is not on screen to ask about their photos (R31). */
+    suspend fun takenFrom(placeIds: Set<String>) = placeAsks.moved(placeIds)
+
+    /** Search shows again: a new visit, which may ask about the same photos again (R31). */
+    suspend fun backInSearch() = askedPhotos.newVisit(app)
 
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()
@@ -385,32 +401,10 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val ended = _state.value.lastMove
         _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }
         if (ended == null) return
-        scope.launch {
-            try {
-                askPhotos(ended)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // No question then: the move is saved, and each item's page still has its photo.
-            }
-        }
-    }
-
-    /**
-     * Raises the photo question for [move]'s items that have a photo not marked outdated already, once its Undo is over;
-     * one still unanswered from an earlier move asks about both moves' items together.
-     */
-    private suspend fun askPhotos(move: BulkMove) {
-        val inventory = app.inventory
-        val waiting = _state.value.photoAsk?.itemIds.orEmpty()
-        val withPhotos = inventory.photographed(move.from.keys + waiting)
-        val items = if (withPhotos.isEmpty()) {
-            emptyList()
-        } else {
-            inventory.items(withPhotos).filter { !it.photoOutdated }.sortedWith(byName { it.name to it.id })
-        }
-        val ask = if (items.isEmpty()) null else PhotoAsk(items.map { it.id }, items.map { it.name })
-        _state.update { it.copy(photoAsk = ask) }
+        // The question is about the places the items left and entered (S3); one that was there already did neither.
+        val left = ended.from.values.map { it.placeId }.filter { it != ended.placeId }
+        val then = photosAtMove
+        if (left.isNotEmpty()) scope.launch { placeAsks.moved((left.filterNotNull() + ended.placeId).toSet(), then) }
     }
 
     /** The ids of [ids] that are still items; the others leave the selection. */

@@ -910,7 +910,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Puts every item in [itemIds] in [placeId] at once, or takes them out of their places for null. No "photo
-     * outdated" flag changes: the person is asked about the items and places with a photo (R31, [setPhotoOutdated]).
+     * outdated" flag changes: the person is asked about the photos of the places left and entered (R31, [setPhotoOutdated]).
      *
      * Placing an item that is in use / away puts it back (R30), in its own place or another: it is placed again.
      */

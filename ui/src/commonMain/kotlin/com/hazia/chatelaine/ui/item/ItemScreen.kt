@@ -72,6 +72,8 @@ import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
+import com.hazia.chatelaine.ui.place.PlacePhotosQuestion
+import com.hazia.chatelaine.ui.place.QuestionScroll
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
@@ -296,7 +298,7 @@ internal fun NumberField(
 private const val MAX_DIGITS = 9
 
 /**
- * The page's sections, the same on both layouts (P9–P14): the photos (and the photo question after a change), Name
+ * The page's sections, the same on both layouts (P9–P14): the photos (and the photo question after a new count, a split or a move), Name
  * (with the refused-name message), Place, How many, Tags, Notes and Fields, each under its label with "Earlier values"
  * when it has any. [nameModifier] goes on the Name field (Windows' focus on open); [onKeyName] and [onKeyNotes] let
  * Windows take Enter and Tab; [focus] reports the fields' focus to the layout; [anchor] lets Windows place a panel under
@@ -334,7 +336,7 @@ internal fun ItemSections(
     }
 
     // The photos (P11), oldest first, then Add photo; the outdated line under them (camera.md decision 5); the question
-    // after a saved change (P14).
+    // after a new count, a split or a move (P14).
     val openCamera = LocalOpenCamera.current
     // Phone: the Add a photo sheet; Windows: the file picker at once (R21).
     val addPhoto: () -> Unit = {
@@ -356,8 +358,16 @@ internal fun ItemSections(
                 many = many,
             )
         }
+        val ask = state.askPlaces
+        val scroll = remember(model) { QuestionScroll({ focus.any }, model::wentToQuestion) }
         if (state.askPhoto) {
-            PhotoQuestion(item.name, many = state.photos.size > 1) { outdated -> model.save { answerPhoto(outdated) } }
+            PhotoQuestion(item.name, many = state.photos.size > 1, scroll = scroll, onClose = model::closePhotoQuestion) { outdated ->
+                model.save { answerPhoto(outdated) }
+            }
+        } else if (ask != null) {
+            PlacePhotosQuestion(ask, scroll = scroll, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+                model.save { answerPlacePhotos(outdated) }
+            }
         }
     }
 
@@ -619,7 +629,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
             onDone = { model.save { commitCount() } },
             modifier = modifier.onFocusChanged {
                 focus.quantity = it.isFocused
-                if (had && !it.isFocused) model.save { commitCount() }
+                if (had && !it.isFocused) model.save { leaveCount() }
                 had = it.isFocused
             },
         )

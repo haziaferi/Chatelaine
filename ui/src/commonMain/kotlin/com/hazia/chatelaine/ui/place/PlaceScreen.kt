@@ -1,5 +1,13 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import kotlin.reflect.KMutableProperty0
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,6 +100,7 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
 import com.hazia.chatelaine.ui.places.PlaceListRow
@@ -252,7 +261,17 @@ internal fun PlaceSections(
                 modifier = anchor("place-flag").padding(top = spaceToken("s")),
             )
         }
-        if (photo != null && state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
+        val ask = state.askPlaces
+        val scroll = remember(model) { QuestionScroll({ focus.any }, model::wentToQuestion) }
+        if (photo != null && state.askPhoto) {
+            PhotoQuestion(place.name, many = false, scroll = scroll, onClose = model::closePhotoQuestion) { outdated ->
+                model.save { answerPhoto(outdated) }
+            }
+        } else if (ask != null) {
+            PlacePhotosQuestion(ask, scroll = scroll, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+                model.save { answerPlacePhotos(outdated) }
+            }
+        }
         if (photo != null && onMarkItems != null) {
             ActionButton(
                 s.markItems, onMarkItems, testTag = "place-photo-mark", kind = ButtonKind.Secondary,
@@ -411,11 +430,22 @@ private fun PlacePhoto(
     )
 }
 
+/** The focus passes from one field to the next within this. */
+private const val FOCUS_SETTLES_MILLIS = 300L
+
+/**
+ * How a page scrolls to its photo question: once no field has the focus ([typing]), and once for a question: [went], kept
+ * by the page's model, tells that it has.
+ */
+internal class QuestionScroll(val typing: () -> Boolean, val went: KMutableProperty0<Boolean>)
+
 /**
  * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
  * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
- * outdated does. [onAnswer] hears true for It's outdated. Search's question after a bulk move (search.md S3) passes its
- * own [question] and [raiseLabel] ("Retake them"), with no hint line.
+ * outdated does. [onAnswer] hears true for It's outdated; ✕ ([onClose]) closes the question with no answer. The question
+ * after a move ([PlacePhotosQuestion]) passes its own [question] and [raiseLabel], with no hint line. Read out when it
+ * appears, after what is being read. On a page, [scroll] takes the page to a question that opened out of sight (a
+ * split's button is at the page's end); in Search it is null.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -425,18 +455,38 @@ internal fun PhotoQuestion(
     modifier: Modifier = Modifier,
     question: String? = null,
     raiseLabel: String? = null,
+    scroll: QuestionScroll? = null,
+    onClose: () -> Unit,
     onAnswer: (outdated: Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
+    val seen = remember { BringIntoViewRequester() }
+    if (scroll != null) {
+        LaunchedEffect(scroll) {
+            if (scroll.went.get()) return@LaunchedEffect
+            // Between two fields none has the focus for a moment.
+            do {
+                snapshotFlow { scroll.typing() }.first { !it }
+                delay(FOCUS_SETTLES_MILLIS)
+            } while (scroll.typing())
+            seen.bringIntoView()
+            scroll.went.set(true)
+        }
+    }
     Column(
-        modifier.testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
+        modifier.bringIntoViewRequester(seen).testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
             .border(sizeToken("rule-strong"), p.info, shape).padding(spaceToken("m")),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(question ?: s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+            BasicText(
+                question ?: s.photoAsk(name, many),
+                Modifier.testTag("outdated-text").weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = type("body", p.ink),
+            )
+            IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close")
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
@@ -448,6 +498,23 @@ internal fun PhotoQuestion(
         }
         if (question == null) BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
     }
+}
+
+/** The question about the photos of the places a move left and entered (search.md S3), in Search and on a page. */
+@Composable
+internal fun PlacePhotosQuestion(
+    ask: PhotoAsk,
+    modifier: Modifier = Modifier,
+    scroll: QuestionScroll? = null,
+    onClose: () -> Unit,
+    onAnswer: (outdated: Boolean) -> Unit,
+) {
+    val s = LocalStrings.current
+    val many = ask.names.size > 1
+    PhotoQuestion(
+        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), scroll = scroll,
+        onClose = onClose, onAnswer = onAnswer,
+    )
 }
 
 /** Notes (`place-notes`): several lines, three lines high, underlined in `colour-accent`, as the Item page's. */
