@@ -72,6 +72,7 @@ import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
+import com.hazia.chatelaine.ui.place.PlacePhotosQuestion
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
@@ -356,8 +357,13 @@ internal fun ItemSections(
                 many = many,
             )
         }
+        val ask = state.askPlaces
         if (state.askPhoto) {
-            PhotoQuestion(item.name, many = state.photos.size > 1) { outdated -> model.save { answerPhoto(outdated) } }
+            PhotoQuestion(item.name, many = state.photos.size > 1, onClose = model::closePhotoQuestion) { outdated ->
+                model.save { answerPhoto(outdated) }
+            }
+        } else if (ask != null) {
+            PlacePhotosQuestion(ask, onClose = { model.save { closePlacePhotos() } }) { outdated -> model.save { answerPlacePhotos(outdated) } }
         }
     }
 

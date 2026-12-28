@@ -452,8 +452,9 @@ interface Strings {
     val moveMany: String
     fun moveManyTitle(n: Int): String
     fun movedMany(n: Int, place: String): String
-    fun photosStillRight(names: List<String>, count: Int): String
-    val retakeThem: String
+    /** The question about the photos of the places a move left and entered (search.md S3), and its second answer. */
+    fun photosStillRight(places: List<String>): String
+    fun retakeThem(many: Boolean): String
     val colPlace: String
 
     // ---- The trash (docs/design/trash.md) ----

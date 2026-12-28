@@ -452,12 +452,12 @@ object ItStrings : Strings {
     override fun movedMany(n: Int, place: String) = if (n == 1) "Spostato 1 oggetto in $place" else "Spostati $n oggetti in $place"
     /** "e" before the last name of a list, "ed" before one that starts with that vowel. */
     private fun and(next: String) = if (next.take(1).lowercase() in listOf("e", "è", "é")) "ed" else "e"
-    override fun photosStillRight(names: List<String>, count: Int): String = when {
-        names.size == 1 -> "Le foto di ${names[0]} sono ancora giuste?"
-        names.size in 2..3 -> "Le foto di ${names.dropLast(1).joinToString(", ")} ${and(names.last())} ${names.last()} sono ancora giuste?"
-        else -> "Le foto dei $count oggetti spostati sono ancora giuste?"
+    override fun photosStillRight(places: List<String>): String = when (places.size) {
+        1 -> photoAsk(places[0], many = false)
+        2, 3 -> photoAsk("${places.dropLast(1).joinToString(", ")} ${and(places.last())} ${places.last()}", many = true)
+        else -> photoAsk("${places.size} posti", many = true)
     }
-    override val retakeThem = "Da aggiornare"
+    override fun retakeThem(many: Boolean) = "Da aggiornare"
     override val colPlace = "Posto"
     override val navTrash = "Cestino"
     override fun trashSummary(n: Int) = when (n) {

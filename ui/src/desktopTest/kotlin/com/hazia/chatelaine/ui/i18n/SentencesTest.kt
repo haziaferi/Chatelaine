@@ -17,19 +17,19 @@ class SentencesTest {
     private class Words(
         val item: String, val items: List<String>, val place: String, val inner: String, val tag: String, val sub: String,
         val subs: List<String>, val other: String, val kind: String, val field: String, val fields: List<String>, val type: String,
-        val word: String, val itemWithE: String,
+        val word: String, val places: List<String>, val placeWithE: String,
     )
 
     private val words = mapOf(
         AppLanguage.IT to Words(
             "Forbici", listOf("Forbici", "Spugne", "Candeggina", "Batterie"), "Bagno", "Casa › Bagno › Mobiletto", "vestiti",
             "gonna rossa", listOf("rosso", "lana"), "pittura", "Funzione", "Marca", listOf("Taglia", "Colore", "Materiale", "Stagione"),
-            "Testo", "ELIMINA", "Elastici",
+            "Testo", "ELIMINA", listOf("Bagno", "Armadio", "Cantina", "Garage"), "Entrata",
         ),
         AppLanguage.EN to Words(
             "Scissors", listOf("Scissors", "Sponges", "Bleach", "Batteries"), "Bathroom", "Home › Bathroom › Cabinet", "clothes",
             "red skirt", listOf("red", "wool"), "paint", "Function", "Brand", listOf("Size", "Colour", "Material", "Season"),
-            "Text", "DELETE", "Elastic bands",
+            "Text", "DELETE", listOf("Bathroom", "Wardrobe", "Cellar", "Garage"), "Entrance",
         ),
     )
 
@@ -65,8 +65,10 @@ class SentencesTest {
         one("saveFailedWindows") { saveFailedWindows(it.item) },
         counts("moveManyTitle", 1, 2) { _, n -> moveManyTitle(n) },
         counts("movedMany", 1, 2) { w, n -> movedMany(n, w.place) },
-        counts("photosStillRight", 1, 2, 3, 4) { w, n -> photosStillRight(w.items.take(n), n) },
-        one("photosStillRight", "2, the last with an E") { photosStillRight(listOf(it.item, it.itemWithE), 2) },
+        counts("photosStillRight", 1, 2, 3, 4) { w, n -> photosStillRight(w.places.take(n)) },
+        one("photosStillRight", "2, the last with an E") { photosStillRight(listOf(it.place, it.placeWithE)) },
+        one("retakeThem", "one photo") { retakeThem(false) },
+        one("retakeThem", "several") { retakeThem(true) },
         // The Item page.
         one("nameNeeded") { nameNeeded(it.item) },
         one("removeTagNamed") { removeTagNamed(it.tag) },

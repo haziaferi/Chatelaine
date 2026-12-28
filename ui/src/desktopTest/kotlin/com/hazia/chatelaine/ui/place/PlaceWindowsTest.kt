@@ -20,7 +20,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -274,17 +273,33 @@ class PlaceWindowsTest {
         assertFalse(runBlocking { f.app.inventory.places().any { it.name.contains("upstairs") } })
     }
 
-    /** Decisions 4 and 10, R31: the photo shows; a saved change asks about it once; It's outdated is stored. */
+    /** Home, then Bathroom again: a new visit to its page. */
+    private fun ComposeUiTest.openBathroomAgain() {
+        onNodeWithTag("place-path-0").performClick()
+        waitFor("place-child-bathroom")
+        onNodeWithTag("place-child-bathroom").performClick()
+        waitFor("place-photo")
+    }
+
+    /** Decisions 4 and 10, R31: the photo shows; an item added asks about it once; ✕ closes it; It's outdated is stored. */
     @Test
     fun thePhotoQuestionAfterAChange() = withBathroom { f ->
         val inv = f.app.inventory
         val bathroom = runBlocking { inv.places().single { it.name == "Bathroom" }.id }
         runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
         waitFor("place-photo")
+        openBathroomAgain() // a photo added in the visit is not asked about
         assertTrue(!exists("outdated"))
-        onNodeWithTag("place-name").performClick()
-        onNodeWithTag("place-name").performTextInput(" 1")
-        onNodeWithTag("place-name").performImeAction()
+        val page = f.session.placePage(bathroom)
+        runBlocking { page.addItemHere("Towel") }
+        waitFor("outdated")
+        onNodeWithTag("outdated-close").assertContentDescriptionEquals("Close").performClick()
+        waitGone("outdated")
+        assertFalse(runBlocking { inv.getPlace(bathroom)!!.photoOutdated })
+
+        // The next visit to the page asks again.
+        openBathroomAgain()
+        runBlocking { f.session.placePage(bathroom).addItemHere("Soap") }
         waitFor("outdated")
         onNodeWithTag("outdated-text").assertTextContains("Bathroom", substring = true)
         onNodeWithTag("outdated-keep").assertExists()

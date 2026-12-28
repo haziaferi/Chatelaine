@@ -825,9 +825,10 @@ class SearchWindowsTest {
         val (pins, other) = runBlocking { inv.items() }.map { it.id }
         val selection = f.session.search.selection
         runBlocking {
-            f.app.photos.add(pins, null, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+            val shelf = inv.addPlace("Shelf")
+            f.app.photos.add(null, shelf, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
             selection.toggle(pins)
-            selection.moveTo(inv.addPlace("Shelf"))
+            selection.moveTo(shelf)
         }
         selection.toggle(other) // the next action ends Undo, and the question shows
         waitFor("outdated-text")
@@ -838,6 +839,11 @@ class SearchWindowsTest {
         f.failing.failing = false
         waitGone("search-failed-text")
         waitFor("outdated-text")
+
+        // S3: ✕ closes it without an answer.
+        onNodeWithTag("outdated-close").performClick()
+        waitGone("outdated-text")
+        assertTrue(runBlocking { inv.places() }.none { it.photoOutdated })
     }
 
     /** search.md S2: in the pane too, Move here stays at the foot, under the places that scroll. */
@@ -893,13 +899,12 @@ class SearchWindowsTest {
         waitUntil(timeoutMillis = 5_000) { f.session.search.selection.state.value.selected.size == 1 }
     }
 
-    /** In Italian the question after a move speaks of "le foto", also of one item, and so does its answer. */
+    /** In Italian the question after a move to one place with a photo speaks of "la foto", and so does its answer. */
     @Test
-    fun thePhotoQuestionAfterMovingOneItemAgrees() = withSession(
+    fun thePhotoQuestionAboutOnePlaceAgrees() = withSession(
         seed = { app ->
-            val id = app.inventory.addItem("Forbici")
-            app.photos.add(id, null, bytesSource(ByteArray(3000) { (it * 7).toByte() }))
-            app.inventory.addPlace("Scaffale")
+            app.inventory.addItem("Forbici")
+            app.photos.add(null, app.inventory.addPlace("Scaffale"), bytesSource(ByteArray(3000) { (it * 7).toByte() }))
         },
         undoMillis = 200,
     ) { f ->
@@ -909,8 +914,9 @@ class SearchWindowsTest {
         f.session.search.selection.toggle(item)
         f.session.search.selection.moveTo(f.app.inventory.places().single().id)
         waitFor("outdated-keep")
-        onNodeWithText("Le foto di Forbici sono ancora giuste?", substring = true).assertExists()
-        onNodeWithTag("outdated-keep").assertTextEquals("Sono ancora giuste")
+        onNodeWithTag("outdated-text").assertTextEquals("La foto di Scaffale è ancora giusta?")
+        onNodeWithTag("outdated-keep").assertTextEquals("È ancora giusta")
+        onNodeWithTag("outdated-raise").assertTextEquals("Da aggiornare")
     }
 
     /** Back to Search with an item open: the results are where they were left, not scrolled to the open item's row. */

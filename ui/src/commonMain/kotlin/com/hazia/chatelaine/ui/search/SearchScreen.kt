@@ -25,7 +25,7 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.SearchField
-import com.hazia.chatelaine.ui.place.PhotoQuestion
+import com.hazia.chatelaine.ui.place.PlacePhotosQuestion
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
@@ -198,11 +198,9 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
         notice != null -> UndoBar(noticeText(s, notice), null, modifier)
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
         sel.writeFailed -> WriteFailedBar(sel, modifier)
-        ask != null -> PhotoQuestion(
-            // "The photos of …", also of one item: the answer agrees with it.
-            "", many = true, modifier,
-            question = s.photosStillRight(ask.names, ask.itemIds.size), raiseLabel = s.retakeThem,
-        ) { outdated -> model.selection.write { answerPhotos(outdated) } }
+        ask != null -> PlacePhotosQuestion(ask, modifier, onClose = model.selection::closePhotoQuestion) { outdated ->
+            model.selection.write { answerPhotos(outdated) }
+        }
     }
 }
 

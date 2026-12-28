@@ -30,8 +30,10 @@ import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.standing
 import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoDelete
 import com.hazia.chatelaine.ui.photo.PhotoIntake
+import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
@@ -144,7 +146,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * The second pass (P9–P15): [path] the item's place and those above it, top first; [fields] its fields, [fieldDrafts]
  * those being typed ([fieldSaves] those of them saved as they stand, while typing went on), [fieldsEarlier] those with
  * earlier values, and [addable] what Add field offers. [photos] oldest
- * first, [askPhoto] while the photo question shows. The
+ * first, [askPhoto] while the question about them shows, [askPlaces] the one about the photos of the places a move left
+ * and entered. The
  * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
  * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
  * have arrived, [deviceId] this one.
@@ -181,6 +184,7 @@ data class ItemPageState(
     val addable: AddableFields = AddableFields(),
     val photos: List<PhotoRef> = emptyList(),
     val askPhoto: Boolean = false,
+    val askPlaces: PhotoAsk? = null,
     val moveText: String = "",
     val moveEarlier: List<Place> = emptyList(),
     val moveRows: List<MoveRow> = emptyList(),
@@ -290,6 +294,16 @@ class ItemModel(
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
 
+    private val placeAsks = PlacePhotoAsks(app, own) { ask -> _state.update { it.copy(askPlaces = ask) } }
+
+    /** The photos the item had as this visit to the page began (R31): one added since is not asked about. */
+    @Volatile
+    private var firstPhotos: Set<String>? = null
+
+    /** The photo question has been asked in this visit. */
+    @Volatile
+    private var photoAsked = false
+
     init {
         own.launch {
             app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, DEVICE)
@@ -330,6 +344,7 @@ class ItemModel(
         val addable = addableFields(app, on)
         val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
         val photos = app.photos.of(itemId)
+        if (firstPhotos == null) firstPhotos = photos.mapTo(HashSet()) { it.id }
         val devices = app.devices.kinds()
         _state.update { s ->
             if (s.gone) return@update s
@@ -388,6 +403,7 @@ class ItemModel(
             val next = s.copy(
                 gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
+                askPlaces = null,
                 fieldDrafts = emptyMap(), fieldSaves = emptyMap(), viewing = null, deletingPhoto = null,
             )
             if (_state.compareAndSet(s, next)) {
@@ -398,11 +414,23 @@ class ItemModel(
     }
 
     /**
-     * A saved change: an item with photos asks whether they still show it (P14, R31). Not while they are marked
-     * outdated: the page's line says so already, with its own "Still right".
+     * After a new count or a split: an item with photos asks whether they still show it (P14, R31), once in a visit; true
+     * when it does now. Not when the newest was added in this visit, nor while they are marked outdated: the page's line
+     * says so already, with its own "Still right".
      */
-    private fun changed() =
-        _state.update { if (it.photos.isNotEmpty() && it.item?.photoOutdated != true) it.copy(askPhoto = true) else it }
+    private fun askPhoto(): Boolean {
+        val s = _state.value
+        val newest = s.photos.lastOrNull() ?: return false
+        if (photoAsked || newest.id !in firstPhotos.orEmpty() || s.item?.photoOutdated == true) return false
+        photoAsked = true
+        _state.update { it.copy(askPhoto = true) }
+        return true
+    }
+
+    /** After a save that may have changed the count from [before]: a number, and another one, is something a photo shows. */
+    private fun askAfterCount(before: Long?, now: Long?) {
+        if (now != null && now != before) askPhoto()
+    }
 
     // ---- Name and notes (decisions 1 and 2) ----
 
@@ -446,7 +474,6 @@ class ItemModel(
                 else -> it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             }
         }
-        if (!same) changed()
         true
     }
 
@@ -465,7 +492,6 @@ class ItemModel(
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
         }
-        if (!same) changed()
         true
     }
 
@@ -540,7 +566,7 @@ class ItemModel(
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
         }
-        if (!same) changed()
+        askAfterCount(stored.count, count)
         return true
     }
 
@@ -576,7 +602,7 @@ class ItemModel(
         _state.update {
             if (!typed || it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about)) else it
         }
-        changed()
+        askAfterCount(stored.count, count)
         true
     }
 
@@ -593,7 +619,7 @@ class ItemModel(
         endUndo()
         if (!act("quantity") { app.inventory.setQuantity(itemId, c, about) }) return false
         _state.update { it.copy(draftCount = c?.toString() ?: "", countEdit = FieldEdit(seen = c to about)) }
-        changed()
+        askAfterCount(now.count, c)
         true
     }
 
@@ -607,15 +633,20 @@ class ItemModel(
         val before = _state.value.item ?: return emptyList()
         var ids = emptyList<String>()
         if (!act("split") { ids = app.inventory.splitItem(itemId, parts) }) return emptyList()
+        askedBySplit = askPhoto()
         offerUndo(ItemUndo.Split(before.name, parts, ids.drop(1), before.count, before.approx))
         return ids
     }
+
+    /** The last split raised the photo question: its Undo takes the question back too. */
+    @Volatile
+    private var askedBySplit = false
 
     // ---- Tags (decision 5, R05) ----
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        if (act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }) changed()
+        act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }
     }
 
     /**
@@ -624,12 +655,11 @@ class ItemModel(
      */
     suspend fun addNewTag(name: String) {
         endUndo()
-        val done = act("new tag ${name.trim().lowercase()}") {
+        act("new tag ${name.trim().lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
-        if (done) changed()
     }
 
     /** Takes [tagId] off the item; the undo bar offers to put it back. */
@@ -638,7 +668,6 @@ class ItemModel(
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
         if (act("tag $tagId") { app.inventory.untag(listOf(itemId), tagId) }) {
             offerUndo(ItemUndo.TagRemoved(tagId, label))
-            changed()
         }
     }
 
@@ -656,7 +685,12 @@ class ItemModel(
             is ItemUndo.LinkRemoved -> act("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
             is ItemUndo.Split -> act("undo split") { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
         }
-        if (!done) offerUndo(u)
+        if (!done) {
+            offerUndo(u)
+        } else if (u is ItemUndo.Split && askedBySplit && _state.value.askPhoto) {
+            _state.update { it.copy(askPhoto = false) }
+            photoAsked = false
+        }
     }
 
     private fun offerUndo(u: ItemUndo) {
@@ -738,9 +772,15 @@ class ItemModel(
     suspend fun moveTo(placeId: String): Boolean {
         val item = _state.value.item ?: return false
         if (item.placeId == placeId && !item.away) return true
+        val from = storedItem()?.placeId
         if (!act("place") { app.inventory.placeItem(itemId, placeId) }) return false
-        changed()
+        askAfterMove(from, placeId)
         return true
+    }
+
+    /** The item left [from] for [to]: the question is about those places' photos, not its own (search.md S3). */
+    private suspend fun askAfterMove(from: String?, to: String?) {
+        if (from != to) placeAsks.moved(listOfNotNull(from, to))
     }
 
     /** Take out (R30): in use / away, its place kept. */
@@ -753,9 +793,7 @@ class ItemModel(
     private suspend fun setAway(away: Boolean): Boolean {
         val item = _state.value.item ?: return false
         if (away && item.placeId == null) return false
-        if (!act("away") { app.inventory.setAway(itemId, away) }) return false
-        changed()
-        return true
+        return act("away") { app.inventory.setAway(itemId, away) }
     }
 
     // ---- Fields (P10, R43–R46) ----
@@ -807,7 +845,6 @@ class ItemModel(
                 else -> it.copy(fieldDrafts = it.fieldDrafts - defId)
             }
         }
-        if (input != row.value) changed()
         true
     }
 
@@ -821,7 +858,7 @@ class ItemModel(
     suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
         // One pick takes the place of the last; of several, each is a change of its own.
-        val ok = act(if (row.def.multi) "field $defId $optionId" else "field $defId") {
+        act(if (row.def.multi) "field $defId $optionId" else "field $defId") {
             val now = (app.fields.get(itemId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
             val next = when {
                 optionId in now -> now - optionId
@@ -830,15 +867,9 @@ class ItemModel(
             }
             app.fields.set(itemId, defId, FieldInput.Choice(next))
         }
-        if (ok) changed()
-        ok
     }
 
-    private suspend fun setField(defId: String, input: FieldInput): Boolean {
-        if (!act("field $defId") { app.fields.set(itemId, defId, input) }) return false
-        changed()
-        return true
-    }
+    private suspend fun setField(defId: String, input: FieldInput): Boolean = act("field $defId") { app.fields.set(itemId, defId, input) }
 
     /** Link it: links the field whose picker is open to the row picked, and closes the picker. */
     suspend fun confirmLink(): Boolean {
@@ -883,8 +914,22 @@ class ItemModel(
 
     /** The photo question's answer: "It’s outdated" marks the photos to retake; either way the question goes. */
     suspend fun answerPhoto(outdated: Boolean) {
-        _state.update { it.copy(askPhoto = false) }
+        closePhotoQuestion()
         if (outdated) act("outdated") { app.inventory.setPhotoOutdated(itemId, true) }
+    }
+
+    /** ✕ on the photo question: it goes, and the photos stay as they were. */
+    fun closePhotoQuestion() = _state.update { it.copy(askPhoto = false) }
+
+    /** The answer about the places' photos after a move: "Retake them" marks each outdated; either way the question goes. */
+    suspend fun answerPlacePhotos(outdated: Boolean) {
+        val places = placeAsks.close()
+        if (outdated) act("outdated places") { placeAsks.retake(places) }
+    }
+
+    /** ✕ on that question. */
+    suspend fun closePlacePhotos() {
+        placeAsks.close()
     }
 
     /**
@@ -1006,9 +1051,11 @@ class ItemModel(
                 }
             }
         }
+        val before = storedItem()
         return try {
             withContext(NonCancellable) { app.history.restore(lost) }
-            changed()
+            if (lost.group == ItemGroup.QUANTITY.key) askAfterCount(before?.count, storedItem()?.count)
+            if (lost.group == ItemGroup.PLACE.key) askAfterMove(before?.placeId, storedItem()?.placeId)
             true
         } catch (e: CancellationException) {
             throw e

@@ -89,6 +89,9 @@ class AppSession(
      */
     val search = SearchModel(app, scope, undoMillis, { settings.settings.value.dismissedNotices }) { id ->
         quickAddVisit.value?.opening(id)
+    }.also { model ->
+        // Leaving Search ends the visit: the next one may ask about the same photos again (R31).
+        scope.launch { nav.stack.collect { if (it.last() != Route.Search) model.selection.leftSearch() } }
     }
 
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
@@ -202,7 +205,13 @@ class AppSession(
     /** A mark still being saved is waited for: one that fails has no screen to say it on. */
     private fun endRegions(model: RegionsModel) {
         model.close()
-        scope.launch { if (model.lostWrite()) late.say(LateFailure.NotSaved(model.state.value.place?.name)) }
+        scope.launch {
+            if (model.lostWrite()) late.say(LateFailure.NotSaved(model.state.value.place?.name))
+            // The photos of the places marking took items from: the place's page asks, back on screen, or Search, where
+            // an item opened from the marks shows on Windows.
+            val from = model.takenFrom()
+            placePageModel.value?.takeIf { it.placeId == model.placeId }?.takenFrom(from) ?: search.selection.takenFrom(from)
+        }
     }
 
     private val tagItemsPage = MutableStateFlow<TagItemsModel?>(null)

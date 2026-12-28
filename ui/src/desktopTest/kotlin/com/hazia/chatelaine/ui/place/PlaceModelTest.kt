@@ -311,9 +311,9 @@ class PlaceModelTest {
         assertNull(inv.getPlace(cabinet))
     }
 
-    /** Decision 10, R31: a saved change to a place with a photo asks once; the answer is stored; no photo, no question. */
+    /** Decision 10, R31: an item or a place added here asks once in a visit; the answer is stored; no photo, no question. */
     @Test
-    fun thePhotoQuestionAfterAChange() = withApp { app, scope ->
+    fun thePhotoQuestionAfterAddingSomething() = withApp { app, scope ->
         val inv = app.inventory
         val cabinet = inv.addPlace("Cabinet")
         val drawer = inv.addPlace("Drawer")
@@ -321,26 +321,78 @@ class PlaceModelTest {
         val m = PlaceModel(app, cabinet, scope)
         m.state.await { it.photo != null }
         assertFalse(m.state.value.askPhoto)
-        m.editNotes("bleach and sponges")
-        assertTrue(m.commitNotes())
+        assertNotNull(m.addItemHere("Sponges"))
         assertTrue(m.state.value.askPhoto)
-        m.answerPhoto(outdated = false)
+        m.closePhotoQuestion()
         assertFalse(m.state.value.askPhoto)
         assertFalse(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
-        m.editName("Cabinet under the sink")
-        assertTrue(m.commitName())
-        assertTrue(m.state.value.askPhoto)
-        m.answerPhoto(outdated = true)
-        assertFalse(m.state.value.askPhoto)
-        assertTrue(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
+        assertNotNull(m.addPlaceHere("Shelf"))
+        assertFalse(m.state.value.askPhoto, "once in a visit")
         m.close()
+
+        val again = PlaceModel(app, cabinet, scope)
+        again.state.await { it.photo != null }
+        assertNotNull(again.addPlaceHere("Basket"))
+        assertTrue(again.state.value.askPhoto)
+        again.answerPhoto(outdated = true)
+        assertFalse(again.state.value.askPhoto)
+        assertTrue(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
+        again.close()
 
         val plain = PlaceModel(app, drawer, scope)
         plain.state.await { !it.loading }
-        plain.editName("Drawer 2")
-        assertTrue(plain.commitName())
+        assertNotNull(plain.addItemHere("Pins"))
         assertFalse(plain.state.value.askPhoto)
         plain.close()
+    }
+
+    /** R31: a name, notes or a tag change nothing the photo shows; a photo added in the visit shows the place as it is. */
+    @Test
+    fun otherChangesDoNotAskAboutThePhoto() = withApp { app, scope ->
+        val inv = app.inventory
+        val cabinet = inv.addPlace("Cabinet")
+        val tag = inv.addTag("cleaning")
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        m.editName("Cabinet under the sink")
+        assertTrue(m.commitName())
+        m.editNotes("bleach and sponges")
+        assertTrue(m.commitNotes())
+        m.addTag(tag)
+        m.state.await { it.tags.size == 1 }
+        m.removeTag(tag)
+        m.addNewTag("wet")
+        assertFalse(m.state.value.askPhoto)
+        val old = m.state.value.photo?.id
+        app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 5).toByte() }) })
+        m.state.await { it.photo?.id != old }
+        assertNotNull(m.addItemHere("Sponges"))
+        assertFalse(m.state.value.askPhoto)
+        m.close()
+    }
+
+    /** R31: a place moved asks about the photos of the place it was in and the one it is in now, not about its own. */
+    @Test
+    fun movingAPlaceAsksAboutThePlacesItLeftAndEntered() = withApp { app, scope ->
+        val inv = app.inventory
+        val bathroom = inv.addPlace("Bathroom")
+        val kitchen = inv.addPlace("Kitchen")
+        val cabinet = inv.addPlace("Cabinet", bathroom)
+        listOf(bathroom, kitchen, cabinet).forEachIndexed { i, id ->
+            app.photos.add(null, id, ByteSource { bytesInput(ByteArray(3000) { b -> (b * (3 + i)).toByte() }) })
+        }
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        assertTrue(m.moveTo(kitchen))
+        assertEquals(listOf("Bathroom", "Kitchen"), m.state.value.askPlaces?.names)
+        assertFalse(m.state.value.askPhoto)
+        m.answerPlacePhotos(outdated = true)
+        assertNull(m.state.value.askPlaces)
+        assertTrue(assertNotNull(inv.getPlace(bathroom)).photoOutdated)
+        assertTrue(assertNotNull(inv.getPlace(kitchen)).photoOutdated)
+        assertFalse(assertNotNull(inv.getPlace(cabinet)).photoOutdated)
+        m.close()
     }
 
     /** A move a sync made impossible (the target now inside this place) is refused, and the picker shows it so. */
@@ -498,8 +550,7 @@ class PlaceModelTest {
         inv.setPhotoOutdated(cabinet, true)
         val m = PlaceModel(app, cabinet, scope)
         m.state.await { it.photo != null && it.place?.photoOutdated == true }
-        m.editNotes("bleach and sponges")
-        assertTrue(m.commitNotes())
+        assertTrue(m.addItemHere("Sponges") != null)
         assertFalse(m.state.value.askPhoto)
         m.close()
     }
@@ -648,8 +699,7 @@ class PlaceModelTest {
         app.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
         val m = PlaceModel(app, cabinet, scope)
         m.state.await { it.photo != null }
-        m.editNotes("bleach and sponges")
-        assertTrue(m.commitNotes())
+        assertTrue(m.addItemHere("Sponges") != null)
         m.openSheet(PlaceSheet.Move)
         m.closeSheet()
         assertTrue(m.state.value.askPhoto)

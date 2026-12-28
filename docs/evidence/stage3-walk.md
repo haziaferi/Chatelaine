@@ -58,8 +58,9 @@ Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, ov
 | A photo of an item with the camera held sideways, auto-rotate off; Retake; then Use photo (R41) | Retake goes back to the camera; the photo kept is the second one, upright | |
 | Mark items on the cabinet's photo: three frames, one on something already in the cabinet, one on something from another place, one with Make and mark it; then a tap inside each (R29, R41) | each tap opens its item; the one from another place is now in the cabinet | |
 | A mark removed, then Undo (R41) | it goes, then comes back | |
-| An item's photo from the gallery; then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
-| "It's outdated" again, then New photo (R31) | the new photo clears the line | |
+| An item's photo from the gallery; leave the item and open it again (a photo added in the same visit is not asked about); then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
+| The item left and opened again, its count changed, "It's outdated" again, then New photo (R31) | the new photo clears the line | |
+| Two items from the cabinet, which has a photo, moved from Search to another place; wait until Undo is gone; then ✕ (R31) | one question about the cabinet's photo, in words that read well; ✕ closes it, and the cabinet's page shows no line | |
 | Settings → Fields → New field, once for each type; put them on an item and on the cabinet; fill in each (R44) | every type can be filled in on both, the checkbox and the choice on the place too. The link shows the names of what it points to, and a tap opens one | |
 | A date as month and year; a choice renamed, left with Back (R44) | the date shows as month and year; the new name is kept | |
 | A backup restored on cleared app data, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with the newest one (R44) | every field value and photo it holds is back | |

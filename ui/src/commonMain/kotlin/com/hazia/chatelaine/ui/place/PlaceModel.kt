@@ -31,8 +31,10 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
 import com.hazia.chatelaine.ui.item.ItemUndo
 import com.hazia.chatelaine.ui.photo.PhotoAdded
+import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoDelete
 import com.hazia.chatelaine.ui.photo.PhotoIntake
+import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
 import com.hazia.chatelaine.ui.search.tagPath
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.selection.tagNamed
@@ -161,7 +163,9 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
  * the places above it, top first; [children] and [items] what it holds directly; [tags] with [tagLabels] their paths;
  * [fields] its fields and [addable] what Add field offers. [draftName], [draftNotes], [fieldDrafts] and [fieldSaves], as
- * the Item page's. [photo] its newest photo, if any; [askPhoto] while the photo question shows (decision 10, R31).
+ * the Item page's. [photo] its newest photo, if any; [askPhoto] while the question about it shows (decision 10, R31),
+ * [askPlaces] the one about the photos of other places: those this one was moved out of or into, or that a mark took an
+ * item from.
  * [undo] what the undo bar offers to take back, as the Item page's: a tag or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
@@ -195,6 +199,7 @@ data class PlacePageState(
     val nameRefused: Boolean = false,
     val photo: PhotoRef? = null,
     val askPhoto: Boolean = false,
+    val askPlaces: PhotoAsk? = null,
     val undo: ItemUndo? = null,
     val sheet: PlaceSheet? = null,
     val moveText: String = "",
@@ -274,6 +279,16 @@ class PlaceModel(
     @Volatile
     private var deleting = false
 
+    private val placeAsks = PlacePhotoAsks(app, own) { ask -> _state.update { it.copy(askPlaces = ask) } }
+
+    /** The photo the place had as this visit to the page began, null until read (R31): one added since is not asked about. */
+    @Volatile
+    private var firstPhoto: Set<String>? = null
+
+    /** The photo question has been asked in this visit. */
+    @Volatile
+    private var photoAsked = false
+
     init {
         own.launch {
             app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, PHOTO_REGION)
@@ -316,6 +331,7 @@ class PlaceModel(
         val rows = fields.map { fieldRow(app, placeId, it) }
         val addable = addableFields(app, fields.mapTo(HashSet()) { it.id })
         val photo = app.photos.of(placeId).lastOrNull()
+        if (firstPhoto == null) firstPhoto = setOfNotNull(photo?.id)
         val regions = photo?.let { inventory.regions(it.id) }.orEmpty()
         val names = contents.items.associateTo(HashMap()) { it.id to it.name }
         // The items right here are read already; a mark's item may be deeper in, on a shelf of this place.
@@ -370,7 +386,7 @@ class PlaceModel(
             val s = _state.value
             if (s.gone) return
             val next = s.copy(
-                gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false, undo = null,
+                gone = true, deletedHere = deletedHere, loading = false, sheet = null, deleting = null, askPhoto = false, askPlaces = null, undo = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), failed = false, viewingPhoto = false, deletingPhoto = null,
                 replacing = null,
             )
@@ -420,7 +436,6 @@ class PlaceModel(
                 else -> it.copy(draftName = trimmed, nameEdit = FieldEdit(seen = trimmed))
             }
         }
-        if (!same) changed()
         true
     }
 
@@ -439,7 +454,6 @@ class PlaceModel(
             if (it.draftNotes == draft) it.copy(notesEdit = FieldEdit(seen = draft))
             else it.copy(notesEdit = it.notesEdit.copy(seen = draft))
         }
-        if (!same) changed()
         true
     }
 
@@ -463,7 +477,7 @@ class PlaceModel(
         if (trimmed.isEmpty()) return null
         var id: String? = null
         if (!write("new place") { id = app.inventory.addPlace(trimmed, placeId) }) return null
-        changed()
+        askPhoto()
         return id
     }
 
@@ -473,7 +487,7 @@ class PlaceModel(
         if (trimmed.isEmpty()) return null
         var id: String? = null
         if (!write("new item") { id = app.inventory.addItem(trimmed, placeId) }) return null
-        changed()
+        askPhoto()
         return id
     }
 
@@ -481,7 +495,7 @@ class PlaceModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        if (write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) }) changed()
+        write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) }
         closeSheet()
     }
 
@@ -490,12 +504,11 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         endUndo()
-        val ok = write("new tag ${trimmed.lowercase()}") {
+        write("new tag ${trimmed.lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
             inventory.tagPlace(placeId, id)
         }
-        if (ok) changed()
         closeSheet()
     }
 
@@ -505,7 +518,6 @@ class PlaceModel(
         val label = s.tagLabels.getOrNull(s.tags.indexOfFirst { it.id == tagId }) ?: return
         if (write("tag $tagId") { app.inventory.untagPlace(placeId, tagId) }) {
             offerUndo(ItemUndo.TagRemoved(tagId, label))
-            changed()
         }
     }
 
@@ -590,16 +602,12 @@ class PlaceModel(
                 else -> it.copy(fieldDrafts = it.fieldDrafts - defId)
             }
         }
-        if (input != row.value) changed()
         true
     }
 
     /** A checkbox field ticked or not. */
-    suspend fun setCheck(defId: String, on: Boolean): Boolean {
-        if (!write("field $defId") { app.fields.set(placeId, defId, FieldInput.Check(on)) }) return false
-        changed()
-        return true
-    }
+    suspend fun setCheck(defId: String, on: Boolean): Boolean =
+        write("field $defId") { app.fields.set(placeId, defId, FieldInput.Check(on)) }
 
     /**
      * A choice field's [optionId] picked, or unpicked; a field that takes one pick holds only the last one picked. The
@@ -608,7 +616,7 @@ class PlaceModel(
     suspend fun toggleChoice(defId: String, optionId: String): Boolean = saving.withLock {
         val row = _state.value.fields.firstOrNull { it.def.id == defId } ?: return false
         // One pick takes the place of the last; of several, each is a change of its own.
-        val ok = write(if (row.def.multi) "field $defId $optionId" else "field $defId") {
+        write(if (row.def.multi) "field $defId $optionId" else "field $defId") {
             val now = (app.fields.get(placeId, defId) as? FieldInput.Choice)?.optionIds.orEmpty()
             val next = when {
                 optionId in now -> now - optionId
@@ -617,8 +625,6 @@ class PlaceModel(
             }
             app.fields.set(placeId, defId, FieldInput.Choice(next))
         }
-        if (ok) changed()
-        ok
     }
 
     /** Link it: links the field whose picker is open to the row picked, and closes the picker. */
@@ -760,7 +766,7 @@ class PlaceModel(
         written(ok, "place")
         if (ok) {
             closeSheet()
-            changed()
+            placeAsks.moved(listOfNotNull(place.parentId, parentId))
         }
         return ok
     }
@@ -811,18 +817,40 @@ class PlaceModel(
     // ---- The photo question (decision 10, R31) ----
 
     /**
-     * After a change saved here: a place with a photo asks whether the photo still shows it. Not while it is marked
-     * outdated: the page's line says so already, with its own "Still right".
+     * After an item or a place was added here: a place with a photo asks whether the photo still shows it, once in a
+     * visit. Not when the photo was added in this visit, nor while it is marked outdated: the page's line says so already,
+     * with its own "Still right".
      */
-    private fun changed() =
-        _state.update { if (it.photo != null && it.place?.photoOutdated != true) it.copy(askPhoto = true) else it }
+    private fun askPhoto() {
+        val s = _state.value
+        val photo = s.photo ?: return
+        if (photoAsked || photo.id !in firstPhoto.orEmpty() || s.place?.photoOutdated == true) return
+        photoAsked = true
+        _state.update { it.copy(askPhoto = true) }
+    }
 
     /** Still right, or It's outdated ([outdated]): the question goes, the answer is stored. */
     suspend fun answerPhoto(outdated: Boolean) {
-        _state.update { it.copy(askPhoto = false) }
+        closePhotoQuestion()
         if (outdated) write("outdated") { app.inventory.setPhotoOutdated(placeId, true) }
     }
 
+    /** ✕ on the photo question: it goes, and the photo stays as it was. */
+    fun closePhotoQuestion() = _state.update { it.copy(askPhoto = false) }
+
+    /** Marking took items out of [placeIds] into this place (camera.md decision 9): asks about those places' photos. */
+    suspend fun takenFrom(placeIds: Set<String>) = placeAsks.moved(placeIds)
+
+    /** The answer about other places' photos: "Retake them" marks each outdated; either way the question goes. */
+    suspend fun answerPlacePhotos(outdated: Boolean) {
+        val places = placeAsks.close()
+        if (outdated) write("outdated places") { placeAsks.retake(places) }
+    }
+
+    /** ✕ on that question. */
+    suspend fun closePlacePhotos() {
+        placeAsks.close()
+    }
     // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
 
     /**

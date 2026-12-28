@@ -92,6 +92,7 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
+import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoNotice
 import com.hazia.chatelaine.ui.photo.PhotoViewFrame
 import com.hazia.chatelaine.ui.places.PlaceListRow
@@ -252,7 +253,12 @@ internal fun PlaceSections(
                 modifier = anchor("place-flag").padding(top = spaceToken("s")),
             )
         }
-        if (photo != null && state.askPhoto) PhotoQuestion(place.name, many = false) { outdated -> model.save { answerPhoto(outdated) } }
+        val ask = state.askPlaces
+        if (photo != null && state.askPhoto) {
+            PhotoQuestion(place.name, many = false, onClose = model::closePhotoQuestion) { outdated -> model.save { answerPhoto(outdated) } }
+        } else if (ask != null) {
+            PlacePhotosQuestion(ask, onClose = { model.save { closePlacePhotos() } }) { outdated -> model.save { answerPlacePhotos(outdated) } }
+        }
         if (photo != null && onMarkItems != null) {
             ActionButton(
                 s.markItems, onMarkItems, testTag = "place-photo-mark", kind = ButtonKind.Secondary,
@@ -414,8 +420,8 @@ private fun PlacePhoto(
 /**
  * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
  * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
- * outdated does. [onAnswer] hears true for It's outdated. Search's question after a bulk move (search.md S3) passes its
- * own [question] and [raiseLabel] ("Retake them"), with no hint line.
+ * outdated does. [onAnswer] hears true for It's outdated; ✕ ([onClose]) closes the question with no answer. The question
+ * after a move ([PlacePhotosQuestion]) passes its own [question] and [raiseLabel], with no hint line.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -425,6 +431,7 @@ internal fun PhotoQuestion(
     modifier: Modifier = Modifier,
     question: String? = null,
     raiseLabel: String? = null,
+    onClose: () -> Unit,
     onAnswer: (outdated: Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -437,6 +444,7 @@ internal fun PhotoQuestion(
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
             BasicText(question ?: s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+            IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close")
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
@@ -448,6 +456,16 @@ internal fun PhotoQuestion(
         }
         if (question == null) BasicText(s.outdatedHint(many), Modifier.testTag("outdated-hint").padding(top = spaceToken("s")), style = type("meta", p.sub))
     }
+}
+
+/** The question about the photos of the places a move left and entered (search.md S3), in Search and on a page. */
+@Composable
+internal fun PlacePhotosQuestion(ask: PhotoAsk, modifier: Modifier = Modifier, onClose: () -> Unit, onAnswer: (outdated: Boolean) -> Unit) {
+    val s = LocalStrings.current
+    val many = ask.names.size > 1
+    PhotoQuestion(
+        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), onClose = onClose, onAnswer = onAnswer,
+    )
 }
 
 /** Notes (`place-notes`): several lines, three lines high, underlined in `colour-accent`, as the Item page's. */

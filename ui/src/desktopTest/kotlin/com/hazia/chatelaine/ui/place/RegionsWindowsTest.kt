@@ -146,6 +146,43 @@ class RegionsWindowsTest {
         assertEquals(f.item("Bleach"), runBlocking { f.app.inventory.itemAt(f.photo, 0.5, 0.5) })
     }
 
+    /** The cabinet, and Drain cleaner in the Hall, which has a photo; the item marked on the cabinet's photo, so moved here. */
+    private fun markedFromTheHall(check: suspend ComposeUiTest.(Fixture) -> Unit) = withSession({ app ->
+        cabinet()(app)
+        val hall = app.inventory.addPlace("Hall")
+        app.inventory.addItem("Drain cleaner", hall)
+        app.photos.add(null, hall, bytesSource(ByteArray(3000) { (it * 5).toByte() }))
+    }) { f ->
+        openMarking()
+        drag(Offset(0.3f, 0.3f), Offset(0.7f, 0.7f))
+        waitFor("sheet-title")
+        val marking = f.session.regions(f.place)
+        marking.setFind("Drain cleaner")
+        marking.pick(f.item("Drain cleaner"))
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("region-confirm").assertIsEnabled() }.isSuccess }
+        onNodeWithTag("region-confirm").performClick()
+        waitGone("sheet-title")
+        waitFor("region-removed-text") // saved: its Undo shows
+        check(f)
+    }
+
+    /** Decision 9, R31: back on the place's pane, the question is about the photo of the place the item left. */
+    @Test
+    fun backFromMarkingAsksAboutThePlaceLeft() = markedFromTheHall { _ ->
+        press(Key.Escape)
+        waitText("outdated-text", "Does the photo of Hall still show what’s in it?")
+        waitFor("place-photo")
+    }
+
+    /** The same when the marked item is opened instead: that leaves for Search, which asks. */
+    @Test
+    fun anItemOpenedFromTheMarksAsksInSearch() = markedFromTheHall { f ->
+        onNodeWithTag("region-0").performMouseInput { doubleClick() }
+        waitText("item-name", "Drain cleaner")
+        waitText("outdated-text", "Does the photo of Hall still show what’s in it?")
+        assertEquals(Route.Search, f.session.nav.stack.value.last())
+    }
+
     /** Decision 6: on the Place pane the mark is a frame; a click inside it opens its item (itemAt). */
     @Test
     fun aClickInsideAMarkOpensItsItem() = withSession(cabinet(marked = true)) { f ->
