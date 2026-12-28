@@ -14,6 +14,7 @@ import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
+import com.hazia.chatelaine.ui.photo.photosNow
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
 import com.hazia.chatelaine.ui.place.placeTree
@@ -105,7 +106,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private val _state = MutableStateFlow(SelectionState())
     val state: StateFlow<SelectionState> = _state.asStateFlow()
 
-    /** The places' photos asked about in this visit to Search, on Windows by the items open in its pane too (R31). */
+    /** The photos asked about in this visit to Search, on Windows by the items open in its pane too (R31). */
     val askedPhotos = AskedPhotos()
 
     private val placeAsks = PlacePhotoAsks(app, scope, askedPhotos) { ask -> _state.update { it.copy(photoAsk = ask) } }
@@ -272,7 +273,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ids.isEmpty()) return
         val before = inventory.items(ids).associate { it.id to ItemSpot(it.placeId, it.away) }
         val name = inventory.getPlace(placeId)?.name.orEmpty()
-        val photos = placeAsks.photosNow()
+        val photos = photosNow(app)
         inventory.moveItems(ids, placeId)
         photosAtMove = photos
         val move = BulkMove(placeId, name, before)
@@ -388,7 +389,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     suspend fun takenFrom(placeIds: Set<String>) = placeAsks.moved(placeIds)
 
     /** Search shows again: a new visit, which may ask about the same photos again (R31). */
-    suspend fun backInSearch() = placeAsks.newVisit()
+    suspend fun backInSearch() = askedPhotos.newVisit(app)
 
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()

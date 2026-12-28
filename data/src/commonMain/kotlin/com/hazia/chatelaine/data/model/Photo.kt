@@ -69,8 +69,8 @@ internal interface PhotoDao {
     @Query("SELECT * FROM photo WHERE place_id = :placeId ORDER BY id")
     suspend fun photosOfPlace(placeId: String): List<PhotoEntity>
 
-    @Query("SELECT id FROM photo WHERE place_id IS NOT NULL")
-    suspend fun idsOnPlaces(): List<String>
+    @Query("SELECT id FROM photo")
+    suspend fun ids(): List<String>
 
     /** The hash of every photo: the files a device keeps and carries (R56). */
     @Query("SELECT DISTINCT hash FROM photo")

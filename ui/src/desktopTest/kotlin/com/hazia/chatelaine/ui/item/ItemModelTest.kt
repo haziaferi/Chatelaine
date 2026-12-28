@@ -733,7 +733,7 @@ class ItemModelTest {
         app.inventory.setPhotoOutdated(id, true)
         val m = page(app, id, scope)
         m.state.await { it.photos.size == 1 && it.item?.photoOutdated == true }
-        assertTrue(m.stepCount(+1))
+        assertTrue(m.setQuantity(2, approx = false))
         assertFalse(m.state.value.askPhoto)
     }
 

@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -148,6 +149,15 @@ class AppSession(
 
     private val placePageModel = MutableStateFlow<PlaceModel?>(null)
 
+    /** On Windows the places open in Places' pane: one visit, until another screen opens, as Search's (R31). */
+    private val placesVisit = AskedPhotos().also { visit ->
+        scope.launch {
+            nav.stack.map { it.last() }.distinctUntilChanged().collect {
+                if (it == Route.Places || it is Route.Place) visit.newVisit(app)
+            }
+        }
+    }
+
     /**
      * The Place page's model for [placeId]: the open one when it is that place's (a rotation keeps its drafts), else a
      * new one, the older one's drafts saved and closed. A place deleted on another device closes its page, and Places
@@ -155,7 +165,8 @@ class AppSession(
      */
     fun placePage(placeId: String): PlaceModel {
         placePageModel.value?.let { if (it.placeId == placeId) return it }
-        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis) { gone ->
+        val visit = if (itemOpensInPane) placesVisit else AskedPhotos()
+        val made = PlaceModel(app, placeId, scope, { stringsFor(language.value) }, photoIntake, undoMillis, visit) { gone ->
             places.placeGone(placeId, elsewhere = !gone.deletedHere)
             if (!gone.deletedHere || nav.stack.value.lastOrNull() == Route.Place(placeId)) {
                 nav.closePlace(placeId)

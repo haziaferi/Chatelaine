@@ -30,6 +30,7 @@ import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
 import com.hazia.chatelaine.ui.item.ItemUndo
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoDelete
@@ -244,7 +245,7 @@ data class PlacePageState(
  * draft over a synced value, which goes to history when the draft is saved (as the Item page's fields).
  *
  * [onGone] is called once, when the place is deleted, here ([PlacePageState.deletedHere]) or on another device. [close]
- * ends the page's reads. [intake] adds photos (none: an add fails).
+ * ends the page's reads. [intake] adds photos (none: an add fails). [askedPhotos] is the visit it opens in (R31).
  */
 class PlaceModel(
     private val app: AppData,
@@ -253,6 +254,7 @@ class PlaceModel(
     private val strings: () -> Strings = { EnStrings },
     private val intake: PhotoIntake? = null,
     private val undoMillis: Long = UNDO_MILLIS,
+    private val askedPhotos: AskedPhotos = AskedPhotos(),
     private val onGone: (PlacePageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -279,17 +281,11 @@ class PlaceModel(
     @Volatile
     private var deleting = false
 
-    private val placeAsks = PlacePhotoAsks(app, own) { ask -> _state.update { it.copy(askPlaces = ask) } }
-
-    /** The photo the place had as this visit to the page began, null until read (R31): one added since is not asked about. */
-    @Volatile
-    private var firstPhoto: Set<String>? = null
-
-    /** The photo question has been asked in this visit. */
-    @Volatile
-    private var photoAsked = false
+    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask -> _state.update { it.copy(askPlaces = ask) } }
 
     init {
+        askedPhotos.join(this) { _state.value.let { s -> setOfNotNull(s.photo?.id?.takeIf { s.askPhoto }) } }
+        own.launch { _state.collect { if (it.askPlaces != null && !it.askPhoto) placeAsks.wasSeen() } }
         own.launch {
             app.changes(PLACE_TABLE, ITEM, TAG, ITEM_TAG, PLACE_TAG, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, PHOTO_REGION)
                 .collectLatest {
@@ -330,8 +326,8 @@ class PlaceModel(
         val fields = app.fields.fieldsForPlace(placeId)
         val rows = fields.map { fieldRow(app, placeId, it) }
         val addable = addableFields(app, fields.mapTo(HashSet()) { it.id })
+        askedPhotos.begin(app)
         val photo = app.photos.of(placeId).lastOrNull()
-        if (firstPhoto == null) firstPhoto = setOfNotNull(photo?.id)
         val regions = photo?.let { inventory.regions(it.id) }.orEmpty()
         val names = contents.items.associateTo(HashMap()) { it.id to it.name }
         // The items right here are read already; a mark's item may be deeper in, on a shelf of this place.
@@ -824,8 +820,8 @@ class PlaceModel(
     private fun askPhoto() {
         val s = _state.value
         val photo = s.photo ?: return
-        if (photoAsked || photo.id !in firstPhoto.orEmpty() || s.place?.photoOutdated == true) return
-        photoAsked = true
+        if (!askedPhotos.mayAsk(photo.id) || s.place?.photoOutdated == true) return
+        askedPhotos.ask(setOf(photo.id))
         _state.update { it.copy(askPhoto = true) }
     }
 
@@ -1070,7 +1066,11 @@ class PlaceModel(
         own.launch { block() }
     }
 
-    fun close() = job.cancel()
+    fun close() {
+        askedPhotos.leave(this)
+        placeAsks.end()
+        job.cancel()
+    }
 
     /**
      * One write, not cancelled with the page; false when it failed, which shows the failure line. [what] tells the same

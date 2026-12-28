@@ -258,8 +258,7 @@ const val EARLIER_PLACES = 3
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
  * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
  * timers. [onGone] is called once, when the item is deleted, here or elsewhere. [intake] adds photos (none: an add
- * fails). [strings] are the interface's, which a typed field is read in. [askedPhotos] are the places' photos asked about
- * in the visit it opens in.
+ * fails). [strings] are the interface's, which a typed field is read in. [askedPhotos] is the visit it opens in (R31).
  */
 class ItemModel(
     private val app: AppData,
@@ -268,7 +267,7 @@ class ItemModel(
     private val undoMillis: Long = UNDO_MILLIS,
     private val intake: PhotoIntake? = null,
     private val strings: () -> Strings = { EnStrings },
-    askedPhotos: AskedPhotos = AskedPhotos(),
+    private val askedPhotos: AskedPhotos = AskedPhotos(),
     private val stepPause: Long = STEP_PAUSE_MILLIS,
     private val onGone: (ItemPageState) -> Unit = {},
 ) {
@@ -303,15 +302,13 @@ class ItemModel(
 
     private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask -> _state.update { it.copy(askPlaces = ask) } }
 
-    /** The photos the item had as this visit to the page began (R31): one added since is not asked about. */
+    /** The page is being left ([finish]): what it still saves has no page to ask on. */
     @Volatile
-    private var firstPhotos: Set<String>? = null
-
-    /** The photo question has been asked in this visit. */
-    @Volatile
-    private var photoAsked = false
+    private var ending = false
 
     init {
+        askedPhotos.join(this) { _state.value.let { if (it.askPhoto) it.photoIds() else emptySet() } }
+        own.launch { _state.collect { if (it.askPlaces != null && !it.askPhoto) placeAsks.wasSeen() } }
         own.launch {
             app.changes(ITEM, TAG, ITEM_TAG, PLACE_TABLE, FIELD_DEF, FIELD_OPTION, FIELD_ATTACH, FIELD_VALUE, PHOTO, DEVICE)
                 .collectLatest {
@@ -350,8 +347,8 @@ class ItemModel(
         val on = defs.mapTo(HashSet()) { it.id }
         val addable = addableFields(app, on)
         val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
+        askedPhotos.begin(app)
         val photos = app.photos.of(itemId)
-        if (firstPhotos == null) firstPhotos = photos.mapTo(HashSet()) { it.id }
         val devices = app.devices.kinds()
         _state.update { s ->
             if (s.gone) return@update s
@@ -421,18 +418,20 @@ class ItemModel(
     }
 
     /**
-     * After a new count or a split: an item with photos asks whether they still show it (P14, R31), once in a visit; true
-     * when it does now. Not when the newest was added in this visit, nor while they are marked outdated: the page's line
-     * says so already, with its own "Still right".
+     * After a new count or a split: an item with photos asks whether they still show it (P14, R31), once in a visit; the
+     * photos it asks about now, none when it does not. Not when the newest was added in this visit, nor while they are
+     * marked outdated: the page's line says so already, with its own "Still right".
      */
-    private fun askPhoto(): Boolean {
+    private fun askPhoto(): Set<String> {
         val s = _state.value
-        val newest = s.photos.lastOrNull() ?: return false
-        if (s.gone || photoAsked || newest.id !in firstPhotos.orEmpty() || s.item?.photoOutdated == true) return false
-        photoAsked = true
+        val newest = s.photos.lastOrNull() ?: return emptySet()
+        if (s.gone || ending || !askedPhotos.mayAsk(newest.id) || s.item?.photoOutdated == true) return emptySet()
+        val now = askedPhotos.ask(s.photoIds())
         _state.update { it.copy(askPhoto = true) }
-        return true
+        return now
     }
+
+    private fun ItemPageState.photoIds() = photos.mapTo(HashSet()) { it.id }
 
     /** After a save that may have changed the count from [before]: a number, and another one, is something a photo shows. */
     private fun askAfterCount(before: Long?, now: Long?) {
@@ -663,9 +662,9 @@ class ItemModel(
         return ids
     }
 
-    /** The last split raised the photo question: its Undo takes the question back too. */
+    /** The photos the last split asked about, if it did: its Undo takes the question back too. */
     @Volatile
-    private var askedBySplit = false
+    private var askedBySplit: Set<String> = emptySet()
 
     // ---- Tags (decision 5, R05) ----
 
@@ -712,9 +711,9 @@ class ItemModel(
         }
         if (!done) {
             offerUndo(u)
-        } else if (u is ItemUndo.Split && askedBySplit && _state.value.askPhoto) {
+        } else if (u is ItemUndo.Split && askedBySplit.isNotEmpty() && _state.value.askPhoto) {
             _state.update { it.copy(askPhoto = false) }
-            photoAsked = false
+            askedPhotos.forget(askedBySplit)
         }
     }
 
@@ -1171,13 +1170,18 @@ class ItemModel(
      * stays, and the page may close.
      */
     suspend fun finish(): Boolean {
-        saves.ended()
-        if (_state.value.gone) return true
-        commitName()
-        commitNotes()
-        commitCount()
-        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
-        return _state.value.let { it.gone || !it.edited && !it.unseen.any }
+        ending = true
+        try {
+            saves.ended()
+            if (_state.value.gone) return true
+            commitName()
+            commitNotes()
+            commitCount()
+            for (defId in _state.value.fieldDrafts.keys) commitField(defId)
+            return _state.value.let { it.gone || !it.edited && !it.unseen.any }
+        } finally {
+            ending = false
+        }
     }
 
     /**
@@ -1197,6 +1201,7 @@ class ItemModel(
 
     /** Ends the page's reads and timers. Call after [finish]. */
     fun close() {
+        askedPhotos.leave(this)
         placeAsks.end()
         job.cancel()
     }

@@ -41,8 +41,8 @@ class Photos internal constructor(
             .map { PhotoRef(it.id, it.hash, it.takenAt, present = store.size(it.hash) != null) }
     }
 
-    /** The ids of every place's photos. */
-    suspend fun idsOnPlaces(): Set<String> = db.photoDao().idsOnPlaces().toSet()
+    /** The ids of every photo, on items and places. */
+    suspend fun ids(): Set<String> = db.photoDao().ids().toSet()
 
     /** Removes the photo and its regions; its file stays until the sweep finds nothing naming it ([Inventory.removePhoto]). */
     suspend fun remove(photoId: String) = inventory.removePhoto(photoId)

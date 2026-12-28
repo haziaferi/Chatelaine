@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -455,7 +456,9 @@ internal fun PhotoQuestion(
     val s = LocalStrings.current
     val shape = shapeToken("control")
     val seen = remember { BringIntoViewRequester() }
-    if (typing != null) {
+    // Once a question: the page keeps its place when it comes back with the question still open.
+    var brought by rememberSaveable { mutableStateOf(false) }
+    if (typing != null && !brought) {
         LaunchedEffect(Unit) {
             // Between two fields none has the focus for a moment.
             do {
@@ -463,6 +466,7 @@ internal fun PhotoQuestion(
                 delay(FOCUS_SETTLES_MILLIS)
             } while (typing())
             seen.bringIntoView()
+            brought = true
         }
     }
     Column(

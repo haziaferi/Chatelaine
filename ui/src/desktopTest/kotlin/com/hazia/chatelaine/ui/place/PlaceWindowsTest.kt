@@ -277,11 +277,11 @@ class PlaceWindowsTest {
         assertFalse(runBlocking { f.app.inventory.places().any { it.name.contains("upstairs") } })
     }
 
-    /** Home, then Bathroom again: a new visit to its page. */
-    private fun ComposeUiTest.openBathroomAgain() {
-        onNodeWithTag("place-path-0").performClick()
-        waitFor("place-child-bathroom")
-        onNodeWithTag("place-child-bathroom").performClick()
+    /** Settings and back, Bathroom still open in the pane: a new visit. */
+    private fun ComposeUiTest.leaveAndReturn(f: Fixture) {
+        f.session.nav.open(Route.Settings)
+        waitGone("places-screen")
+        f.session.nav.back()
         waitFor("place-photo")
     }
 
@@ -292,7 +292,7 @@ class PlaceWindowsTest {
         val bathroom = runBlocking { inv.places().single { it.name == "Bathroom" }.id }
         runBlocking { f.app.photos.add(null, bathroom, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
         waitFor("place-photo")
-        openBathroomAgain() // a photo added in the visit is not asked about
+        leaveAndReturn(f) // a photo added in the visit is not asked about
         assertTrue(!exists("outdated"))
         val page = f.session.placePage(bathroom)
         runBlocking { page.addItemHere("Towel") }
@@ -302,8 +302,8 @@ class PlaceWindowsTest {
         waitGone("outdated")
         assertFalse(runBlocking { inv.getPlace(bathroom)!!.photoOutdated })
 
-        // The next visit to the page asks again.
-        openBathroomAgain()
+        // The next visit asks again.
+        leaveAndReturn(f)
         runBlocking { f.session.placePage(bathroom).addItemHere("Soap") }
         waitFor("outdated")
         onNodeWithTag("outdated-text").assertTextContains("Bathroom", substring = true)
