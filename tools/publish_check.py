@@ -11,7 +11,8 @@ the repo's author identity and, with --history, every blob in every commit, ever
 line, every commit message (labelled "commit <hash>") and every annotated tag object: its message and
 tagger (labelled "tag <name>"). Messages are checked by the text rules (secret, email, path, private,
 link), the tagger like an author. Exit 0 clean, 1 findings, 2 when the scan could not be completed (a
-git command failed, an object could not be read): a scan that saw nothing must not pass. Rules:
+git command failed, an object could not be read, the deny-list is missing or empty): a scan that saw
+nothing must not pass. Only GitHub Actions, which can never have the list, passes without it. Rules:
 
   secret      private keys, GitHub/Anthropic/OpenAI/AWS/Google/Slack tokens, literal signing passwords
   email       any address except GitHub noreply (<user>@users.noreply.github.com, noreply@github.com),
@@ -146,7 +147,7 @@ def load_lines(path):
     if not os.path.exists(path):
         return []
     out = []
-    for line in open(path, encoding="utf-8"):
+    for line in open(path, encoding="utf-8-sig"):       # -sig: a byte-order mark is not part of the first line
         line = line.strip()
         if line and not line.startswith("#"):
             out.append(line)
@@ -443,6 +444,11 @@ def scan_messages(repo, deny, hits):
     return len(oids), len(done)
 
 
+def in_ci():
+    """True in a GitHub Actions run. Not the general CI variable, which people and tools also set by hand."""
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
 def scan(repo, history):
     deny = load_lines(DENYLIST)
     allow = [re.compile(p) for p in load_lines(os.path.join(repo, ALLOW))]
@@ -491,7 +497,11 @@ def scan(repo, history):
         " + %d commit and %d tag messages" % messages if history else "", len(kept),
         "" if not deny else ", deny-list %d terms" % len(deny)))
     if not deny:
-        print("note: no deny-list at %s - names, serials and private emails are only caught by pattern" % DENYLIST)
+        print("%s: no deny-list at %s - names, serials and private emails are only caught by pattern"
+              % ("note" if in_ci() else "publish_check", DENYLIST))
+        if not in_ci():
+            print("publish_check: names were not checked, so it fails; put the list there, one term per line")
+            return 1 if kept else 2
     return 1 if kept else 0
 
 

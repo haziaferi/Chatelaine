@@ -1,6 +1,7 @@
 name: local-runner
 
-# The checks of publish-check.yml, build.yml and codeql.yml on a PC of the owner's (README.md, "Checks on your own PC").
+# The checks of publish-check.yml, build.yml and codeql.yml on a PC of the owner's (README.md, "Checks on your own PC"),
+# except the publish check without its name list, which a PC that has the list cannot run.
 # Started by hand only, which takes write access: the repository is public, so do not add another trigger, and do not name
 # this runner in another workflow. That alone does not keep a fork's pull request off the PC: README.md says what does.
 
