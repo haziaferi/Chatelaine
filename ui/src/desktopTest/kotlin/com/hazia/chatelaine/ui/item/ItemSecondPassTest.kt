@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 class ItemSecondPassTest {
 
     private suspend fun page(app: AppData, id: String, scope: CoroutineScope) =
-        ItemModel(app, id, scope, 10_000).also { m -> m.state.await { !it.loading } }
+        ItemModel(app, id, scope, { 10_000 }).also { m -> m.state.await { !it.loading } }
 
     private fun ItemPageState.pathNames() = path.map { it.name }
 
@@ -304,7 +304,7 @@ class ItemSecondPassTest {
         val id = app.inventory.addItem("Lamp")
         app.inventory.setQuantity(id, 5, false)
         app.photo(id, null, 7)
-        val m = ItemModel(app, id, scope, 10_000, stepPause = 400)
+        val m = ItemModel(app, id, scope, { 10_000 }, stepPause = 400)
         m.state.await { it.photos.size == 1 }
         assertTrue(m.stepCount(1))
         assertTrue(m.stepCount(-1))
@@ -520,7 +520,7 @@ class ItemSecondPassTest {
         val weight = app.fields.define("Peso", FieldType.NUMBER, unit = "g")
         val bought = app.fields.define("Comprata", FieldType.DATE)
         for (f in listOf(weight, bought)) app.fields.attachToItem(f, id)
-        val m = ItemModel(app, id, scope, 10_000, strings = { ItStrings })
+        val m = ItemModel(app, id, scope, { 10_000 }, strings = { ItStrings })
         m.state.await { it.fields.size == 2 }
         m.editField(weight, "1.500")
         assertTrue(m.commitField(weight))

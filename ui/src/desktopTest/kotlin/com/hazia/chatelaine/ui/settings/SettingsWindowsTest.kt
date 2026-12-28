@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
@@ -201,6 +202,17 @@ class SettingsWindowsTest {
         onNodeWithTag("settings-screen").performKeyInput { pressKey(Key.Escape) }
         waitGone("start-backups-dialog")
         assertEquals(Route.Settings, f.session.nav.stack.value.last(), "Esc closed the question only")
+
+        // Opened with the keyboard, it gives it back to its button.
+        waitForIdle()
+        onNodeWithTag("notice-start-backups").requestFocus()
+        waitForIdle()
+        onNodeWithTag("settings-screen").performKeyInput { pressKey(Key.Enter) }
+        waitFor("start-backups-dialog")
+        onNodeWithTag("settings-screen").performKeyInput { pressKey(Key.Escape) }
+        waitGone("start-backups-dialog")
+        waitForIdle()
+        onNodeWithTag("notice-start-backups").assertIsFocused()
 
         onNodeWithTag("notice-start-backups").performClick()
         waitFor("start-backups-confirm")

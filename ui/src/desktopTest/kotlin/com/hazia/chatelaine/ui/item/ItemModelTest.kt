@@ -41,7 +41,7 @@ class ItemModelTest {
 
     /** A model over [app]'s item [id], with a short undo time for the bar's end. */
     private suspend fun page(app: com.hazia.chatelaine.data.app.AppData, id: String, scope: CoroutineScope, undoMillis: Long = 10_000) =
-        ItemModel(app, id, scope, undoMillis).also { it.loaded() }
+        ItemModel(app, id, scope, { undoMillis }).also { it.loaded() }
 
     @Test
     fun renameSaves() = withApp { app, scope ->

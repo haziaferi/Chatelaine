@@ -25,7 +25,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -43,10 +43,12 @@ import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.treePaths
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.place.FieldRow
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.WithEnd
 
 /** What the page does for a link field: open a link, take one off, and open the picker, whose button gets [pickModifier]. */
 internal class LinkActions(
@@ -75,29 +77,38 @@ internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions) {
             horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (target.isPlace) Icon(placeIcon(target), color = p.sub)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
-                BasicText(target.name, style = type("name", p.ink))
-                val detail = target.detail(s)
-                if (detail.isNotEmpty()) {
-                    val said = target.detail(s, spoken = true)
-                    BasicText(
-                        detail, Modifier.testTag("link-$i-$n-meta").clearAndSetSemantics { text = AnnotatedString(said) },
-                        style = type("meta", p.sub),
-                    )
+            // Read too: an item's name and line can be the same as a place's.
+            if (target.isPlace) Icon(placeIcon(target), Modifier.semantics { contentDescription = s.placeLabel }, color = p.sub)
+            WithEnd(
+                {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("m")), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            LineIcons.x, s.removeTagNamed(target.name), { actions.onRemove(target) }, testTag = "link-$i-$n-remove", tint = p.sub,
+                        )
+                        Icon(LineIcons.chevron, color = p.sub)
+                    }
+                },
+                Modifier.weight(1f), under = Alignment.End,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+                    BasicText(target.name, style = type("name", p.ink))
+                    val detail = target.detail(s)
+                    if (detail.isNotEmpty()) {
+                        val said = target.detail(s, spoken = true)
+                        BasicText(
+                            detail, Modifier.testTag("link-$i-$n-meta").clearAndSetSemantics { text = AnnotatedString(said) },
+                            style = type("meta", p.sub),
+                        )
+                    }
                 }
             }
-            IconButton(
-                LineIcons.x, s.removeTagNamed(target.name), { actions.onRemove(target) }, testTag = "link-$i-$n-remove", tint = p.sub,
-            )
-            Icon(LineIcons.chevron, color = p.sub)
         }
     }
     val change = !row.def.multi && row.links.isNotEmpty()
     ActionButton(
         if (change) s.changeLink else s.addLink, actions.onPick, testTag = if (change) "link-change-$i" else "link-add-$i",
         kind = ButtonKind.Secondary, modifier = Modifier.padding(top = spaceToken("s"), bottom = spaceToken("m")).then(actions.pickModifier),
-        icon = if (change) null else LineIcons.plus,
+        icon = if (change) null else LineIcons.plus, keysName = "link-pick-button-$i",
     )
 }
 
@@ -126,7 +137,7 @@ internal fun LinkBody(picker: LinkPicker, focusModifier: Modifier, onConfirm: ()
     val words = searchWords(state.shownFor.orEmpty())
 
     @Composable
-    fun row(row: LinkRow, n: Int) {
+    fun row(row: LinkRow, n: Int, spoken: String = row.label) {
         val picked = state.pick == row.target.id
         PickRow(
             if (row.target.isPlace) placeIcon(row.target) else null, row.label, { picker.pick(row.target.id) }, testTag = "link-pick-$n",
@@ -139,22 +150,23 @@ internal fun LinkBody(picker: LinkPicker, focusModifier: Modifier, onConfirm: ()
             enabled = row.kind == LinkKind.Target, picked = picked,
             sub = if (row.target.isPlace) null else row.target.detail(s, withPlace = state.searched),
             subSpoken = if (row.target.isPlace) null else row.target.detail(s, withPlace = state.searched, spoken = true),
-            words = words,
+            words = words, spoken = spoken,
         )
     }
     if (state.items.isNotEmpty()) {
         PickerHeading(
             if (state.searched) s.itemsHeading else s.inThisPlace,
-            Modifier.testTag(if (state.searched) "link-items" else "link-here").semantics { heading() },
+            Modifier.testTag(if (state.searched) "link-items" else "link-here"),
         )
         state.items.forEachIndexed { n, r -> row(r, n) }
     }
     if (state.places.isNotEmpty()) {
         PickerHeading(
             if (state.searched) s.placesHeading(sites = false) else s.allPlaces,
-            Modifier.testTag("link-places").semantics { heading() },
+            Modifier.testTag("link-places"),
         )
-        state.places.forEachIndexed { n, r -> row(r, state.items.size + n) }
+        val spoken = treePaths(state.places, { it.depth }, { it.label })
+        state.places.forEachIndexed { n, r -> row(r, state.items.size + n, spoken[n]) }
     }
     if (state.nothingFound) {
         BasicText(

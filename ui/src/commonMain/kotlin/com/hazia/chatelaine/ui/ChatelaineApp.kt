@@ -1,5 +1,8 @@
 package com.hazia.chatelaine.ui
 
+import com.hazia.chatelaine.ui.components.Keyboard
+import com.hazia.chatelaine.ui.components.LocalKeyboard
+import com.hazia.chatelaine.ui.components.watchedBy
 import com.hazia.chatelaine.ui.fields.FieldOn
 import com.hazia.chatelaine.ui.fields.FieldsScreen
 import com.hazia.chatelaine.ui.fields.LocalNewField
@@ -58,12 +61,12 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 /**
- * The app, on both platforms: the theme in the [session]'s language (it changes at once, without a restart) and the
- * system's light or dark setting, and the screen for the route on top of the navigator. The phone's back and Windows'
+ * The app, on both platforms: the theme in the [session]'s language (it changes at once, without a restart), light or
+ * [dark] as the system is set, and the screen for the route on top of the navigator. The phone's back and Windows'
  * Esc go back one step once the screen has nothing of its own to close.
  */
 @Composable
-fun ChatelaineApp(session: AppSession) {
+fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
     val language by session.language.collectAsState()
     val stack by session.nav.stack.collectAsState()
     val nav = session.nav
@@ -109,14 +112,16 @@ fun ChatelaineApp(session: AppSession) {
     // The phone's camera (camera.md); Windows has none (R21), so its pages offer the file picker instead.
     val openCamera: ((Route.Camera) -> Unit)? = if (itemOpensInPane) null else { route -> nav.open(route) }
     val elsewhere = remember { mutableStateOf(false) }
-    ChatelaineTheme(language, isSystemInDarkTheme()) { CompositionLocalProvider(
-        LocalNewField provides newField, LocalOpenCamera provides openCamera, LocalKeysElsewhere provides elsewhere,
+    val keyboard = remember { Keyboard() }
+    ChatelaineTheme(language, dark) { CompositionLocalProvider(
+        LocalNewField provides newField, LocalOpenCamera provides openCamera, LocalKeysElsewhere provides elsewhere, LocalKeyboard provides keyboard,
     ) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
         Column(
             Modifier
                 .fillMaxSize()
                 .background(LocalPalette.current.bg)
+                .watchedBy(keyboard)
                 // Reached when the screen did not take the Esc itself (a panel to close, a selection to clear).
                 .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
         ) {

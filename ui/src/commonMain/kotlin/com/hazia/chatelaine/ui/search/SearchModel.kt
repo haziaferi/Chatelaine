@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.runningFold
  * due, not hidden, and backups held: settings.md decision 9), read again with the results and after each change to the
  * own-log mark: the screen then points to Settings. [tagLabels] are the paths,
  * by tag id, of [tagMatches] and [filters] ("fabric › red"; a top-level tag its name), for the type-ahead and the chips.
+ * [asked] is what [results] were asked for (words, filters, "Not placed"), empty for every item: it changes with them, so
+ * a list knows another search from a change to the items.
  */
 data class SearchState(
     val text: String = "",
@@ -57,6 +59,7 @@ data class SearchState(
     val tagLabels: Map<String, String> = emptyMap(),
     val rowPlaces: Map<String, PlaceLine> = emptyMap(),
     val resultWords: List<String> = emptyList(),
+    val asked: String = "",
 )
 
 /**
@@ -140,7 +143,7 @@ sealed interface SearchNotice {
 class SearchModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val dismissedNotices: () -> Set<String> = { emptySet() },
     private val onShowInPane: (String) -> Unit = {},
 ) {
@@ -217,7 +220,7 @@ class SearchModel(
         val mine = noticeCount.updateAndGet { it + 1 }
         _notice.value = notice
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this one's time ends; a later one keeps its own.
             if (noticeCount.value == mine) _notice.compareAndSet(notice, null)
         }
@@ -277,6 +280,7 @@ class SearchModel(
             it.copy(
                 rowPlaces = lines,
                 resultWords = words,
+                asked = (words + pass.filterIds + listOfNotNull("?".takeIf { pass.unplacedOnly })).joinToString(" "),
                 filters = filters,
                 tagLabels = labels,
                 results = results,

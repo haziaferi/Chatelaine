@@ -2,9 +2,9 @@ package com.hazia.chatelaine.ui.trash
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,7 +40,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.ReadWhileShown
@@ -56,16 +55,20 @@ import com.hazia.chatelaine.ui.components.PLACE_PATH_SEPARATOR
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.crowded
 import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 
 /**
  * The trash (docs/design/trash.md), reached from Settings: the title and back, what the trash is, the deleted items
@@ -92,7 +95,13 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
     // The row being restored and its place in the list: once it has gone, the next row's Restore takes the focus.
     var restoring by remember { mutableStateOf<Pair<String, Int>?>(null) }
     if (wide) {
+        val keyboard = LocalKeyboard.current
+        var asked by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { root.requestFocus() }
+        LaunchedEffect(state.asking) {
+            if (state.asking) keyboard.opened() else if (asked && !keyboard.back()) root.requestFocus()
+            asked = state.asking
+        }
         LaunchedEffect(state.rows) {
             if (restoring?.let { (id, _) -> state.rows.none { it.itemId == id } } == true) {
                 if (state.rows.isNotEmpty()) next.requestFocus()
@@ -113,54 +122,65 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
     Box(
         Modifier.fillMaxSize().background(p.bg).then(
             if (wide) {
-                Modifier.onPreviewKeyEvent(::onKey).keepsKeys(root).onFocusChanged { rootFocused = it.isFocused }.focusable()
+                Modifier.onPreviewKeyEvent(::onKey).keepsKeys(root).onFocusChanged { rootFocused = it.isFocused }.takesKeys()
             } else {
                 Modifier
             },
         ),
     ) {
-        Column(
+        BoxWithConstraints(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .then(if (wide) Modifier.widthIn(max = sizeToken("content")) else Modifier),
         ) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
-                    .padding(start = spaceToken("xs"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Tip(if (wide) s.keyEscape else null) { IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "trash-back") }
-                BasicText(s.navTrash, Modifier.testTag("trash-title").semantics { heading() }, style = type("title", p.ink))
-            }
-            when {
-                state.loading -> Box(Modifier.weight(1f))
-                state.empty -> Box(Modifier.weight(1f).fillMaxWidth()) { EmptyState(s.trashEmptyTitle, s.trashWhy) }
-                else -> {
-                    BasicText(
-                        s.trashWhy,
-                        Modifier.testTag("trash-why").padding(horizontal = spaceToken("gutter")).padding(bottom = spaceToken("s")),
-                        style = type("meta", p.sub),
-                    )
-                    LazyColumn(
-                        Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth()
-                            .onFocusChanged { listFocused = it.hasFocus }.focusRequester(list).focusGroup(),
-                    ) {
-                        itemsIndexed(state.rows, key = { _, row -> row.itemId }) { i, row ->
-                            val takesNext = restoring?.let { minOf(it.second, state.rows.lastIndex) == i } == true
-                            TrashRowView(i, row, if (takesNext) Modifier.focusRequester(next) else Modifier) {
-                                restoring = row.itemId to i
-                                model.launch { restore(row.itemId) }
-                            }
-                        }
-                    }
-                    ActionButton(
-                        s.emptyTrashAction, model::askEmpty, testTag = "trash-empty", kind = ButtonKind.Secondary,
-                        icon = LineIcons.bin,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
-                    )
+            val crowded = crowded(maxHeight)
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
+                        .padding(start = spaceToken("xs"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("s")),
+                    horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Tip(if (wide) s.keyEscape else null) { IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "trash-back") }
+                    BasicText(s.navTrash, Modifier.testTag("trash-title").semantics { heading() }, style = type("title", p.ink))
                 }
+                when {
+                    state.loading -> Box(Modifier.weight(1f))
+                    state.empty -> Box(Modifier.weight(1f).fillMaxWidth()) { EmptyState(s.trashEmptyTitle, s.trashWhy) }
+                    else -> {
+                        val why = @Composable {
+                            BasicText(
+                                s.trashWhy,
+                                Modifier.testTag("trash-why").padding(horizontal = spaceToken("gutter")).padding(bottom = spaceToken("s")),
+                                style = type("meta", p.sub),
+                            )
+                        }
+                        val empty = @Composable {
+                            ActionButton(
+                                s.emptyTrashAction, model::askEmpty, testTag = "trash-empty", kind = ButtonKind.Secondary,
+                                icon = LineIcons.bin,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
+                            )
+                        }
+                        if (!crowded) why()
+                        LazyColumn(
+                            Modifier.testTag("trash-list").weight(1f, fill = false).fillMaxWidth()
+                                .onFocusChanged { listFocused = it.hasFocus }.focusRequester(list).focusGroup(),
+                        ) {
+                            if (crowded) item("why") { why() }
+                            itemsIndexed(state.rows, key = { _, row -> row.itemId }) { i, row ->
+                                val takesNext = restoring?.let { minOf(it.second, state.rows.lastIndex) == i } == true
+                                TrashRowView(i, row, if (takesNext) Modifier.focusRequester(next) else Modifier) {
+                                    restoring = row.itemId to i
+                                    model.launch { restore(row.itemId) }
+                                }
+                            }
+                            if (crowded) item("empty") { empty() }
+                        }
+                        if (!crowded) empty()
+                    }
+                }
+                TrashFoot(state, openItem, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
             }
-            TrashFoot(state, openItem, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
         }
         if (state.asking) EmptyQuestion(state.rows.size, model, wide)
     }
@@ -171,13 +191,20 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
 private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRestore: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Row(
-        Modifier.testTag("trash-row-$i").fillMaxWidth().bottomRule(sizeToken("rule"), p.rule)
+    // Restore goes under a name whose words it would break (R154).
+    WithEnd(
+        end = {
+            ActionButton(
+                s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
+                // Every row's button reads "Restore": a screen reader hears which item.
+                modifier = restoreModifier, spoken = s.restoreNamed(row.name),
+            )
+        },
+        modifier = Modifier.testTag("trash-row-$i").fillMaxWidth().bottomRule(sizeToken("rule"), p.rule)
             .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("m"), bottom = spaceToken("m")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        space = spaceToken("s"),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+        Column(verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
             BasicText(row.name, style = type("name", p.ink))
             Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
                 // The warning icon carries "soon" in colour-error; the words stay in ink's sub (look.md's status colours).
@@ -185,11 +212,6 @@ private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRes
                 BasicText(rowMeta(s, row), Modifier.testTag("trash-row-$i-meta"), style = type("meta", p.sub))
             }
         }
-        ActionButton(
-            s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
-            // Every row's button reads "Restore": a screen reader hears which item.
-            modifier = restoreModifier.semantics { contentDescription = s.restoreNamed(row.name) },
-        )
     }
 }
 

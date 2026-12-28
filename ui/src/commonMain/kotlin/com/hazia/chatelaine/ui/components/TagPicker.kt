@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -103,7 +104,7 @@ fun TagPicker(
 fun PickerHeading(text: String, modifier: Modifier = Modifier) {
     BasicText(
         text,
-        modifier.padding(top = spaceToken("l"), bottom = spaceToken("xs")),
+        modifier.padding(top = spaceToken("l"), bottom = spaceToken("xs")).semantics { heading() },
         style = type("meta-strong", LocalPalette.current.sub),
     )
 }
@@ -114,7 +115,9 @@ fun PickerHeading(text: String, modifier: Modifier = Modifier) {
  * [enabled] (Tags' move picker: "now", "has a “sewing”"), it is shown, not offered: its icon and label in `colour-sub`.
  * [picked], in a list where a row is picked before the button acts: lit in `colour-selected` with a check at its end
  * (`-check`), and read as selected or not; null elsewhere. A link's picker has rows without an icon, a second line
- * ([sub], `-sub`, which a screen reader reads as [subSpoken]) and the [words] searched for in bold.
+ * ([sub], `-sub`, which a screen reader reads as [subSpoken]) and the [words] searched for in bold. In a tree a screen
+ * reader says [spoken], the path the indent shows ([treePaths]). [count] goes under the label where it would leave the
+ * label too little room.
  */
 @Composable
 fun PickRow(
@@ -129,6 +132,7 @@ fun PickRow(
     sub: String? = null,
     subSpoken: String? = sub,
     words: List<String> = emptyList(),
+    spoken: String = label,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -148,11 +152,25 @@ fun PickRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color = if (enabled) p.ink else p.sub)
-        Column(Modifier.weight(1f)) {
-            BasicText(marked(label, words, FontWeight.Bold), style = type("body", if (enabled) p.ink else p.sub))
-            if (!sub.isNullOrEmpty()) BasicText(sub, Modifier.testTag("$testTag-sub").clearAndSetSemantics { text = AnnotatedString(subSpoken.orEmpty()) }, style = type("meta", p.sub))
+        WithEnd(pickEnds(count, picked == true, testTag), Modifier.weight(1f), under = if (count == null) Alignment.End else Alignment.Start) {
+            Column {
+                BasicText(
+                    marked(label, words, FontWeight.Bold),
+                    if (spoken == label) Modifier else Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
+                    style = type("body", if (enabled) p.ink else p.sub),
+                )
+                if (!sub.isNullOrEmpty()) BasicText(sub, Modifier.testTag("$testTag-sub").clearAndSetSemantics { text = AnnotatedString(subSpoken.orEmpty()) }, style = type("meta", p.sub))
+            }
         }
-        if (count != null) BasicText(count, style = type("meta", p.sub))
-        if (picked == true) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
+    }
+}
+
+/** What a picker's row ends with: its [count] or reason, and the check (`-check`) of the one picked; null for neither. */
+internal fun pickEnds(count: String?, picked: Boolean, testTag: String): (@Composable () -> Unit)? = if (count == null && !picked) null else {
+    {
+        Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("m")), verticalAlignment = Alignment.CenterVertically) {
+            if (count != null) BasicText(count, Modifier.weight(1f, fill = false), style = type("meta", LocalPalette.current.sub))
+            if (picked) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
+        }
     }
 }

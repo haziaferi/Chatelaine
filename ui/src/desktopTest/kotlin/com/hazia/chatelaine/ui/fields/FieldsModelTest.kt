@@ -495,7 +495,7 @@ class FieldsModelTest {
     fun theSameNameRefusedAgainIsSaidForItsWholeTime() = withApp { app, scope ->
         val size = app.fields.define("Size", FieldType.TEXT)
         app.fields.define("Brand", FieldType.TEXT)
-        val model = FieldsModel(app, scope, undoMillis = 1_500)
+        val model = FieldsModel(app, scope, undoMillis = { 1_500 })
         scope.launch { model.state.collect { model.drawn(it) } } // the list, showing it
         model.leaveNamed(size, "Brand")
         val first = model.state.await { it.refused != null }.refused
@@ -514,7 +514,7 @@ class FieldsModelTest {
     fun aRefusedNameWaitsUntilTheListShowsIt() = withApp { app, scope ->
         val size = app.fields.define("Size", FieldType.TEXT)
         app.fields.define("Brand", FieldType.TEXT)
-        val model = FieldsModel(app, scope, undoMillis = 200)
+        val model = FieldsModel(app, scope, undoMillis = { 200 })
         model.leaveNamed(size, "Brand")
         model.state.await { it.refused != null }
         delay(600)
@@ -528,7 +528,7 @@ class FieldsModelTest {
     fun theFormsLineDoesNotEndTheLists() = withApp { real, scope ->
         val size = real.fields.define("Size", FieldType.TEXT)
         val app = FailingFields(real)
-        val model = FieldsModel(app, scope, undoMillis = 300)
+        val model = FieldsModel(app, scope, undoMillis = { 300 })
         model.open(size)
         model.state.await { it.page != null }
         model.setName("Length")

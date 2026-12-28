@@ -99,7 +99,7 @@ fun tagNamed(tags: List<Tag>, name: String): Tag? {
  * fails leaves the last state as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
-class SelectionModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
+class SelectionModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: () -> Long = { UNDO_MILLIS }) {
     private val selected = MutableStateFlow<Set<String>>(emptySet())
     private val pickText = MutableStateFlow("")
     private val pickerOpen = MutableStateFlow(false)
@@ -157,7 +157,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
             } catch (_: Exception) {
                 // Nothing half done; the screen says so, for the undo bar's time at most.
                 val mine = _state.updateAndGet { it.copy(writeFailed = true, failures = it.failures + 1) }.failures
-                delay(undoMillis)
+                delay(undoMillis())
                 _state.update { if (it.failures == mine) it.copy(writeFailed = false) else it }
             }
         }
@@ -186,7 +186,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         clear()
         _state.update { it.copy(lastCleared = was) }
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.lastCleared === was) it.copy(lastCleared = null) else it }
         }
     }
@@ -241,7 +241,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val removal = Removal(tagId, carriers, name)
         _state.update { it.copy(lastRemoval = removal) }
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this removal's chance ends; a later one keeps its own time.
             _state.update { if (it.lastRemoval === removal) it.copy(lastRemoval = null) else it }
         }
@@ -280,7 +280,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val none = selected.updateAndGet { emptySet() }
         _state.update { it.copy(selected = none, lastMove = move) }
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this move's chance ends; a later action has ended it already.
             if (_state.value.lastMove === move) endUndo()
         }

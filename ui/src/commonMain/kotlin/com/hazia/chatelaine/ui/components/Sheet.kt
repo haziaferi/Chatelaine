@@ -2,11 +2,9 @@ package com.hazia.chatelaine.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,13 +67,12 @@ fun Sheet(
                 // Taps on the sheet stay on the sheet.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "sheet-close") }, atStart = false,
                 Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("l")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                verticalAlignment = Alignment.CenterVertically,
+                space = spaceToken("s"),
             ) {
-                BasicText(title, Modifier.testTag(titleTag).weight(1f).semantics { heading() }, style = type("title", p.ink))
-                IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "sheet-close")
+                BasicText(title, Modifier.testTag(titleTag).semantics { heading() }, style = type("title", p.ink))
             }
             Column(
                 Modifier

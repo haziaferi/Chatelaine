@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.TypedWordField
+import com.hazia.chatelaine.ui.components.openRow
 import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -46,7 +47,6 @@ import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
-import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
@@ -57,6 +57,7 @@ import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.ReadWhileShown
+import com.hazia.chatelaine.ui.components.WithEnd
 
 /**
  * The Tags screen (docs/design/tags.md). The phone's layout (a list page, and a tag's page in its place) lives in
@@ -100,23 +101,23 @@ internal fun GroupHeading(text: String, testTag: String, strongRule: Boolean = f
 /**
  * A tag's row (`tag-row-N`, tag/open): the tag icon, its name and "4 items · 2 sub-tags", and the ›; at least
  * `size-target` tall over a `colour-rule` rule. [open] (Windows) marks the row of the tag shown in the pane with a
- * `size-rule-strong` ink edge.
+ * `size-rule-strong` ink edge; with [keys] the arrows move from it, and the focus ring is on it.
  */
 @Composable
-internal fun TagListRow(row: TagRow, onClick: () -> Unit, testTag: String, modifier: Modifier = Modifier, open: Boolean = false) {
+internal fun TagListRow(row: TagRow, onClick: () -> Unit, testTag: String, modifier: Modifier = Modifier, open: Boolean = false, keys: Boolean = false) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = rememberSource()
     val pressed by source.collectIsPressedAsState()
-    var m = modifier
+    val m = modifier
         .testTag(testTag)
         .fillMaxWidth()
         .heightIn(min = sizeToken("target"))
         .background(if (pressed) p.selected else Color.Transparent)
         .bottomRule(sizeToken("rule"), p.rule)
-    if (open) m = m.startBar(sizeToken("rule-strong"), p.ink)
+        .openRow(open)
     Row(
-        m.focusRing(source, RectangleShape)
+        m.focusRing(source, RectangleShape, also = open && keys)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { if (open) selected = true }
             .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
@@ -144,6 +145,7 @@ internal fun TagList(
     openRootId: String? = null,
     anchor: (String) -> Modifier = { Modifier },
     rowModifier: (Int) -> Modifier = { Modifier },
+    keys: Boolean = false,
     newTag: @Composable () -> Unit = {},
 ) {
     val s = LocalStrings.current
@@ -152,7 +154,7 @@ internal fun TagList(
         GroupHeading(group.title, "kind-group-$g")
         group.tags.forEach { row ->
             val i = n++
-            TagListRow(row, { model.open(row.tag.id) }, "tag-row-$i", rowModifier(i), open = row.tag.id == openRootId)
+            TagListRow(row, { model.open(row.tag.id) }, "tag-row-$i", rowModifier(i), open = row.tag.id == openRootId, keys = keys)
         }
     }
     newTag()
@@ -171,27 +173,29 @@ internal fun TagList(
 private fun KindListRow(kind: KindRow, i: Int, model: TagsModel, anchor: (String) -> Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Row(
+    WithEnd(
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s"))) {
+                Tip(s.renameKindNamed(kind.shownName)) {
+                    IconButton(
+                        LineIcons.pencil, s.renameKindNamed(kind.shownName), { model.openSheet(TagsSheet.RenameKind(kind.id)) },
+                        testTag = "kind-$i-edit", modifier = anchor("kind-$i-edit"),
+                    )
+                }
+                Tip(s.removeKindNamed(kind.shownName)) {
+                    IconButton(
+                        LineIcons.x, s.removeKindNamed(kind.shownName), { model.launch { requestRemoveKind(kind.id) } },
+                        testTag = "kind-$i-delete",
+                    )
+                }
+            }
+        },
         // One node for a screen reader (the kind's name); its two buttons stay their own.
         Modifier.testTag("kind-$i").semantics(mergeDescendants = true) {}.fillMaxWidth().heightIn(min = sizeToken("target"))
             .bottomRule(sizeToken("rule"), p.rule).padding(start = spaceToken("gutter"), end = spaceToken("s")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(kind.shownName, Modifier.weight(1f), style = type("body", p.ink))
-        Tip(s.renameKindNamed(kind.shownName)) {
-            IconButton(
-                LineIcons.pencil, s.renameKindNamed(kind.shownName), { model.openSheet(TagsSheet.RenameKind(kind.id)) },
-                testTag = "kind-$i-edit", modifier = anchor("kind-$i-edit"),
-            )
-        }
-        Tip(s.removeKindNamed(kind.shownName)) {
-            IconButton(
-                LineIcons.x, s.removeKindNamed(kind.shownName), { model.launch { requestRemoveKind(kind.id) } },
-                testTag = "kind-$i-delete",
-            )
-        }
-    }
+        space = spaceToken("s"),
+        under = Alignment.End,
+    ) { BasicText(kind.shownName, style = type("body", p.ink)) }
 }
 
 /** A line under the page's title (`tag-path`, `tag-count`, `subtags-none`): `meta` in `colour-sub`, at the gutter. */

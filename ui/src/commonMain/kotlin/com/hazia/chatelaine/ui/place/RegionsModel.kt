@@ -114,7 +114,7 @@ class RegionsModel(
     private val app: AppData,
     val placeId: String,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
@@ -353,7 +353,7 @@ class RegionsModel(
     private fun showUndo(undo: RegionUndo) {
         val mine = _state.updateAndGet { it.copy(undo = undo, undos = it.undos + 1) }.undos
         own.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.undos == mine) it.copy(undo = null) else it }
         }
     }

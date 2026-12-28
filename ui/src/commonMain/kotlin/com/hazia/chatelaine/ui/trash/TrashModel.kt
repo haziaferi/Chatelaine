@@ -65,7 +65,7 @@ data class TrashState(
 class TrashModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val purges: () -> Boolean = { true },
 ) {
@@ -165,7 +165,7 @@ class TrashModel(
     private fun show(notice: Restored) {
         val mine = _state.updateAndGet { it.copy(restored = notice, notices = it.notices + 1) }.notices
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.notices == mine) it.copy(restored = null) else it }
         }
     }
@@ -173,7 +173,7 @@ class TrashModel(
     private fun failed() {
         val mine = _state.updateAndGet { it.copy(failed = true, failures = it.failures + 1, restored = null) }.failures
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.failures == mine) it.copy(failed = false) else it }
         }
     }

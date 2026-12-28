@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.quickadd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,9 +15,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -39,6 +42,9 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.WithEnd
+import com.hazia.chatelaine.ui.components.crowded
+import com.hazia.chatelaine.ui.components.fieldMin
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -82,44 +88,59 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
             IconButton(LineIcons.x, s.close, { if (model.closeAsked()) nav.back() }, testTag = "quick-close")
         }
 
-        if (state.added.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                EmptyState(s.quickEmptyTitle, s.quickEmptyBody, titleTag = "quick-empty-title", bodyTag = "quick-empty-body")
+        // Over the dock, and measured after it: the field and Add always have their room.
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val short = crowded(maxHeight)
+            Column(Modifier.fillMaxSize()) {
+                if (state.added.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                        EmptyState(s.quickEmptyTitle, s.quickEmptyBody, titleTag = "quick-empty-title", bodyTag = "quick-empty-body")
+                    }
+                } else {
+                    val count = @Composable {
+                        BasicText(
+                            s.addedCount(state.added.size),
+                            Modifier.testTag("added-count").fillMaxWidth().semantics { heading() }
+                                .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"), bottom = spaceToken("xs")),
+                            style = type("meta-strong", p.sub),
+                        )
+                    }
+                    if (!short) count()
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) {
+                        if (short) item("count") { count() }
+                        addedRows(model, state) { nav.open(Route.Item(it)) }
+                    }
+                }
+
+                SideEffect { model.drawn(state) }
+                val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
+                val failed = state.failedName
+                val last = state.lastAdd
+                // Back from an item opened from the list and deleted there: "Deleted “Pins”", nothing to take back.
+                val deleted by notice.collectAsState()
+                val shownNotice = deleted
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    when {
+                        // A new bar for each failed attempt, so a repeated failure is announced again.
+                        failed != null -> key(state.failures) { FailureBar(s.saveFailed(failed), bar) }
+                        last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
+                        shownNotice != null -> UndoBar(noticeText(s, shownNotice), null, bar)
+                    }
+                }
             }
-        } else {
-            BasicText(
-                s.addedCount(state.added.size),
-                Modifier.testTag("added-count").fillMaxWidth().semantics { heading() }
-                    .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l"), bottom = spaceToken("xs")),
-                style = type("meta-strong", p.sub),
-            )
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = rememberAddedListState(state)) { addedRows(model, state) { nav.open(Route.Item(it)) } }
         }
 
-        SideEffect { model.drawn(state) }
-        val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
-        val failed = state.failedName
-        val last = state.lastAdd
-        // Back from an item opened from the list and deleted there: "Deleted “Pins”", nothing to take back.
-        val deleted by notice.collectAsState()
-        val shownNotice = deleted
-        when {
-            // A new bar for each failed attempt, so a repeated failure is announced again.
-            failed != null -> key(state.failures) { FailureBar(s.saveFailed(failed), bar) }
-            last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
-            shownNotice != null -> UndoBar(noticeText(s, shownNotice), null, bar)
-        }
-
-        // The dock: the field and Add, above the keyboard.
-        Row(
+        // The dock: the field and Add, above the keyboard; Add goes under a field it would leave narrower than its hint.
+        WithEnd(
+            { AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PHONE)) },
             Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)
                 .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("s") * 2),
-            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            space = spaceToken("s"), least = fieldMin(s.itemName),
         ) {
             SearchField(
                 state.text,
                 model::setText,
-                Modifier.weight(1f).focusRequester(focus),
+                Modifier.focusRequester(focus),
                 testTag = "quick-field",
                 placeholder = s.itemName,
                 icon = null,
@@ -129,7 +150,6 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { model.submit() }),
             )
-            AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PHONE))
         }
     }
 }

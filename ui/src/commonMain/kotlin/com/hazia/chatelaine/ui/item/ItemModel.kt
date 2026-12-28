@@ -264,7 +264,7 @@ class ItemModel(
     private val app: AppData,
     val itemId: String,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val intake: PhotoIntake? = null,
     private val strings: () -> Strings = { EnStrings },
     private val askedPhotos: AskedPhotos = AskedPhotos(),
@@ -736,7 +736,7 @@ class ItemModel(
         val offer = ++undoOffers
         _state.update { it.copy(undo = u) }
         own.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this offer's chance ends; a later one keeps its own time, the same undo offered again after a
             // failed Undo too.
             if (undoOffers == offer) _state.update { it.copy(undo = null) }

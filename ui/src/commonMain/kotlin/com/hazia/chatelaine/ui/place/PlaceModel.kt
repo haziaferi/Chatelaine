@@ -253,7 +253,7 @@ class PlaceModel(
     private val scope: CoroutineScope,
     private val strings: () -> Strings = { EnStrings },
     private val intake: PhotoIntake? = null,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val askedPhotos: AskedPhotos = AskedPhotos(),
     private val onGone: (PlacePageState) -> Unit = {},
 ) {
@@ -545,7 +545,7 @@ class PlaceModel(
         val offer = ++undoOffers
         _state.update { it.copy(undo = u) }
         own.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this offer's chance ends; a later one keeps its own time.
             if (undoOffers == offer) endUndo()
         }

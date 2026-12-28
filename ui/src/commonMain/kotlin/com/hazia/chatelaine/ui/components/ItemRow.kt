@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -68,6 +69,7 @@ fun ItemRow(
     place: PlaceLine? = null,
     words: List<String> = emptyList(),
     placeTag: String = "$testTag-place",
+    keys: Boolean = false,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -103,14 +105,18 @@ fun ItemRow(
     if (wide && open) row = row.startBar(sizeToken("rule-strong"), p.ink)
     // The clickable reports the pointer's hover through [source] as well.
     row = row
-        .focusRing(source, RectangleShape)
+        .focusRing(source, RectangleShape, also = keys)
         .combinedClickable(
             interactionSource = source, indication = null, role = Role.Button,
             // R95: the long press starts selecting, and a screen reader says so.
             onLongClickLabel = onLongPress?.let { s.selectItem(name) }, onLongClick = onLongPress, onClick = onClick,
         )
         // Selected or not only while selecting; otherwise a reader would say "not selected" on every row.
-        .semantics { if (selecting) this.selected = selected }
+        .semantics {
+            if (selecting) this.selected = selected
+            // Its tick cannot be changed here, and a tap does nothing.
+            if (locked) disabled()
+        }
     val box = @Composable {
         CheckBox(selected, onToggle, s.selectItem(name), "$testTag-select", enabled = !locked)
     }

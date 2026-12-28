@@ -40,7 +40,7 @@ class TagsModelTest {
 
     /** A model as the Tags screen on screen has it ([TagsModel.reads]), after its first read. */
     private suspend fun model(app: AppData, scope: CoroutineScope, undoMillis: Long = 10_000, strings: () -> Strings = { EnStrings }) =
-        TagsModel(app, scope, undoMillis, strings).also { m ->
+        TagsModel(app, scope, { undoMillis }, strings).also { m ->
             m.reads.shown()
             m.state.await { !it.loading }
         }

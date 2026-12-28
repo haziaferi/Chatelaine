@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,8 +41,10 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.keepsKeys
+import com.hazia.chatelaine.ui.components.rememberResultsList
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -95,7 +96,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
 
     Box(
         Modifier.testTag("tag-items-screen").fillMaxSize().background(p.bg)
-            .onPreviewKeyEvent(::onKey).keepsKeys(rootFocus).focusable(),
+            .onPreviewKeyEvent(::onKey).keepsKeys(rootFocus).takesKeys(),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -122,13 +123,14 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                 if (search.text.isBlank()) TagItemsFilters(model, search)
 
                 val results = search.results
+                val list = rememberResultsList(crowded = false, search)
                 when {
                     search.loading -> Spacer(Modifier.weight(1f))
                     results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
                     else -> Column(Modifier.weight(1f)) {
                         ResultCount(results.size)
                         GridHead()
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
                             itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
                                 val id = item.id
                                 val through = state.through[id]

@@ -89,7 +89,7 @@ class SearchWindowsTest {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val failing = FailingApp(app)
-            val session = AppSession(failing, settings, scope, deviceTag = "en-GB", undoMillis = undoMillis)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB", undoMillis = { undoMillis })
             this.session = session
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
@@ -919,6 +919,39 @@ class SearchWindowsTest {
         onNodeWithTag("outdated-text").assertTextEquals("La foto di Scaffale è ancora giusta?")
         onNodeWithTag("outdated-keep").assertTextEquals("È ancora giusta")
         onNodeWithTag("outdated-raise").assertTextEquals("Da aggiornare")
+    }
+
+    /** Another search starts at its first result, not at the one the last search showed; an open item's row still shows. */
+    @Test
+    fun anotherSearchStartsAtItsTop() {
+        var late = ""
+        withSession(seed = { app ->
+            val ids = (10..69).map { app.inventory.addItem("Box $it") }
+            late = app.inventory.addTag("late")
+            app.inventory.tag(listOf(ids[50]), late)
+        }) { f ->
+            val search = f.session.search
+            fun results(n: Int, row: String = "row-0") {
+                waitUntil(timeoutMillis = 5_000) { search.state.value.results.size == n }
+                waitForIdle()
+                onNodeWithTag(row).assertIsDisplayed()
+            }
+            results(60)
+            search.addTagFilter(late)
+            results(1)
+            search.removeTagFilter(late)
+            results(60)
+            search.setText("Box 60")
+            results(1)
+            search.setText("")
+            results(60)
+            search.addTagFilter(late)
+            results(1)
+            onNodeWithTag("row-0").performClick()
+            waitFor("item-name")
+            search.removeTagFilter(late)
+            results(60, "row-50")
+        }
     }
 
     /** Back to Search with an item open: the results are where they were left, not scrolled to the open item's row. */

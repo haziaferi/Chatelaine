@@ -1,10 +1,8 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +18,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
@@ -42,6 +39,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
  * The phone layout (docs/design/tags.md): the list under "Tags" (the tags by kind, New tag, Edit kinds); a row opens
@@ -72,16 +70,14 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
 
     Box(Modifier.testTag("tags-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.back, s.back, ::back, testTag = "tags-back") }, atStart = true,
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken("s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(LineIcons.back, s.back, ::back, testTag = "tags-back")
                 BasicText(
                     open?.tag?.name ?: s.tagsTitle,
-                    Modifier.testTag(if (open == null) "tags-title" else "tag-title").weight(1f).semantics { heading() },
+                    Modifier.testTag(if (open == null) "tags-title" else "tag-title").semantics { heading() },
                     style = type("title", p.ink),
                 )
             }

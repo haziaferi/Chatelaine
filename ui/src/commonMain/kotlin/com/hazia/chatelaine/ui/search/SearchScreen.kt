@@ -41,6 +41,7 @@ import com.hazia.chatelaine.ui.selection.SelectionState
 import com.hazia.chatelaine.ui.components.UndoBar
 import androidx.compose.runtime.DisposableEffect
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -197,18 +198,20 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     val cleared = sel.lastCleared
     val move = sel.lastMove
     val ask = sel.photoAsk
-    when {
-        move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), model.selection::undoShown, modifier, undoTip = undoTip)
-        removal != null -> UndoBar(
-            s.removedTag(removal.tagName, removal.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
-        )
-        cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
-        notice != null -> UndoBar(noticeText(s, notice), null, modifier)
-        unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
-        sel.writeFailed -> WriteFailedBar(sel, modifier)
-        // At large text with long names it is taller than a small phone has room for: it scrolls, and the field stays.
-        ask != null -> PlacePhotosQuestion(ask, modifier.atMostHalfHeight().verticalScroll(rememberScrollState()), onClose = model.selection::closePhotoQuestion) { outdated ->
-            model.selection.write { answerPhotos(outdated) }
+    // At large text with long names it is taller than a small phone has room for: it scrolls, and the field stays.
+    Box(Modifier.atMostHalfHeight().verticalScroll(rememberScrollState())) {
+        when {
+            move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), model.selection::undoShown, modifier, undoTip = undoTip)
+            removal != null -> UndoBar(
+                s.removedTag(removal.tagName, removal.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
+            )
+            cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
+            notice != null -> UndoBar(noticeText(s, notice), null, modifier)
+            unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
+            sel.writeFailed -> WriteFailedBar(sel, modifier)
+            ask != null -> PlacePhotosQuestion(ask, modifier, onClose = model.selection::closePhotoQuestion) { outdated ->
+                model.selection.write { answerPhotos(outdated) }
+            }
         }
     }
 }
@@ -250,13 +253,21 @@ internal fun BulkMoveFoot(selection: SelectionModel, state: SelectionState, onDo
 /**
  * The matching tags while typing on the phone (`suggest-tag-N`), each with its count of items: a tap makes one a filter
  * chip. At most [SUGGESTED_ROWS] rows high, then they scroll: the field being typed in and the results stay in view.
+ * [crowded]: at most half of the height still free, the heading scrolling too.
  */
 @Composable
-internal fun SuggestedTags(state: SearchState, tags: List<Tag>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun SuggestedTags(
+    state: SearchState,
+    tags: List<Tag>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    crowded: Boolean = false,
+) {
     val s = LocalStrings.current
-    Column(modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
+    val scrolls = Modifier.verticalScroll(rememberScrollState())
+    Column(modifier.then(if (crowded) Modifier.atMostHalfHeight().then(scrolls) else Modifier).fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
         PickerHeading(s.tagsHeading)
-        Column(Modifier.heightIn(max = sizeToken("target") * SUGGESTED_ROWS).verticalScroll(rememberScrollState())) {
+        Column(if (crowded) Modifier else Modifier.heightIn(max = sizeToken("target") * SUGGESTED_ROWS).then(scrolls)) {
             tags.forEachIndexed { i, tag ->
                 PickRow(
                     LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { onPick(tag.id) }, testTag = "suggest-tag-$i",

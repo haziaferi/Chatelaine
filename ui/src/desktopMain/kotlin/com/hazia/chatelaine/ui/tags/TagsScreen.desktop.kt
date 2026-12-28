@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -46,31 +44,31 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.max
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.place.anchoredPanel
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import kotlin.math.roundToInt
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
 
@@ -89,7 +87,6 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val density = LocalDensity.current
     val open = state.open
     val sheet = state.sheet
     val question = state.question
@@ -101,9 +98,10 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
 
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     // As a panel or question closes, or another tag shows in the pane (a click, the arrows), the keys come back to the
-    // screen, so the list's keys and the open tag's act at once.
+    // screen, so the list's keys and the open tag's act at once; or to the button the panel was opened from.
+    val keyboard = LocalKeyboard.current
     LaunchedEffect(sheet == null && question == null, state.openId) {
-        if (sheet == null && question == null) rootFocus.requestFocus()
+        if (sheet != null || question != null) keyboard.opened(state.openId) else if (!keyboard.back(state.openId)) rootFocus.requestFocus()
     }
 
     /** The list's rows in order: the top-level tags as the kinds' groups list them. */
@@ -186,7 +184,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             .onPreviewKeyEvent(::onKey)
             .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
-            .focusable(),
+            .takesKeys(marked = state.openRootId != null),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -207,7 +205,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                        TagList(state, model, openRootId = state.openRootId, anchor = ::anchored)
+                        TagList(state, model, openRootId = state.openRootId, anchor = ::anchored, keys = rootFocused && keyboard.last)
                     }
                     TagsFootBar(
                         state,
@@ -226,26 +224,19 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             // A click outside the panel closes it.
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeSheet() } })
             val under = anchors[anchorOf(sheet, state)] ?: Rect.Zero
-            val panelWidth = sizeToken("panel")
-            val widthPx = with(density) { panelWidth.toPx() }
-            val gutter = with(density) { spaceToken("gutter").toPx() }
-            val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
-            val y = (under.bottom - origin.top + with(density) { spaceToken("xs").toPx() }).coerceAtLeast(0f)
-            // Down to the window's bottom gutter at most; the content scrolls inside.
-            val room = with(density) { (origin.height - y - gutter).coerceAtLeast(0f).toDp() }
             val focus = remember(sheet) { FocusRequester() }
             val title = sheetTitle(s, sheet, state)
             Panel(
                 title = title,
                 onClose = model::closeSheet,
                 modifier = Modifier
-                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                    .heightIn(max = max(room, sizeToken("target") * 3))
+                    // Over the button, where there is no room under it (a kind at the list's end).
+                    .anchoredPanel(under, origin)
                     .testTag("tags-panel")
                     .semantics { paneTitle = title }
                     // Clicks on the panel stay on it.
                     .pointerInput(Unit) { detectTapGestures { } },
-                width = panelWidth,
+                width = sizeToken("panel"),
                 closeTip = s.keyEscape,
                 titleTag = sheetTitleTag(sheet, "pop-title"),
             ) {

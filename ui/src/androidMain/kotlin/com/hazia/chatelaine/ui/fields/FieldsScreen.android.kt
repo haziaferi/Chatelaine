@@ -21,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,6 +41,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
  * The phone layout (docs/design/fields.md): "Fields" with back, the two sections, and New field in the dock at the
@@ -67,21 +67,13 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
 
     Box(Modifier.testTag("fields-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.back, s.back, { if (state.openId != null) model.open(null) else nav.back() }, testTag = "fields-back") }, atStart = true,
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken("s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(LineIcons.back, s.back, {
-                    if (state.openId != null) {
-                        model.open(null)
-                    } else {
-                        nav.back()
-                    }
-                }, testTag = "fields-back")
                 val title = page?.let { fieldName(it.def, s) } ?: s.navFields
-                BasicText(title, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
+                BasicText(title, Modifier.testTag("fields-title").semantics { heading() }, style = type("title", p.ink))
             }
             // A new page for each field, scrolled to its top; the list's own place is kept while one shows.
             val listScroll = rememberScrollState()

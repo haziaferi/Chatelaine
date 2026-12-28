@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,9 +38,11 @@ import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.rememberTabRound
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -93,7 +94,7 @@ internal actual fun RegionsLayout(
 
     Column(
         Modifier.testTag("regions-screen").fillMaxSize().background(p.bg)
-            .onPreviewKeyEvent(::onKey).keepsKeys(root).focusable(),
+            .onPreviewKeyEvent(::onKey).keepsKeys(root).takesKeys(),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
@@ -134,23 +135,27 @@ private fun androidx.compose.foundation.layout.ColumnScope.SideMarks(model: Regi
     state.selectedMark?.let { SelectedBar(model, it, onOpenItem) }
 }
 
-/** The picker in the side panel: "Which item is this?" and ✕ (Esc), its rows, Mark it at the foot. */
+/** The picker in the side panel (`regions-picker`): "Which item is this?" and ✕ (Esc), its rows, Mark it at the foot. Tab stays in it. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SidePicker(model: RegionsModel, state: RegionsState) {
+private fun SidePicker(model: RegionsModel, state: RegionsState) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
-    Row(
-        Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(s.whichItem, Modifier.testTag("sheet-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-        Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close") }
+    val round = rememberTabRound()
+    Column(Modifier.testTag("regions-picker").then(round.holds).fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s")),
+            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(s.whichItem, Modifier.testTag("sheet-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
+            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close", modifier = round.first) }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = spaceToken("gutter"))) {
+            PickerBody(model, state, focus)
+        }
+        PickerFoot { PickerConfirm(model, state) }
+        RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
+        round.End()
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = spaceToken("gutter"))) {
-        PickerBody(model, state, focus)
-    }
-    PickerFoot { PickerConfirm(model, state) }
-    RegionsFootBar(model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
 }

@@ -24,7 +24,7 @@ import kotlinx.coroutines.withTimeout
 class PhotoAskSessionTest {
 
     private fun session(app: LocalAppData, scope: CoroutineScope, undoMillis: Long = 10_000) =
-        AppSession(app, FileSettingsStore(File(testDir(), "settings.json")), scope, deviceTag = "en-GB", undoMillis = undoMillis)
+        AppSession(app, FileSettingsStore(File(testDir(), "settings.json")), scope, deviceTag = "en-GB", undoMillis = { undoMillis })
 
     private suspend fun LocalAppData.photo(placeId: String, seed: Int) =
         photos.add(null, placeId, bytes(seed))

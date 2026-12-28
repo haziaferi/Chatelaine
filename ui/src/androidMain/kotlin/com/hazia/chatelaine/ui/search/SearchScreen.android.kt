@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.search
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,9 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -43,10 +44,12 @@ import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.ui.components.ToolbarAction
+import com.hazia.chatelaine.ui.components.crowded
+import com.hazia.chatelaine.ui.components.rememberResultsList
+import com.hazia.chatelaine.ui.components.fieldMin
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
-import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -58,14 +61,6 @@ import androidx.compose.ui.unit.dp
 
 /** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
 private val FIELD_MIN = 176.dp
-
-/** [FIELD_MIN], or what the field needs to show the whole of its hint, whichever is wider. */
-@Composable
-private fun fieldMin(): Dp {
-    val hint = rememberTextMeasurer().measure(LocalStrings.current.searchPlaceholder, type("body", LocalPalette.current.sub), maxLines = 1)
-    val words = with(LocalDensity.current) { hint.size.width.toDp() }
-    return maxOf(FIELD_MIN, words + sizeToken("icon") + spaceToken("s") + spaceToken("xs") * 2 + 1.dp)
-}
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -116,108 +111,135 @@ actual fun SearchScreen(
     val typing = state.text.isNotBlank() && state.tagMatches.any { t -> state.filters.none { it.id == t.id } }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            SearchTopBar(nav)
-            if (state.backupsWaiting) {
-                Notice(
-                    { nav.open(Route.Settings) },
-                    Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("xs")),
-                )
-            }
-
-            val results = state.results
-            when {
-                state.loading -> Spacer(Modifier.weight(1f))
-                results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
-                else -> Column(Modifier.weight(1f)) {
-                    ResultCount(results.size)
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                        itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
-                            val id = item.id
-                            ItemRow(
-                                name = item.name,
-                                tags = state.rowTags[id].orEmpty(),
-                                notPlaced = notPlaced(item),
-                                count = item.count,
-                                approx = item.approx,
-                                onClick = { if (selecting) selection.toggle(id) else nav.open(Route.Item(id)) },
-                                testTag = "row-$i",
-                                selecting = selecting,
-                                selected = id in sel.selected,
-                                onToggle = { selection.toggle(id) },
-                                onLongPress = { if (id !in sel.selected) selection.toggle(id) },
-                                place = state.rowPlaces[id],
-                                words = state.resultWords,
-                                placeTag = "result-$i-place",
-                            )
-                        }
-                    }
-                }
-            }
-
-            val notice by model.notice.collectAsState()
-            // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
-            SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
-
-            if (typing) {
-                SuggestedTags(state, state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }, model::pickTag)
-            }
-
-            // The dock: filters, the field and New item.
-            Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule).padding(bottom = spaceToken("s"))) {
-                if (!typing) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(
-                            start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("xs"),
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                        verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                    ) {
-                        state.filters.forEach { tag -> TagChip(state.tagLabels[tag.id] ?: tag.name, { model.removeTagFilter(tag.id) }) }
-                        if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
-                    }
-                }
-                // New item goes under a field it would leave narrower than its hint, or than FIELD_MIN.
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                    verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                ) {
-                    SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = fieldMin()))
-                    ActionButton(
-                        s.newItem,
-                        {
-                            // A new visit starts with an empty list.
-                            quickAdd.endQuickAdd()
-                            nav.open(Route.QuickAdd)
-                        },
-                        testTag = "quick-add",
-                        kind = ButtonKind.Secondary,
-                        icon = LineIcons.plus,
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val tall = maxHeight
+            val crowded = crowded(tall)
+            val list = rememberResultsList(crowded, state)
+            val head = @Composable {
+                SearchTopBar(nav)
+                if (state.backupsWaiting) {
+                    Notice(
+                        { nav.open(Route.Settings) },
+                        Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("xs")),
                     )
                 }
             }
+            val notice by model.notice.collectAsState()
+            // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
+            val footBar = @Composable {
+                SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            }
+            // A tag taken off keeps the selection, whose toolbar leaves too little over the dock: the bar has its room first.
+            val undoFirst = selecting && (sel.lastRemoval != null || sel.writeFailed)
+            Column(Modifier.fillMaxSize()) {
+                // Over the dock, and measured after it: the field being typed in always has its room.
+                Column(Modifier.weight(1f)) {
+                    if (!crowded) head()
 
-            SelectionToolbar(
-                count = count,
-                // search.md S1: Move…, Add tag, Remove tag, three equal outlined buttons.
-                actions = listOf(
-                    ToolbarAction("search-move", s.moveMany, destructive = false) {
-                        selection.openMove()
-                        picker = TagPanel.Move
-                    },
-                    ToolbarAction("tag-add", s.tagAdd, destructive = false) {
-                        pickText = ""
-                        selection.setPickText("")
-                        picker = TagPanel.Add
-                    },
-                    ToolbarAction("tag-remove", s.tagRemove, destructive = false) { picker = TagPanel.Remove },
-                ),
-                outlined = true,
-                onSelectAll = { selection.selectAll(state.results.map { it.id }) },
-                onClear = selection::clear,
-                resultCount = state.results.size,
-            )
+                    val results = state.results
+                    when {
+                        state.loading -> Spacer(Modifier.weight(1f))
+                        results.isEmpty() && !crowded -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
+                        else -> Column(Modifier.weight(1f)) {
+                            if (!crowded) ResultCount(results.size)
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
+                                if (crowded) {
+                                    item("head") {
+                                        Column {
+                                            head()
+                                            if (results.isNotEmpty()) ResultCount(results.size)
+                                        }
+                                    }
+                                    if (results.isEmpty()) item("empty") { SearchEmpty(state, model) }
+                                }
+                                itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
+                                    val id = item.id
+                                    ItemRow(
+                                        name = item.name,
+                                        tags = state.rowTags[id].orEmpty(),
+                                        notPlaced = notPlaced(item),
+                                        count = item.count,
+                                        approx = item.approx,
+                                        onClick = { if (selecting) selection.toggle(id) else nav.open(Route.Item(id)) },
+                                        testTag = "row-$i",
+                                        selecting = selecting,
+                                        selected = id in sel.selected,
+                                        onToggle = { selection.toggle(id) },
+                                        onLongPress = { if (id !in sel.selected) selection.toggle(id) },
+                                        place = state.rowPlaces[id],
+                                        words = state.resultWords,
+                                        placeTag = "result-$i-place",
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!undoFirst) footBar()
+
+                    if (typing) {
+                        SuggestedTags(state, state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }, model::pickTag, crowded = crowded)
+                    }
+                }
+                if (undoFirst) footBar()
+
+                // The dock: filters, the field and New item.
+                Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule).padding(bottom = spaceToken("s"))) {
+                    if (!typing) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(
+                                start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("xs"),
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                            verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                        ) {
+                            state.filters.forEach { tag -> TagChip(state.tagLabels[tag.id] ?: tag.name, { model.removeTagFilter(tag.id) }) }
+                            if (!state.noItems()) ToggleChip(s.filterNotPlaced(state.unplacedCount), state.unplacedOnly, model::setUnplacedOnly)
+                        }
+                    }
+                    // New item goes under a field it would leave narrower than its hint, or than FIELD_MIN.
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                        verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+                    ) {
+                        SearchField(state.text, model::setText, Modifier.weight(1f).widthIn(min = fieldMin(s.searchPlaceholder, FIELD_MIN, icon = true)))
+                        ActionButton(
+                            s.newItem,
+                            {
+                                // A new visit starts with an empty list.
+                                quickAdd.endQuickAdd()
+                                nav.open(Route.QuickAdd)
+                            },
+                            testTag = "quick-add",
+                            kind = ButtonKind.Secondary,
+                            icon = LineIcons.plus,
+                        )
+                    }
+                }
+
+                SelectionToolbar(
+                    count = count,
+                    // search.md S1: Move…, Add tag, Remove tag, three equal outlined buttons.
+                    actions = listOf(
+                        ToolbarAction("search-move", s.moveMany, destructive = false) {
+                            selection.openMove()
+                            picker = TagPanel.Move
+                        },
+                        ToolbarAction("tag-add", s.tagAdd, destructive = false) {
+                            pickText = ""
+                            selection.setPickText("")
+                            picker = TagPanel.Add
+                        },
+                        ToolbarAction("tag-remove", s.tagRemove, destructive = false) { picker = TagPanel.Remove },
+                    ),
+                    outlined = true,
+                    onSelectAll = { selection.selectAll(state.results.map { it.id }) },
+                    onClear = selection::clear,
+                    resultCount = state.results.size,
+                    modifier = if (crowded) Modifier.heightIn(max = tall / 2).verticalScroll(rememberScrollState()) else Modifier,
+                )
+            }
         }
 
         when (panel) {

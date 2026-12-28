@@ -724,7 +724,7 @@ class ItemWindowsTest {
         openPins()
         onNodeWithTag("item-tag-add").performScrollTo().performClick()
         waitFocused("pop-field")
-        ctrl(Key.F, "pop-field")
+        onNodeWithTag("search-field").performClick()
         waitFocused("search-field")
         keys("search-field") { pressKey(Key.Escape) }
         waitGone("item-panel")

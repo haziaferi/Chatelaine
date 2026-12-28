@@ -611,3 +611,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-27 · spec · changed · Evidence on R13 and R109; no rule's text changed · builder
 - 2026-12-27 · spec · changed · Evidence on R44, R93 and R100 (a link field is filled in); no rule's text changed · builder
 - 2026-12-28 · spec · changed · Evidence on R31 (the photo question as decided); no rule's text changed · builder
+- 2026-12-28 · R31 · changed · three changes that do not ask, and what a visit is on Windows · owner
+- 2026-12-28 · spec · changed · Evidence on R96 and R154 (the accessibility work); no rule's text changed · builder

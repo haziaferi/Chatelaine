@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.ui.ReadWhileShown
@@ -55,12 +57,13 @@ import com.hazia.chatelaine.ui.components.TagChip
 import com.hazia.chatelaine.ui.components.TagPicker
 import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
+import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.openRow
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
-import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
@@ -105,13 +108,13 @@ internal fun FieldListRow(row: FieldRow, index: Int, onClick: () -> Unit, open: 
     val s = LocalStrings.current
     val source = rememberSource()
     val pressed by source.collectIsPressedAsState()
-    var m = Modifier
+    val m = Modifier
         .testTag("field-row-$index")
         .fillMaxWidth()
         .heightIn(min = sizeToken("target"))
         .background(if (pressed) p.selected else Color.Transparent)
         .bottomRule(sizeToken("rule"), p.rule)
-    if (open) m = m.startBar(sizeToken("rule-strong"), p.ink)
+        .openRow(open)
     Row(
         m.focusRing(source, RectangleShape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
@@ -246,6 +249,14 @@ internal fun NewFieldBody(
     val p = LocalPalette.current
     val s = LocalStrings.current
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // The type rows and Change take each other's place: the focus goes from the one to the other.
+    val change = remember { FocusRequester() }
+    val firstType = remember { FocusRequester() }
+    var hadType by remember { mutableStateOf(draft.type != null) }
+    LaunchedEffect(draft.type != null) {
+        if (hadType != (draft.type != null)) (if (draft.type != null) change else firstType).requestFocus()
+        hadType = draft.type != null
+    }
     val ready = draft.name.isNotBlank() && draft.type != null
     val add: () -> Unit = {
         // The form as it is now: closed before the save has begun, its field is added all the same.
@@ -266,14 +277,19 @@ internal fun NewFieldBody(
     val picked = draft.type
     if (picked == null) {
         Caption(s.fieldTypeLabel, "field-type-label")
-        FieldType.entries.forEachIndexed { i, t -> PickRow(LineIcons.kind, typeName(s, t), { model.pickType(t) }, testTag = "field-type-$i") }
+        FieldType.entries.forEachIndexed { i, t ->
+            PickRow(
+                LineIcons.kind, typeName(s, t), { model.pickType(t) }, testTag = "field-type-$i",
+                if (i == 0) Modifier.focusRequester(firstType) else Modifier,
+            )
+        }
     } else {
-        Row(
+        WithEnd(
+            { ActionButton(s.change, { model.pickType(null) }, testTag = "field-type-change", kind = ButtonKind.Secondary, modifier = Modifier.focusRequester(change)) },
             Modifier.fillMaxWidth().heightIn(min = sizeToken("target")).padding(top = spaceToken("s")),
-            verticalAlignment = Alignment.CenterVertically,
+            space = 0.dp,
         ) {
-            BasicText(s.fieldTypeFolded(typeName(s, picked)), Modifier.testTag("field-type").weight(1f), style = type("body", p.ink))
-            ActionButton(s.change, { model.pickType(null) }, testTag = "field-type-change", kind = ButtonKind.Secondary)
+            BasicText(s.fieldTypeFolded(typeName(s, picked)), Modifier.testTag("field-type"), style = type("body", p.ink))
         }
         when (picked) {
             FieldType.CHOICE -> {
@@ -284,7 +300,10 @@ internal fun NewFieldBody(
                             c, { model.setDraftChoice(i, it) }, Modifier.weight(1f), testTag = "field-choice-$i", placeholder = "",
                             icon = null, label = s.choiceName(i + 1),
                         )
-                        IconButton(LineIcons.x, s.remove, { model.removeDraftChoice(i) }, testTag = "field-choice-$i-remove", tint = p.sub)
+                        IconButton(
+                            LineIcons.x, s.removeTagNamed(c.ifBlank { s.choiceName(i + 1) }), { model.removeDraftChoice(i) },
+                            testTag = "field-choice-$i-remove", tint = p.sub,
+                        )
                     }
                 }
                 ActionButton(
@@ -422,6 +441,9 @@ private fun OwnerRow(owner: SingleOwner, i: Int, onClick: () -> Unit) {
     }
 }
 
+/** The least a choice's name has beside its count, at the usual text size; with less, the count goes under it. */
+private val CHOICE_MIN = 120.dp
+
 /** A choice on the page (decision 7): its name (Enter or leaving saves a rename), "on 3 items", and ✕ unless fixed. */
 @Composable
 private fun ChoiceEditRow(
@@ -437,22 +459,33 @@ private fun ChoiceEditRow(
     var focused by remember { mutableStateOf(false) }
     val rename = { model.launch { commitChoice(choice.id) } }
     Row(Modifier.testTag("field-choice-$i-row").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SearchField(
-            typed ?: choice.name, { model.setChoice(choice.id, it) },
-            Modifier.weight(1f).onFocusChanged {
-                if (focused && !it.isFocused) rename()
-                if (focused != it.isFocused) onTextFocus(it.isFocused)
-                focused = it.isFocused
+        WithEnd(
+            {
+                BasicText(
+                    s.choiceCount(choice.count), Modifier.testTag("field-choice-$i-count").padding(horizontal = spaceToken("s")),
+                    style = type("meta", p.sub),
+                )
             },
-            testTag = "field-choice-$i", placeholder = "", icon = null, label = s.choiceName(i + 1),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { rename() }),
-        )
-        BasicText(
-            s.choiceCount(choice.count), Modifier.testTag("field-choice-$i-count").padding(horizontal = spaceToken("s")),
-            style = type("meta", p.sub),
-        )
-        if (removable) IconButton(LineIcons.x, s.remove, { model.launch { askRemoveChoice(choice) } }, testTag = "field-choice-$i-remove", tint = p.sub)
+            Modifier.weight(1f), space = 0.dp, least = CHOICE_MIN * LocalDensity.current.fontScale,
+        ) {
+            SearchField(
+                typed ?: choice.name, { model.setChoice(choice.id, it) },
+                Modifier.onFocusChanged {
+                    if (focused && !it.isFocused) rename()
+                    if (focused != it.isFocused) onTextFocus(it.isFocused)
+                    focused = it.isFocused
+                },
+                testTag = "field-choice-$i", placeholder = "", icon = null, label = s.choiceName(i + 1),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { rename() }),
+            )
+        }
+        if (removable) {
+            IconButton(
+                LineIcons.x, s.removeTagNamed(choice.name), { model.launch { askRemoveChoice(choice) } },
+                testTag = "field-choice-$i-remove", tint = p.sub,
+            )
+        }
     }
 }
 
@@ -467,10 +500,13 @@ private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
         text = ""
         model.launch { addChoice(name) }
     }
-    Row(Modifier.fillMaxWidth().padding(top = spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
+    WithEnd(
+        { ActionButton(s.addChoice, { add() }, testTag = "field-choice-add", kind = ButtonKind.Secondary, enabled = text.isNotBlank()) },
+        Modifier.fillMaxWidth().padding(top = spaceToken("xs")), space = 0.dp, least = CHOICE_MIN * LocalDensity.current.fontScale,
+    ) {
         SearchField(
             text, { text = it },
-            Modifier.weight(1f).onFocusChanged {
+            Modifier.onFocusChanged {
                 if (focused != it.isFocused) onTextFocus(it.isFocused)
                 focused = it.isFocused
             },
@@ -478,7 +514,6 @@ private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
             label = s.addChoice, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
         )
-        ActionButton(s.addChoice, { add() }, testTag = "field-choice-add", kind = ButtonKind.Secondary, enabled = text.isNotBlank())
     }
 }
 
@@ -529,7 +564,9 @@ internal fun FieldsFoot(model: FieldsModel, state: FieldsState, modifier: Modifi
     val refused = state.refused
     if (!covered && !state.deleting && state.removing == null) SideEffect { model.drawn(state) }
     when {
-        state.failed -> FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+        state.failed -> key(state.failures) {
+            FailureBar(s.itemActionFailed, modifier, textTag = "fields-failed-text", iconTag = "fields-failed-icon")
+        }
         refused != null -> FailureBar(
             s.fieldNameKept(fieldName(refused.name), fieldName(refused.taken)), modifier,
             textTag = "fields-refused-text", iconTag = "fields-refused-icon",

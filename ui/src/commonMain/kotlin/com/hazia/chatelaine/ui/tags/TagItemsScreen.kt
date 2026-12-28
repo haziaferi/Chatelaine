@@ -82,10 +82,10 @@ internal fun LeaveWhenDone(state: TagItemsState, tagId: String, nav: Navigator) 
  * text matches no tag not already a filter.
  */
 @Composable
-internal fun TagItemsSuggestions(model: TagItemsModel, state: SearchState, modifier: Modifier = Modifier) {
+internal fun TagItemsSuggestions(model: TagItemsModel, state: SearchState, crowded: Boolean = false) {
     val open = state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }
     if (state.text.isBlank() || open.isEmpty()) return
-    SuggestedTags(state, open, model.search::pickTag, modifier)
+    SuggestedTags(state, open, model.search::pickTag, crowded = crowded)
 }
 
 /** The filter chips and "Not placed", as on Search. */

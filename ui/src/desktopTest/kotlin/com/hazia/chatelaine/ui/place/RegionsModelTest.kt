@@ -33,7 +33,7 @@ class RegionsModelTest {
     }
 
     private suspend fun model(app: LocalAppData, scope: CoroutineScope, place: String, undoMillis: Long = 10_000) =
-        RegionsModel(app, place, scope, undoMillis).also { m -> m.state.await { !it.loading } }
+        RegionsModel(app, place, scope, { undoMillis }).also { m -> m.state.await { !it.loading } }
 
     /** R41: a frame drawn and an item picked saves a region; a tap inside it finds the item (itemAt). */
     @Test

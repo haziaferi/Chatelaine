@@ -28,12 +28,6 @@ rule, in the code for anything else.
   A change that fails on Tags, the Places list or the trash just as it is left shows only when that screen is opened
   again, and in the Places list and the trash only within ten seconds. When Add in a place's sheet, Move here or Delete
   photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed.
-- **Texts cut at twice the text size** (R154; found 2026-12-27 by measuring every text of the screens in Italian). To
-  mend with the accessibility work before stage 3 closes, or for the owner to accept in the screen's record:
-  - the hints of Search and of a link field's list ("Cerca oggetti, posti…") and of Quick add ("Nome dell’oggetto"), on a narrow phone and on Windows;
-  - a field's page: the hint "Aggiungi scelta" beside its button, on a 360 dp phone already at 1.3 times;
-  - moving a place: in the list of places, one that cannot be picked loses its name to the reason beside it;
-  - Windows, a field's pane: "Elimina campo…" and ✕ leave the title too little room.
 - **What purged items leave behind** (stage 3 gate review). The values a merge replaced (`sync_lost`) stay in the
   database after their item is deleted for good; nothing shows them.
 - **Rolling back, before its screen ships** (stage 3 gate review). A restore to an earlier moment can put an item back
@@ -190,10 +184,6 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **One folder reached two ways.** The same storage through another Android provider (Downloads beside the device's
   storage), or on Windows under another spelling (a mapped drive and its network path, `subst`, a junction), is not
   seen as the sync folder (`docs/design/settings.md`, decision 12).
-- **Sheets and side panels for the keyboard on Windows** (code review, 2026-12-07; narrowed 2026-12-25). A question now
-  keeps Tab inside, and on the phone TalkBack finds nothing behind a question or a sheet. A Windows panel (Add tag,
-  Move…, the kind picker) still lets Tab walk out to the page behind it. It will hold Tab, as a question does (R154),
-  before stage 3 closes.
 - **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item, Place and Fields pages are
   saved when the app goes to the background (not on a rotation, where the page stays); the open page, the query and a
   selection are not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being

@@ -4,7 +4,11 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import com.hazia.chatelaine.ui.components.LocalKeyboard
+import com.hazia.chatelaine.ui.components.WithEnd
+import com.hazia.chatelaine.ui.components.tabMovesOn
 import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -219,7 +223,7 @@ internal fun PlaceSections(
             ) {
                 BasicText(s.placeInPrefix, style = type("meta", p.sub))
                 state.path.forEachIndexed { i, part ->
-                    if (i > 0) BasicText("›", style = type("meta", p.sub))
+                    if (i > 0) BasicText("›", Modifier.clearAndSetSemantics { }, style = type("meta", p.sub))
                     PathLink(part.name, s.openPlace(part.name), { onOpenPlace(part.id) }, "place-path-$i")
                 }
             }
@@ -327,8 +331,10 @@ internal fun PlaceSections(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(LineIcons.tag)
-                BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-                IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub)
+                WithEnd(
+                    { IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub) },
+                    Modifier.weight(1f), under = Alignment.End,
+                ) { BasicText(label, style = type("body", p.ink)) }
             }
         }
         ActionButton(
@@ -384,11 +390,14 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
     Box(
         Modifier.testTag(testTag).sizeIn(minWidth = sizeToken("target-min"), minHeight = sizeToken("target-min"))
             .focusRing(source, shapeToken("control"))
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(text, style = type(if (strong) "meta-strong" else "meta", p.ink).copy(textDecoration = TextDecoration.Underline))
+        BasicText(
+            // On the text, not on the button: a screen reader would read both.
+            text, Modifier.semantics { contentDescription = description },
+            style = type(if (strong) "meta-strong" else "meta", p.ink).copy(textDecoration = TextDecoration.Underline),
+        )
     }
 }
 
@@ -416,7 +425,7 @@ private fun PlacePhoto(
     val frames = marks.mapIndexed { i, m -> PhotoFrame(m.box, "place-region-$i", m.name, onClick = { onOpenItem(m.itemId) }) }
     FramedPicture(
         image, present, window, frames, crop = true,
-        modifier = Modifier.testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).focusRing(source, shape)
+        modifier = Modifier.then(LocalKeyboard.current.remembers("place-photo")).testTag("place-photo").fillMaxWidth().aspectRatio(16f / 9f).clip(shape).focusRing(source, shape, overPhoto = true)
             .background(p.selected)
             .focusable(interactionSource = source)
             .onKeyEvent { e ->
@@ -481,12 +490,16 @@ internal fun PhotoQuestion(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(
-                question ?: s.photoAsk(name, many),
-                Modifier.testTag("outdated-text").weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = type("body", p.ink),
-            )
-            IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close")
+            WithEnd(
+                { IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close") }, Modifier.weight(1f),
+                space = spaceToken("s"), height = Alignment.Top, under = Alignment.End,
+            ) {
+                BasicText(
+                    question ?: s.photoAsk(name, many),
+                    Modifier.testTag("outdated-text").semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type("body", p.ink),
+                )
+            }
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
@@ -529,6 +542,7 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFoc
         value = state.draftNotes,
         onValueChange = model::editNotes,
         modifier = Modifier
+            .tabMovesOn()
             .testTag("place-notes")
             .fillMaxWidth()
             .heightIn(min = with(LocalDensity.current) { (body.lineHeight * 3).toDp() } + spaceToken("s") * 2)
@@ -574,15 +588,8 @@ internal fun FieldEntry(
     val name = fieldName(row.def, s)
     val shown = row.shown(s)
     Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                name, Modifier.testTag("field-$i-label").weight(1f).semantics { heading() }, style = type("meta-strong", p.sub),
-            )
-            trailing()
+        WithEnd(trailing, Modifier.fillMaxWidth(), space = spaceToken("s")) {
+            BasicText(name, Modifier.testTag("field-$i-label").semantics { heading() }, style = type("meta-strong", p.sub))
         }
         val checked = (row.value as? FieldInput.Check)?.on == true
         val picked = (row.value as? FieldInput.Choice)?.optionIds.orEmpty()
@@ -611,7 +618,7 @@ internal fun FieldEntry(
                         ActionButton(
                             // With no browser to open it, nothing opens.
                             s.openLink, { runCatching { browser.openUri(address) } }, testTag = "field-$i-open",
-                            kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = s.openLinkOf(name) },
+                            kind = ButtonKind.Secondary, spoken = s.openLinkOf(name),
                         )
                     }
                 }
@@ -830,6 +837,7 @@ internal fun PlacePhotoView(
     wide: Boolean,
     modifier: Modifier,
     onOpenItem: (String) -> Unit,
+    close: FocusRequester = remember { FocusRequester() },
 ) {
     val place = state.place ?: return
     val photo = state.photo ?: return
@@ -844,6 +852,7 @@ internal fun PlacePhotoView(
         onKeep = model::cancelDeletePhoto,
         onConfirmDelete = { model.save { confirmDeletePhoto() } },
         modifier = modifier,
+        close = close,
         flag = if (!place.photoOutdated) null else {
             {
                 OutdatedLine(

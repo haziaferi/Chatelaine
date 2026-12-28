@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.fields
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,12 +47,14 @@ import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -83,6 +84,10 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     // The screen holds the keys whenever the pane's own field is gone (opened, closed, or the new field added), so
     // Esc and Ctrl+N keep working after the focused field leaves.
     LaunchedEffect(draft != null, state.openId) { if (draft == null) rootFocus.requestFocus() }
+    // The tag picker or a question gives them back to the button it was opened from.
+    val keyboard = LocalKeyboard.current
+    val covered = state.tagPicking || state.deleting || state.removing != null
+    LaunchedEffect(covered) { if (covered) keyboard.opened(state.openId) else keyboard.back(state.openId) }
 
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
@@ -118,7 +123,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             .background(p.bg)
             .onPreviewKeyEvent(::onKey)
             .keepsKeys(rootFocus)
-            .focusable(),
+            .takesKeys(),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -180,14 +185,16 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 onClose = model::closeTagPicker,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = sizeToken("target"), end = spaceToken("gutter"))
+                    .padding(top = sizeToken("target"), end = spaceToken("gutter"), bottom = spaceToken("gutter"))
                     .testTag("fields-panel")
                     .semantics { paneTitle = s.tagAdd }
                     .pointerInput(Unit) { detectTapGestures { } },
                 width = sizeToken("panel"),
                 closeTip = s.keyEscape,
             ) {
-                FieldTagPicker(model, state, "pop-field", Modifier.focusRequester(focus))
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    FieldTagPicker(model, state, "pop-field", Modifier.focusRequester(focus))
+                }
             }
         }
         FieldQuestions(model, state, wide = true)
@@ -195,8 +202,8 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
 }
 
 /**
- * The pane (`field-pane`): its title, Delete… when [onDelete] is given (as the Item pane's), the close with its Esc
- * tip, and [body], scrolling.
+ * The pane (`field-pane`): its title and the close with its Esc tip, Delete… under them when [onDelete] is given (two
+ * rows, as the Item pane's, so every language fits at any text size), and [body], scrolling.
  */
 @Composable
 private fun FieldPane(
@@ -219,12 +226,15 @@ private fun FieldPane(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
             BasicText(title, Modifier.testTag(titleTag).weight(1f).semantics { heading() }, style = type("title", p.ink))
-            if (onDelete != null) {
-                Tip(s.keyDelete) {
-                    ActionButton(s.deleteFieldAction, onDelete, testTag = "field-delete", kind = ButtonKind.Secondary, icon = LineIcons.bin)
-                }
-            }
             Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = closeTag) }
+        }
+        if (onDelete != null) {
+            Tip(s.keyDelete) {
+                ActionButton(
+                    s.deleteFieldAction, onDelete, testTag = "field-delete", kind = ButtonKind.Secondary, icon = LineIcons.bin,
+                    modifier = Modifier.padding(vertical = spaceToken("xs")),
+                )
+            }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
     }

@@ -421,7 +421,7 @@ class PlaceModelTest {
         val id = a.inventory.addPlace("Attic")
         a.sync(folder)
         b.sync(folder)
-        val places = PlacesModel(b, scope, noticeMillis = 300).also { it.reads.shown() }
+        val places = PlacesModel(b, scope, undoMillis = { 300 }).also { it.reads.shown() }
         places.open(id)
         var gone: PlacePageState? = null
         val watched = PlaceModel(b, id, scope, { EnStrings }) { s ->
@@ -684,7 +684,7 @@ class PlaceModelTest {
         assertNull(m.state.value.undo)
         m.close()
 
-        val quick = PlaceModel(app, id, scope, undoMillis = 50)
+        val quick = PlaceModel(app, id, scope, undoMillis = { 50 })
         quick.state.await { it.tags.size == 1 }
         quick.removeTag(shoes)
         quick.state.await { it.tags.isEmpty() && it.undo == null }

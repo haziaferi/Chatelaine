@@ -9,6 +9,7 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.treePaths
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 
 /**
@@ -18,11 +19,12 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
  */
 @Composable
 internal fun PlaceRows(rows: List<MoveRow>, picked: String?, onPick: (String) -> Unit, note: (MoveKind) -> String? = { null }) {
+    val spoken = treePaths(rows, { it.depth }, { it.label })
     rows.forEachIndexed { i, row ->
         PickRow(
             if (row.place.isSite) LineIcons.house else LineIcons.pin, row.label, { onPick(row.place.id) }, testTag = "move-$i",
             modifier = Modifier.padding(start = spaceToken("l") * row.depth),
-            count = note(row.kind), enabled = row.kind == MoveKind.Target, picked = picked == row.place.id,
+            count = note(row.kind), enabled = row.kind == MoveKind.Target, picked = picked == row.place.id, spoken = spoken[i],
         )
     }
 }

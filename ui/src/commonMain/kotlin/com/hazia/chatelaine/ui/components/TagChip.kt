@@ -49,12 +49,12 @@ fun TagChip(
             .border(sizeToken("rule-strong"), p.ink, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onRemove)
             .semantics { contentDescription = remove }
-            .padding(horizontal = spaceToken("m")),
+            .padding(horizontal = spaceToken("m"), vertical = spaceToken("xs")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Read once: the chip says "Remove filter sewing", so its label is not read again.
-        BasicText(label, Modifier.clearAndSetSemantics {}, style = type("meta", p.ink), maxLines = 1)
+        BasicText(label, Modifier.weight(1f, fill = false).clearAndSetSemantics {}, style = type("meta", p.ink))
         Icon(LineIcons.x, size = sizeToken("icon-small"))
     }
 }

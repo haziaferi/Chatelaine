@@ -4,12 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -41,6 +42,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.PickerFoot
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
  * The phone's marking screen (camera.md decisions 8 and 9): back and "Mark items", the hint, the whole photo with its
@@ -108,25 +110,26 @@ private fun PickerSheet(model: RegionsModel, state: RegionsState) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    // Named on the whole screen, not on the sheet: a screen reader leaves out what a named pane covers.
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = s.whichItem }, contentAlignment = Alignment.BottomCenter) {
+        val half = maxHeight * 0.52f
         Column(
             Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .fillMaxWidth()
-                .fillMaxHeight(0.52f)
-                .semantics { paneTitle = s.whichItem }
+                // Of the whole screen, with the keyboard up too: then it takes what is left over it.
+                .height(half)
                 .background(p.bg)
                 .topRule(sizeToken("rule-strong"), p.ink)
                 // Taps on the sheet stay on the sheet.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close") }, atStart = false,
                 Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("l")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                verticalAlignment = Alignment.CenterVertically,
+                space = spaceToken("s"),
             ) {
-                BasicText(s.whichItem, Modifier.testTag("sheet-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-                IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close")
+                BasicText(s.whichItem, Modifier.testTag("sheet-title").semantics { heading() }, style = type("title", p.ink))
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())

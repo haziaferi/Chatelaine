@@ -36,6 +36,7 @@ fun IconButton(
     val pressed by source.collectIsPressedAsState()
     Box(
         modifier
+            .then(LocalKeyboard.current.remembers(testTag))
             .testTag(testTag)
             .size(sizeToken("target"))
             .clip(shapeToken("control"))

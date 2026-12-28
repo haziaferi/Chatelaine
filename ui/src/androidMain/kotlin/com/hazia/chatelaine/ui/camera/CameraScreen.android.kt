@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +57,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -95,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /** The shutter's ring (camera.md: 72 dp, `colour-ink`; not a token on purpose, a camera's usual size). */
 private val SHUTTER = 72.dp
@@ -182,16 +184,14 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
 
     Box(Modifier.testTag("camera-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.x, s.closeCamera, onClose, testTag = "camera-close") }, atStart = true,
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken("s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(LineIcons.x, s.closeCamera, onClose, testTag = "camera-close")
                 BasicText(
-                    s.photoOf(state.name), Modifier.testTag("camera-title").weight(1f).semantics { heading() },
-                    style = type("title", p.ink), maxLines = 1,
+                    s.photoOf(state.name), Modifier.testTag("camera-title").semantics { heading() },
+                    style = type("title", p.ink),
                 )
             }
 
@@ -379,12 +379,15 @@ private fun Denied(onSettings: () -> Unit, onGallery: () -> Unit) {
         Modifier.fillMaxSize().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Icon(LineIcons.camera, size = sizeToken("target"), color = p.sub)
-        BasicText(
-            s.cameraOffTitle, Modifier.testTag("camera-denied-title").padding(top = spaceToken("l")).semantics { heading() },
-            style = type("title", p.ink),
-        )
-        BasicText(s.cameraOffBody, Modifier.testTag("camera-denied-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+        // At a large text size the words can be taller than the screen: they scroll, and the buttons stay.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Icon(LineIcons.camera, size = sizeToken("target"), color = p.sub)
+            BasicText(
+                s.cameraOffTitle, Modifier.testTag("camera-denied-title").padding(top = spaceToken("l")).semantics { heading() },
+                style = type("title", p.ink),
+            )
+            BasicText(s.cameraOffBody, Modifier.testTag("camera-denied-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+        }
         ActionButton(
             s.openSettings, onSettings, testTag = "camera-denied-settings", kind = ButtonKind.Primary, icon = LineIcons.gear,
             modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l")),
@@ -408,13 +411,14 @@ private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTa
             .background(if (pressed) p.selected else Color.Transparent)
             .focusRing(source, shape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { if (testTag == "camera-flash") stateDescription = label }
             .padding(horizontal = spaceToken("s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon)
-        BasicText(label, style = type("action", p.ink))
+        // Flash's own words say whether it is on: said again as they change.
+        val said = if (testTag == "camera-flash") Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+        BasicText(label, said, style = type("action", p.ink))
     }
 }
 
@@ -433,10 +437,11 @@ private fun Shutter(onClick: () -> Unit, taking: Boolean, enabled: Boolean) {
     Box(
         Modifier.testTag("camera-shutter").size(SHUTTER).clip(CircleShape)
             .background(if (down) p.selected else Color.Transparent)
-            .focusRing(source, CircleShape)
             .border(4.dp, p.ink, CircleShape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = s.takePhoto },
+            .semantics { contentDescription = s.takePhoto }
+            // Between the ring and the disc: on the ring it would hardly show.
+            .padding(4.dp).focusRing(source, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(SHUTTER - (if (down) 28.dp else 16.dp)).clip(CircleShape).background(p.ink))

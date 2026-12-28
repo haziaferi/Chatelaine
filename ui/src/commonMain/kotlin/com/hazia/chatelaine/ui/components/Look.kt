@@ -48,15 +48,26 @@ internal fun rememberSource() = remember { MutableInteractionSource() }
  * `colour-accent` along [shape], over what the control draws. On the accent fill (the enabled primary) the line is
  * [onAccent] `colour-on-accent`, drawn `size-rule-strong` in from the edge, so an accent frame stays outside it and the
  * control keeps its outline. A control whose own edge is as strong and nearly as dark (a filter chip) has its accent
- * line [inset] the same way. Every clickable component uses it, as their clicks draw no other indication. It is
- * always in the modifier chain, drawn transparent while unfocused, and never changes layout.
+ * line [inset] the same way. [overPhoto], a line in `colour-bg` runs inside it: the accent alone can be as dark or as
+ * light as the photo's edge. Not [shown], there is none; [also] draws it on a row that the screen's own keys act from.
+ * Every clickable component uses it, as their clicks draw no other indication. It is always in the modifier chain, drawn
+ * transparent while unfocused, and never changes layout.
  *
  * Put it after the control's `clip` and before its `background` and `border`: a modifier draws after what it wraps,
  * so a border placed before the ring would cover it.
  */
 @Composable
-internal fun Modifier.focusRing(source: InteractionSource, shape: Shape, onAccent: Boolean = false, inset: Boolean = onAccent): Modifier {
-    val focused by source.collectIsFocusedAsState()
+internal fun Modifier.focusRing(
+    source: InteractionSource,
+    shape: Shape,
+    onAccent: Boolean = false,
+    inset: Boolean = onAccent,
+    overPhoto: Boolean = false,
+    shown: Boolean = true,
+    also: Boolean = false,
+): Modifier {
+    val has by source.collectIsFocusedAsState()
+    val focused = also || has && shown
     val p = LocalPalette.current
     val color = when {
         !focused -> Color.Transparent
@@ -68,13 +79,18 @@ internal fun Modifier.focusRing(source: InteractionSource, shape: Shape, onAccen
     return drawWithContent {
         drawContent()
         val w = width.toPx()
-        val edge = from.toPx() + w / 2 // the line's centre, in from the bounds
-        val inner = Size(size.width - 2 * edge, size.height - 2 * edge)
-        if (inner.width > 0f && inner.height > 0f) {
-            translate(edge, edge) {
-                drawOutline(shape.createOutline(inner, layoutDirection, this), color, style = Stroke(w))
+
+        // [edge]: the line's centre, in from the bounds.
+        fun line(edge: Float, color: Color) {
+            val inner = Size(size.width - 2 * edge, size.height - 2 * edge)
+            if (inner.width > 0f && inner.height > 0f) {
+                translate(edge, edge) {
+                    drawOutline(shape.createOutline(inner, layoutDirection, this), color, style = Stroke(w))
+                }
             }
         }
+        line(from.toPx() + w / 2, color)
+        if (overPhoto && focused) line(from.toPx() + w * 3 / 2, p.bg)
     }
 }
 

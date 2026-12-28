@@ -3,8 +3,8 @@ package com.hazia.chatelaine.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -12,7 +12,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
@@ -34,6 +36,7 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
  * [wide] (Windows) is one row above the list over the same rule, the primary at least `size-primary-min` wide, and
  * "Select all" and clear carry their keys as tooltips ([selectAllTip], [clearTip]).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SelectionToolbar(
     count: Int,
@@ -53,13 +56,13 @@ fun SelectionToolbar(
     val primary = if (outlined) null else actions.lastOrNull { !it.destructive }
     val rule = sizeToken("rule-strong")
 
-    val selection: @Composable RowScope.() -> Unit = {
-        BasicText(s.selectedCount(count), Modifier.testTag("sel-count").weight(1f), style = type("meta-strong", p.ink))
+    val words = @Composable { BasicText(s.selectedCount(count), Modifier.testTag("sel-count"), style = type("meta-strong", p.ink)) }
+    val all = @Composable {
         Tip(selectAllTip) {
             ActionButton(s.selectAll(resultCount), onSelectAll, testTag = "select-all", kind = ButtonKind.Ghost, icon = LineIcons.selectAll)
         }
-        Tip(clearTip) { IconButton(LineIcons.x, s.clearSelection, onClear, testTag = "select-clear") }
     }
+    val clear = @Composable { Tip(clearTip) { IconButton(LineIcons.x, s.clearSelection, onClear, testTag = "select-clear") } }
 
     @Composable
     fun action(a: ToolbarAction, mod: Modifier) = ActionButton(
@@ -68,15 +71,18 @@ fun SelectionToolbar(
     )
 
     if (wide) {
-        Row(
+        ToolbarParts(
+            words, all, clear,
             modifier.fillMaxWidth().background(p.bg).bottomRule(rule, p.ink)
                 .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            selection()
-            actions.forEach { a ->
-                action(a, if (a === primary) Modifier.widthIn(min = sizeToken("primary-min")) else Modifier)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spaceToken("s"), Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
+            ) {
+                actions.forEach { a ->
+                    action(a, if (a === primary) Modifier.widthIn(min = sizeToken("primary-min")) else Modifier)
+                }
             }
         }
     } else {
@@ -85,15 +91,57 @@ fun SelectionToolbar(
                 .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("l")),
             verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                verticalAlignment = Alignment.CenterVertically,
-                content = selection,
-            )
+            ToolbarParts(words, all, clear, Modifier.fillMaxWidth())
             if (actions.isNotEmpty()) {
                 ButtonFlow { actions.forEach { a -> action(a, Modifier.fillMaxWidth()) } }
             }
+        }
+    }
+}
+
+/**
+ * The toolbar's parts in one row, the count at its start and the rest at its end, while they fit; else the [actions]
+ * under them, and [all] on a line of its own too, so that no word is broken and nothing is squeezed.
+ */
+@Composable
+private fun ToolbarParts(
+    count: @Composable () -> Unit,
+    all: @Composable () -> Unit,
+    clear: @Composable () -> Unit,
+    modifier: Modifier,
+    actions: @Composable () -> Unit = {},
+) {
+    val space = spaceToken("s")
+    Layout(listOf(count, all, clear, actions), modifier) { parts, constraints ->
+        val gap = space.roundToPx()
+        val width = constraints.maxWidth
+        val loose = Constraints(maxWidth = width)
+        val allP = parts[1].first().measure(loose)
+        val clearP = parts[2].first().measure(loose)
+        val actionsP = parts[3].firstOrNull()?.measure(loose)
+        val words = parts[0].first()
+        val head = words.maxIntrinsicWidth(Constraints.Infinity) + gap + allP.width + gap + clearP.width
+        val inOne = actionsP == null || head + gap + actionsP.width <= width
+        val allBeside = head <= width
+        val countP = words.measure(Constraints(maxWidth = (width - gap - clearP.width).coerceAtLeast(0)))
+        val first = maxOf(countP.height, clearP.height, if (allBeside) allP.height else 0, if (inOne) actionsP?.height ?: 0 else 0)
+        val second = if (allBeside) 0 else gap + allP.height
+        val third = if (inOne) 0 else gap + actionsP.height
+        layout(width, first + second + third) {
+            fun middle(height: Int) = (first - height) / 2
+            countP.placeRelative(0, middle(countP.height))
+            var end = width
+            if (inOne && actionsP != null) {
+                actionsP.placeRelative(end - actionsP.width, middle(actionsP.height))
+                end -= actionsP.width + gap
+            }
+            clearP.placeRelative(end - clearP.width, middle(clearP.height))
+            if (allBeside) {
+                allP.placeRelative(end - clearP.width - gap - allP.width, middle(allP.height))
+            } else {
+                allP.placeRelative(0, first + gap)
+            }
+            if (!inOne) actionsP.placeRelative(width - actionsP.width, first + second + gap)
         }
     }
 }

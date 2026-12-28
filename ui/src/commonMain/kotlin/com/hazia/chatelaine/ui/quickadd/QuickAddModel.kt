@@ -47,7 +47,7 @@ data class QuickAddState(
  * after every change to items, here or elsewhere; a read that fails leaves the last state. [close] ends the visit's
  * own work (the reads and the undo timer).
  */
-class QuickAddModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: Long = UNDO_MILLIS) {
+class QuickAddModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: () -> Long = { UNDO_MILLIS }) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
     private val _state = MutableStateFlow(QuickAddState())
@@ -212,7 +212,7 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
 
     private fun endUndoLater(item: Item) {
         own.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this add's chance ends; a later add keeps its own time.
             _state.update { if (it.lastAdd?.id == item.id) it.copy(lastAdd = null) else it }
         }

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -38,6 +39,8 @@ enum class ButtonKind { Primary, Secondary, Ghost }
  * add) has the `colour-selected` fill and an ink edge, and reads as pressed (aria-pressed); null: not a toggle.
  * [contentStart] puts the icon and label at the start (the Item page's full-width buttons), not in the middle.
  * [quietWhenDisabled]: a disabled primary takes a flat `colour-selected` fill and no edge instead of the outline.
+ * [spoken]: what a screen reader says instead of a [label] that many buttons share (Restore). [keysName]: the name the
+ * keyboard finds it by again ([Keyboard]), for a button whose [testTag] changes with what it does.
  * A label too long for its line goes on to a second one before it is cut; beside an [icon] both start at the icon.
  */
 @Composable
@@ -52,6 +55,8 @@ fun ActionButton(
     on: Boolean? = null,
     contentStart: Boolean = false,
     quietWhenDisabled: Boolean = false,
+    spoken: String? = null,
+    keysName: String = testTag,
 ) {
     val p = LocalPalette.current
     val source = rememberSource()
@@ -90,6 +95,7 @@ fun ActionButton(
     val shape = shapeToken("control")
     Row(
         modifier
+            .then(LocalKeyboard.current.remembers(keysName))
             .testTag(testTag)
             .heightIn(min = sizeToken("target"))
             .clip(shape)
@@ -109,7 +115,9 @@ fun ActionButton(
         if (icon != null) Icon(icon, color = ink)
         val words = type(if (ghost) "meta" else "action", ink)
         BasicText(
-            label, style = if (contentStart || icon != null) words else words.copy(textAlign = TextAlign.Center),
+            // On the words, not on the button, which would be read out with both.
+            label, if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
+            style = if (contentStart || icon != null) words else words.copy(textAlign = TextAlign.Center),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
