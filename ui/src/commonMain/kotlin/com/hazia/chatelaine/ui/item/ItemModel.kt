@@ -452,8 +452,9 @@ class ItemModel(
     private var stepsFrom: Long? = null
 
     /**
-     * After −, + or leaving the field ([leaveCount]), from [before]: asks once no further step has come for [stepPause]. The question opens above the
-     * buttons and moves them down, so sooner it would put something else under the finger. Under [saving].
+     * After −, + or leaving the field ([leaveCount]), from [before]: asks once no further step has come for
+     * [stepPause]. The question opens above the buttons and moves them down, so sooner it would put something else under
+     * the finger. Under [saving].
      */
     private fun askAfterSteps(before: Long?) {
         if (stepsAsk?.isActive != true) stepsFrom = before
