@@ -147,7 +147,7 @@ def load_lines(path):
     if not os.path.exists(path):
         return []
     out = []
-    for line in open(path, encoding="utf-8"):
+    for line in open(path, encoding="utf-8-sig"):       # -sig: a byte-order mark is not part of the first line
         line = line.strip()
         if line and not line.startswith("#"):
             out.append(line)

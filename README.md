@@ -28,8 +28,9 @@ Screen readers on Windows: NVDA and JAWS read the app through Java Access Bridge
 ### Checks on your own PC
 
 The `local-runner` workflow runs the same checks on a Windows PC of yours instead of GitHub's machines, except the one
-that needs a machine without the private word list, on a branch as it is (GitHub checks a pull request as merged). It starts only by hand: "Run workflow" on the repository's Actions page,
-or `gh workflow run local-runner.yml --ref BRANCH`. GitHub offers both once the file is on `main`.
+that needs a machine without the private word list, on a branch as it is (GitHub checks a pull request as merged). It
+starts only by hand: "Run workflow" on the repository's Actions page, or `gh workflow run local-runner.yml --ref BRANCH`.
+GitHub offers both once the file is on `main`.
 
 The repository is public, and two things keep other people's code off that PC:
 
