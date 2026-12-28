@@ -284,12 +284,12 @@ internal fun NewFieldBody(
             )
         }
     } else {
-        Row(
+        WithEnd(
+            { ActionButton(s.change, { model.pickType(null) }, testTag = "field-type-change", kind = ButtonKind.Secondary, modifier = Modifier.focusRequester(change)) },
             Modifier.fillMaxWidth().heightIn(min = sizeToken("target")).padding(top = spaceToken("s")),
-            verticalAlignment = Alignment.CenterVertically,
+            space = 0.dp,
         ) {
-            BasicText(s.fieldTypeFolded(typeName(s, picked)), Modifier.testTag("field-type").weight(1f), style = type("body", p.ink))
-            ActionButton(s.change, { model.pickType(null) }, testTag = "field-type-change", kind = ButtonKind.Secondary, modifier = Modifier.focusRequester(change))
+            BasicText(s.fieldTypeFolded(typeName(s, picked)), Modifier.testTag("field-type"), style = type("body", p.ink))
         }
         when (picked) {
             FieldType.CHOICE -> {

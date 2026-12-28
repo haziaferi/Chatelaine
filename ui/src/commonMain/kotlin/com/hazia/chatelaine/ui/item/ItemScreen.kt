@@ -826,29 +826,31 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
     BasicText(s.earlierNow(now), Modifier.testTag("earlier-now").padding(top = spaceToken("xs")), style = type("body", p.ink))
     BasicText(s.earlierWhyOwn, Modifier.testTag("earlier-why").padding(top = spaceToken("xs")), style = type("meta", p.sub))
     values?.forEachIndexed { i, lost ->
-        Row(
-            Modifier.testTag("earlier-$i").semantics(mergeDescendants = true) {}.fillMaxWidth()
+        // Restore goes under a value whose words it would break (R154).
+        WithEnd(
+            end = {
+                ActionButton(
+                    s.restore,
+                    {
+                        scope.launch {
+                            if (model.restore(lost)) reads++ else onClose()
+                        }
+                    },
+                    testTag = "earlier-$i-restore",
+                    kind = ButtonKind.Secondary,
+                    modifier = if (i == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
+                    // With what it brings back, as the trash's; a note, which may be long, was read with its row.
+                    spoken = if (sheet is ItemSheet.Earlier && sheet.group == ItemGroup.NOTES) null else s.restoreNamed(lostText(s, state, lost, linked)),
+                )
+            },
+            modifier = Modifier.testTag("earlier-$i").semantics(mergeDescendants = true) {}.fillMaxWidth()
                 .bottomRule(sizeToken("rule"), p.rule).padding(vertical = spaceToken("s")),
-            horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-            verticalAlignment = Alignment.CenterVertically,
+            space = spaceToken("s"),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+            Column(verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
                 BasicText(lostText(s, state, lost, linked), Modifier.testTag("earlier-$i-value"), style = type("name", p.ink))
                 BasicText(earlierWho(s, state, lost), Modifier.testTag("earlier-$i-who"), style = type("meta", p.sub))
             }
-            ActionButton(
-                s.restore,
-                {
-                    scope.launch {
-                        if (model.restore(lost)) reads++ else onClose()
-                    }
-                },
-                testTag = "earlier-$i-restore",
-                kind = ButtonKind.Secondary,
-                modifier = if (i == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
-                // With what it brings back, as the trash's; a note, which may be long, was read with its row.
-                spoken = if (sheet is ItemSheet.Earlier && sheet.group == ItemGroup.NOTES) null else s.restoreNamed(lostText(s, state, lost, linked)),
-            )
         }
     }
     // Windows: the first Restore takes the focus, once the values are read.

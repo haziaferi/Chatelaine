@@ -55,6 +55,7 @@ import com.hazia.chatelaine.ui.components.PLACE_PATH_SEPARATOR
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.crowded
 import com.hazia.chatelaine.ui.components.keepsKeys
@@ -183,13 +184,20 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
 private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRestore: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Row(
-        Modifier.testTag("trash-row-$i").fillMaxWidth().bottomRule(sizeToken("rule"), p.rule)
+    // Restore goes under a name whose words it would break (R154).
+    WithEnd(
+        end = {
+            ActionButton(
+                s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
+                // Every row's button reads "Restore": a screen reader hears which item.
+                modifier = restoreModifier, spoken = s.restoreNamed(row.name),
+            )
+        },
+        modifier = Modifier.testTag("trash-row-$i").fillMaxWidth().bottomRule(sizeToken("rule"), p.rule)
             .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("m"), bottom = spaceToken("m")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        space = spaceToken("s"),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+        Column(verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
             BasicText(row.name, style = type("name", p.ink))
             Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
                 // The warning icon carries "soon" in colour-error; the words stay in ink's sub (look.md's status colours).
@@ -197,11 +205,6 @@ private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRes
                 BasicText(rowMeta(s, row), Modifier.testTag("trash-row-$i-meta"), style = type("meta", p.sub))
             }
         }
-        ActionButton(
-            s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
-            // Every row's button reads "Restore": a screen reader hears which item.
-            modifier = restoreModifier, spoken = s.restoreNamed(row.name),
-        )
     }
 }
 

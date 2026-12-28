@@ -95,7 +95,8 @@ private fun <T> onTour(
         val seeded = runBlocking { seed(app) }
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         runBlocking { settings.update { it.copy(language = language) } }
-        val session = AppSession(app, settings, scope, deviceTag = "en-GB", files = PhotoFakeFiles())
+        // Undo stays for as long as a slow machine takes to look at it.
+        val session = AppSession(app, settings, scope, deviceTag = "en-GB", files = PhotoFakeFiles(), undoMillis = { 600_000 })
         // The app's smallest promised width (look.md), and high enough to show a pane's first controls.
         runSkikoComposeUiTest(size = Size(1280f, 800f), density = Density(1f, fontScale), testTimeout = 3.minutes) {
             setContent {
@@ -126,7 +127,7 @@ private suspend fun tourSeed(app: LocalAppData): TourSeed {
     val wardrobe = inv.addPlace("Armadio della camera", room)
     val sink = inv.addPlace("Mobile sotto il lavello", home)
     inv.addPlace("Ripiano in alto", wardrobe)
-    val scarf = inv.addItem("Sciarpa", wardrobe)
+    val scarf = inv.addItem("Asciugacapelli", wardrobe)
     inv.rename(scarf, "Sciarpa di lana") // gives it an earlier name
     val buttons = inv.addItem("Bottoni di madreperla", wardrobe)
     inv.addItem("Candeggina delicata", sink)
@@ -163,7 +164,7 @@ private suspend fun tourSeed(app: LocalAppData): TourSeed {
         app.fields.addLink(owner, one, sink)
     }
     app.fields.attachToTag(finish, winter)
-    inv.trashItem(inv.addItem("Guanti spaiati"))
+    inv.trashItem(inv.addItem("Asciugabiancheria pieghevole"))
     inv.trashItem(inv.addItem("Ombrello rotto", sink))
     return TourSeed(wardrobe, sink, scarf, buttons, red, sewing, finish)
 }

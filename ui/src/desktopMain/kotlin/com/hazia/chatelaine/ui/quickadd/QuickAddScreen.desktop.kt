@@ -36,6 +36,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.hazia.chatelaine.ui.components.WithEnd
+import com.hazia.chatelaine.ui.components.fieldMin
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
@@ -142,11 +144,14 @@ internal fun QuickAddPane(
             )
             Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { if (model.closeAsked()) onClose() }, testTag = "quick-close") }
         }
-        Row(inset.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spaceToken("s"))) {
+        WithEnd(
+            { AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PANE)) { focus.requestFocus() } },
+            inset.fillMaxWidth(), space = spaceToken("s"), least = fieldMin(s.itemName),
+        ) {
             SearchField(
                 state.text,
                 model::setText,
-                Modifier.weight(1f).focusRequester(focus).onFocusChanged { onFieldFocus(it.isFocused) }
+                Modifier.focusRequester(focus).onFocusChanged { onFieldFocus(it.isFocused) }
                     .onPreviewKeyEvent(::onFieldKey),
                 testTag = "quick-field",
                 placeholder = s.itemName,
@@ -154,7 +159,6 @@ internal fun QuickAddPane(
                 // Decision 11: the title names the field; the placeholder stays.
                 label = s.quickAddTitle,
             )
-            AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PANE)) { focus.requestFocus() }
         }
 
         if (state.added.isEmpty()) {

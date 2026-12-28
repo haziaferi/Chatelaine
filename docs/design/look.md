@@ -55,6 +55,11 @@ No warning or success colour in v1 (fitted for later: warning `#804900` / `#ed8b
 a control's edge; on a filter chip, whose own ink edge is as strong, just inside it (2026-12-25). On a photo
 a line in the page's colour runs inside it, and round the shutter it sits in the gap (2026-12-28).
 
+**A button beside words (R154, 2026-12-28, build):** a count, a reason or a button that ends a row stays beside the words
+while their longest word fits; where it would break that word, it goes under them. Beside a text field, the field's hint
+decides instead, so nothing moves while one types. So in the pick rows, the bars, an earlier value and a trash row with
+Restore, a field's type with Change, and Quick add's field with Add.
+
 **Where the keyboard is on Windows (2026-12-28, build):** a screen or a pane that has the focus itself, for its arrows,
 Esc and shortcuts, shows the ring round it, or on the open row of its list, once a key has been pressed; a click takes
 it away again. It showed nothing before.

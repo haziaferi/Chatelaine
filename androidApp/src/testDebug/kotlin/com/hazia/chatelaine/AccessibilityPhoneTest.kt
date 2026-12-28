@@ -85,7 +85,7 @@ open class AccessibilityPhoneTest {
             wardrobe = inv.addPlace("Armadio della camera", room)
             val sink = inv.addPlace("Mobile sotto il lavello", home)
             inv.addPlace("Ripiano in alto", wardrobe)
-            scarf = inv.addItem("Sciarpa", wardrobe)
+            scarf = inv.addItem("Asciugacapelli", wardrobe)
             inv.rename(scarf, "Sciarpa di lana")
             inv.setNotes(scarf, "Lavare")
             inv.setNotes(scarf, "Lavare a mano")
@@ -122,7 +122,7 @@ open class AccessibilityPhoneTest {
             }
             app.fields.attachToTag(care, winter)
             val lost = inv.addPlace("Scatola rossa", home)
-            inv.trashItem(inv.addItem("Guanti spaiati"))
+            inv.trashItem(inv.addItem("Asciugabiancheria pieghevole"))
             val needles = inv.addItem("Aghi da cucito", lost)
             inv.trashItem(needles)
             inv.deletePlace(lost)
@@ -424,7 +424,7 @@ open class AccessibilityPhoneTest {
     @Test
     fun restoreIsReadOnce() {
         open(Route.Item(scarf))
-        for ((opener, words) in listOf("name-earlier" to listOf("Ripristina Sciarpa"), "notes-earlier" to listOf("Ripristina"))) {
+        for ((opener, words) in listOf("name-earlier" to listOf("Ripristina Asciugacapelli"), "notes-earlier" to listOf("Ripristina"))) {
             tap(opener)
             waitFor("earlier-0-restore")
             assertEquals(opener, words, compose.saidByTalkBack("earlier-0-restore"))
