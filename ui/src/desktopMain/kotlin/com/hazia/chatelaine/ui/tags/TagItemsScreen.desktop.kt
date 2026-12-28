@@ -41,6 +41,7 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.keepsKeys
+import com.hazia.chatelaine.ui.components.rememberResultsList
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.takesKeys
@@ -122,13 +123,14 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                 if (search.text.isBlank()) TagItemsFilters(model, search)
 
                 val results = search.results
+                val list = rememberResultsList(crowded = false, search)
                 when {
                     search.loading -> Spacer(Modifier.weight(1f))
                     results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
                     else -> Column(Modifier.weight(1f)) {
                         ResultCount(results.size)
                         GridHead()
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
                             itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
                                 val id = item.id
                                 val through = state.through[id]

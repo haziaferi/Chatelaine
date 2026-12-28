@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +78,7 @@ import com.hazia.chatelaine.ui.components.ToolbarAction
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.rememberResultsList
 import com.hazia.chatelaine.ui.components.rememberTabRound
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
@@ -180,7 +180,7 @@ actual fun SearchScreen(
     val fieldFocus = remember { FocusRequester() }
     val popFieldFocus = remember { FocusRequester() }
     val suggestFocus = remember { List(MAX_SUGGESTIONS) { FocusRequester() } }
-    val listState = rememberLazyListState()
+    val listState = rememberResultsList(crowded = false, state)
 
     // Where the panels go, in the screen's coordinates.
     var origin by remember { mutableStateOf(Rect.Zero) }
@@ -463,8 +463,8 @@ actual fun SearchScreen(
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     // The open row last brought into view: kept with the list's place, so coming back to Search leaves the list as it was.
     var broughtIn by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(openIndex) {
-        val row = if (openIndex < 0) null else "$openId $openIndex"
+    LaunchedEffect(openIndex, state.asked) {
+        val row = if (openIndex < 0) null else "$openId $openIndex ${state.asked}"
         if (row == broughtIn) return@LaunchedEffect
         broughtIn = row
         if (row == null) return@LaunchedEffect

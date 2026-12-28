@@ -64,7 +64,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         BoxWithConstraints(Modifier.testTag("tag-items-screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val crowded = crowded(maxHeight)
-            val list = rememberResultsList(crowded, search.resultWords)
+            val list = rememberResultsList(crowded, search)
             val head = @Composable {
                 TitleRow(
                     { IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close") }, atStart = false,

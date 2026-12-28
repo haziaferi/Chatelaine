@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.hazia.chatelaine.ui.search.SearchState
 
 /** The text size from which a screen can be crowded, and the height it then takes, at the usual size, for all to stay. */
 private const val LARGE_TEXT = 1.3f
@@ -27,18 +28,19 @@ internal fun crowded(height: Dp): Boolean {
 }
 
 /**
- * The results' list, whose first entry on a [crowded] screen is the screen's own head: as other [words] are searched for,
- * it starts at what was found, for which there would else be no room beside the keyboard; the head is a scroll away.
+ * The results' list. Another [search] starts at its first result: a list otherwise stays at the item it showed, with those
+ * found before it out of view above. On a [crowded] screen the first entry is the screen's own head: other words start
+ * after it, for there would else be no room for a result beside the keyboard; the head is a scroll away.
  */
 @Composable
-internal fun rememberResultsList(crowded: Boolean, words: List<String>): LazyListState {
+internal fun rememberResultsList(crowded: Boolean, search: SearchState): LazyListState {
     val list = rememberLazyListState()
     // Kept while the screen is away: back on it, the list stays where it was.
-    var shown by rememberSaveable { mutableStateOf(words.joinToString(" ")) }
-    LaunchedEffect(words) {
-        val now = words.joinToString(" ")
-        if (crowded && now != shown) list.scrollToItem(if (now.isEmpty()) 0 else 1)
-        shown = now
+    var shown by rememberSaveable { mutableStateOf(search.asked) }
+    LaunchedEffect(search.asked) {
+        if (search.asked == shown) return@LaunchedEffect
+        shown = search.asked
+        list.scrollToItem(if (crowded && search.resultWords.isNotEmpty()) 1 else 0)
     }
     return list
 }

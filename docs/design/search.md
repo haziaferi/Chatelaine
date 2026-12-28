@@ -76,6 +76,10 @@ On Windows the search row is at most `size-content` wide. Three numbers in the p
 also goes onto its own line when its hint would not fit beside "New item": "Cerca oggetti, posti…" needs about 187 dp. At a larger
 text size the hint takes as many lines as it needs, and the field grows with it.
 
+**Another search starts at its top (2026-12-28).** When the words, the tag filters or "Not placed" change, the list goes to
+its first result; without that it stays at the item it showed, with the results before it out of view. Back from another
+screen the list is where it was, and on Windows the open item's row still comes into view. The same holds in "Add items…".
+
 **A crowded phone (R154, 2026-12-28).** From 1.3 times the text size, when a screen is less than 360 dp high for each
 time (at twice the text, with the keyboard up), the field, the buttons under it and at least part of the list keep their
 place, and the rest scrolls with the list: the title, the count, the notices, an empty list's words. What is typed takes

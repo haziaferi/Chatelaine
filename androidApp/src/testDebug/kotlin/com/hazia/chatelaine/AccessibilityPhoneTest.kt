@@ -270,6 +270,8 @@ open class AccessibilityPhoneTest {
         waitFor("filter-tag")
         look("Search, a tag filter", keyboard = true)
         compose.runOnIdle { search.removeTagFilter(winter.id) }
+        // The filter's one result is a row-0 too, until the others are read.
+        compose.waitUntil(timeoutMillis = 5_000) { search.state.value.filters.isEmpty() }
         waitFor("row-0")
         val all = runBlocking { session.app.inventory.items().map { it.id } }
         compose.runOnIdle { search.selection.selectAll(all) }

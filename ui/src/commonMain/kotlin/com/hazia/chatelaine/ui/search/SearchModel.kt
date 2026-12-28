@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.runningFold
  * due, not hidden, and backups held: settings.md decision 9), read again with the results and after each change to the
  * own-log mark: the screen then points to Settings. [tagLabels] are the paths,
  * by tag id, of [tagMatches] and [filters] ("fabric › red"; a top-level tag its name), for the type-ahead and the chips.
+ * [asked] is what [results] were asked for (words, filters, "Not placed"), empty for every item: it changes with them, so
+ * a list knows another search from a change to the items.
  */
 data class SearchState(
     val text: String = "",
@@ -57,6 +59,7 @@ data class SearchState(
     val tagLabels: Map<String, String> = emptyMap(),
     val rowPlaces: Map<String, PlaceLine> = emptyMap(),
     val resultWords: List<String> = emptyList(),
+    val asked: String = "",
 )
 
 /**
@@ -277,6 +280,7 @@ class SearchModel(
             it.copy(
                 rowPlaces = lines,
                 resultWords = words,
+                asked = (words + pass.filterIds + listOfNotNull("?".takeIf { pass.unplacedOnly })).joinToString(" "),
                 filters = filters,
                 tagLabels = labels,
                 results = results,

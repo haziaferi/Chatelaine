@@ -114,7 +114,7 @@ actual fun SearchScreen(
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val tall = maxHeight
             val crowded = crowded(tall)
-            val list = rememberResultsList(crowded, state.resultWords)
+            val list = rememberResultsList(crowded, state)
             val head = @Composable {
                 SearchTopBar(nav)
                 if (state.backupsWaiting) {

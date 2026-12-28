@@ -478,6 +478,31 @@ class SearchPhoneTest {
     }
 
     /** R05: the suggested tags never push the field being typed in, or the results, off a short screen. */
+    /** Another search starts at its first result, not at the one the last search showed. */
+    @Test
+    fun anotherSearchStartsAtItsTop() {
+        val late = runBlocking {
+            val inv = session.app.inventory
+            val ids = (10..69).map { inv.addItem("Box $it") }
+            inv.addTag("late").also { inv.tag(listOf(ids[50]), it) }
+        }
+        val search = session.search
+        fun results(n: Int) {
+            compose.waitUntil(timeoutMillis = 5_000) { search.state.value.results.size == n }
+            compose.waitForIdle()
+            compose.onNodeWithTag("row-0").assertIsDisplayed()
+        }
+        results(60)
+        search.addTagFilter(late)
+        results(1)
+        search.removeTagFilter(late)
+        results(60)
+        search.setText("Box 60")
+        results(1)
+        search.setText("")
+        results(60)
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h500dp")
     fun manySuggestionsLeaveTheFieldAndTheResults() {
