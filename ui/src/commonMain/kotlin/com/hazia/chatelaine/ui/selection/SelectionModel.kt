@@ -11,6 +11,7 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.data.sameItemName
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
 import com.hazia.chatelaine.ui.place.MoveKind
@@ -104,7 +105,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     private val _state = MutableStateFlow(SelectionState())
     val state: StateFlow<SelectionState> = _state.asStateFlow()
 
-    private val placeAsks = PlacePhotoAsks(app, scope) { ask -> _state.update { it.copy(photoAsk = ask) } }
+    /** The places' photos asked about in this visit to Search, on Windows by the items open in its pane too (R31). */
+    val askedPhotos = AskedPhotos()
+
+    private val placeAsks = PlacePhotoAsks(app, scope, askedPhotos) { ask -> _state.update { it.copy(photoAsk = ask) } }
+
+    /** The places' photos there were as the last move was made: the question comes only once its Undo is over. */
+    @Volatile
+    private var photosAtMove: Set<String>? = null
 
     private class Pass(val selected: Set<String>, val text: String, val open: Boolean)
 
@@ -264,7 +272,9 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ids.isEmpty()) return
         val before = inventory.items(ids).associate { it.id to ItemSpot(it.placeId, it.away) }
         val name = inventory.getPlace(placeId)?.name.orEmpty()
+        val photos = placeAsks.photosNow()
         inventory.moveItems(ids, placeId)
+        photosAtMove = photos
         val move = BulkMove(placeId, name, before)
         val none = selected.updateAndGet { emptySet() }
         _state.update { it.copy(selected = none, lastMove = move) }
@@ -377,8 +387,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     /** Marking took items out of [placeIds], and its place's page is not on screen to ask about their photos (R31). */
     suspend fun takenFrom(placeIds: Set<String>) = placeAsks.moved(placeIds)
 
-    /** Search was left: its next visit may ask about the same photos again (R31). */
-    fun leftSearch() = placeAsks.newVisit()
+    /** Search shows again: a new visit, which may ask about the same photos again (R31). */
+    suspend fun backInSearch() = placeAsks.newVisit()
 
     private fun select(change: (Set<String>) -> Set<String>) {
         endUndo()
@@ -392,7 +402,8 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         if (ended == null) return
         // The question is about the places the items left and entered (S3); one that was there already did neither.
         val left = ended.from.values.map { it.placeId }.filter { it != ended.placeId }
-        if (left.isNotEmpty()) scope.launch { placeAsks.moved((left.filterNotNull() + ended.placeId).toSet()) }
+        val then = photosAtMove
+        if (left.isNotEmpty()) scope.launch { placeAsks.moved((left.filterNotNull() + ended.placeId).toSet(), then) }
     }
 
     /** The ids of [ids] that are still items; the others leave the selection. */

@@ -1,5 +1,9 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
@@ -293,6 +297,7 @@ class PlaceWindowsTest {
         val page = f.session.placePage(bathroom)
         runBlocking { page.addItemHere("Towel") }
         waitFor("outdated")
+        onNodeWithTag("outdated-text").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         onNodeWithTag("outdated-close").assertContentDescriptionEquals("Close").performClick()
         waitGone("outdated")
         assertFalse(runBlocking { inv.getPlace(bathroom)!!.photoOutdated })

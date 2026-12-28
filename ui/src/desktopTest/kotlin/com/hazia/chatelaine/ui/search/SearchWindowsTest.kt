@@ -41,8 +41,6 @@ import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
-import com.hazia.chatelaine.data.io.ByteSource
-import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
@@ -819,16 +817,20 @@ class SearchWindowsTest {
 
     /** The photo question after a bulk move waits for its answer (S3), so a failed write shows over it, then it is back. */
     @Test
-    fun aFailedWriteShowsOverThePhotoQuestion() = withSession(::sewingSet, undoMillis = 1_500) { f ->
+    fun aFailedWriteShowsOverThePhotoQuestion() = withSession(
+        seed = { app ->
+            sewingSet(app)
+            app.photos.add(null, app.inventory.addPlace("Shelf"), bytesSource(ByteArray(3000) { (it * 7).toByte() }))
+        },
+        undoMillis = 1_500,
+    ) { f ->
         waitRows(6)
         val inv = f.app.inventory
         val (pins, other) = runBlocking { inv.items() }.map { it.id }
         val selection = f.session.search.selection
         runBlocking {
-            val shelf = inv.addPlace("Shelf")
-            f.app.photos.add(null, shelf, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
             selection.toggle(pins)
-            selection.moveTo(shelf)
+            selection.moveTo(inv.places().single { it.name == "Shelf" }.id)
         }
         selection.toggle(other) // the next action ends Undo, and the question shows
         waitFor("outdated-text")

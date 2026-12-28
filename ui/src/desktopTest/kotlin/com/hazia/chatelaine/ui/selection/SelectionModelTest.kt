@@ -637,7 +637,7 @@ class SelectionModelTest {
         delay(300)
         assertNull(model.state.value.photoAsk)
 
-        model.leftSearch()
+        model.backInSearch()
         model.toggle(inv.addItem("Cloths"))
         model.moveTo(shelf)
         model.state.await { it.photoAsk != null }

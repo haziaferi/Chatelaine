@@ -83,6 +83,7 @@ class PhotoAskSessionTest {
         session.nav.open(Route.Settings)
         delay(100)
         session.nav.back()
+        delay(100)
         move("Thread")
         selection.state.await { it.photoAsk != null }
 
@@ -90,10 +91,58 @@ class PhotoAskSessionTest {
         session.nav.open(Route.Settings)
         delay(100)
         session.nav.back()
+        delay(100)
         selection.closePhotoQuestion()
         selection.state.await { it.photoAsk == null }
         move("Buttons")
         delay(300)
         assertNull(selection.state.value.photoAsk)
+    }
+
+    /** R31 on Windows: the items open in Search's pane are in the same visit, so a photo is asked about in one of the two. */
+    @Test
+    fun searchAndItsPaneAskOnceBetweenThem() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val attic = inv.addPlace("Attic") // no photo
+        app.photo(shelf, 3)
+        val (pins, needles, thread) = listOf("Pins", "Needles", "Thread").map { inv.addItem(it, shelf) }
+        val session = session(app, scope, undoMillis = 100)
+        val selection = session.search.selection
+        selection.toggle(pins)
+        selection.moveTo(attic)
+        selection.state.await { it.photoAsk != null }
+
+        // Still open at Search's foot: the pane does not say it too.
+        val pane = session.itemPage(needles)
+        pane.state.await { it.item?.placeId == shelf }
+        assertTrue(pane.moveTo(attic))
+        assertNull(pane.state.value.askPlaces)
+        selection.closePhotoQuestion()
+        selection.state.await { it.photoAsk == null }
+        val next = session.itemPage(thread)
+        next.state.await { it.item?.placeId == shelf }
+        assertTrue(next.moveTo(attic))
+        assertNull(next.state.value.askPlaces)
+    }
+
+    /** search.md S3: the question comes once Undo is over; a photo taken meanwhile shows the move already. */
+    @Test
+    fun aPhotoTakenWhileUndoShowsIsNotAskedAbout() = withApp { app, scope ->
+        val inv = app.inventory
+        val shelf = inv.addPlace("Shelf")
+        val closet = inv.addPlace("Closet")
+        app.photo(shelf, 3)
+        app.photo(closet, 5)
+        val pins = inv.addItem("Pins", shelf)
+        val session = session(app, scope, undoMillis = 1_500)
+        val selection = session.search.selection
+        selection.toggle(pins)
+        selection.moveTo(closet)
+        session.nav.open(Route.Settings)
+        app.photo(closet, 7)
+        delay(100)
+        session.nav.back()
+        assertEquals(listOf("Shelf"), selection.state.await { it.photoAsk != null }.photoAsk?.names)
     }
 }

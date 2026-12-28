@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.search
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -173,6 +174,13 @@ internal fun WriteFailedBar(state: SelectionState, modifier: Modifier = Modifier
     }
 }
 
+/** No taller than half of the height still free. */
+private fun Modifier.atMostHalfHeight() = layout { measurable, constraints ->
+    val room = if (constraints.hasBoundedHeight) constraints.copy(minHeight = 0, maxHeight = constraints.maxHeight / 2) else constraints
+    val placed = measurable.measure(room)
+    layout(placed.width, placed.height) { placed.place(0, 0) }
+}
+
 /**
  * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move (search.md S2); the undo bar
  * after a removal; after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
@@ -198,7 +206,8 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
         notice != null -> UndoBar(noticeText(s, notice), null, modifier)
         unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
         sel.writeFailed -> WriteFailedBar(sel, modifier)
-        ask != null -> PlacePhotosQuestion(ask, modifier, onClose = model.selection::closePhotoQuestion) { outdated ->
+        // At large text with long names it is taller than a small phone has room for: it scrolls, and the field stays.
+        ask != null -> PlacePhotosQuestion(ask, modifier.atMostHalfHeight().verticalScroll(rememberScrollState()), onClose = model.selection::closePhotoQuestion) { outdated ->
             model.selection.write { answerPhotos(outdated) }
         }
     }

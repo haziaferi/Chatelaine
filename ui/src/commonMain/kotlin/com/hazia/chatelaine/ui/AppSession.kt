@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui
 
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.data.app.SyncRunner
@@ -90,8 +91,15 @@ class AppSession(
     val search = SearchModel(app, scope, undoMillis, { settings.settings.value.dismissedNotices }) { id ->
         quickAddVisit.value?.opening(id)
     }.also { model ->
-        // Leaving Search ends the visit: the next one may ask about the same photos again (R31).
-        scope.launch { nav.stack.collect { if (it.last() != Route.Search) model.selection.leftSearch() } }
+        // Another screen ends the visit to Search: the next one may ask about the same photos again (R31).
+        scope.launch {
+            var away = false
+            nav.stack.collect {
+                val left = it.last() != Route.Search
+                if (away && !left) model.selection.backInSearch()
+                away = left
+            }
+        }
     }
 
     /** The Tags screen's model (docs/design/tags.md): its texts in the app's language, read again when it changes. */
@@ -416,7 +424,11 @@ class AppSession(
     }
 
     private fun newPage(itemId: String) =
-        ItemModel(app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) }) { gone -> itemGone(itemId, gone) }
+        ItemModel(
+            app, itemId, scope, undoMillis, photoIntake, { stringsFor(language.value) },
+            // Windows shows it in Search: one visit (R31).
+            askedPhotos = if (itemOpensInPane) search.selection.askedPhotos else AskedPhotos(),
+        ) { gone -> itemGone(itemId, gone) }
 
     /** Ends [model]'s page once its saves are done and its drafts saved, if [token] is still its current end. */
     private fun finishLater(model: ItemModel, token: Any) {

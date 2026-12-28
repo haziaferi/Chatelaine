@@ -29,6 +29,7 @@ import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.standing
 import com.hazia.chatelaine.ui.place.placeTree
+import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoAsk
 import com.hazia.chatelaine.ui.photo.PhotoDelete
@@ -241,6 +242,9 @@ private fun Item.countText() = count?.toString() ?: ""
 /** The most digits How many's field takes: 999,999,999 is far past any count at home, and always fits a Long. */
 const val MAX_COUNT_DIGITS = 9
 
+/** After − or +, the photo question waits this long for another step ([ItemModel.stepCount]). */
+const val STEP_PAUSE_MILLIS = 2_000L
+
 /** How many earlier places the move picker offers (P15). */
 const val EARLIER_PLACES = 3
 
@@ -254,7 +258,8 @@ const val EARLIER_PLACES = 3
  * and shows [ItemPageState.saveFailed]; the same save again (Enter, leaving the field, the next close) tries again.
  * [finish] waits for pending saves and saves the drafts, as a closing page does; [close] then ends the page's reads and
  * timers. [onGone] is called once, when the item is deleted, here or elsewhere. [intake] adds photos (none: an add
- * fails). [strings] are the interface's, which a typed field is read in.
+ * fails). [strings] are the interface's, which a typed field is read in. [askedPhotos] are the places' photos asked about
+ * in the visit it opens in.
  */
 class ItemModel(
     private val app: AppData,
@@ -263,6 +268,8 @@ class ItemModel(
     private val undoMillis: Long = UNDO_MILLIS,
     private val intake: PhotoIntake? = null,
     private val strings: () -> Strings = { EnStrings },
+    askedPhotos: AskedPhotos = AskedPhotos(),
+    private val stepPause: Long = STEP_PAUSE_MILLIS,
     private val onGone: (ItemPageState) -> Unit = {},
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -294,7 +301,7 @@ class ItemModel(
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
 
-    private val placeAsks = PlacePhotoAsks(app, own) { ask -> _state.update { it.copy(askPlaces = ask) } }
+    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask -> _state.update { it.copy(askPlaces = ask) } }
 
     /** The photos the item had as this visit to the page began (R31): one added since is not asked about. */
     @Volatile
@@ -421,7 +428,7 @@ class ItemModel(
     private fun askPhoto(): Boolean {
         val s = _state.value
         val newest = s.photos.lastOrNull() ?: return false
-        if (photoAsked || newest.id !in firstPhotos.orEmpty() || s.item?.photoOutdated == true) return false
+        if (s.gone || photoAsked || newest.id !in firstPhotos.orEmpty() || s.item?.photoOutdated == true) return false
         photoAsked = true
         _state.update { it.copy(askPhoto = true) }
         return true
@@ -430,6 +437,24 @@ class ItemModel(
     /** After a save that may have changed the count from [before]: a number, and another one, is something a photo shows. */
     private fun askAfterCount(before: Long?, now: Long?) {
         if (now != null && now != before) askPhoto()
+    }
+
+    private var stepsAsk: Job? = null
+
+    /** The count before the steps [stepsAsk] waits for. */
+    private var stepsFrom: Long? = null
+
+    /**
+     * After − or +, from [before]: asks once no further step has come for [stepPause]. The question opens above the
+     * buttons and moves them down, so sooner it would put something else under the finger. Under [saving].
+     */
+    private fun askAfterSteps(before: Long?) {
+        if (stepsAsk?.isActive != true) stepsFrom = before
+        stepsAsk?.cancel()
+        stepsAsk = own.launch {
+            delay(stepPause)
+            saving.withLock { askAfterCount(stepsFrom, storedItem()?.count) }
+        }
     }
 
     // ---- Name and notes (decisions 1 and 2) ----
@@ -535,7 +560,7 @@ class ItemModel(
      * Saves the count typed (the keyboard's action key or Enter, leaving the field or the page): empty is not counted;
      * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
      */
-    suspend fun commitCount(): Boolean = saving.withLock { saveCount() }
+    suspend fun commitCount(): Boolean = saving.withLock { saveCount(::askAfterCount) }
 
     /**
      * The item as it is stored now, for what is counted from it: the page may not have read the last tap's save yet, and
@@ -549,8 +574,8 @@ class ItemModel(
         _state.value.item
     }
 
-    /** [commitCount]'s save, under [saving]. */
-    private suspend fun saveCount(): Boolean {
+    /** [commitCount]'s save, under [saving]; [ask] hears the count before it and the one saved. */
+    private suspend fun saveCount(ask: (before: Long?, now: Long?) -> Unit): Boolean {
         val s = _state.value
         if (!s.countEdit.dirty) return true
         val stored = storedItem() ?: return false
@@ -566,7 +591,7 @@ class ItemModel(
             if (it.draftCount == draft) it.copy(countEdit = FieldEdit(seen = count to about))
             else it.copy(countEdit = it.countEdit.copy(seen = count to about))
         }
-        askAfterCount(stored.count, count)
+        ask(stored.count, count)
         return true
     }
 
@@ -583,7 +608,7 @@ class ItemModel(
             val seen = if (it.countEdit.dirty) it.countEdit.seen else stored.count to stored.approx
             it.copy(draftCount = ((from ?: 0L) + delta).coerceAtLeast(0L).toString(), countEdit = FieldEdit(seen = seen, dirty = true))
         }
-        saveCount()
+        saveCount { before, _ -> askAfterSteps(before) }
     }
 
     /** About on or off (decision 3), for the count the field holds; About needs a number above 0. */
@@ -1171,7 +1196,10 @@ class ItemModel(
     }
 
     /** Ends the page's reads and timers. Call after [finish]. */
-    fun close() = job.cancel()
+    fun close() {
+        placeAsks.end()
+        job.cancel()
+    }
 
     /** Saves a field's text: a failed save leaves it there, to be saved again. */
     private suspend fun saveDraft(block: suspend () -> Unit) = write(null, block)

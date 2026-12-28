@@ -851,6 +851,7 @@ class PlaceModel(
     suspend fun closePlacePhotos() {
         placeAsks.close()
     }
+
     // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
 
     /**

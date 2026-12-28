@@ -1,5 +1,12 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -255,9 +262,13 @@ internal fun PlaceSections(
         }
         val ask = state.askPlaces
         if (photo != null && state.askPhoto) {
-            PhotoQuestion(place.name, many = false, onClose = model::closePhotoQuestion) { outdated -> model.save { answerPhoto(outdated) } }
+            PhotoQuestion(place.name, many = false, typing = { focus.any }, onClose = model::closePhotoQuestion) { outdated ->
+                model.save { answerPhoto(outdated) }
+            }
         } else if (ask != null) {
-            PlacePhotosQuestion(ask, onClose = { model.save { closePlacePhotos() } }) { outdated -> model.save { answerPlacePhotos(outdated) } }
+            PlacePhotosQuestion(ask, typing = { focus.any }, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+                model.save { answerPlacePhotos(outdated) }
+            }
         }
         if (photo != null && onMarkItems != null) {
             ActionButton(
@@ -417,11 +428,16 @@ private fun PlacePhoto(
     )
 }
 
+/** The focus passes from one field to the next within this. */
+private const val FOCUS_SETTLES_MILLIS = 300L
+
 /**
  * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
  * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
  * outdated does. [onAnswer] hears true for It's outdated; ✕ ([onClose]) closes the question with no answer. The question
- * after a move ([PlacePhotosQuestion]) passes its own [question] and [raiseLabel], with no hint line.
+ * after a move ([PlacePhotosQuestion]) passes its own [question] and [raiseLabel], with no hint line. Read out when it
+ * appears, after what is being read. On a page, [typing] tells whether a field has the focus: once none has, the page
+ * scrolls to a question that opened out of sight (a split's button is at the page's end). In Search it is null.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -431,19 +447,35 @@ internal fun PhotoQuestion(
     modifier: Modifier = Modifier,
     question: String? = null,
     raiseLabel: String? = null,
+    typing: (() -> Boolean)? = null,
     onClose: () -> Unit,
     onAnswer: (outdated: Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
+    val seen = remember { BringIntoViewRequester() }
+    if (typing != null) {
+        LaunchedEffect(Unit) {
+            // Between two fields none has the focus for a moment.
+            do {
+                snapshotFlow { typing() }.first { !it }
+                delay(FOCUS_SETTLES_MILLIS)
+            } while (typing())
+            seen.bringIntoView()
+        }
+    }
     Column(
-        modifier.testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
+        modifier.bringIntoViewRequester(seen).testTag("outdated").padding(top = spaceToken("s")).fillMaxWidth()
             .border(sizeToken("rule-strong"), p.info, shape).padding(spaceToken("m")),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(question ?: s.photoAsk(name, many), Modifier.testTag("outdated-text").weight(1f), style = type("body", p.ink))
+            BasicText(
+                question ?: s.photoAsk(name, many),
+                Modifier.testTag("outdated-text").weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = type("body", p.ink),
+            )
             IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close")
         }
         FlowRow(
@@ -460,11 +492,18 @@ internal fun PhotoQuestion(
 
 /** The question about the photos of the places a move left and entered (search.md S3), in Search and on a page. */
 @Composable
-internal fun PlacePhotosQuestion(ask: PhotoAsk, modifier: Modifier = Modifier, onClose: () -> Unit, onAnswer: (outdated: Boolean) -> Unit) {
+internal fun PlacePhotosQuestion(
+    ask: PhotoAsk,
+    modifier: Modifier = Modifier,
+    typing: (() -> Boolean)? = null,
+    onClose: () -> Unit,
+    onAnswer: (outdated: Boolean) -> Unit,
+) {
     val s = LocalStrings.current
     val many = ask.names.size > 1
     PhotoQuestion(
-        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), onClose = onClose, onAnswer = onAnswer,
+        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), typing = typing,
+        onClose = onClose, onAnswer = onAnswer,
     )
 }
 

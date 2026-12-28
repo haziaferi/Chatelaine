@@ -297,7 +297,7 @@ internal fun NumberField(
 private const val MAX_DIGITS = 9
 
 /**
- * The page's sections, the same on both layouts (P9–P14): the photos (and the photo question after a change), Name
+ * The page's sections, the same on both layouts (P9–P14): the photos (and the photo question after a new count, a split or a move), Name
  * (with the refused-name message), Place, How many, Tags, Notes and Fields, each under its label with "Earlier values"
  * when it has any. [nameModifier] goes on the Name field (Windows' focus on open); [onKeyName] and [onKeyNotes] let
  * Windows take Enter and Tab; [focus] reports the fields' focus to the layout; [anchor] lets Windows place a panel under
@@ -335,7 +335,7 @@ internal fun ItemSections(
     }
 
     // The photos (P11), oldest first, then Add photo; the outdated line under them (camera.md decision 5); the question
-    // after a saved change (P14).
+    // after a new count, a split or a move (P14).
     val openCamera = LocalOpenCamera.current
     // Phone: the Add a photo sheet; Windows: the file picker at once (R21).
     val addPhoto: () -> Unit = {
@@ -359,11 +359,13 @@ internal fun ItemSections(
         }
         val ask = state.askPlaces
         if (state.askPhoto) {
-            PhotoQuestion(item.name, many = state.photos.size > 1, onClose = model::closePhotoQuestion) { outdated ->
+            PhotoQuestion(item.name, many = state.photos.size > 1, typing = { focus.any }, onClose = model::closePhotoQuestion) { outdated ->
                 model.save { answerPhoto(outdated) }
             }
         } else if (ask != null) {
-            PlacePhotosQuestion(ask, onClose = { model.save { closePlacePhotos() } }) { outdated -> model.save { answerPlacePhotos(outdated) } }
+            PlacePhotosQuestion(ask, typing = { focus.any }, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+                model.save { answerPlacePhotos(outdated) }
+            }
         }
     }
 

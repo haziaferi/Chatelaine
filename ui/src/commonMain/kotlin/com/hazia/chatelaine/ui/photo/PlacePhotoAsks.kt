@@ -10,42 +10,80 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 
 /** The question about the photos of the places a move left and entered (search.md S3): [placeIds], and their [names] in the same order. */
 data class PhotoAsk(val placeIds: List<String>, val names: List<String>)
 
 /**
- * Asks about the photos of the places things were moved out of and into (R31, search.md S3), for one page or for Search.
- * Each photo is asked about once in a visit, one marked outdated not at all. An open question takes in the next move's
- * places, and drops a place that no longer needs it (a new photo, the flag raised or the place deleted elsewhere). [show]
- * hears the question as it is now, null for none.
+ * The places' photos asked about in one visit (R31). A page has its own; on Windows the items open in Search's pane, so
+ * their pages share Search's: one visit asks once, wherever the move was made.
  */
-internal class PlacePhotoAsks(private val app: AppData, scope: CoroutineScope, private val show: (PhotoAsk?) -> Unit) {
-    private val lock = Mutex()
+class AskedPhotos {
+    internal val lock = Mutex()
+
+    @Volatile
+    internal var asked: Set<String> = emptySet()
+
+    /** Those who ask in this visit, for the questions still open. */
+    internal val askers = MutableStateFlow<Set<PlacePhotoAsks>>(emptySet())
+}
+
+/**
+ * Asks about the photos of the places things were moved out of and into (R31, search.md S3), for one page or for Search.
+ * Each photo is asked about once in a visit ([visit]); one added since the visit began, or marked outdated, not at all.
+ * An open question takes in the next move's places, and drops a place that no longer needs it (a new photo, the flag
+ * raised or the place deleted elsewhere). [show] hears the question as it is now, null for none.
+ */
+internal class PlacePhotoAsks(
+    private val app: AppData,
+    scope: CoroutineScope,
+    private val visit: AskedPhotos = AskedPhotos(),
+    private val show: (PhotoAsk?) -> Unit,
+) {
+    private val lock get() = visit.lock
 
     /** The photo asked about, by its place's id. */
     @Volatile
     private var open: Map<String, String> = emptyMap()
 
-    /** The photos asked about in this visit. */
+    /** The places' photos there were as this visit began; null until read. */
     @Volatile
-    private var asked: Set<String> = emptySet()
+    private var first: Set<String>? = null
 
     init {
+        visit.askers.update { it + this }
         scope.launch {
+            lock.withLock { readFirst() }
             app.changes(PLACE_TABLE, PHOTO).collect { if (open.isNotEmpty()) ask(emptyList()) }
         }
     }
 
-    /** Something was moved out of or into [placeIds]. */
-    suspend fun moved(placeIds: Collection<String>) {
-        if (placeIds.isNotEmpty()) ask(placeIds)
+    /**
+     * Something was moved out of or into [placeIds]. Asked only some time after the move, [then] holds the photos there
+     * were as it was made ([photosNow]): one added since shows it already.
+     */
+    suspend fun moved(placeIds: Collection<String>, then: Set<String>? = null) {
+        if (placeIds.isNotEmpty()) ask(placeIds, then)
     }
 
+    /** The places' photos there are now; null when they cannot be read. */
+    suspend fun photosNow(): Set<String>? = try {
+        app.photos.idsOnPlaces()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun readFirst(): Set<String>? = first ?: photosNow().also { first = it }
+
     /** A read that fails leaves the question as it was: the move is saved, and each place's page still has its photo. */
-    private suspend fun ask(more: Collection<String>) = lock.withLock {
+    private suspend fun ask(more: Collection<String>, then: Set<String>? = null) = lock.withLock {
         val before = open
+        val known = readFirst() ?: return@withLock
         val found = try {
             photosOf(before.keys + more)
         } catch (e: CancellationException) {
@@ -53,9 +91,11 @@ internal class PlacePhotoAsks(private val app: AppData, scope: CoroutineScope, p
         } catch (_: Exception) {
             return@withLock
         }
-        val now = found.filter { (place, photo) -> before[place.id] == photo || (place.id in more && photo !in asked) }
+        val now = found.filter { (place, photo) ->
+            before[place.id] == photo || (place.id in more && photo in known && (then == null || photo in then) && photo !in visit.asked)
+        }
         open = now.associate { (place, photo) -> place.id to photo }
-        asked = asked + open.values
+        visit.asked += open.values
         show(if (now.isEmpty()) null else PhotoAsk(now.map { it.first.id }, now.map { it.first.name }))
     }
 
@@ -82,8 +122,14 @@ internal class PlacePhotoAsks(private val app: AppData, scope: CoroutineScope, p
         inventory.photographed(placeIds).forEach { inventory.setPhotoOutdated(it, true) }
     }
 
-    /** The page was left and may be shown again (Search): its next visit asks anew, but not about a question still open. */
-    fun newVisit() {
-        asked = open.values.toSet()
+    /** Search shows again: a new visit, which asks anew, but not about the photos of a question still open. */
+    suspend fun newVisit() = lock.withLock {
+        visit.asked = visit.askers.value.flatMapTo(HashSet()) { it.open.values }
+        first = null
+        readFirst()
+        Unit
     }
+
+    /** The page is closed, its question with it. */
+    fun end() = visit.askers.update { it - this }
 }

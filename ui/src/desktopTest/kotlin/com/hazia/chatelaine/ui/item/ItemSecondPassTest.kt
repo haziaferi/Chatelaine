@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.item
 
+import kotlinx.coroutines.delay
 import com.hazia.chatelaine.core.sync.Stamp
 import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.EarlierValue
@@ -216,14 +217,15 @@ class ItemSecondPassTest {
     fun photoQuestionAfterANewCount() = withApp { app, scope ->
         val bare = app.inventory.addItem("Spoon")
         val plain = page(app, bare, scope)
-        assertTrue(plain.stepCount(1))
+        assertTrue(plain.setQuantity(2, approx = false))
         assertFalse(plain.state.value.askPhoto)
 
         val id = app.inventory.addItem("Lamp")
         app.photo(id, null, 7)
         val m = page(app, id, scope)
         m.state.await { it.photos.size == 1 }
-        assertTrue(m.stepCount(1))
+        m.editCount("2")
+        assertTrue(m.commitCount())
         assertTrue(m.state.value.askPhoto)
         m.answerPhoto(outdated = true)
         assertFalse(m.state.value.askPhoto)
@@ -270,17 +272,18 @@ class ItemSecondPassTest {
         app.photo(id, null, 7)
         val m = page(app, id, scope)
         m.state.await { it.photos.size == 1 }
-        assertTrue(m.stepCount(1))
+        assertTrue(m.setQuantity(2, approx = false))
+        assertTrue(m.state.value.askPhoto)
         m.closePhotoQuestion()
         assertFalse(m.state.value.askPhoto)
         assertFalse(app.inventory.getItem(id)!!.photoOutdated)
-        assertTrue(m.stepCount(1))
+        assertTrue(m.setQuantity(3, approx = false))
         assertFalse(m.state.value.askPhoto)
         m.close()
 
         val again = page(app, id, scope)
         again.state.await { it.photos.size == 1 }
-        assertTrue(again.stepCount(1))
+        assertTrue(again.setQuantity(4, approx = false))
         assertTrue(again.state.value.askPhoto)
     }
 
@@ -291,8 +294,29 @@ class ItemSecondPassTest {
         val m = page(app, id, scope)
         app.photo(id, null, 7)
         m.state.await { it.photos.size == 1 }
-        assertTrue(m.stepCount(1))
+        assertTrue(m.setQuantity(2, approx = false))
         assertFalse(m.state.value.askPhoto)
+    }
+
+    /** R31: − and + ask once they stop, so the question never moves them away under the finger; back where it was, nothing asks. */
+    @Test
+    fun stepsAskOnceTheyStop() = withApp { app, scope ->
+        val id = app.inventory.addItem("Lamp")
+        app.inventory.setQuantity(id, 5, false)
+        app.photo(id, null, 7)
+        val m = ItemModel(app, id, scope, 10_000, stepPause = 400)
+        m.state.await { it.photos.size == 1 }
+        assertTrue(m.stepCount(1))
+        assertTrue(m.stepCount(-1))
+        assertFalse(m.state.value.askPhoto)
+        delay(900)
+        assertFalse(m.state.value.askPhoto, "5 again")
+
+        assertTrue(m.stepCount(-1))
+        assertTrue(m.stepCount(-1))
+        assertFalse(m.state.value.askPhoto)
+        m.state.await { it.askPhoto }
+        assertEquals(3L, app.inventory.getItem(id)?.count)
     }
 
     /** P14: a split asks too; its Undo takes the question back, and a later count may still ask. */
@@ -307,7 +331,7 @@ class ItemSecondPassTest {
         assertTrue(m.state.value.askPhoto)
         m.undo()
         assertFalse(m.state.value.askPhoto)
-        assertTrue(m.stepCount(1))
+        assertTrue(m.setQuantity(4, approx = false))
         assertTrue(m.state.value.askPhoto)
     }
 
@@ -335,6 +359,23 @@ class ItemSecondPassTest {
         m.state.await { it.item?.placeId == closet }
         assertTrue(m.moveTo(attic))
         assertNull(m.state.value.askPlaces)
+    }
+
+    /** R31: a place's photo added while the item's page is open (its place opened from there) shows it as it is: not asked about. */
+    @Test
+    fun aPlacesPhotoAddedInTheVisitIsNotAskedAbout() = withApp { app, scope ->
+        val inv = app.inventory
+        val drawers = inv.addPlace("Chest of drawers")
+        val closet = inv.addPlace("Closet")
+        app.photo(null, drawers, 3)
+        app.photo(null, closet, 5)
+        val id = inv.addItem("Scarf", drawers)
+        val m = page(app, id, scope)
+        m.state.await { it.item?.placeId == drawers }
+        delay(200) // the visit has begun: its photos are read
+        app.photo(null, drawers, 7)
+        assertTrue(m.moveTo(closet))
+        assertEquals(listOf("Closet"), m.state.value.askPlaces?.names)
     }
 
     /** "Retake them" marks the places' photos; one marked meanwhile leaves the question by itself. */
@@ -442,7 +483,7 @@ class ItemSecondPassTest {
         app.photos.add(id, null, ByteSource { bytesInput(ByteArray(5000) { (it * 7).toByte() }) })
         val m = page(app, id, scope)
         m.state.await { it.photos.size == 1 }
-        assertTrue(m.stepCount(1))
+        assertTrue(m.setQuantity(2, approx = false))
         m.openSheet(ItemSheet.Move)
         m.closeSheet()
         assertTrue(m.state.value.askPhoto)
