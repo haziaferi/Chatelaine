@@ -48,10 +48,17 @@ class FileSettingsStore(private val file: File) : SettingsStore {
         writeThroughTemp(file, JSON.encodeToString(Settings.serializer(), settings).encodeToByteArray())
     }
 
-    private companion object {
-        const val UNREADABLE_SUFFIX = ".unreadable"
+    companion object {
+        private const val UNREADABLE_SUFFIX = ".unreadable"
 
         // A setting only a later version knows is ignored, not a reason to set the whole file aside.
-        val JSON = Json { ignoreUnknownKeys = true }
+        private val JSON = Json { ignoreUnknownKeys = true }
+
+        /**
+         * The language chosen in [file], for what is said before the app may open its data: only read, since another
+         * running app may hold the folder. Null when there is none, or it cannot be read.
+         */
+        fun storedLanguage(file: File): String? =
+            runCatching { JSON.decodeFromString(Settings.serializer(), file.readText()).language }.getOrNull()
     }
 }

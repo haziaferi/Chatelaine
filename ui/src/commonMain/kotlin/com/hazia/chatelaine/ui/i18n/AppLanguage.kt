@@ -6,6 +6,9 @@ enum class AppLanguage(val tag: String) {
     IT("it");
 
     companion object {
+        /** The language a stored [choice] names, in any case; null for none, or one the app is not written in. */
+        fun known(choice: String?): AppLanguage? = entries.firstOrNull { it.tag.equals(choice, ignoreCase = true) }
+
         private val italianCodes = setOf("it", "ita")
 
         /**
@@ -13,7 +16,6 @@ enum class AppLanguage(val tag: String) {
          * Italian when the [deviceTag]'s first subtag (split on `-` or `_`) is `it` or `ita`, English for anything else.
          */
         fun resolve(choice: String?, deviceTag: String): AppLanguage =
-            entries.firstOrNull { it.tag.equals(choice, ignoreCase = true) }
-                ?: if (deviceTag.split('-', '_').first().lowercase() in italianCodes) IT else EN
+            known(choice) ?: if (deviceTag.split('-', '_').first().lowercase() in italianCodes) IT else EN
     }
 }

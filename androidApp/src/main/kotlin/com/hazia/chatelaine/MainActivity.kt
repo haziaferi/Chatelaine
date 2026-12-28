@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as ChatelaineApplication
+        app.languageMayHaveChanged()
         app.retryOpen()
         app.session.value?.sync?.syncNow()
     }

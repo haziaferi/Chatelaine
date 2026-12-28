@@ -17,6 +17,7 @@ const val LOCAL_DIR = "local"
  * this install's backups (`chatelaine-backup-<date>-<tag>.zip`), made once by the first backup: kept here, outside the
  * database, it outlives a database made anew after damage, so the new database prunes the old one's backups as its own.
  * [photoFolder] is the folder the last photo was added from (Windows), where the next one is looked for.
+ * [androidLanguage] is the [language] Android and the app last agreed on (R18): which of the two changed since is told by it.
  */
 @Serializable
 data class Settings(
@@ -29,6 +30,7 @@ data class Settings(
     val backupFailedMillis: Long? = null,
     val backupTag: String? = null,
     val photoFolder: String? = null,
+    val androidLanguage: String? = null,
 )
 
 interface SettingsStore {

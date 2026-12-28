@@ -202,6 +202,7 @@ undo bar shows, a bulk move, a tag removed or a selection cleared, when no text 
 | `keyFind` (Windows tooltip) | Ctrl+F | Ctrl+F |
 | `keySelectAll` (Windows tooltip) | Ctrl+A | Ctrl+A |
 | `keyEscape` (Windows tooltip) | Esc | Esc |
+| `menuCut`, `menuCopy`, `menuPaste`, `menuSelectAll` (Windows: the menu of a right click in a text field) | Cut, Copy, Paste, Select all | Taglia, Copia, Incolla, Seleziona tutto |
 | `alreadyOpen` (Windows) | Chatelaine is already open. | Chatelaine è già aperta. |
 | `dataFolderUnusable` (Windows) | Chatelaine cannot use its data folder: %s | Chatelaine non può usare la sua cartella dei dati: %s |
 

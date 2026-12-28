@@ -27,7 +27,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | 5 | Hiding the note | "Hide this note" shows only once backups go on (the log came back, a backup was restored, or Start backups); while backups wait, the note stays. Hidden for that kept file; a later kept file shows it again |
 | 6 | The kept file | named in the note on both platforms (its file name); no "Show in folder" in v1 |
 | 7 | Stop syncing, Stop backups | no question: the setting is cleared, the folder and its files stay as they are, and picking it again carries on. Stop backups cancels the daily backup |
-| 8 | Language | "Same as the device (English)" first, then each language in its own name: "English", "Italiano" (the register's "Language names") |
+| 8 | Language | "Same as the device (English)" first, then each language in its own name: "English", "Italiano" (the register's "Language names"). On the phone the choice is also Android's own language setting for the app (R18, 2026-12-28): a change on either side is taken up by the other, on the open screen; both changed while the app was closed, Android's stands. "Same as the device" is Android's "System default", and follows the phone's language while the app runs |
 | 9 | Search's pointer | reworded: "Your data file was replaced after damage. Details are in Settings." (`docs/design/search.md`, `recoveryPointer`); it shows while backups wait for a recovery (`notice` due and `backupsHeld`) and goes once backups go on, while the note itself stays until hidden |
 | 10 | Progress while items are read back | none in v1 |
 | 11 | Anything to change | none |
@@ -44,7 +44,7 @@ Settings row of the purpose map; roll back (the Backup and restore screen, later
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
 | W1 | Layout | one column at `size-content`, left-aligned under the title, the page scrolling; the language list at `size-panel` so its check sits near its label | conventions (a settings page); the critique |
-| W2 | Folders | Pick a folder and Change folder open a folder picker (Swing's: Java has no way to the system's own; not drawn); Restore a backup… its file picker for a `.zip`, opened in the backup folder when one is set (2026-12-25) | Windows conventions |
+| W2 | Folders | Pick a folder and Change folder open a folder picker (Swing's: Java has no way to the system's own; not drawn), in the app's language (R18); Restore a backup… its file picker for a `.zip`, opened in the backup folder when one is set (2026-12-25) | Windows conventions |
 | W3 | Keys | Esc closes the question first, then goes back to Search; Tab order follows the page; Enter on a focused button | Search's and Tags' W5 |
 | W4 | The question | the Item page's Windows dialog, Keep waiting focused | the Item page (approved) |
 | W5 | Anything to change | none | owner |

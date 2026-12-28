@@ -123,16 +123,16 @@ class SettingsModel(
     private val sync: SyncRunner,
     private val scope: CoroutineScope,
     private val onBackupFolderChanged: (String?) -> Unit,
-    private val deviceLanguage: AppLanguage = AppLanguage.EN,
+    private val deviceLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.EN),
     private val onBackupsStarted: () -> Unit = {},
 ) {
     private val recovery = MutableStateFlow<RecoveryState?>(null)
     private val local = MutableStateFlow(Local())
     private val names = HashMap<String, String>()
 
-    val state: StateFlow<SettingsState> = combine(settings.settings, sync.status, recovery, local) { s, status, r, l ->
-        derive(s, status, r, l)
-    }.stateIn(scope, SharingStarted.Eagerly, derive(settings.settings.value, sync.status.value, null, Local()))
+    val state: StateFlow<SettingsState> = combine(settings.settings, sync.status, recovery, local, deviceLanguage) { s, status, r, l, device ->
+        derive(s, status, r, l, device)
+    }.stateIn(scope, SharingStarted.Eagerly, derive(settings.settings.value, sync.status.value, null, Local(), deviceLanguage.value))
 
     private val _trashCount = MutableStateFlow<Int?>(null)
 
@@ -205,7 +205,7 @@ class SettingsModel(
         names.getOrPut(ref) { runCatching { files.displayName(ref) }.getOrDefault(ref) }
     }
 
-    private fun derive(s: Settings, status: SyncStatus, r: RecoveryState?, l: Local): SettingsState {
+    private fun derive(s: Settings, status: SyncStatus, r: RecoveryState?, l: Local, device: AppLanguage): SettingsState {
         val notice = dueNotice(r, s.dismissedNotices)
         val resumedBy = when {
             notice == null || notice.backupsHeld -> null
@@ -230,7 +230,7 @@ class SettingsModel(
             restoreFailure = l.restoreFailure.takeIf { notice?.backupsHeld == true },
             // The question goes with the hold it asks about.
             askingStartBackups = l.asking && notice?.backupsHeld == true,
-            deviceLanguage = deviceLanguage,
+            deviceLanguage = device,
         )
     }
 

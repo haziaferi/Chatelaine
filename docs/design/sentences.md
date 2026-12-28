@@ -324,6 +324,10 @@ of wording, copy `ui/build/sentences.md` here.
 | `keyFind` | Ctrl+F | Ctrl+F |
 | `keySelectAll` | Ctrl+A | Ctrl+A |
 | `keyEscape` | Esc | Esc |
+| `menuCut` | Taglia | Cut |
+| `menuCopy` | Copia | Copy |
+| `menuPaste` | Incolla | Paste |
+| `menuSelectAll` | Seleziona tutto | Select all |
 | **Quick add** | | |
 | `quickAddTitle` | Nuovo oggetto | New item |
 | `itemName` | Nome dell’oggetto | Item name |

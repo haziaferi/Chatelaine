@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
@@ -79,9 +80,15 @@ class AppSession(
         scope.launch { runCatching { app.devices.register(app.deviceId, thisDeviceKind) } }
     }
 
-    val language: StateFlow<AppLanguage> = settings.settings
-        .map { AppLanguage.resolve(it.language, deviceTag) }
+    private val deviceLanguage = MutableStateFlow(AppLanguage.resolve(null, deviceTag))
+
+    val language: StateFlow<AppLanguage> = combine(settings.settings, deviceLanguage) { s, device -> AppLanguage.known(s.language) ?: device }
         .stateIn(scope, SharingStarted.Eagerly, AppLanguage.resolve(settings.settings.value.language, deviceTag))
+
+    /** The device's own language, which may change while the app runs: "Same as the device" follows it. */
+    fun deviceLanguageIs(deviceTag: String) {
+        deviceLanguage.value = AppLanguage.resolve(null, deviceTag)
+    }
 
     private val quickAddVisit = MutableStateFlow<QuickAddModel?>(null)
 
@@ -590,7 +597,7 @@ class AppSession(
 
     /** The Settings screen's model (docs/design/settings.md). */
     val settingsScreen = SettingsModel(
-        app, settings, files, sync, scope, onBackupFolderChanged, deviceLanguage = AppLanguage.resolve(null, deviceTag),
+        app, settings, files, sync, scope, onBackupFolderChanged, deviceLanguage = deviceLanguage,
         onBackupsStarted = onBackupsStarted,
     )
 }

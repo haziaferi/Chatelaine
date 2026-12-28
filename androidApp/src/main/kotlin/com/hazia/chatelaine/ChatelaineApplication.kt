@@ -1,6 +1,7 @@
 package com.hazia.chatelaine
 
 import android.app.Application
+import android.content.res.Configuration
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import com.hazia.chatelaine.data.DATABASE_NAME
@@ -11,16 +12,19 @@ import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.util.Locale
 
 /**
  * The app's process: it opens the data once, off the main thread (opening blocks), and keeps the [session] for as
@@ -49,6 +53,8 @@ class ChatelaineApplication : Application() {
     /** This device's settings, one store per process (read when first used, blocking). */
     val settings: FileSettingsStore by lazy { FileSettingsStore(File(filesDir, "$LOCAL_DIR/settings.json")) }
 
+    private val language by lazy { AndroidLanguage(this, settings) }
+
     /** The pickers and folders; the activity on screen registers the pickers ([AndroidFiles.attach]). */
     val files: AndroidFiles by lazy { AndroidFiles(this) }
 
@@ -61,11 +67,37 @@ class ChatelaineApplication : Application() {
         opening.start()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        languageMayHaveChanged()
+    }
+
+    /** The app's language, or the phone's, may have been changed in Android's settings. */
+    fun languageMayHaveChanged() {
+        scope.launch {
+            agreeOnLanguage()
+            session.value?.deviceLanguageIs(language.ofTheDevice())
+        }
+    }
+
+    /** Never keeps the app from opening: a setting that cannot be read or written is tried again at the next change or start. */
+    private suspend fun agreeOnLanguage() {
+        try {
+            language.agree()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "the language was not agreed with Android", e)
+        }
+    }
+
     /** When the data would not open, tries again (the app brought back, space freed meanwhile); else nothing. */
     fun retryOpen() = opening.retry()
 
     /** Opens the data and makes the session (blocking: run off the main thread). */
     private suspend fun makeSession(): AppSession {
+        // Before the data opens: should it not, that is said in the chosen language too.
+        agreeOnLanguage()
         val app = appData()
         val settings = settings
         // A scheduler not ready must not keep the app from opening: the next start schedules again.
@@ -73,8 +105,9 @@ class ChatelaineApplication : Application() {
             runCatching { BackupWorker.schedule(this@ChatelaineApplication, replace = false) }
         }
         currentCoroutineContext().ensureActive()
+        scope.launch { settings.settings.map { it.language }.distinctUntilChanged().collect { agreeOnLanguage() } }
         return AppSession(
-            app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
+            app, settings, scope, language.ofTheDevice(), files = files,
             onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
             onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },
             undoMillis = ::undoMillis,

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -281,6 +283,30 @@ class SearchWindowsTest {
         }
         onNodeWithTag("search-field").assertContentDescriptionEquals("Cerca oggetti, etichette o posti")
         onNodeWithTag("top-title").assertTextEquals("Cerca")
+    }
+
+    /** R18: the menu of a right click in a text field is the app's, in its language, also after a change of it. */
+    @Test
+    fun theFieldsMenuIsInTheAppsLanguage() = withSession { f ->
+        waitFor("search-field")
+        fun menu(vararg words: String) {
+            onNodeWithTag("search-field").performMouseInput { rightClick(center) }
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(words.last())).fetchSemanticsNodes().isNotEmpty() }
+            for (word in words) onNodeWithText(word).assertExists()
+            onNodeWithText(words.last()).performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(words.last())).fetchSemanticsNodes().isEmpty() }
+        }
+        f.session.search.setText("pins")
+        waitForIdle()
+        menu("Select all")
+        menu("Cut", "Copy")
+        runBlocking { f.session.settings.update { it.copy(language = "it") } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Cerca")).fetchSemanticsNodes().isNotEmpty() }
+        // Another text, with nothing selected in it.
+        f.session.search.setText("aghi")
+        waitForIdle()
+        menu("Seleziona tutto")
+        menu("Taglia", "Copia")
     }
 
     @Test

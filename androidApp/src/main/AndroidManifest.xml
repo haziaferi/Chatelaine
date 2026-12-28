@@ -12,13 +12,14 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Chatelaine"
+        android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Chatelaine">
         <!-- adjustResize: edge to edge, the app places itself above the keyboard through the IME insets.
              configChanges: Compose lays a turned phone out again by itself; starting the activity anew would close the
-             camera between the shutter and its picture. -->
+             camera between the shutter and its picture. The language changes on the open screen too (R18). -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
