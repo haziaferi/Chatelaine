@@ -193,8 +193,8 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
   meanwhile ends quietly on Search and on the Item page; Quick add's Undo says nothing when its delete fails, where
   other screens show the failure line. One wording for "nothing to put back" and "could not undo" across screens.
-- **The device's language changed while the app runs** (R18, code review). With Language on "as the device", the
-  session keeps the language it started with until Android ends the process.
+- **Windows' language changed while the app runs** (R18, code review). With Language on "as the device", the
+  Windows app keeps the language it started with until it is closed. The phone follows at once.
 - **The restore picker's first folder, on the phone.** "Restore a backup…" opens the system picker wherever it was last
   (the backup folder in stage 2's phone restore, only because that folder had just been picked). Starting it in the
   backup folder, when one is set, saves a search after a recovery; the document picker takes an initial location. On

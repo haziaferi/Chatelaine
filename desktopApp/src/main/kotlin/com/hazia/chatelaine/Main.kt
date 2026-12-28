@@ -43,8 +43,6 @@ import java.awt.event.WindowEvent
 import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
-import com.hazia.chatelaine.ui.i18n.stringsFor
-import com.hazia.chatelaine.ui.i18n.EnStrings
 
 /** The Windows window's first size: the size the layout was designed at (docs/design/search.md). */
 private val WINDOW = DpSize(1280.dp, 800.dp)
@@ -58,8 +56,8 @@ fun main() {
     val deviceTag = Locale.getDefault().toLanguageTag()
     val dir = desktopDataDir(System.getenv(), System.getProperty("user.home"))
     when (val start = startIn(dir)) {
-        Start.AlreadyOpen -> oneLine(deviceTag) { alreadyOpen }
-        is Start.Unusable -> oneLine(deviceTag) { dataFolderUnusable(start.folder) }
+        Start.AlreadyOpen -> oneLine(chosenLanguage(dir, deviceTag)) { alreadyOpen }
+        is Start.Unusable -> oneLine(chosenLanguage(dir, deviceTag)) { dataFolderUnusable(start.folder) }
         is Start.Open -> start.lock.use { run(dir, deviceTag) }
     }
 }
@@ -76,7 +74,7 @@ private fun run(dir: File, deviceTag: String) {
         // Damage is recovered from inside the open (the file set aside); anything else (a lock, a full disk, a
         // set-aside that failed) leaves the file as it was, and says so instead of ending without a word.
         System.err.println("Chatelaine: the database would not open: $failure")
-        oneLine(deviceTag, height = 240.dp) { databaseUnopenable(dir.path) }
+        oneLine(chosenLanguage(dir, deviceTag), height = 240.dp) { databaseUnopenable(dir.path) }
         return
     }
     app.use {
@@ -85,7 +83,7 @@ private fun run(dir: File, deviceTag: String) {
         var session: AppSession? = null
         try {
             var frame: java.awt.Window? = null
-            val files = DesktopFiles(settings, { session?.let { stringsFor(it.language.value) } ?: EnStrings }) { frame }
+            val files = DesktopFiles(settings, { session?.language?.value ?: AppLanguage.EN }) { frame }
             val backups = DesktopBackupLoop(app, settings, files::folder, scope).also { it.start() }
             val shown = AppSession(
                 app, settings, scope, deviceTag, files = files,
@@ -173,10 +171,14 @@ internal fun openAppData(
     open: () -> DatabaseOpen<ChatelaineDatabase> = { openChatelaineDatabase(dbFile) },
 ): Result<LocalAppData> = runCatching { LocalAppData.shared(dbFile, dir, open = open) }
 
+/** The language chosen in Settings, else the device's, for what is said without the data in [dir] open. */
+internal fun chosenLanguage(dir: File, deviceTag: String): AppLanguage =
+    AppLanguage.resolve(FileSettingsStore.storedLanguage(File(dir, "$LOCAL_DIR/settings.json")), deviceTag)
+
 /** A one-line window: a second start, a data folder that cannot be used, or a database that would not open. */
-private fun oneLine(deviceTag: String, height: Dp = 160.dp, text: Strings.() -> String) = application(exitProcessOnExit = false) {
+private fun oneLine(language: AppLanguage, height: Dp = 160.dp, text: Strings.() -> String) = application(exitProcessOnExit = false) {
     Window(onCloseRequest = ::exitApplication, title = "Chatelaine", state = rememberWindowState(size = DpSize(480.dp, height))) {
-        ChatelaineTheme(AppLanguage.resolve(null, deviceTag), isSystemInDarkTheme()) {
+        ChatelaineTheme(language, isSystemInDarkTheme()) {
             val p = LocalPalette.current
             val body = Tokens.type.getValue("body")
             BasicText(

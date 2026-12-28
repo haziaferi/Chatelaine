@@ -67,6 +67,11 @@ interface Strings {
     val keyFind: String
     val keySelectAll: String
     val keyEscape: String
+    /** Windows: the menu of a right click in a text field, which Compose would else name in Windows' language. */
+    val menuCut: String
+    val menuCopy: String
+    val menuPaste: String
+    val menuSelectAll: String
 
     // ---- Quick add (docs/design/quick-add.md) ----
 

@@ -1,9 +1,14 @@
 package com.hazia.chatelaine
 
 import com.hazia.chatelaine.data.app.FileSettingsStore
+import com.hazia.chatelaine.data.app.LOCAL_DIR
+import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.FolderClash
 import java.io.File
 import java.nio.file.Files
+import java.util.Locale
+import javax.swing.JComponent
+import javax.swing.UIManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -48,6 +53,50 @@ class DesktopFilesTest {
             files.pickPhoto()
             assertNull(asked.last().folder)
             assertNull(DesktopFiles(settings, askFile = { null }) { null }.pickPhoto())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** R18: the folder picker is in the app's language, whatever Windows' is. */
+    @Test
+    fun theFolderPickerIsInTheAppsLanguage() {
+        val windows = Locale.getDefault()
+        val parts = JComponent.getDefaultLocale()
+        val look = UIManager.getLookAndFeelDefaults().defaultLocale
+        fun words(language: AppLanguage) =
+            folderChooser(language).let { listOf(it.ui.getApproveButtonText(it), it.fileFilter.description) }
+        try {
+            for (system in listOf(Locale.ITALY, Locale.UK, Locale.GERMANY)) {
+                Locale.setDefault(system)
+                assertEquals(listOf("Apri", "Tutti i file"), words(AppLanguage.IT), "$system")
+                assertEquals(listOf("Open", "All Files"), words(AppLanguage.EN), "$system")
+            }
+        } finally {
+            Locale.setDefault(windows)
+            JComponent.setDefaultLocale(parts)
+            UIManager.getLookAndFeelDefaults().defaultLocale = look
+        }
+    }
+
+    /** The windows' titles are too. */
+    @Test
+    fun aWindowsTitleIsInTheAppsLanguage() = runBlocking {
+        val asked = mutableListOf<FileAsk>()
+        val files = DesktopFiles(language = { AppLanguage.IT }, askFile = { asked += it; null }) { null }
+        files.pickPhoto()
+        assertEquals("Aggiungi una foto", asked.single().title)
+    }
+
+    /** What is said before the data opens is in the language chosen in Settings; with none stored, in the device's. */
+    @Test
+    fun theStartUpMessagesAreInTheChosenLanguage() = runBlocking {
+        val root = Files.createTempDirectory("chatelaine-language").toFile()
+        try {
+            assertEquals(AppLanguage.EN, chosenLanguage(root, "en-GB"))
+            assertEquals(AppLanguage.IT, chosenLanguage(root, "it-IT"))
+            FileSettingsStore(File(root, "$LOCAL_DIR/settings.json")).update { it.copy(language = "it") }
+            assertEquals(AppLanguage.IT, chosenLanguage(root, "en-GB"))
         } finally {
             root.deleteRecursively()
         }

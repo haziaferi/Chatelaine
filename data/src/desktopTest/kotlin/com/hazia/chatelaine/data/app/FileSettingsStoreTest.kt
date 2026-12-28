@@ -36,6 +36,18 @@ class FileSettingsStoreTest {
         assertEquals("{not settings", File(file.parentFile, "settings.json.unreadable").readText())
     }
 
+    /** Before the data is open the language is only read: a file that is not settings stays for the store to set aside. */
+    @Test
+    fun theStoredLanguageIsReadWithoutTouchingTheFile() {
+        assertEquals(null, FileSettingsStore.storedLanguage(file))
+        runBlocking { FileSettingsStore(file).update { it.copy(language = "it") } }
+        assertEquals("it", FileSettingsStore.storedLanguage(file))
+        file.writeText("{not settings")
+        assertEquals(null, FileSettingsStore.storedLanguage(file))
+        assertEquals("{not settings", file.readText())
+        assertEquals(listOf("settings.json"), file.parentFile.list()?.toList())
+    }
+
     /** A file that cannot be read now (here a folder in its place) is not unreadable settings: it stays, and the open fails. */
     @Test
     fun aFailedReadLeavesTheFileAndThrows() {

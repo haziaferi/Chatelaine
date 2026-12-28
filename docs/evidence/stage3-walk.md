@@ -69,6 +69,8 @@ Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, ov
 | Settings → Sync now, with the walk's photos already in the folder (R51) | nothing hangs; the seconds it takes are written here, since no sync was timed on the phone yet | |
 | The camera in the phone's light theme, the shutter pressed twice quickly (R41) | the clock and battery can be read; the shutter shows it is working and takes one photo | |
 | Every new stage 3 screen with TalkBack on, then in Italian at the largest text size (R154) | TalkBack names each control and its state, and stays inside an open question; **the text already in a field is read out, not only its label** (if it is not, say so: the fix is known and waits for this); nothing is cut off or out of reach | |
+| Android's settings → Apps → Chatelaine → Language: Italian, back to the app; then English in the app's Settings, back to Android's page (R18) | the app is in Italian at once, on the screen it was on; Android's page then says English | |
+| The phone in English, the app in Italian: a finger held on text in a field; then TalkBack on, through Search and an item (R18) | the menu says Copia and Incolla; TalkBack reads the app with an Italian voice (if it does not, what it does is written here) | |
 | Settings → Language: Italiano, through the new screens (R18) | nothing cut off; the Italian of Places, Fields, Trash and the camera reads right (its review was left to this walk) | |
 | Search "scale" and read the row, without opening it (R156) | the row says Bathroom › Cabinet under the sink | |
 
@@ -88,6 +90,7 @@ Not done yet. `./gradlew :desktopApp:run` on scratch data (`CHATELAINE_DATA_DIR`
 | A note typed on a place, then the window closed and the app started again | the note is there | |
 | The name of an item logged on the phone changed twice on the PC; its Earlier values on the PC and on the phone; Restore on the PC (R52) | the PC lists the phone's name as "Phone" and the first PC name as "This PC"; the phone lists neither; Restore brings one back | |
 | The app started once on a new scratch data folder with no sync folder, closed, its `chatelaine.db` overwritten with random bytes, and started again; Restore a backup… with the newest backup | the button shows, since the data file was damaged; every field value and photo that backup holds is there (R44) | |
+| Settings → Language: Italiano, through the new stage 3 screens; Pick a folder; a right click in a text field (R18) | nothing cut off and no English left; the folder window and the menu are in Italian | |
 | Every new stage 3 screen with the keyboard alone (R154) | every action works without the mouse; the focus always shows and stays inside an open question | |
 
 ## Approval

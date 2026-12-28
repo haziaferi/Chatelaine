@@ -380,6 +380,21 @@ class SettingsModelTest {
         session.language.await { it == AppLanguage.EN }
     }
 
+    /** The device's language may change while the app runs: only "Same as the device" follows it. */
+    @Test
+    fun theDevicesLanguageIsFollowed() = withSettings {
+        session.deviceLanguageIs("it-IT")
+        session.language.await { it == AppLanguage.IT }
+        model.state.await { it.deviceLanguage == AppLanguage.IT }
+        model.setLanguage("en")
+        session.language.await { it == AppLanguage.EN }
+        session.deviceLanguageIs("fr-FR")
+        model.state.await { it.deviceLanguage == AppLanguage.EN }
+        session.deviceLanguageIs("it-IT")
+        model.state.await { it.deviceLanguage == AppLanguage.IT }
+        assertEquals(AppLanguage.EN, session.language.value)
+    }
+
     @Test
     fun unreachableSyncFolderShowsAFailureNotACrash() = withSettings {
         val gone = folder("gone")

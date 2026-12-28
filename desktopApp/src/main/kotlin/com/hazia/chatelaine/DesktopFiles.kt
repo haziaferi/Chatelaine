@@ -17,27 +17,34 @@ import java.awt.Component
 import java.io.File
 import java.io.IOException
 import javax.swing.JFileChooser
+import javax.swing.UIManager
 import com.hazia.chatelaine.data.app.SettingsStore
 import com.hazia.chatelaine.ui.i18n.Strings
-import com.hazia.chatelaine.ui.i18n.EnStrings
+import com.hazia.chatelaine.ui.i18n.AppLanguage
+import com.hazia.chatelaine.ui.i18n.stringsFor
+import java.util.Locale
+import javax.swing.JComponent
 
 /**
  * Windows' pickers and folders (settings.md W2): a folder picker (Swing's: Java has no way to the system's own) and
  * the system's file window for a `.zip` or a photo ([systemFileDialog]), over [parent], the app's window; a folder is a
  * [DirectorySyncFolder] on its path. A photo's window opens in the folder the last one came from, a backup's in the
- * backup folder, as [settings] keep them. [askFile] stands in for the window in tests.
+ * backup folder, as [settings] keep them. The folder picker and the windows' titles are in the app's [language] (R18).
+ * [askFile] stands in for the window in tests.
  */
 class DesktopFiles(
     private val settings: SettingsStore? = null,
-    private val strings: () -> Strings = { EnStrings },
+    private val language: () -> AppLanguage = { AppLanguage.EN },
     private val askFile: ((FileAsk) -> File?)? = null,
     private val parent: () -> Component?,
 ) : PlatformFiles {
 
     override suspend fun pickFolder(): String? = withContext(Dispatchers.Swing) {
-        val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
+        val chooser = folderChooser(language())
         if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile?.path else null
     }
+
+    private fun strings(): Strings = stringsFor(language())
 
     override suspend fun pickBackupZip(): PickedFile? {
         val file = pickFile(strings().restoreBackup, "*.zip", settings?.settings?.value?.backupFolder) ?: return null
@@ -99,4 +106,16 @@ class DesktopFiles(
             else -> null
         }
     }
+}
+
+/**
+ * The folder picker in [language]: Swing reads its words as it is made, in the language its parts have by default. Its
+ * English words are those with no language of their own (ROOT): asked for as English, they come in Windows' language.
+ */
+internal fun folderChooser(language: AppLanguage): JFileChooser {
+    val locale = if (language == AppLanguage.EN) Locale.ROOT else Locale.forLanguageTag(language.tag)
+    JComponent.setDefaultLocale(locale)
+    // "All files" and a new folder's name are looked up here instead; Java reads that name once in a run.
+    UIManager.getLookAndFeelDefaults().defaultLocale = locale
+    return JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
 }
