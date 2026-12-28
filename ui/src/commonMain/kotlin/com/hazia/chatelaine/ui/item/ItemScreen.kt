@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -35,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -45,6 +48,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,7 +71,10 @@ import androidx.compose.ui.layout.ContentScale
 import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.PickRow
+import com.hazia.chatelaine.ui.components.WithEnd
+import com.hazia.chatelaine.ui.components.tabMovesOn
 import com.hazia.chatelaine.ui.place.FieldEntry
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
@@ -189,15 +196,14 @@ internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modif
 /** A field's label row (`name-label` …): a heading in `meta-strong` `colour-sub`, `size-target` tall, and [trailing]. */
 @Composable
 internal fun FieldLabel(text: String, testTag: String, trailing: @Composable () -> Unit = {}) {
-    Row(
+    WithEnd(
+        trailing,
         // The row is the heading (its Earlier values button stays a button of its own).
         Modifier.testTag(testTag).semantics(mergeDescendants = true) { heading() }.fillMaxWidth()
             .heightIn(min = sizeToken("target")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        space = spaceToken("s"),
     ) {
-        BasicText(text, Modifier.weight(1f), style = type("meta-strong", LocalPalette.current.sub))
-        trailing()
+        BasicText(text, style = type("meta-strong", LocalPalette.current.sub))
     }
 }
 
@@ -221,6 +227,7 @@ internal fun TextButton(
     Row(
         modifier
             .testTag(testTag)
+            .then(LocalKeyboard.current.remembers(testTag))
             .heightIn(min = sizeToken(if (strong) "target" else "target-min"))
             .clip(shape)
             .focusRing(source, shape)
@@ -300,8 +307,7 @@ private const val MAX_DIGITS = 9
 /**
  * The page's sections, the same on both layouts (P9–P14): the photos (and the photo question after a new count, a split or a move), Name
  * (with the refused-name message), Place, How many, Tags, Notes and Fields, each under its label with "Earlier values"
- * when it has any. [nameModifier] goes on the Name field (Windows' focus on open); [onKeyName] and [onKeyNotes] let
- * Windows take Enter and Tab; [focus] reports the fields' focus to the layout; [anchor] lets Windows place a panel under
+ * when it has any. [nameModifier] goes on the Name field (Windows' focus on open); [focus] reports the fields' focus to the layout; [anchor] lets Windows place a panel under
  * the control that opened it; [onOpenPlace] opens a place of the path, or one linked to, [onOpenItem] an item linked
  * to. Each field saves on its own: Enter (Name, How many, a typed field), leaving the field, or leaving the page.
  */
@@ -314,7 +320,6 @@ internal fun ItemSections(
     onOpenPlace: (String) -> Unit,
     onOpenItem: (String) -> Unit,
     nameModifier: Modifier = Modifier,
-    notesModifier: Modifier = Modifier,
     quantityModifier: Modifier = Modifier,
     tagAddModifier: Modifier = Modifier,
     earlierModifier: (ItemGroup) -> Modifier = { Modifier },
@@ -421,7 +426,7 @@ internal fun ItemSections(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 path.forEachIndexed { i, part ->
-                    if (i > 0) BasicText("›", style = type("meta", p.sub))
+                    if (i > 0) BasicText("›", Modifier.clearAndSetSemantics { }, style = type("meta", p.sub))
                     PathLink(part.name, s.openPlace(part.name), { onOpenPlace(part.id) }, "item-place-path-$i", strong = i == path.lastIndex)
                 }
             }
@@ -439,14 +444,14 @@ internal fun ItemSections(
                 if (unplaced) s.placeIt else s.move, model::openMove, testTag = "item-move", kind = ButtonKind.Secondary,
                 modifier = anchor("item-move"), icon = LineIcons.moveRight,
             )
-            when (state.placeState) {
-                PlaceState.Placed -> ActionButton(
-                    s.takeOut, { model.save { takeOut() } }, testTag = "item-takeout", kind = ButtonKind.Secondary, icon = LineIcons.takeOut,
+            // One button for both, so that the keyboard's focus stays on it as it turns from one into the other.
+            val placed = state.placeState == PlaceState.Placed
+            if (!unplaced) {
+                ActionButton(
+                    if (placed) s.takeOut else s.putBack, { model.save { if (placed) takeOut() else putBack() } },
+                    testTag = if (placed) "item-takeout" else "item-putback", kind = ButtonKind.Secondary,
+                    icon = if (placed) LineIcons.takeOut else LineIcons.putBack,
                 )
-                PlaceState.Away -> ActionButton(
-                    s.putBack, { model.save { putBack() } }, testTag = "item-putback", kind = ButtonKind.Secondary, icon = LineIcons.putBack,
-                )
-                PlaceState.Unplaced -> Unit
             }
         }
     }
@@ -485,7 +490,7 @@ internal fun ItemSections(
     // Notes: Enter makes a new line (decision 1); saved on leaving the field or the page.
     Column(section) {
         FieldLabel(s.notesLabel, "notes-label") { earlier(ItemGroup.NOTES) }
-        NotesField(model, state, focus, notesModifier)
+        NotesField(model, state, focus)
     }
 
     // Fields (P10, R43–R46): each edited as its type reads; Add field while there is a field the item does not have.
@@ -560,7 +565,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
         photos.forEachIndexed { i, photo ->
             val which = s.photoOf(if (photos.size > 1) s.photoCount(name, i + 1, photos.size) else name)
             if (!photo.present) {
-                Column(Modifier.testTag("item-photo-$i-wait").width(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.testTag("item-photo-$i-wait").widthIn(min = side), horizontalAlignment = Alignment.CenterHorizontally) {
                     val edge = p.edge
                     Box(
                         Modifier.size(side).drawBehind {
@@ -572,13 +577,13 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
                         }.semantics { contentDescription = which },
                         contentAlignment = Alignment.Center,
                     ) { Icon(LineIcons.cloud, color = p.sub) }
-                    BasicText(s.photoOnItsWay, Modifier.testTag("item-photo-$i-text"), style = type("meta", p.sub), maxLines = 2)
+                    BasicText(s.photoOnItsWay, Modifier.testTag("item-photo-$i-text"), style = type("meta", p.sub))
                 }
             } else {
                 val image = rememberPicture(photo.hash, present = true, model::photoBytes, shortSide = with(LocalDensity.current) { side.roundToPx() })
                 val source = remember { MutableInteractionSource() }
                 Box(
-                    Modifier.testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape).background(p.selected)
+                    Modifier.then(LocalKeyboard.current.remembers("item-photo-$i")).testTag("item-photo-$i").size(side).clip(shape).focusRing(source, shape, overPhoto = true).background(p.selected)
                         .clickable(interactionSource = source, indication = null, role = Role.Button) { model.openPhoto(i) }
                         .semantics { contentDescription = which },
                 ) {
@@ -653,7 +658,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
 
 /** Notes (`item-notes`): several lines, three lines high, an underline in `colour-accent`; Enter makes a new line. */
 @Composable
-private fun NotesField(model: ItemModel, state: ItemPageState, focus: FieldFocus, modifier: Modifier) {
+private fun NotesField(model: ItemModel, state: ItemPageState, focus: FieldFocus) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = remember { MutableInteractionSource() }
@@ -662,7 +667,8 @@ private fun NotesField(model: ItemModel, state: ItemPageState, focus: FieldFocus
     BasicTextField(
         value = state.draftNotes,
         onValueChange = model::editNotes,
-        modifier = modifier
+        modifier = Modifier
+            .tabMovesOn()
             .testTag("item-notes")
             .fillMaxWidth()
             .heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { (body.lineHeight * 3).toDp() } + spaceToken("s") * 2)
@@ -781,7 +787,7 @@ private const val MAX_PARTS = 999
  * does an empty list.
  */
 @Composable
-internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemSheet, onClose: () -> Unit) {
+internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemSheet, onClose: () -> Unit, focus: FocusRequester? = null) {
     val item = state.item ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -839,9 +845,14 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
                 },
                 testTag = "earlier-$i-restore",
                 kind = ButtonKind.Secondary,
+                // Read out with what it brings back, as the trash's.
+                modifier = (if (i == 0 && focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .semantics { contentDescription = s.restoreNamed(lostText(s, state, lost, linked)) },
             )
         }
     }
+    // Windows: the first Restore takes the focus, once the values are read.
+    if (focus != null) LaunchedEffect(sheet, values == null) { if (!values.isNullOrEmpty()) focus.requestFocus() }
     // Nothing left to restore (the last one restored elsewhere): the sheet has nothing to show.
     LaunchedEffect(values) { if (values?.isEmpty() == true) onClose() }
 }

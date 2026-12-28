@@ -2,12 +2,14 @@ package com.hazia.chatelaine
 
 import android.app.Application
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.openChatelaineDatabase
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -75,8 +77,14 @@ class ChatelaineApplication : Application() {
             app, settings, scope, Locale.getDefault().toLanguageTag(), files = files,
             onBackupFolderChanged = { backupFolderChanged(this@ChatelaineApplication, it) },
             onBackupsStarted = { BackupWorker.runNow(this@ChatelaineApplication) },
+            undoMillis = ::undoMillis,
         )
     }
+
+    /** How long a bar with Undo stays: [UNDO_MILLIS], or longer when Android's "Time to take action" asks for it (R96). */
+    internal fun undoMillis(): Long = getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+        UNDO_MILLIS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+    ).toLong()
 
     private companion object {
         const val TAG = "Chatelaine"

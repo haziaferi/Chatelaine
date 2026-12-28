@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.tags
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +35,7 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.components.crowded
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -61,62 +65,85 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     SystemBack(enabled = true) { if (asking) asking = false else model.back(nav) { asking = true } }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        Column(Modifier.testTag("tag-items-screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
-                    .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    s.addItemsTitle(state.tag?.name.orEmpty()),
-                    Modifier.testTag("tag-items-title").weight(1f).semantics { heading() },
-                    style = type("title", p.ink),
-                )
-                IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close")
-            }
-
-            val results = search.results
-            when {
-                search.loading -> Spacer(Modifier.weight(1f))
-                results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
-                else -> Column(Modifier.weight(1f)) {
-                    ResultCount(results.size)
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                        itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
-                            val id = item.id
-                            val through = state.through[id]
-                            ItemRow(
-                                name = item.name,
-                                tags = search.rowTags[id].orEmpty(),
-                                notPlaced = notPlaced(item),
-                                count = item.count,
-                                approx = item.approx,
-                                onClick = { model.toggle(id) },
-                                testTag = "row-$i",
-                                selecting = true,
-                                selected = state.ticked(id),
-                                onToggle = { model.toggle(id) },
-                                notes = listOfNotNull(through?.let(s::throughSubTag)),
-                                locked = through != null,
-                                opens = false,
-                            )
-                        }
-                    }
+        BoxWithConstraints(Modifier.testTag("tag-items-screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val crowded = crowded(maxHeight)
+            val head = @Composable {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
+                        .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
+                    horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        s.addItemsTitle(state.tag?.name.orEmpty()),
+                        Modifier.testTag("tag-items-title").weight(1f).semantics { heading() },
+                        style = type("title", p.ink),
+                    )
+                    IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close")
                 }
             }
+            Column(Modifier.fillMaxSize()) {
+                // Over the field and Save, and measured after them, as on Search.
+                val results = search.results
+                Column(Modifier.weight(1f)) {
+                    if (!crowded) head()
+                    when {
+                        search.loading -> Spacer(Modifier.weight(1f))
+                        results.isEmpty() -> if (crowded) {
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                head()
+                                SearchEmpty(search, model.search)
+                            }
+                        } else {
+                            Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
+                        }
+                        else -> Column(Modifier.weight(1f)) {
+                            if (!crowded) ResultCount(results.size)
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                                if (crowded) {
+                                    item("head") {
+                                        Column {
+                                            head()
+                                            ResultCount(results.size)
+                                        }
+                                    }
+                                }
+                                itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
+                                    val id = item.id
+                                    val through = state.through[id]
+                                    ItemRow(
+                                        name = item.name,
+                                        tags = search.rowTags[id].orEmpty(),
+                                        notPlaced = notPlaced(item),
+                                        count = item.count,
+                                        approx = item.approx,
+                                        onClick = { model.toggle(id) },
+                                        testTag = "row-$i",
+                                        selecting = true,
+                                        selected = state.ticked(id),
+                                        onToggle = { model.toggle(id) },
+                                        notes = listOfNotNull(through?.let(s::throughSubTag)),
+                                        locked = through != null,
+                                        opens = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
 
-            TagItemsSuggestions(model, search)
+                    TagItemsSuggestions(model, search)
+                }
 
-            Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)) {
-                if (search.text.isBlank()) TagItemsFilters(model, search)
-                SearchField(
-                    search.text, model.search::setText,
-                    Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                )
+                Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)) {
+                    if (search.text.isBlank()) TagItemsFilters(model, search)
+                    SearchField(
+                        search.text, model.search::setText,
+                        Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                    )
+                }
+
+                TagItemsSaveBar(model, state, state.hidden(results.map { it.id }))
             }
-
-            TagItemsSaveBar(model, state, state.hidden(results.map { it.id }))
         }
 
         if (asking) LeaveQuestion(state, { asking = false }, { nav.back() }, wide = false)

@@ -41,6 +41,7 @@ import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
+import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.rememberPicture
@@ -101,7 +102,7 @@ internal fun RegionsPhoto(
         PhotoFrame(
             m.box, "region-$i", m.name, name = m.name,
             look = if (m.regionId == state.selected) FrameLook.Selected else FrameLook.Plain,
-            onClick = { model.select(m.regionId) },
+            selectable = true, onClick = { model.select(m.regionId) },
         )
     } + listOfNotNull((state.drawing ?: state.pending)?.let { PhotoFrame(it, "region-${state.marks.size}", s.newFrame, look = FrameLook.New) })
     FittedPhoto(aspectOf(image), modifier, fill) { fit ->
@@ -302,11 +303,13 @@ private fun PickLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon)
-        Column(Modifier.weight(1f)) {
-            BasicText(label, style = type("body", p.ink))
-            if (sub != null) BasicText(sub, style = type("meta", p.sub))
+        val ends: (@Composable () -> Unit)? = meta?.let { { BasicText(it, style = type("meta", p.sub)) } }
+        WithEnd(ends, Modifier.weight(1f)) {
+            Column {
+                BasicText(label, style = type("body", p.ink))
+                if (sub != null) BasicText(sub, style = type("meta", p.sub))
+            }
         }
-        if (meta != null) BasicText(meta, style = type("meta", p.sub))
         if (picked) Icon(LineIcons.check)
     }
 }

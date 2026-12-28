@@ -4,12 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -108,13 +109,15 @@ private fun PickerSheet(model: RegionsModel, state: RegionsState) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    // Named on the whole screen, not on the sheet: a screen reader leaves out what a named pane covers.
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = s.whichItem }, contentAlignment = Alignment.BottomCenter) {
+        val half = maxHeight * 0.52f
         Column(
             Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .fillMaxWidth()
-                .fillMaxHeight(0.52f)
-                .semantics { paneTitle = s.whichItem }
+                // Of the whole screen, with the keyboard up too: then it takes what is left over it.
+                .height(half)
                 .background(p.bg)
                 .topRule(sizeToken("rule-strong"), p.ink)
                 // Taps on the sheet stay on the sheet.

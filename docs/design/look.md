@@ -52,7 +52,12 @@ No warning or success colour in v1 (fitted for later: warning `#804900` / `#ed8b
 **Control states (Task 8, no token of their own):** a secondary, ghost, nav or icon button while pressed has the
 `colour-selected` fill. A disabled primary has no fill, a `size-rule` `colour-edge` outline and its label in
 `colour-sub`; a disabled secondary or ghost keeps its look with the label in `colour-sub`. The focus ring is drawn on
-a control's edge; on a filter chip, whose own ink edge is as strong, just inside it (2026-12-25).
+a control's edge; on a filter chip, whose own ink edge is as strong, just inside it (2026-12-25). On a photo
+a line in the page's colour runs inside it, and round the shutter it sits in the gap (2026-12-28).
+
+**Where the keyboard is on Windows (2026-12-28, build):** a screen or a pane that has the focus itself, for its arrows,
+Esc and shortcuts, shows the ring round it, or on the open row of its list, once a key has been pressed; a click takes
+it away again. It showed nothing before.
 
 **Long labels (2026-12-27):** a button's label that does not fit goes on to a second line before it is cut. Beside an
 icon, or in a full-width button whose label sits at the start, both lines start at the same edge; otherwise they are

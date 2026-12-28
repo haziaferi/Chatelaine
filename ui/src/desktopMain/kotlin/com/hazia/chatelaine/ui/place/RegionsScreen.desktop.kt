@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -93,7 +93,7 @@ internal actual fun RegionsLayout(
 
     Column(
         Modifier.testTag("regions-screen").fillMaxSize().background(p.bg)
-            .onPreviewKeyEvent(::onKey).keepsKeys(root).focusable(),
+            .onPreviewKeyEvent(::onKey).keepsKeys(root).takesKeys(),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))

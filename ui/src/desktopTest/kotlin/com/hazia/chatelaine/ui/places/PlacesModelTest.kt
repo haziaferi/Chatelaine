@@ -92,7 +92,7 @@ class PlacesModelTest {
     /** Place.md decision 11: the notice shows for its time, only for a delete on another device. */
     @Test
     fun theNoticeShowsForItsTime() = withApp { app, scope ->
-        val m = PlacesModel(app, scope, noticeMillis = 200).also { it.reads.shown() }
+        val m = PlacesModel(app, scope, undoMillis = { 200 }).also { it.reads.shown() }
         m.open("x")
         m.placeGone("x", elsewhere = false)
         assertNull(m.state.value.openId)

@@ -82,7 +82,7 @@ class SelectionModelTest {
     fun aFailedWriteEndsOnTime() = withApp { real, scope ->
         val pins = real.inventory.addItem("pins")
         val app = FailingApp(real)
-        val model = SelectionModel(app, scope, undoMillis = 300)
+        val model = SelectionModel(app, scope, undoMillis = { 300 })
         model.toggle(pins)
         app.failing = true
         model.write { addNewTag("red skirt") }
@@ -425,7 +425,7 @@ class SelectionModelTest {
         val ids = listOf("fabric scissors", "pins").map { app.inventory.addItem(it) }
         app.inventory.tag(ids, sewing)
         // A time well past the check below, so a slow machine cannot reach it first.
-        val model = SelectionModel(app, scope, undoMillis = 2_000)
+        val model = SelectionModel(app, scope, undoMillis = { 2_000 })
         ids.forEach(model::toggle)
 
         model.removeTag(sewing)
@@ -495,7 +495,7 @@ class SelectionModelTest {
     @Test
     fun theUndoOfAClearEndsOnTime() = withApp { app, scope ->
         val pins = app.inventory.addItem("Pins")
-        val model = SelectionModel(app, scope, undoMillis = 300)
+        val model = SelectionModel(app, scope, undoMillis = { 300 })
         model.toggle(pins)
         model.clearWithUndo()
         model.state.await { it.lastCleared == null }
@@ -512,7 +512,7 @@ class SelectionModelTest {
         val scarf = inv.addItem("wool scarf")
         val loose = inv.addItem("gloves")
         inv.moveItems(listOf(coat, scarf), wardrobe)
-        val model = SelectionModel(app, scope, undoMillis = 2_000)
+        val model = SelectionModel(app, scope, undoMillis = { 2_000 })
         listOf(coat, scarf, loose).forEach(model::toggle)
 
         model.moveTo(shelf)
@@ -547,7 +547,7 @@ class SelectionModelTest {
         val remover = inv.addItem("Scale remover", box)
         val gloves = inv.addItem("Rubber gloves")
         app.photo(sponges, null, 7)
-        val model = SelectionModel(app, scope, undoMillis = 300)
+        val model = SelectionModel(app, scope, undoMillis = { 300 })
         listOf(sponges, remover, gloves).forEach(model::toggle)
         model.moveTo(cabinet)
         assertNull(model.state.value.photoAsk)
@@ -572,7 +572,7 @@ class SelectionModelTest {
         val pins = inv.addItem("pins")
         app.photo(pins, null, 7)
         val scarf = inv.addItem("Scarf", closet)
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(pins)
         model.moveTo(shelf)
         model.state.await { it.lastMove == null }
@@ -589,7 +589,7 @@ class SelectionModelTest {
         val inv = app.inventory
         val shelf = inv.addPlace("Shelf")
         app.photo(null, shelf, 5)
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(inv.addItem("pins"))
         model.moveTo(shelf)
         model.undoMove()
@@ -607,7 +607,7 @@ class SelectionModelTest {
         app.photo(null, box, 5)
         val sponges = inv.addItem("Sponges")
         val gloves = inv.addItem("Rubber gloves")
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(sponges)
         model.moveTo(shelf)
         model.state.await { it.photoAsk != null }
@@ -623,7 +623,7 @@ class SelectionModelTest {
         val inv = app.inventory
         val shelf = inv.addPlace("Shelf")
         app.photo(null, shelf, 3)
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(inv.addItem("Sponges"))
         model.moveTo(shelf)
         model.state.await { it.photoAsk != null }
@@ -651,7 +651,7 @@ class SelectionModelTest {
         val box = inv.addPlace("Box")
         app.photo(null, shelf, 3)
         app.photo(null, box, 5)
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(inv.addItem("Sponges", box))
         model.moveTo(shelf)
         model.state.await { it.photoAsk?.names == listOf("Box", "Shelf") }
@@ -671,7 +671,7 @@ class SelectionModelTest {
         val drill = inv.addItem("Drill", garage)
         val saw = inv.addItem("Saw", attic)
         inv.setAway(drill, true)
-        val model = SelectionModel(app, scope, undoMillis = 60_000)
+        val model = SelectionModel(app, scope, undoMillis = { 60_000 })
         listOf(drill, saw).forEach(model::toggle)
         model.moveTo(shelf)
         inv.deletePlace(attic)
@@ -692,7 +692,7 @@ class SelectionModelTest {
         app.photo(null, shelf, 3)
         app.photo(null, box, 5)
         inv.setPhotoOutdated(shelf, true)
-        val model = SelectionModel(app, scope, undoMillis = 200)
+        val model = SelectionModel(app, scope, undoMillis = { 200 })
         model.toggle(inv.addItem("Sponges", box))
         model.moveTo(shelf)
         assertEquals(listOf("Box"), model.state.await { it.photoAsk != null }.photoAsk!!.names)
@@ -708,7 +708,7 @@ class SelectionModelTest {
         val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> uncaught += e })
         try {
-            val model = SelectionModel(app, scope, undoMillis = 60_000)
+            val model = SelectionModel(app, scope, undoMillis = { 60_000 })
             model.toggle(pins)
             model.moveTo(shelf)
             delay(300) // the reads the move itself caused are over

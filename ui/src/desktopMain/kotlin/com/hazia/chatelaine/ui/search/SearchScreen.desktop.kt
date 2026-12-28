@@ -3,7 +3,6 @@ package com.hazia.chatelaine.ui.search
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +64,7 @@ import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.Notice
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.PickRow
@@ -83,6 +83,7 @@ import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
@@ -160,6 +161,11 @@ actual fun SearchScreen(
     var fieldFocused by remember { mutableStateOf(false) }
     var suggestFocused by remember { mutableStateOf(-1) }
     var rootFocused by remember { mutableStateOf(false) }
+    // The result reached with Tab; and whether the item's pane had the keys last, for when what had them there goes.
+    var rowFocused by remember { mutableStateOf(-1) }
+    var hasFocus by remember { mutableStateOf(false) }
+    var lastInItem by remember { mutableStateOf(false) }
+    LaunchedEffect(itemFocused) { if (itemFocused) lastInItem = true else if (hasFocus) lastInItem = false }
     var quickFocused by remember { mutableStateOf(false) }
     var quickFieldFocused by remember { mutableStateOf(false) }
     var quickFocusTick by remember { mutableStateOf(0) }
@@ -167,6 +173,8 @@ actual fun SearchScreen(
     var typeAheadClosed by remember(state.text) { mutableStateOf(false) }
     val press = remember { PressModifiers() }
     val rootFocus = remember { FocusRequester() }
+    val itemFocus = remember { FocusRequester() }
+    val keyboard = LocalKeyboard.current
     val fieldFocus = remember { FocusRequester() }
     val popFieldFocus = remember { FocusRequester() }
     val suggestFocus = remember { List(MAX_SUGGESTIONS) { FocusRequester() } }
@@ -196,10 +204,10 @@ actual fun SearchScreen(
         state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }.take(MAX_SUGGESTIONS)
     }
 
-    /** Closes the tag panel, by a pick, Esc or a click outside, and gives the keys back to the screen. */
+    /** Closes the tag panel, by a pick, Esc or a click outside; the keys go back to its button, or to the screen. */
     fun closePanel() {
         picker = TagPanel.None
-        rootFocus.requestFocus()
+        if (!keyboard.back()) rootFocus.requestFocus()
     }
 
     // Quick add's visit is open; the pane shows it unless a result was clicked or reached since (decision 14).
@@ -378,6 +386,17 @@ actual fun SearchScreen(
                 if (suggestFocused <= 0) fieldFocus.requestFocus() else suggestFocus[suggestFocused - 1].requestFocus()
                 true
             }
+            // A result reached with Tab: Space and the arrows act as from the screen (decision 9).
+            rowFocused in results.indices && e.key == Key.Spacebar -> {
+                selection.toggle(results[rowFocused].id)
+                anchorId = results[rowFocused].id
+                true
+            }
+            rowFocused in results.indices && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) -> {
+                openRow((rowFocused + if (e.key == Key.DirectionDown) 1 else -1).coerceIn(results.indices))
+                rootFocus.requestFocus()
+                true
+            }
             !(rootFocused || fieldFocused) -> false
             e.key == Key.DirectionDown -> {
                 openRow(if (openIndex < 0) 0 else minOf(openIndex + 1, results.lastIndex))
@@ -422,6 +441,7 @@ actual fun SearchScreen(
     // As a panel opens: the Add panel's field takes the focus, the Remove panel's first tag (once it is listed).
     val removeListed = sel.tagCounts.isNotEmpty()
     PickerOpen(selection, panel == TagPanel.Add || panel == TagPanel.Remove)
+    LaunchedEffect(panel) { if (panel != TagPanel.None) keyboard.opened() }
     LaunchedEffect(panel, removeListed) {
         if (panel == TagPanel.Add || panel == TagPanel.Move || (panel == TagPanel.Remove && removeListed)) popFieldFocus.requestFocus()
     }
@@ -446,9 +466,12 @@ actual fun SearchScreen(
             .background(p.bg)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onKey)
-            .keepsKeys(rootFocus)
-            .onFocusChanged { rootFocused = it.isFocused }
-            .focusable(),
+            .keepsKeys(rootFocus) { lastInItem && itemModel != null && !quickShown && !itemHidden && itemFocus.requestFocus() }
+            .onFocusChanged {
+                rootFocused = it.isFocused
+                hasFocus = it.hasFocus
+            }
+            .takesKeys(marked = openIndex >= 0),
     ) {
         Column(Modifier.fillMaxSize()) {
             SearchTopBar(nav)
@@ -544,7 +567,9 @@ actual fun SearchScreen(
                                         approx = item.approx,
                                         onClick = { clickRow(i, id) },
                                         testTag = "row-$i",
-                                        modifier = Modifier.pointerInput(Unit) {
+                                        modifier = Modifier.onFocusChanged {
+                                            if (it.isFocused) rowFocused = i else if (rowFocused == i) rowFocused = -1
+                                        }.pointerInput(Unit) {
                                             awaitPointerEventScope {
                                                 while (true) {
                                                     val e = awaitPointerEvent(PointerEventPass.Initial)
@@ -564,6 +589,7 @@ actual fun SearchScreen(
                                         place = state.rowPlaces[id],
                                         words = state.resultWords,
                                         placeTag = "result-$i-place",
+                                        keys = id == openId && rootFocused && keyboard.last,
                                     )
                                 }
                             }
@@ -600,7 +626,7 @@ actual fun SearchScreen(
                         key(itemModel) {
                             ItemPane(
                                 itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
-                                focus = itemFields, onOpenPlace = openPlace, onOpenItem = ::showItem,
+                                focus = itemFields, paneFocus = itemFocus, onOpenPlace = openPlace, onOpenItem = ::showItem,
                             )
                         }
                     }

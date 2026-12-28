@@ -1,7 +1,6 @@
 package com.hazia.chatelaine.ui.places
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,11 +49,13 @@ import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.EmptyState
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -90,9 +91,11 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val pageState = page?.state?.collectAsState()?.value
 
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    // Whatever was over the pane (a panel, a question, the photo) took the focus with it: the keys come back here.
-    LaunchedEffect(state.newOpen, pageState?.covered == true, openId) {
-        if (!state.newOpen && pageState?.covered != true) rootFocus.requestFocus()
+    // Whatever was over the pane (a panel, a question, the photo) took the focus with it: the keys come back to the button
+    // it was opened from, or here.
+    val keyboard = LocalKeyboard.current
+    LaunchedEffect(state.newOpen || pageState?.covered == true, openId) {
+        if (state.newOpen || pageState?.covered == true) keyboard.opened(openId) else if (!keyboard.back(openId)) rootFocus.requestFocus()
     }
 
     fun rows() = model.state.value.let { st -> (st.sites + st.places).map { it.place.id } }
@@ -143,7 +146,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             .onPreviewKeyEvent(::onKey)
             .keepsKeys(rootFocus)
             .onFocusChanged { rootFocused = it.isFocused }
-            .focusable(),
+            .takesKeys(marked = rows().contains(openId)),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -164,7 +167,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                        if (state.empty) EmptyState(s.noPlacesTitle, s.noPlacesBody) else PlacesList(state, model::open, openId)
+                        if (state.empty) EmptyState(s.noPlacesTitle, s.noPlacesBody) else PlacesList(state, model::open, openId, keys = rootFocused && keyboard.last)
                     }
                     PlacesFoot(
                         state,

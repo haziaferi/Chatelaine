@@ -263,9 +263,9 @@ internal fun BoxScope.PlaceOverlays(
         PlacePhotoView(
             model, state, photoBytes, wide = true,
             Modifier.matchParentSize().padding(spaceToken("gutter") * 2).testTag("photo-dialog")
-                .semantics { paneTitle = state.place?.name.orEmpty() }.clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
-                .pointerInput(Unit) { detectTapGestures { } }.focusRequester(focus).focusable(),
-            onOpenItem,
+                .clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
+                .pointerInput(Unit) { detectTapGestures { } },
+            onOpenItem, close = focus,
         )
     }
     PlaceReplaceQuestion(model, state, wide = true)

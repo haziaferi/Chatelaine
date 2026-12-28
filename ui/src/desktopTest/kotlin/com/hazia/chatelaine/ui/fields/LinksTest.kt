@@ -49,7 +49,7 @@ class LinksTest {
     }
 
     private suspend fun page(app: LocalAppData, id: String, scope: CoroutineScope) =
-        ItemModel(app, id, scope, 10_000).also { m -> m.state.await { !it.loading } }
+        ItemModel(app, id, scope, { 10_000 }).also { m -> m.state.await { !it.loading } }
 
     private fun ItemModel.links(defId: String) = state.value.fields.single { it.def.id == defId }.links
 

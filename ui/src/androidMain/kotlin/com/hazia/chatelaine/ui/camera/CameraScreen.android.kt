@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -191,7 +193,7 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
                 IconButton(LineIcons.x, s.closeCamera, onClose, testTag = "camera-close")
                 BasicText(
                     s.photoOf(state.name), Modifier.testTag("camera-title").weight(1f).semantics { heading() },
-                    style = type("title", p.ink), maxLines = 1,
+                    style = type("title", p.ink),
                 )
             }
 
@@ -379,12 +381,15 @@ private fun Denied(onSettings: () -> Unit, onGallery: () -> Unit) {
         Modifier.fillMaxSize().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("l")),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Icon(LineIcons.camera, size = sizeToken("target"), color = p.sub)
-        BasicText(
-            s.cameraOffTitle, Modifier.testTag("camera-denied-title").padding(top = spaceToken("l")).semantics { heading() },
-            style = type("title", p.ink),
-        )
-        BasicText(s.cameraOffBody, Modifier.testTag("camera-denied-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+        // At a large text size the words can be taller than the screen: they scroll, and the buttons stay.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Icon(LineIcons.camera, size = sizeToken("target"), color = p.sub)
+            BasicText(
+                s.cameraOffTitle, Modifier.testTag("camera-denied-title").padding(top = spaceToken("l")).semantics { heading() },
+                style = type("title", p.ink),
+            )
+            BasicText(s.cameraOffBody, Modifier.testTag("camera-denied-body").padding(top = spaceToken("s")), style = type("body", p.ink))
+        }
         ActionButton(
             s.openSettings, onSettings, testTag = "camera-denied-settings", kind = ButtonKind.Primary, icon = LineIcons.gear,
             modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l")),
@@ -433,10 +438,11 @@ private fun Shutter(onClick: () -> Unit, taking: Boolean, enabled: Boolean) {
     Box(
         Modifier.testTag("camera-shutter").size(SHUTTER).clip(CircleShape)
             .background(if (down) p.selected else Color.Transparent)
-            .focusRing(source, CircleShape)
             .border(4.dp, p.ink, CircleShape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = s.takePhoto },
+            .semantics { contentDescription = s.takePhoto }
+            // Between the ring and the disc: on the ring it would hardly show.
+            .padding(4.dp).focusRing(source, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(SHUTTER - (if (down) 28.dp else 16.dp)).clip(CircleShape).background(p.ink))

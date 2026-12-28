@@ -140,7 +140,7 @@ sealed interface SearchNotice {
 class SearchModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val dismissedNotices: () -> Set<String> = { emptySet() },
     private val onShowInPane: (String) -> Unit = {},
 ) {
@@ -217,7 +217,7 @@ class SearchModel(
         val mine = noticeCount.updateAndGet { it + 1 }
         _notice.value = notice
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this one's time ends; a later one keeps its own.
             if (noticeCount.value == mine) _notice.compareAndSet(notice, null)
         }

@@ -66,7 +66,7 @@ class TagItemsModel(
     private val app: AppData,
     scope: CoroutineScope,
     val tagId: String,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
@@ -117,7 +117,7 @@ class TagItemsModel(
             } catch (_: Exception) {
                 // Nothing half done (one write); the screen says so, for the undo bar's time at most.
                 val mine = _state.updateAndGet { it.copy(saving = false, writeFailed = true, failures = it.failures + 1) }.failures
-                delay(undoMillis)
+                delay(undoMillis())
                 _state.update { if (it.failures == mine) it.copy(writeFailed = false) else it }
             }
         }

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
@@ -198,7 +199,8 @@ internal expect fun LightSystemIcons()
 
 /**
  * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
- * photo ([asking]) or the outdated line ([flagged]). Else the screen behind would take it, and Tab with it.
+ * photo ([asking]) or the outdated line ([flagged]). Else the screen behind would take it, and Tab with it. Its ✕ has
+ * it, where it shows.
  */
 @Composable
 internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequester {
@@ -211,7 +213,8 @@ internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequest
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
  * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
  * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the
- * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question.
+ * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question, and [close] gives
+ * ✕ the focus.
  */
 @Composable
 internal fun PhotoViewFrame(
@@ -223,12 +226,12 @@ internal fun PhotoViewFrame(
     onKeep: () -> Unit,
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    close: FocusRequester = remember { FocusRequester() },
     flag: (@Composable () -> Unit)? = null,
     view: @Composable BoxScope.() -> Unit,
 ) = Dark {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val close = remember { FocusRequester() }
     val delete = remember { FocusRequester() }
     val holdsTab = Modifier.focusProperties {
         onExit = {
@@ -240,7 +243,8 @@ internal fun PhotoViewFrame(
             }
         }
     }.focusGroup()
-    Box((if (wide) holdsTab else Modifier).then(modifier).background(p.bg)) {
+    // Named as a pane: a screen reader leaves out what it covers.
+    Box((if (wide) holdsTab else Modifier).then(modifier).semantics { paneTitle = title }.background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))

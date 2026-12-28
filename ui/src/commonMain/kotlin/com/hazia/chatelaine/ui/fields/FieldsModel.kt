@@ -154,7 +154,7 @@ data class FieldsState(
 class FieldsModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val late: LateFailures = LateFailures(),
     private val strings: () -> Strings = { EnStrings },
 ) {
@@ -602,7 +602,7 @@ class FieldsModel(
     private fun endFailure(number: Int) {
         failureTime?.cancel()
         failureTime = scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             // Only this line's time ends: a later one keeps its own, and one that something hides waits.
             _state.update { if (it.failures == number) it.copy(failed = it.unseen.any) else it }
         }
@@ -610,7 +610,7 @@ class FieldsModel(
 
     private fun endRefused(name: RefusedName) {
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.refused === name) it.copy(refused = null) else it }
         }
     }

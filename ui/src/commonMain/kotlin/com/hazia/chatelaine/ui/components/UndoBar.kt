@@ -43,7 +43,8 @@ fun UndoBar(
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
-    Row(
+    WithEnd(
+        onUndo?.let { undo -> { Tip(undoTip) { BarAction(actionLabel ?: LocalStrings.current.undo, undo, actionTag) } } },
         modifier
             .fillMaxWidth()
             // Read out when it appears, after what is being read (role="status").
@@ -54,11 +55,9 @@ fun UndoBar(
             .padding(start = spaceToken("l"), end = spaceToken("xs"), top = spaceToken("xs"), bottom = spaceToken("xs"))
             // Without Undo, as tall as with it.
             .heightIn(min = sizeToken("target")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        space = spaceToken("s"),
     ) {
-        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
-        if (onUndo != null) Tip(undoTip) { BarAction(actionLabel ?: LocalStrings.current.undo, onUndo, actionTag) }
+        BasicText(text, Modifier.testTag(textTag), style = type("meta", p.ink))
     }
 }
 
@@ -113,7 +112,8 @@ fun FailureBar(
             .heightIn(min = sizeToken("target"))
         else -> Modifier.padding(horizontal = spaceToken("l"), vertical = spaceToken("m"))
     }
-    Row(
+    WithEnd(
+        action?.let { { BarAction(actionLabel, it, actionTag) } },
         modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Assertive }
@@ -121,11 +121,11 @@ fun FailureBar(
             .background(if (inline) Color.Transparent else p.selected)
             .border(sizeToken("rule"), p.error, shape)
             .then(padding),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
+        space = spaceToken("s"),
     ) {
-        Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.error)
-        BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
-        if (action != null) BarAction(actionLabel, action, actionTag)
+        Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
+            Icon(LineIcons.warning, Modifier.testTag(iconTag), color = p.error)
+            BasicText(text, Modifier.testTag(textTag).weight(1f), style = type("meta", p.ink))
+        }
     }
 }

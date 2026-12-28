@@ -90,6 +90,7 @@ fun ActionButton(
     val shape = shapeToken("control")
     Row(
         modifier
+            .then(LocalKeyboard.current.remembers(testTag))
             .testTag(testTag)
             .heightIn(min = sizeToken("target"))
             .clip(shape)

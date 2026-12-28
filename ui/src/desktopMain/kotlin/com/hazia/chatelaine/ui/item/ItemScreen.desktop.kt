@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -50,7 +49,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -60,12 +58,14 @@ import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 import com.hazia.chatelaine.ui.components.Panel
 import com.hazia.chatelaine.ui.components.Tip
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
+import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
@@ -94,7 +94,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) = Unit
  * Add field open Search's panel under what opened them; a part of the place's path opens that place ([onOpenPlace]), a link what it points to ([onOpenItem] an item). Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
  * Esc closes an open panel, then puts back the field being edited, then [onClose]s. Ctrl+Z outside a text field takes
  * the undo bar's Undo; Delete there asks to delete; Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
- * in Name (W3); [focus] tells Search which field has the focus.
+ * in Name (W3); [focus] tells Search which field has the focus, and [paneFocus] gives the pane its keys.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -103,6 +103,7 @@ internal fun ItemPane(
     onClose: () -> Unit,
     focusName: Int = -1,
     focus: FieldFocus = remember { FieldFocus() },
+    paneFocus: FocusRequester = remember { FocusRequester() },
     onOpenPlace: (String) -> Unit = {},
     onOpenItem: (String) -> Unit = {},
 ) {
@@ -110,8 +111,6 @@ internal fun ItemPane(
     val p = LocalPalette.current
     val s = LocalStrings.current
     val density = LocalDensity.current
-    val focusManager = LocalFocusManager.current
-    val paneFocus = remember { FocusRequester() }
     val nameFocus = remember { FocusRequester() }
     val panelFocus = remember { FocusRequester() }
     var origin by remember { mutableStateOf(Rect.Zero) }
@@ -121,15 +120,21 @@ internal fun ItemPane(
 
     LaunchedEffect(focusName, loaded) { if (focusName >= 0 && loaded) nameFocus.requestFocus() }
     // As a panel opens, its first control takes the focus; as it closes, by a pick too, the keys it had come back to
-    // the pane. Not when they had gone elsewhere, as to Search's field.
+    // the button it was opened from, or the pane. Not when they had gone elsewhere, as to Search's field.
     var panelHasKeys by remember { mutableStateOf(false) }
+    val keyboard = LocalKeyboard.current
     LaunchedEffect(sheet) {
         if (sheet != null) {
+            keyboard.opened()
             panelFocus.requestFocus()
         } else {
-            if (panelHasKeys && !state.confirmingDelete && state.viewing == null) paneFocus.requestFocus()
+            if (panelHasKeys && !state.confirmingDelete && state.viewing == null && !keyboard.back()) paneFocus.requestFocus()
             panelHasKeys = false
         }
+    }
+    // The delete question and the photo full size are over the window, but opened from here.
+    LaunchedEffect(state.confirmingDelete || state.viewing != null) {
+        if (state.confirmingDelete || state.viewing != null) keyboard.opened() else keyboard.back()
     }
 
     fun closeSheet() {
@@ -182,13 +187,6 @@ internal fun ItemPane(
         return true
     }
 
-    /** Tab in Notes moves on (saved as the field is left); Enter makes a new line. */
-    fun onNotesKey(e: KeyEvent): Boolean {
-        if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || e.isCtrlPressed || e.isAltPressed) return false
-        focusManager.moveFocus(if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
-        return true
-    }
-
     fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
 
     Box(
@@ -201,7 +199,7 @@ internal fun ItemPane(
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .onPreviewKeyEvent(::onPaneKey)
             .focusRequester(paneFocus)
-            .focusable(),
+            .takesKeys(),
     ) {
         Column(Modifier.fillMaxSize()) {
             // The header, in two rows so every language fits the pane at any text size (device walk, Italian): the
@@ -247,7 +245,6 @@ internal fun ItemPane(
                     ItemSections(
                         model, state, focus, onOpenPlace, onOpenItem,
                         nameModifier = Modifier.focusRequester(nameFocus).onPreviewKeyEvent(::onNameKey),
-                        notesModifier = Modifier.onPreviewKeyEvent(::onNotesKey),
                         tagAddModifier = anchored("item-tag-add"),
                         earlierModifier = { group -> anchored("earlier-${group.key}") },
                         anchor = ::anchored,
@@ -307,11 +304,7 @@ internal fun ItemPane(
                     when (sheet) {
                         ItemSheet.Split -> SplitBody(model, state, onDone = ::closeSheet, confirmModifier = Modifier.focusRequester(panelFocus))
                         ItemSheet.AddTag -> TagAddBody(model, ::closeSheet, "pop-field", Modifier.focusRequester(panelFocus))
-                        is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> {
-                            // The panel itself takes the focus: its Restore buttons follow on Tab.
-                            Box(Modifier.focusRequester(panelFocus).focusable())
-                            EarlierBody(model, state, sheet, ::closeSheet)
-                        }
+                        is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, ::closeSheet, focus = panelFocus)
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
                         is ItemSheet.Link -> ItemLinkBody(model, Modifier.focusRequester(panelFocus))
                         ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
@@ -379,8 +372,9 @@ internal fun ItemPhotoDialog(model: ItemModel) {
             onKeep = model::cancelDeletePhoto,
             onConfirmDelete = { model.save { confirmDeletePhoto() } },
             modifier = Modifier.fillMaxSize().padding(spaceToken("gutter") * 2).testTag("photo-dialog")
-                .semantics { paneTitle = title }.clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
-                .pointerInput(Unit) { detectTapGestures { } }.focusRequester(focus).focusable(),
+                .clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
+                .pointerInput(Unit) { detectTapGestures { } },
+            close = focus,
             flag = if (!item.photoOutdated) null else {
                 {
                     OutdatedLine(

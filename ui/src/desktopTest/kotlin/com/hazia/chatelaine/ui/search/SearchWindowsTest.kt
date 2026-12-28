@@ -89,7 +89,7 @@ class SearchWindowsTest {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
             val failing = FailingApp(app)
-            val session = AppSession(failing, settings, scope, deviceTag = "en-GB", undoMillis = undoMillis)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB", undoMillis = { undoMillis })
             this.session = session
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }

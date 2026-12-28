@@ -100,7 +100,7 @@ class TagItemsModelTest {
         val pins = real.inventory.addItem("Pins")
         val red = real.inventory.addTag("red skirt")
         val app = FailingApp(real)
-        val model = TagItemsModel(app, scope, red, undoMillis = 300)
+        val model = TagItemsModel(app, scope, red, undoMillis = { 300 })
         model.state.await { it.tag != null }
         model.toggle(pins)
         app.failing = true

@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -81,7 +82,7 @@ enum class FrameLook { Plain, Selected, New }
 /**
  * A frame over the photo: its [box] (fractions of the whole photo), its [tag], its [name] when drawn (null: no name,
  * the Place page's), [label] for a screen reader, and [onClick] for a screen reader's activation (a pointer's tap goes
- * to the photo under it, which finds the smallest frame there).
+ * to the photo under it, which finds the smallest frame there). One that is [selectable] is read as selected or not.
  */
 class PhotoFrame(
     val box: FrameBox,
@@ -89,6 +90,7 @@ class PhotoFrame(
     val label: String,
     val name: String? = null,
     val look: FrameLook = FrameLook.Plain,
+    val selectable: Boolean = false,
     val onClick: (() -> Unit)? = null,
 )
 
@@ -121,7 +123,8 @@ internal fun FramedPicture(
         }
         val bw = maxWidth
         val bh = maxHeight
-        frames.forEach { f ->
+        // The smallest last, so on top: a screen reader does not find a frame that a larger one covers.
+        frames.sortedByDescending { it.box.area }.forEach { f ->
             val l = (f.box.x - window.x) / window.w
             val t = (f.box.y - window.y) / window.h
             val w = f.box.w / window.w
@@ -133,9 +136,11 @@ internal fun FramedPicture(
                     .testTag(f.tag)
                     .semantics {
                         contentDescription = f.label
-                        role = Role.Button
-                        selected = f.look == FrameLook.Selected
-                        f.onClick?.let { go -> onClick { go(); true } }
+                        if (f.selectable) selected = f.look == FrameLook.Selected
+                        f.onClick?.let { go ->
+                            role = Role.Button
+                            onClick { go(); true }
+                        }
                     }
                     .frameOutline(f.look),
             ) {
@@ -145,14 +150,17 @@ internal fun FramedPicture(
     }
 }
 
-/** A frame's name at its top left, dark on white, kept at its size at large text (pinned to what it names). */
+/**
+ * A frame's name at its top left, dark on white, kept at its size at large text (pinned to what it names). A screen
+ * reader has it from the frame.
+ */
 @Composable
 private fun FrameName(name: String, tag: String) {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
         BasicText(
             name,
-            Modifier.testTag(tag).padding(4.dp).background(FRAME_EDGE).padding(horizontal = spaceToken("xs")),
+            Modifier.testTag(tag).semantics { hideFromAccessibility() }.padding(4.dp).background(FRAME_EDGE).padding(horizontal = spaceToken("xs")),
             style = type("meta-strong", NAME_INK),
             maxLines = 1,
         )

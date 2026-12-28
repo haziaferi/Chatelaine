@@ -38,10 +38,10 @@ import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.openRow
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
-import com.hazia.chatelaine.ui.components.startBar
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldLabel
@@ -82,23 +82,24 @@ fun placeRowTag(name: String, prefix: String = "place-row-") = prefix + name.tri
 
 /**
  * A place's row (place/open, decision 3): the house (a site) or the pin, its name and what it holds, and the ›; at least
- * `size-target` tall over a `colour-rule` rule. [open] (Windows) marks the row of the place shown in the pane.
+ * `size-target` tall over a `colour-rule` rule. [open] (Windows) marks the row of the place shown in the pane; with [keys]
+ * the arrows move from it, and the focus ring is on it.
  */
 @Composable
-internal fun PlaceListRow(row: InsideRow, onClick: () -> Unit, testTag: String, modifier: Modifier = Modifier, open: Boolean = false) {
+internal fun PlaceListRow(row: InsideRow, onClick: () -> Unit, testTag: String, modifier: Modifier = Modifier, open: Boolean = false, keys: Boolean = false) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val source = rememberSource()
     val pressed by source.collectIsPressedAsState()
-    var m = modifier
+    val m = modifier
         .testTag(testTag)
         .fillMaxWidth()
         .heightIn(min = sizeToken("target"))
         .background(if (pressed) p.selected else Color.Transparent)
         .bottomRule(sizeToken("rule"), p.rule)
-    if (open) m = m.startBar(sizeToken("rule-strong"), p.ink)
+        .openRow(open)
     Row(
-        m.focusRing(source, RectangleShape)
+        m.focusRing(source, RectangleShape, also = open && keys)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { if (open) selected = true }
             .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
@@ -116,15 +117,15 @@ internal fun PlaceListRow(row: InsideRow, onClick: () -> Unit, testTag: String, 
 
 /** The list (decision 2): "Sites", then "Places"; a section with nothing in it is left out. */
 @Composable
-internal fun PlacesList(state: PlacesState, onOpen: (String) -> Unit, openId: String? = null) {
+internal fun PlacesList(state: PlacesState, onOpen: (String) -> Unit, openId: String? = null, keys: Boolean = false) {
     val s = LocalStrings.current
     if (state.sites.isNotEmpty()) {
         GroupHeading(s.sitesHeading, "sites-heading")
-        state.sites.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId) }
+        state.sites.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId, keys = keys) }
     }
     if (state.places.isNotEmpty()) {
         GroupHeading(s.placesHeading(state.sites.isNotEmpty()), "places-heading")
-        state.places.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId) }
+        state.places.forEach { PlaceListRow(it, { onOpen(it.place.id) }, placeRowTag(it.place.name), open = it.place.id == openId, keys = keys) }
     }
 }
 

@@ -120,7 +120,7 @@ class QuickAddModelTest {
 
     @Test
     fun undoEndsOnTimeOrWithTheNextAdd() = withApp { app, scope ->
-        val model = QuickAddModel(app, scope, undoMillis = 300)
+        val model = QuickAddModel(app, scope, undoMillis = { 300 })
         val pins = assertNotNull(model.add("Pins"))
         assertEquals(pins, model.state.value.lastAdd?.id)
         val thimble = assertNotNull(model.add("Thimble"))

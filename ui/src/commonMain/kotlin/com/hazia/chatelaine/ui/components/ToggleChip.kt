@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ fun ToggleChip(
         modifier
             .testTag(testTag)
             .heightIn(min = minHeight)
+            // A one-letter unit is as easy to hit as the rest.
+            .widthIn(min = sizeToken("target-min"))
             .clip(shape)
             // Before the border: an outer modifier draws after what it wraps, so the ring lands on top of the edge.
             .focusRing(source, shape)
@@ -47,11 +50,11 @@ fun ToggleChip(
             .border(sizeToken("rule"), if (on) p.ink else p.edge, shape)
             // A pressed-or-not button (aria-pressed): a button role with its on/off state, not a switch.
             .toggleable(value = on, interactionSource = source, indication = null, role = Role.Button, onValueChange = onToggle)
-            .padding(horizontal = spaceToken("m")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
+            .padding(horizontal = spaceToken("m"), vertical = spaceToken("xs")),
+        horizontalArrangement = Arrangement.spacedBy(spaceToken("xs"), Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, size = sizeToken("icon-small"))
-        BasicText(label, style = type("meta", p.ink), maxLines = 1)
+        BasicText(label, Modifier.weight(1f, fill = false), style = type("meta", p.ink))
     }
 }

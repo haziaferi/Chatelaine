@@ -22,9 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
-/** How long "This place was deleted on another device." shows (place.md decision 11). */
-const val PLACE_NOTICE_MILLIS = 10_000L
-
 /**
  * What the Places screen shows (docs/design/places.md). [sites] and [places] are the sites and the top-level places
  * outside a site, each with what it holds through its tree. [newOpen] while the New place sheet (phone) or panel
@@ -55,8 +52,7 @@ data class PlacesState(
 class PlacesModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val noticeMillis: Long = PLACE_NOTICE_MILLIS,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
 ) {
     private val _state = MutableStateFlow(PlacesState())
     val state: StateFlow<PlacesState> = _state.asStateFlow()
@@ -126,7 +122,7 @@ class PlacesModel(
         if (!elsewhere) return
         val mine = _state.updateAndGet { it.copy(deletedElsewhere = true, notices = it.notices + 1) }.notices
         scope.launch {
-            delay(noticeMillis)
+            delay(undoMillis())
             _state.update { if (it.notices == mine) it.copy(deletedElsewhere = false) else it }
         }
     }
@@ -139,7 +135,7 @@ class PlacesModel(
     private fun failed() {
         val mine = _state.updateAndGet { it.copy(failed = true, failures = it.failures + 1) }.failures
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             _state.update { if (it.failures == mine) it.copy(failed = false) else it }
         }
     }

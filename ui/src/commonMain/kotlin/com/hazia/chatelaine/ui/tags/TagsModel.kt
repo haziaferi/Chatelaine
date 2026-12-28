@@ -175,7 +175,7 @@ sealed interface TagsUndo {
 class TagsModel(
     private val app: AppData,
     private val scope: CoroutineScope,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(TagsState())
@@ -386,7 +386,7 @@ class TagsModel(
         undoWrittenAt = writesDone
         derive { it.copy(undo = u) }
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             derive { if (it.undo === u) it.copy(undo = null) else it }
         }
     }
