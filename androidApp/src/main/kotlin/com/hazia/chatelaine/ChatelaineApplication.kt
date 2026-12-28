@@ -82,7 +82,7 @@ class ChatelaineApplication : Application() {
     }
 
     /** How long a bar with Undo stays: [UNDO_MILLIS], or longer when Android's "Time to take action" asks for it (R96). */
-    internal fun undoMillis(): Long = getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+    private fun undoMillis(): Long = getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
         UNDO_MILLIS.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
     ).toLong()
 

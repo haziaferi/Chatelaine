@@ -40,7 +40,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.hazia.chatelaine.ui.ReadWhileShown
@@ -201,7 +200,7 @@ private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRes
         ActionButton(
             s.restore, onRestore, testTag = "trash-restore-$i", kind = ButtonKind.Secondary,
             // Every row's button reads "Restore": a screen reader hears which item.
-            modifier = restoreModifier.semantics { contentDescription = s.restoreNamed(row.name) },
+            modifier = restoreModifier, spoken = s.restoreNamed(row.name),
         )
     }
 }

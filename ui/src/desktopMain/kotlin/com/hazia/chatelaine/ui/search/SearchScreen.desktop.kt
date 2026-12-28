@@ -79,6 +79,7 @@ import com.hazia.chatelaine.ui.components.ToolbarAction
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.rememberTabRound
 import com.hazia.chatelaine.ui.components.shapeToken
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -161,8 +162,8 @@ actual fun SearchScreen(
     var fieldFocused by remember { mutableStateOf(false) }
     var suggestFocused by remember { mutableStateOf(-1) }
     var rootFocused by remember { mutableStateOf(false) }
-    // The result reached with Tab; and whether the item's pane had the keys last, for when what had them there goes.
-    var rowFocused by remember { mutableStateOf(-1) }
+    // The item of the result reached with Tab; and whether the item's pane had the keys last, for when what had them there goes.
+    var rowFocused by remember { mutableStateOf<String?>(null) }
     var hasFocus by remember { mutableStateOf(false) }
     var lastInItem by remember { mutableStateOf(false) }
     LaunchedEffect(itemFocused) { if (itemFocused) lastInItem = true else if (hasFocus) lastInItem = false }
@@ -357,6 +358,7 @@ actual fun SearchScreen(
         // While a panel is open, its field takes the keys.
         if (panel != TagPanel.None) return false
         val inTypeAhead = suggestions.isNotEmpty() && (fieldFocused || suggestFocused >= 0)
+        val row = results.indexOfFirst { it.id == rowFocused }
         return when {
             e.isCtrlPressed && e.key == Key.F -> {
                 fieldFocus.requestFocus()
@@ -387,13 +389,13 @@ actual fun SearchScreen(
                 true
             }
             // A result reached with Tab: Space and the arrows act as from the screen (decision 9).
-            rowFocused in results.indices && e.key == Key.Spacebar -> {
-                selection.toggle(results[rowFocused].id)
-                anchorId = results[rowFocused].id
+            row >= 0 && e.key == Key.Spacebar -> {
+                selection.toggle(results[row].id)
+                anchorId = results[row].id
                 true
             }
-            rowFocused in results.indices && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) -> {
-                openRow((rowFocused + if (e.key == Key.DirectionDown) 1 else -1).coerceIn(results.indices))
+            row >= 0 && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) -> {
+                openRow((row + if (e.key == Key.DirectionDown) 1 else -1).coerceIn(results.indices))
                 rootFocus.requestFocus()
                 true
             }
@@ -568,7 +570,7 @@ actual fun SearchScreen(
                                         onClick = { clickRow(i, id) },
                                         testTag = "row-$i",
                                         modifier = Modifier.onFocusChanged {
-                                            if (it.isFocused) rowFocused = i else if (rowFocused == i) rowFocused = -1
+                                            if (it.isFocused) rowFocused = id else if (rowFocused == id) rowFocused = null
                                         }.pointerInput(Unit) {
                                             awaitPointerEventScope {
                                                 while (true) {
@@ -793,15 +795,18 @@ private fun EmptyPane(notice: SearchNotice?) {
 
 /**
  * The bulk move's picker in the item pane's place (search.md S2): the title "Move 3 items to…" (`move-title`), ✕
- * (`move-close`, Esc) and the picker under them, scrolling inside the pane over its [foot], which stays in view.
+ * (`move-close`, Esc) and the picker under them, scrolling inside the pane over its [foot], which stays in view. It holds
+ * Tab while it is open.
  */
 @Composable
 private fun MovePane(count: Int, onClose: () -> Unit, foot: @Composable () -> Unit, body: @Composable () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
+    val round = rememberTabRound()
     Column(
         Modifier
             .testTag("item-pane")
+            .then(round.holds)
             .width(sizeToken("pane"))
             .fillMaxHeight()
             .startBar(sizeToken("rule"), p.rule)
@@ -810,9 +815,10 @@ private fun MovePane(count: Int, onClose: () -> Unit, foot: @Composable () -> Un
         val sides = Modifier.padding(horizontal = spaceToken("gutter"))
         Row(sides, verticalAlignment = Alignment.CenterVertically) {
             BasicText(s.moveManyTitle(count), Modifier.testTag("move-title").weight(1f), style = type("title", p.ink))
-            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "move-close") }
+            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "move-close", modifier = round.first) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).then(sides).padding(bottom = spaceToken("s"))) { body() }
         PickerFoot(foot)
+        round.End()
     }
 }

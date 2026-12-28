@@ -2,6 +2,10 @@ package com.hazia.chatelaine
 
 import android.view.accessibility.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,14 +22,15 @@ class UndoTimeTest {
     fun undoStaysAsLongAsAndroidAsks() {
         val app = ApplicationProvider.getApplicationContext<ChatelaineApplication>()
         val android = shadowOf(app.getSystemService(AccessibilityManager::class.java))
-        assertEquals(10_000L, app.undoMillis())
+        val session = runBlocking { withTimeout(10_000) { app.session.filterNotNull().first() } }
+        assertEquals(10_000L, session.undoMillis())
         // Changed while the app runs: the next bar follows it.
         android.setInteractiveUiTimeout(120_000)
-        assertEquals(120_000L, app.undoMillis())
+        assertEquals(120_000L, session.undoMillis())
         // A shorter time asked for does not shorten it.
         android.setInteractiveUiTimeout(5_000)
-        assertEquals(10_000L, app.undoMillis())
+        assertEquals(10_000L, session.undoMillis())
         android.setInteractiveUiTimeout(0)
-        assertEquals(10_000L, app.undoMillis())
+        assertEquals(10_000L, session.undoMillis())
     }
 }

@@ -450,7 +450,7 @@ internal fun ItemSections(
                 ActionButton(
                     if (placed) s.takeOut else s.putBack, { model.save { if (placed) takeOut() else putBack() } },
                     testTag = if (placed) "item-takeout" else "item-putback", kind = ButtonKind.Secondary,
-                    icon = if (placed) LineIcons.takeOut else LineIcons.putBack,
+                    icon = if (placed) LineIcons.takeOut else LineIcons.putBack, keysName = "item-out",
                 )
             }
         }
@@ -845,9 +845,9 @@ internal fun EarlierBody(model: ItemModel, state: ItemPageState, sheet: ItemShee
                 },
                 testTag = "earlier-$i-restore",
                 kind = ButtonKind.Secondary,
-                // Read out with what it brings back, as the trash's.
-                modifier = (if (i == 0 && focus != null) Modifier.focusRequester(focus) else Modifier)
-                    .semantics { contentDescription = s.restoreNamed(lostText(s, state, lost, linked)) },
+                modifier = if (i == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
+                // With what it brings back, as the trash's; a note, which may be long, was read with its row.
+                spoken = if (sheet is ItemSheet.Earlier && sheet.group == ItemGroup.NOTES) null else s.restoreNamed(lostText(s, state, lost, linked)),
             )
         }
     }

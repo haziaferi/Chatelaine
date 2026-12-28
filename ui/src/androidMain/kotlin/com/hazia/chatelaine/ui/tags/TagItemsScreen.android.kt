@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +34,7 @@ import com.hazia.chatelaine.ui.components.ItemRow
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.crowded
+import com.hazia.chatelaine.ui.components.rememberResultsList
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.topRule
@@ -67,6 +66,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         BoxWithConstraints(Modifier.testTag("tag-items-screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val crowded = crowded(maxHeight)
+            val list = rememberResultsList(crowded, search.resultWords)
             val head = @Composable {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
@@ -89,24 +89,18 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                     if (!crowded) head()
                     when {
                         search.loading -> Spacer(Modifier.weight(1f))
-                        results.isEmpty() -> if (crowded) {
-                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                head()
-                                SearchEmpty(search, model.search)
-                            }
-                        } else {
-                            Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
-                        }
+                        results.isEmpty() && !crowded -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(search, model.search) }
                         else -> Column(Modifier.weight(1f)) {
                             if (!crowded) ResultCount(results.size)
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
                                 if (crowded) {
                                     item("head") {
                                         Column {
                                             head()
-                                            ResultCount(results.size)
+                                            if (results.isNotEmpty()) ResultCount(results.size)
                                         }
                                     }
+                                    if (results.isEmpty()) item("empty") { SearchEmpty(search, model.search) }
                                 }
                                 itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
                                     val id = item.id
@@ -131,7 +125,7 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                         }
                     }
 
-                    TagItemsSuggestions(model, search)
+                    TagItemsSuggestions(model, search, crowded)
                 }
 
                 Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule)) {

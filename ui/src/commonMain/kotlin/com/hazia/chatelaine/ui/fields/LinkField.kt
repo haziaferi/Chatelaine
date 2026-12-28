@@ -99,7 +99,7 @@ internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions) {
     ActionButton(
         if (change) s.changeLink else s.addLink, actions.onPick, testTag = if (change) "link-change-$i" else "link-add-$i",
         kind = ButtonKind.Secondary, modifier = Modifier.padding(top = spaceToken("s"), bottom = spaceToken("m")).then(actions.pickModifier),
-        icon = if (change) null else LineIcons.plus,
+        icon = if (change) null else LineIcons.plus, keysName = "link-pick-button-$i",
     )
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -64,49 +65,10 @@ fun Panel(
 ) {
     val p = LocalPalette.current
     val shape = shapeToken("control")
-    val focus = LocalFocusManager.current
-    val close = remember { FocusRequester() }
-    val end = remember { FocusRequester() }
-    val round = remember { Round() }
-    var has by remember { mutableStateOf(false) }
-    var lost by remember { mutableIntStateOf(0) }
-    LaunchedEffect(lost) { if (lost > 0 && !has) close.requestFocus() }
+    val round = rememberTabRound()
     Column(
         modifier
-            .onFocusChanged {
-                // Taken by the screen (a pick, a close), it is not lost.
-                if (has && !it.hasFocus && !round.left) lost++
-                if (it.hasFocus) round.left = false
-                has = it.hasFocus
-            }
-            .onPreviewKeyEvent { e ->
-                // Back from the first control: in from the end, where nothing else can be reached.
-                if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || !e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) {
-                    return@onPreviewKeyEvent false
-                }
-                round.over = false
-                focus.moveFocus(FocusDirection.Previous)
-                if (round.over) {
-                    round.atEnd = true
-                    end.requestFocus()
-                    focus.moveFocus(FocusDirection.Previous)
-                    round.atEnd = false
-                }
-                true
-            }
-            .focusProperties {
-                onExit = {
-                    when (requestedFocusDirection) {
-                        FocusDirection.Next -> close.requestFocus()
-                        FocusDirection.Enter -> round.left = true
-                        else -> {
-                            round.over = requestedFocusDirection == FocusDirection.Previous
-                            cancelFocusChange()
-                        }
-                    }
-                }
-            }
-            .focusGroup()
+            .then(round.holds)
             .width(width)
             .clip(shape)
             .background(p.bg)
@@ -119,19 +81,82 @@ fun Panel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(title, Modifier.testTag(titleTag).weight(1f).semantics { heading() }, style = type("name", p.ink))
-            Tip(closeTip) { IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "pop-close", modifier = Modifier.focusRequester(close)) }
+            Tip(closeTip) { IconButton(LineIcons.x, LocalStrings.current.close, onClose, testTag = "pop-close", modifier = round.first) }
         }
         content()
         if (foot != null) {
             Box(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule).padding(top = spaceToken("s"))) { foot() }
         }
-        Box(Modifier.focusRequester(end).focusProperties { canFocus = round.atEnd }.focusable())
+        round.End()
     }
 }
 
-/** Where Tab is on its way round a [Panel]: past the first control backwards ([over]), in from the [atEnd], out ([left]). */
-private class Round {
-    var over = false
-    var atEnd = false
-    var left = false
+/**
+ * Keeps Tab inside what is open beside or over a Windows screen (a [Panel], a picker in the pane's place), as in a
+ * question (R154): [holds] goes on all of it, [first] on its ✕, and [End] is its last child. When the control with the
+ * focus goes, ✕ has it. A click, or the screen taking the focus back, still leaves.
+ */
+@Composable
+internal fun rememberTabRound(): TabRound {
+    val focus = LocalFocusManager.current
+    val round = remember(focus) { TabRound(focus) }
+    LaunchedEffect(round.lost) { if (round.lost > 0 && !round.has) round.toFirst() }
+    return round
+}
+
+internal class TabRound(private val focus: FocusManager) {
+    private val close = FocusRequester()
+    private val end = FocusRequester()
+    var has by mutableStateOf(false)
+        private set
+    var lost by mutableIntStateOf(0)
+        private set
+
+    // Where Tab is on its way: past the first control backwards, in from the end, or out to the screen.
+    private var over = false
+    private var atEnd = false
+    private var gone = false
+
+    val first: Modifier = Modifier.focusRequester(close)
+
+    fun toFirst() = close.requestFocus()
+
+    val holds: Modifier = Modifier
+        .onFocusChanged {
+            // Taken by the screen (a pick, a close), it is not lost.
+            if (has && !it.hasFocus && !gone) lost++
+            if (it.hasFocus) gone = false
+            has = it.hasFocus
+        }
+        .onPreviewKeyEvent { e ->
+            // Back from the first control: in from the end, where nothing else can be reached.
+            if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || !e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) {
+                return@onPreviewKeyEvent false
+            }
+            over = false
+            focus.moveFocus(FocusDirection.Previous)
+            if (over) {
+                atEnd = true
+                end.requestFocus()
+                focus.moveFocus(FocusDirection.Previous)
+                atEnd = false
+            }
+            true
+        }
+        .focusProperties {
+            onExit = {
+                when (requestedFocusDirection) {
+                    FocusDirection.Next -> close.requestFocus()
+                    FocusDirection.Enter -> gone = true
+                    else -> {
+                        over = requestedFocusDirection == FocusDirection.Previous
+                        cancelFocusChange()
+                    }
+                }
+            }
+        }
+        .focusGroup()
+
+    @Composable
+    fun End() = Box(Modifier.focusRequester(end).focusProperties { canFocus = atEnd }.focusable())
 }

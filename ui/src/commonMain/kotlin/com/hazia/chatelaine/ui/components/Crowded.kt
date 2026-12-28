@@ -1,6 +1,13 @@
 package com.hazia.chatelaine.ui.components
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,4 +24,21 @@ private val ROOM = 360.dp
 internal fun crowded(height: Dp): Boolean {
     val scale = LocalDensity.current.fontScale
     return scale >= LARGE_TEXT && height < ROOM * scale
+}
+
+/**
+ * The results' list, whose first entry on a [crowded] screen is the screen's own head: as other [words] are searched for,
+ * it starts at what was found, for which there would else be no room beside the keyboard; the head is a scroll away.
+ */
+@Composable
+internal fun rememberResultsList(crowded: Boolean, words: List<String>): LazyListState {
+    val list = rememberLazyListState()
+    // Kept while the screen is away: back on it, the list stays where it was.
+    var shown by rememberSaveable { mutableStateOf(words.joinToString(" ")) }
+    LaunchedEffect(words) {
+        val now = words.joinToString(" ")
+        if (crowded && now != shown) list.scrollToItem(if (now.isEmpty()) 0 else 1)
+        shown = now
+    }
+    return list
 }

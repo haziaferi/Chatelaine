@@ -32,6 +32,7 @@ import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.theme.Tokens
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -218,7 +219,7 @@ open class AccessibilityPhoneTest {
             val said = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
                 node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
             if (said.all(String::isBlank)) faults += "$stop: ${node.name()} says nothing"
-            val least = 36.dp.toPx() - 1
+            val least = Tokens.size.getValue("target-min").toPx() - 0.5f
             if (node.size.width < least || node.size.height < least) {
                 faults += "$stop: ${node.name()} is ${node.size.width.toDp()} × ${node.size.height.toDp()}"
             } else if (!node.scrolls()) {
@@ -235,6 +236,7 @@ open class AccessibilityPhoneTest {
         compose.onNodeWithTag("search-field").performTextInput("cuci")
         waitFor("suggest-tag-1")
         look("Search, tags suggested", keyboard = true)
+        resultShowsWhileTyping()
         compose.runOnIdle { search.setText("zzz") }
         waitFor("empty-title")
         look("Search, nothing found", keyboard = true)
@@ -243,7 +245,7 @@ open class AccessibilityPhoneTest {
         val winter = runBlocking { session.app.inventory.tags().first { it.name == "inverno" } }
         compose.runOnIdle { search.addTagFilter(winter.id) }
         waitFor("filter-tag")
-        look("Search, a tag filter")
+        look("Search, a tag filter", keyboard = true)
         compose.runOnIdle { search.removeTagFilter(winter.id) }
         waitFor("row-0")
         val all = runBlocking { session.app.inventory.items().map { it.id } }
@@ -253,9 +255,24 @@ open class AccessibilityPhoneTest {
         sheet("Move several", "search-move", keyboard = true)
         sheet("Add tag to several", "tag-add", keyboard = true)
         sheet("Remove tag from several", "tag-remove")
+        // The selection stays, with its toolbar, and Undo has its room beside it.
+        compose.runOnIdle { runBlocking { search.selection.removeTag(winter.id) } }
+        waitFor("undo-text")
+        look("Search, tag removed")
+        compose.wholeInView("undo-text")
+        compose.wholeInView("undo")
         compose.runOnIdle { search.selection.clearWithUndo() }
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("search-move") }
         waitFor("undo-text")
         look("Search, selection cleared")
+    }
+
+    /** With the keyboard up a result shows under the head, however many tags are suggested. */
+    private fun resultShowsWhileTyping() {
+        keyboard(up = true)
+        val seen = compose.onAllNodes(SemanticsMatcher("a result") { it.name().matches(Regex("row-\\d+")) }).fetchSemanticsNodes()
+        assertTrue("no result shows", seen.any { it.boundsInRoot.height >= with(compose.density) { 24.dp.toPx() } })
+        keyboard(up = false)
     }
 
     @Test
@@ -273,7 +290,7 @@ open class AccessibilityPhoneTest {
     fun anItem() {
         open(Route.Item(scarf))
         waitFor("field-3-label")
-        look("An item")
+        look("An item", keyboard = true)
         sheet("Move an item", "item-move", keyboard = true)
         sheet("Add tag", "item-tag-add", keyboard = true)
         sheet("Earlier names", "name-earlier")
@@ -292,7 +309,7 @@ open class AccessibilityPhoneTest {
         sheet("New place", "place-new", keyboard = true)
         open(Route.Place(wardrobe))
         waitFor("field-3-label")
-        look("A place")
+        look("A place", keyboard = true)
         sheet("Move a place", "place-move", keyboard = true)
         sheet("Tag a place", "tag-add", keyboard = true)
         sheet("New place inside", "place-child-add", keyboard = true)
@@ -318,6 +335,7 @@ open class AccessibilityPhoneTest {
         compose.onNodeWithTag("search-field").performTextInput("cuci")
         waitFor("suggest-tag-0")
         look("Add items to a tag, tags suggested", keyboard = true)
+        resultShowsWhileTyping()
     }
 
     @Test
@@ -335,7 +353,7 @@ open class AccessibilityPhoneTest {
         for (row in rows.map { it.name() }) {
             tap(row)
             waitFor("field-name-label")
-            look("A field, $row")
+            look("A field, $row", keyboard = true)
             back()
             waitFor(row)
         }
@@ -400,6 +418,22 @@ open class AccessibilityPhoneTest {
         session.camera(camera).refused()
         waitFor("camera-denied-title")
         look("The camera is off")
+    }
+
+    /** What each Restore says, and the row it is in: which one it is, once, and never a whole note again. */
+    @Test
+    fun restoreIsReadOnce() {
+        open(Route.Item(scarf))
+        for ((opener, words) in listOf("name-earlier" to listOf("Ripristina Sciarpa"), "notes-earlier" to listOf("Ripristina"))) {
+            tap(opener)
+            waitFor("earlier-0-restore")
+            assertEquals(opener, words, compose.saidByTalkBack("earlier-0-restore"))
+            back()
+            waitFor("earlier-0-restore", there = false)
+        }
+        open(Route.Trash)
+        waitFor("trash-restore-0")
+        assertEquals(1, compose.saidByTalkBack("trash-restore-0").size)
     }
 
     private companion object {

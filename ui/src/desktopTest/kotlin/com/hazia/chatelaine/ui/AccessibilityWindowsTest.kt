@@ -116,14 +116,15 @@ class AccessibilityWindowsTest {
 
     /**
      * Tab reaches everything that can be clicked, and only that: inside a panel, a question or the photo view while one
-     * is open. A mark's frame on a photo is reached from the list of marks beside it.
+     * is open. A mark's frame on a photo is reached from the list of marks beside it, and a suggested tag with ↓ from the
+     * field, where Tab moves on.
      */
     @Test
     fun tabReachesEveryControl() {
         val faults = linkedSetOf<String>()
         windowsTour("en") { stop, over ->
             val ids = onAllNodes(hasClickAction() and isEnabled() and shown(over)).fetchSemanticsNodes()
-                .filterNot { MARK.matches(it.name()) }.associate { it.id to it.name() }
+                .filterNot { OTHERWISE.matches(it.name()) }.associate { it.id to it.name() }
             for (back in listOf(false, true)) {
                 val reached = mutableSetOf<Int>()
                 val strays = linkedSetOf<String>()
@@ -152,7 +153,7 @@ class AccessibilityWindowsTest {
     }
 
     private companion object {
-        val MARK = Regex("^(photo-region|place-region|region)-\\d+$")
+        val OTHERWISE = Regex("^(photo-region|place-region|region|suggest-tag)-\\d+$")
     }
 }
 

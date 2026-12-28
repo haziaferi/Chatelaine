@@ -8,14 +8,17 @@ import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.io.bytesSource
+import com.hazia.chatelaine.ui.fields.ChoiceRow
 import com.hazia.chatelaine.ui.fields.FieldsModel
 import com.hazia.chatelaine.ui.item.ItemGroup
 import com.hazia.chatelaine.ui.item.ItemModel
@@ -23,6 +26,7 @@ import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import com.hazia.chatelaine.ui.place.FrameBox
+import com.hazia.chatelaine.ui.place.NewPhotoVia
 import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.place.PlaceSheet
 import com.hazia.chatelaine.ui.tags.TagsSheet
@@ -37,6 +41,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
 
 /** The ids of what the tour's screens show. */
@@ -56,11 +61,38 @@ internal fun windowsTour(
     dark: Boolean = false,
     visit: SkikoComposeUiTest.(stop: String, over: String?) -> Unit,
 ) {
+    onTour({ }, ::tourSeed, language, fontScale, dark) { session, seed -> WindowsTour(this, session, seed, visit).run() }
+    // The question about backups that wait comes only after a database file that would not open (R50).
+    onTour({ File(it, DATABASE_NAME).writeBytes(Random(7).nextBytes(4096)) }, { }, language, fontScale, dark) { session, _ ->
+        runOnIdle { session.nav.open(Route.Settings) }
+        for ((stop, opens, over) in listOf(
+            Triple("Settings, backups waiting", "notice-start-backups", null),
+            Triple("Settings: Start backups", "start-backups-dialog", "start-backups-dialog"),
+        )) {
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag(opens)).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            visit(stop, over)
+            if (over == null) onNodeWithTag(opens).performScrollTo().performClick()
+        }
+    }
+}
+
+/** The app in a window, on a data folder of its own that [before] makes ready and [seed] fills. */
+@OptIn(ExperimentalTestApi::class)
+private fun <T> onTour(
+    before: (File) -> Unit,
+    seed: suspend (LocalAppData) -> T,
+    language: String,
+    fontScale: Float,
+    dark: Boolean,
+    walk: suspend SkikoComposeUiTest.(AppSession, T) -> Unit,
+) {
     val dir = testDir()
+    before(dir)
     val app = testApp(dir)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
-        val seed = runBlocking { tourSeed(app) }
+        val seeded = runBlocking { seed(app) }
         val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
         runBlocking { settings.update { it.copy(language = language) } }
         val session = AppSession(app, settings, scope, deviceTag = "en-GB", files = PhotoFakeFiles())
@@ -69,7 +101,7 @@ internal fun windowsTour(
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { ChatelaineApp(session, dark) }
             }
-            WindowsTour(this, session, seed, visit).run()
+            walk(session, seeded)
         }
     } finally {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -193,6 +225,8 @@ private class WindowsTour(
     private fun search() {
         val sel = session.search.selection
         stop("Search", "nav-places") { }
+        click("search-field")
+        stop("Search, tags suggested", "suggest-tag-0") { session.search.setText("cuc") }
         stop("Search, nothing found", "empty-title") { session.search.setText("zzz") }
         ui.runOnIdle { session.search.setText("") }
         wait("row-3")
@@ -209,7 +243,7 @@ private class WindowsTour(
         click("pop-close")
         wait("tag-panel", there = false)
         click("search-move")
-        stop("Move several", "move-title") { }
+        stop("Move several", "move-title", "item-pane") { }
         click("move-close")
         wait("move-title", there = false)
         stop("Search, tag removed", "undo-text") { runBlocking { sel.removeTag(seed.red) } }
@@ -239,19 +273,26 @@ private class WindowsTour(
         val link = model.state.value.fields.last { it.def.type == FieldType.LINK }.def.id
         stop("An item: Link", "link-find", "item-panel") { model.openSheet(ItemSheet.Link(link)) }
         end("item-panel") { model.closeSheet() }
-        stop("An item: tag removed", "undo-text") { runBlocking { model.removeTag(seed.red) } }
+        ui.runOnIdle { runBlocking { model.removeTag(seed.red) } }
+        wait("tag-1", there = false)
+        stop("An item: tag removed", "undo-text") { }
         ui.runOnIdle { runBlocking { model.undo() } }
         stop("An item: photo", "photo-dialog", "photo-dialog") { model.openPhoto(0) }
         stop("An item: Delete photo", "photo-delete-dialog", "photo-delete-dialog") { runBlocking { model.askDeletePhoto() } }
         end("photo-dialog") { model.cancelDeletePhoto(); model.closePhoto() }
+        ui.runOnIdle { runBlocking { session.app.inventory.setPhotoOutdated(seed.scarf, false) } }
+        until("the photo to be right again") { !model.state.value.item!!.photoOutdated }
+        stop("An item: is the photo right", "outdated") { runBlocking { model.stepCount(1) } }
+        ui.runOnIdle { model.closePhotoQuestion() }
         stop("An item: Delete", "delete-dialog", "delete-dialog") { model.requestDelete() }
         end("delete-dialog") { model.cancelDelete() }
     }
 
     private fun tags() {
         val model = session.tags
-        stop("Tags", "tag-new") { go(Route.Tags) }
+        ui.runOnIdle { go(Route.Tags) }
         until("the tags") { !model.state.value.loading }
+        stop("Tags", "kind-new") { }
         stop("Tags, one open", "tag-pane") { model.open(seed.sewing) }
         val kind = model.state.value.kinds.last().id
         val sheets = listOf(
@@ -264,14 +305,23 @@ private class WindowsTour(
         }
         stop("Tags: Delete tag", "delete-dialog", "delete-dialog") { runBlocking { model.requestDelete() } }
         end("delete-dialog") { model.cancelQuestion() }
+        stop("Tags: Remove kind", "kind-remove-dialog", "kind-remove-dialog") { runBlocking { model.requestRemoveKind(kind) } }
+        end("kind-remove-dialog") { model.cancelQuestion() }
         stop("Tags, moved", "undo-text") { model.open(seed.red); runBlocking { model.setKind(kind) } }
         stop("Tags: Add items", "tag-items-screen") { nav.open(Route.TagItems(seed.sewing)) }
+        wait("row-3")
+        click("row-3")
+        click("tag-items-close")
+        stop("Tags: Add items, left", "leave-dialog", "leave-dialog") { }
+        click("leave-keep")
+        wait("leave-dialog", there = false)
         ui.runOnIdle { model.close() }
     }
 
     private fun places() {
-        stop("Places", "place-new") { go(Route.Places) }
+        ui.runOnIdle { go(Route.Places) }
         until("the places") { !session.places.state.value.loading }
+        stop("Places", "place-new") { }
         stop("Places: New place", "places-panel", "places-panel") { session.places.openNew() }
         end("places-panel") { session.places.closeNew() }
         lateinit var model: PlaceModel
@@ -296,10 +346,12 @@ private class WindowsTour(
         end("photo-dialog") { model.cancelDeletePhoto(); model.closePhoto() }
         stop("A place: Delete", "delete-dialog", "delete-dialog") { runBlocking { model.requestDelete() } }
         end("delete-dialog") { model.cancelDelete() }
+        stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(NewPhotoVia.entries.first()) } }
+        end("replace-dialog") { model.keepPhoto() }
         stop("Mark items", "region-0") { nav.open(Route.Regions(seed.wardrobe)) }
         val regions = session.regions(seed.wardrobe)
         stop("Mark items: one selected", "region-selected") { regions.select(regions.state.value.marks.first().regionId) }
-        stop("Mark items: Which item", "sheet-title") { regions.drawFrame(FrameBox(0.05, 0.05, 0.2, 0.2)) }
+        stop("Mark items: Which item", "sheet-title", "regions-picker") { regions.drawFrame(FrameBox(0.05, 0.05, 0.2, 0.2)) }
         end("sheet-title") { regions.dropFrame() }
     }
 
@@ -311,6 +363,10 @@ private class WindowsTour(
         end("fields-panel") { model.closeTagPicker() }
         stop("A field: Delete", "delete-dialog", "delete-dialog") { model.askDelete() }
         end("delete-dialog") { model.keep() }
+        stop("A field: Remove choice", "choice-remove-dialog", "choice-remove-dialog") {
+            runBlocking { model.askRemoveChoice(ChoiceRow("oak", "Rovere", count = 2)) }
+        }
+        end("choice-remove-dialog") { model.keepChoice() }
         for (type in FieldType.entries) stop("New field, $type", "field-new-title") { model.startNew(); model.pickType(type) }
         ui.runOnIdle { model.closeNew(); model.open(null) }
     }

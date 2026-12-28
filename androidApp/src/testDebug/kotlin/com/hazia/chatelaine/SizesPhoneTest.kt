@@ -255,6 +255,23 @@ class SizesPhoneTest {
         }
     }
 
+    /** A phone held sideways: a tag taken off keeps the selection, and its Undo shows whole beside the toolbar. */
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h360dp-land")
+    fun undoShowsBesideTheToolbar() {
+        val seeded = seed()
+        waitFor("row-0")
+        val selection = session.search.selection
+        val tag = runBlocking { session.app.inventory.tags().first().id.also { session.app.inventory.tag(listOf(seeded.bleach), it) } }
+        compose.runOnIdle { selection.toggle(seeded.bleach) }
+        waitFor("search-move")
+        runBlocking { selection.removeTag(tag) }
+        waitFor("undo")
+        compose.wholeInView("undo-text")
+        compose.wholeInView("undo")
+        for (name in listOf("search-field", "tag-remove")) node(name).assertIsDisplayed()
+    }
+
     @Test
     fun aPhotoInFull() {
         val it = seed()

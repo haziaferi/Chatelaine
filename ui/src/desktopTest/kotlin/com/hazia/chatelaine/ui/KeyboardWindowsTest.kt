@@ -15,11 +15,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.geometry.Size
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import java.io.File
@@ -196,5 +198,44 @@ class KeyboardWindowsTest {
         press(Key.Enter)
         waitFor("item-takeout")
         assertEquals("item-takeout", focused())
+    }
+
+    /** A panel opened from the button once it reads Put back gives the keys back to it. */
+    @Test
+    fun aPanelGivesTheKeysBackToAButtonThatChanged() = withApp({ app ->
+        app.inventory.addItem("Drill", app.inventory.addPlace("Shed"))
+    }) { session, drill ->
+        runOnIdle { session.nav.open(Route.Item(drill)) }
+        waitFor("item-takeout")
+        tabTo("item-takeout")
+        press(Key.Enter)
+        waitFor("item-putback")
+        runOnIdle { session.itemPage(drill).openSheet(ItemSheet.AddTag) }
+        waitFor("item-panel")
+        press(Key.Escape)
+        waitFor("item-panel", there = false)
+        assertEquals("item-putback", focused())
+    }
+
+    /** A result that moves down while it has the focus: Space still selects it, and in the field a space is a space. */
+    @Test
+    fun aResultThatMovesKeepsItsKeys() = withApp({ app ->
+        listOf("Buttons", "Needles", "Pins").map { app.inventory.addItem(it) }
+    }) { session, items ->
+        waitFor("row-2")
+        tabTo("row-1")
+        runBlocking { session.app.inventory.addItem("Awl") }
+        waitFor("row-3")
+        assertEquals("row-2", focused())
+        press(Key.Spacebar)
+        waitUntil { session.search.selection.state.value.selected.isNotEmpty() }
+        assertEquals(setOf(items[1]), session.search.selection.state.value.selected)
+        press(Key.Spacebar)
+        waitUntil { session.search.selection.state.value.selected.isEmpty() }
+        onAllNodes(isRoot()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
+        waitForIdle()
+        assertEquals("search-field", focused())
+        press(Key.Spacebar)
+        assertEquals(emptySet(), session.search.selection.state.value.selected)
     }
 }

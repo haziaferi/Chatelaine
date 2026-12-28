@@ -253,13 +253,21 @@ internal fun BulkMoveFoot(selection: SelectionModel, state: SelectionState, onDo
 /**
  * The matching tags while typing on the phone (`suggest-tag-N`), each with its count of items: a tap makes one a filter
  * chip. At most [SUGGESTED_ROWS] rows high, then they scroll: the field being typed in and the results stay in view.
+ * [crowded]: at most half of the height still free, the heading scrolling too.
  */
 @Composable
-internal fun SuggestedTags(state: SearchState, tags: List<Tag>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun SuggestedTags(
+    state: SearchState,
+    tags: List<Tag>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    crowded: Boolean = false,
+) {
     val s = LocalStrings.current
-    Column(modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
+    val scrolls = Modifier.verticalScroll(rememberScrollState())
+    Column(modifier.then(if (crowded) Modifier.atMostHalfHeight().then(scrolls) else Modifier).fillMaxWidth().padding(horizontal = spaceToken("gutter"))) {
         PickerHeading(s.tagsHeading)
-        Column(Modifier.heightIn(max = sizeToken("target") * SUGGESTED_ROWS).verticalScroll(rememberScrollState())) {
+        Column(if (crowded) Modifier else Modifier.heightIn(max = sizeToken("target") * SUGGESTED_ROWS).then(scrolls)) {
             tags.forEachIndexed { i, tag ->
                 PickRow(
                     LineIcons.tag, state.tagLabels[tag.id] ?: tag.name, { onPick(tag.id) }, testTag = "suggest-tag-$i",

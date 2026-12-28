@@ -66,7 +66,7 @@ class AppSession(
     val files: PlatformFiles = NoPlatformFiles,
     private val onBackupFolderChanged: (String?) -> Unit = {},
     private val onBackupsStarted: () -> Unit = {},
-    private val undoMillis: () -> Long = { UNDO_MILLIS },
+    val undoMillis: () -> Long = { UNDO_MILLIS },
 ) : QuickAddVisits, ItemPages {
     val nav = Navigator()
 

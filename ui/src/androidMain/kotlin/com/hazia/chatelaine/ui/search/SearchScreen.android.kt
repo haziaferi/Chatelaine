@@ -45,6 +45,7 @@ import com.hazia.chatelaine.ui.components.TagPickerMode
 import com.hazia.chatelaine.ui.components.ToggleChip
 import com.hazia.chatelaine.ui.components.ToolbarAction
 import com.hazia.chatelaine.ui.components.crowded
+import com.hazia.chatelaine.ui.components.rememberResultsList
 import com.hazia.chatelaine.ui.components.fieldMin
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -113,6 +114,7 @@ actual fun SearchScreen(
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val tall = maxHeight
             val crowded = crowded(tall)
+            val list = rememberResultsList(crowded, state.resultWords)
             val head = @Composable {
                 SearchTopBar(nav)
                 if (state.backupsWaiting) {
@@ -122,6 +124,13 @@ actual fun SearchScreen(
                     )
                 }
             }
+            val notice by model.notice.collectAsState()
+            // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
+            val footBar = @Composable {
+                SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            }
+            // A tag taken off keeps the selection, whose toolbar leaves too little over the dock: the bar has its room first.
+            val undoFirst = selecting && (sel.lastRemoval != null || sel.writeFailed)
             Column(Modifier.fillMaxSize()) {
                 // Over the dock, and measured after it: the field being typed in always has its room.
                 Column(Modifier.weight(1f)) {
@@ -130,24 +139,18 @@ actual fun SearchScreen(
                     val results = state.results
                     when {
                         state.loading -> Spacer(Modifier.weight(1f))
-                        results.isEmpty() -> if (crowded) {
-                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                head()
-                                SearchEmpty(state, model)
-                            }
-                        } else {
-                            Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
-                        }
+                        results.isEmpty() && !crowded -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
                         else -> Column(Modifier.weight(1f)) {
                             if (!crowded) ResultCount(results.size)
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
                                 if (crowded) {
                                     item("head") {
                                         Column {
                                             head()
-                                            ResultCount(results.size)
+                                            if (results.isNotEmpty()) ResultCount(results.size)
                                         }
                                     }
+                                    if (results.isEmpty()) item("empty") { SearchEmpty(state, model) }
                                 }
                                 itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
                                     val id = item.id
@@ -172,14 +175,13 @@ actual fun SearchScreen(
                         }
                     }
 
-                    val notice by model.notice.collectAsState()
-                    // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
-                    SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+                    if (!undoFirst) footBar()
 
                     if (typing) {
-                        SuggestedTags(state, state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }, model::pickTag)
+                        SuggestedTags(state, state.tagMatches.filter { t -> state.filters.none { it.id == t.id } }, model::pickTag, crowded = crowded)
                     }
                 }
+                if (undoFirst) footBar()
 
                 // The dock: filters, the field and New item.
                 Column(Modifier.fillMaxWidth().topRule(sizeToken("rule"), p.rule).padding(bottom = spaceToken("s"))) {
