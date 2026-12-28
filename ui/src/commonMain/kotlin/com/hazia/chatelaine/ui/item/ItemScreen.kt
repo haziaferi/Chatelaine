@@ -73,6 +73,7 @@ import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.PathLink
 import com.hazia.chatelaine.ui.place.PhotoQuestion
 import com.hazia.chatelaine.ui.place.PlacePhotosQuestion
+import com.hazia.chatelaine.ui.place.QuestionScroll
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoNotice
@@ -358,12 +359,13 @@ internal fun ItemSections(
             )
         }
         val ask = state.askPlaces
+        val scroll = remember(model) { QuestionScroll({ focus.any }, model::wentToQuestion) }
         if (state.askPhoto) {
-            PhotoQuestion(item.name, many = state.photos.size > 1, typing = { focus.any }, onClose = model::closePhotoQuestion) { outdated ->
+            PhotoQuestion(item.name, many = state.photos.size > 1, scroll = scroll, onClose = model::closePhotoQuestion) { outdated ->
                 model.save { answerPhoto(outdated) }
             }
         } else if (ask != null) {
-            PlacePhotosQuestion(ask, typing = { focus.any }, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+            PlacePhotosQuestion(ask, scroll = scroll, onClose = { model.save { closePlacePhotos() } }) { outdated ->
                 model.save { answerPlacePhotos(outdated) }
             }
         }
@@ -627,7 +629,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
             onDone = { model.save { commitCount() } },
             modifier = modifier.onFocusChanged {
                 focus.quantity = it.isFocused
-                if (had && !it.isFocused) model.save { commitCount() }
+                if (had && !it.isFocused) model.save { leaveCount() }
                 had = it.isFocused
             },
         )

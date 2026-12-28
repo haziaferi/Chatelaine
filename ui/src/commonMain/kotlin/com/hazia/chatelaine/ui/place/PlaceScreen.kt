@@ -5,6 +5,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
@@ -44,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -262,12 +262,13 @@ internal fun PlaceSections(
             )
         }
         val ask = state.askPlaces
+        val scroll = remember(model) { QuestionScroll({ focus.any }, model::wentToQuestion) }
         if (photo != null && state.askPhoto) {
-            PhotoQuestion(place.name, many = false, typing = { focus.any }, onClose = model::closePhotoQuestion) { outdated ->
+            PhotoQuestion(place.name, many = false, scroll = scroll, onClose = model::closePhotoQuestion) { outdated ->
                 model.save { answerPhoto(outdated) }
             }
         } else if (ask != null) {
-            PlacePhotosQuestion(ask, typing = { focus.any }, onClose = { model.save { closePlacePhotos() } }) { outdated ->
+            PlacePhotosQuestion(ask, scroll = scroll, onClose = { model.save { closePlacePhotos() } }) { outdated ->
                 model.save { answerPlacePhotos(outdated) }
             }
         }
@@ -433,12 +434,18 @@ private fun PlacePhoto(
 private const val FOCUS_SETTLES_MILLIS = 300L
 
 /**
+ * How a page scrolls to its photo question: once no field has the focus ([typing]), and once for a question: [went], kept
+ * by the page's model, tells that it has.
+ */
+internal class QuestionScroll(val typing: () -> Boolean, val went: KMutableProperty0<Boolean>)
+
+/**
  * The photo question (place.md decision 10, item.md P14, R31): a card with no fill and an `colour-info` edge and "i"
  * icon, the question about [name]'s photo or, [many], photos, Still right and It's outdated (outlined), and what It's
  * outdated does. [onAnswer] hears true for It's outdated; ✕ ([onClose]) closes the question with no answer. The question
  * after a move ([PlacePhotosQuestion]) passes its own [question] and [raiseLabel], with no hint line. Read out when it
- * appears, after what is being read. On a page, [typing] tells whether a field has the focus: once none has, the page
- * scrolls to a question that opened out of sight (a split's button is at the page's end). In Search it is null.
+ * appears, after what is being read. On a page, [scroll] takes the page to a question that opened out of sight (a
+ * split's button is at the page's end); in Search it is null.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -448,7 +455,7 @@ internal fun PhotoQuestion(
     modifier: Modifier = Modifier,
     question: String? = null,
     raiseLabel: String? = null,
-    typing: (() -> Boolean)? = null,
+    scroll: QuestionScroll? = null,
     onClose: () -> Unit,
     onAnswer: (outdated: Boolean) -> Unit,
 ) {
@@ -456,17 +463,16 @@ internal fun PhotoQuestion(
     val s = LocalStrings.current
     val shape = shapeToken("control")
     val seen = remember { BringIntoViewRequester() }
-    // Once a question: the page keeps its place when it comes back with the question still open.
-    var brought by rememberSaveable { mutableStateOf(false) }
-    if (typing != null && !brought) {
-        LaunchedEffect(Unit) {
+    if (scroll != null) {
+        LaunchedEffect(scroll) {
+            if (scroll.went.get()) return@LaunchedEffect
             // Between two fields none has the focus for a moment.
             do {
-                snapshotFlow { typing() }.first { !it }
+                snapshotFlow { scroll.typing() }.first { !it }
                 delay(FOCUS_SETTLES_MILLIS)
-            } while (typing())
+            } while (scroll.typing())
             seen.bringIntoView()
-            brought = true
+            scroll.went.set(true)
         }
     }
     Column(
@@ -499,14 +505,14 @@ internal fun PhotoQuestion(
 internal fun PlacePhotosQuestion(
     ask: PhotoAsk,
     modifier: Modifier = Modifier,
-    typing: (() -> Boolean)? = null,
+    scroll: QuestionScroll? = null,
     onClose: () -> Unit,
     onAnswer: (outdated: Boolean) -> Unit,
 ) {
     val s = LocalStrings.current
     val many = ask.names.size > 1
     PhotoQuestion(
-        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), typing = typing,
+        "", many, modifier, question = s.photosStillRight(ask.names), raiseLabel = s.retakeThem(many), scroll = scroll,
         onClose = onClose, onAnswer = onAnswer,
     )
 }

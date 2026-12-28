@@ -300,7 +300,14 @@ class ItemModel(
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
 
-    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask -> _state.update { it.copy(askPlaces = ask) } }
+    /** The page has gone to the question now open: once, so it keeps its place when it shows again (`PhotoQuestion`). */
+    @Volatile
+    internal var wentToQuestion = false
+
+    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask ->
+        if (_state.value.askPlaces == null) wentToQuestion = false
+        _state.update { it.copy(askPlaces = ask) }
+    }
 
     /** The page is being left ([finish]): what it still saves has no page to ask on. */
     @Volatile
@@ -427,6 +434,7 @@ class ItemModel(
         val newest = s.photos.lastOrNull() ?: return emptySet()
         if (s.gone || ending || !askedPhotos.mayAsk(newest.id) || s.item?.photoOutdated == true) return emptySet()
         val now = askedPhotos.ask(s.photoIds())
+        wentToQuestion = false
         _state.update { it.copy(askPhoto = true) }
         return now
     }
@@ -444,7 +452,7 @@ class ItemModel(
     private var stepsFrom: Long? = null
 
     /**
-     * After − or +, from [before]: asks once no further step has come for [stepPause]. The question opens above the
+     * After −, + or leaving the field ([leaveCount]), from [before]: asks once no further step has come for [stepPause]. The question opens above the
      * buttons and moves them down, so sooner it would put something else under the finger. Under [saving].
      */
     private fun askAfterSteps(before: Long?) {
@@ -560,6 +568,12 @@ class ItemModel(
      * About stays as it is unless the count is 0 or none. A synced count the field never showed goes to history.
      */
     suspend fun commitCount(): Boolean = saving.withLock { saveCount(::askAfterCount) }
+
+    /**
+     * The count's field is left: saves as [commitCount], and asks as − and + do ([askAfterSteps]), since what took the
+     * focus can be one of them, or what closes the page.
+     */
+    suspend fun leaveCount(): Boolean = saving.withLock { saveCount { before, _ -> askAfterSteps(before) } }
 
     /**
      * The item as it is stored now, for what is counted from it: the page may not have read the last tap's save yet, and

@@ -168,6 +168,18 @@ class ItemPhoneTest {
         Thread.sleep(1_000)
         compose.waitForIdle()
         node("outdated-text").assertIsNotDisplayed()
+
+        // Another item, then this one again: a new visit, whose question is gone to as well.
+        val other = runBlocking { session.app.inventory.addItem("Lamp") }
+        compose.runOnUiThread { session.nav.open(Route.Item(other)) }
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Lamp") }.isSuccess }
+        compose.runOnUiThread { session.nav.back() }
+        waitFor("item-photo-0")
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("outdated") }
+        node("field-add").performScrollTo()
+        runBlocking { assertTrue(session.itemPage(id).setQuantity(9, approx = false)) }
+        waitFor("outdated")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("outdated-raise").assertIsDisplayed() }.isSuccess }
     }
 
     /** fields.md decision 10: Add link… lists the places and what is typed; a link opens its page, and Back comes back. */

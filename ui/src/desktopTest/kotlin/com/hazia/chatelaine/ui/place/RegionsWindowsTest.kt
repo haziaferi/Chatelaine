@@ -177,6 +177,7 @@ class RegionsWindowsTest {
     /** The same when the marked item is opened instead: that leaves for Search, which asks. */
     @Test
     fun anItemOpenedFromTheMarksAsksInSearch() = markedFromTheHall { f ->
+        waitFor("region-0")
         onNodeWithTag("region-0").performMouseInput { doubleClick() }
         waitText("item-name", "Drain cleaner")
         waitText("outdated-text", "Does the photo of Hall still show what’s in it?")

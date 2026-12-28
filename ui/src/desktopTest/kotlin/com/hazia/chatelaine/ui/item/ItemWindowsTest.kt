@@ -1,5 +1,9 @@
 package com.hazia.chatelaine.ui.item
 
+import kotlinx.coroutines.delay
+import kotlin.test.assertFalse
+import androidx.compose.ui.test.performMouseInput
+import com.hazia.chatelaine.data.io.bytesSource
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -812,5 +816,37 @@ class ItemWindowsTest {
             runBlocking { f.app.fields.get(pinsId(f), brand) } == com.hazia.chatelaine.data.FieldInput.Text("Acme")
         }
         assertNull(runBlocking { f.app.fields.get(pinsId(f), author) })
+    }
+
+    /**
+     * P14, R31: ✕ takes the focus as it is pressed, which saves the count typed; the page closes as it is let go, its
+     * question unseen. That does not use up the visit's question: the next count asks.
+     */
+    @Test
+    fun aCountSavedByPressingCloseLeavesTheQuestion() = withSession(seed = { app ->
+        sewingSet(app)
+        app.photos.add(app.inventory.items().first { it.name.contains("ins") }.id, null, bytesSource(ByteArray(3000) { (it * 7).toByte() }))
+    }) { f ->
+        openPins()
+        waitFor("item-photo-0")
+        val id = pinsId(f)
+        onNodeWithTag("item-quantity").performScrollTo().performClick()
+        onNodeWithTag("item-quantity").performTextReplacement("8")
+        onNodeWithTag("item-close").performMouseInput {
+            moveTo(center)
+            press()
+        }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.getItem(id) }?.count == 8L }
+        runBlocking { delay(200) }
+        waitForIdle()
+        assertFalse(exists("outdated"))
+        onNodeWithTag("item-close").performMouseInput { release() }
+        waitGone("item-close")
+
+        openPins()
+        waitFor("item-photo-0")
+        onNodeWithTag("item-quantity").performScrollTo().performTextReplacement("9")
+        keys("item-quantity") { pressKey(Key.Enter) }
+        waitFor("outdated")
     }
 }

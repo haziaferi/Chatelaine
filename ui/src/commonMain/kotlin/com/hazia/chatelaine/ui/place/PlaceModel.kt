@@ -281,7 +281,14 @@ class PlaceModel(
     @Volatile
     private var deleting = false
 
-    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask -> _state.update { it.copy(askPlaces = ask) } }
+    /** The page has gone to the question now open: once, so it keeps its place when it shows again (`PhotoQuestion`). */
+    @Volatile
+    internal var wentToQuestion = false
+
+    private val placeAsks = PlacePhotoAsks(app, own, askedPhotos) { ask ->
+        if (_state.value.askPlaces == null) wentToQuestion = false
+        _state.update { it.copy(askPlaces = ask) }
+    }
 
     init {
         askedPhotos.join(this) { _state.value.let { s -> setOfNotNull(s.photo?.id?.takeIf { s.askPhoto }) } }
@@ -822,6 +829,7 @@ class PlaceModel(
         val photo = s.photo ?: return
         if (!askedPhotos.mayAsk(photo.id) || s.place?.photoOutdated == true) return
         askedPhotos.ask(setOf(photo.id))
+        wentToQuestion = false
         _state.update { it.copy(askPhoto = true) }
     }
 
