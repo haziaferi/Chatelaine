@@ -17,13 +17,18 @@ From the repository's folder, in Git Bash or another POSIX shell (`./gradlew`):
 - All tests and both builds: `./gradlew :core:desktopTest :data:desktopTest :data:testAndroidHostTest :ui:desktopTest :androidApp:testDebugUnitTest :desktopApp:test :androidApp:assembleDebug :desktopApp:jar`
 - What CI checks besides: `./gradlew :androidApp:lintDebug :androidApp:noGoogleServices :androidApp:noInternetPermission`, `python tools/publish_check.py . --history` and `python tools/third_party_check.py .`; and that `data/schemas` is committed as the build writes it, no file already on `main` changed; `:data:desktopTest` and `:desktopApp:test` also run on Windows there
 
+Before the first commit on a PC, once: put the private word list at `~/.claude/tools/publish_denylist.txt` (one term per
+line; it is never in a repository), then `python tools/publish_check.py --install-hook .`, which checks every commit and
+push from then on. Without the list the check fails, except in GitHub Actions, which cannot have it. The hooks run the
+script of the checkout they were installed from, so keep that one up to date.
+
 Screen readers on Windows: NVDA and JAWS read the app through Java Access Bridge, which Windows has off until
 `jabswitch /enable` (in the JDK's `bin` folder) is run once and the reader restarted.
 
 ### Checks on your own PC
 
-The `local-runner` workflow runs the same checks on a Windows PC of yours instead of GitHub's machines, on a branch as
-it is (GitHub checks a pull request as merged). It starts only by hand: "Run workflow" on the repository's Actions page,
+The `local-runner` workflow runs the same checks on a Windows PC of yours instead of GitHub's machines, except the one
+that needs a machine without the private word list, on a branch as it is (GitHub checks a pull request as merged). It starts only by hand: "Run workflow" on the repository's Actions page,
 or `gh workflow run local-runner.yml --ref BRANCH`. GitHub offers both once the file is on `main`.
 
 The repository is public, and two things keep other people's code off that PC:

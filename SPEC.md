@@ -564,6 +564,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | private folder names | "a private folder outside the repository" |
 | the owner's own belongings as examples | neutral examples |
 
+**Evidence:** Without the word list the check fails outside GitHub Actions; a step of `.github/workflows/publish-check.yml` runs it that way. The hooks and the list are in place on the PC that commits, checked 2026-12-28; `README.md` says how to set up another.
+
 **Acceptance:** On every PC that commits, the check's hooks are installed and the private word list is in place; without the list the check fails there instead of passing. It reports no finding before each commit and push, and in CI, which has no list and checks patterns only. A read of the new text finds none of the kinds above.
 
 **Since:** 2026-12-27 · owner · approved default
