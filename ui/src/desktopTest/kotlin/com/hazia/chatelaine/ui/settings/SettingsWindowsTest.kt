@@ -189,6 +189,7 @@ class SettingsWindowsTest {
     /** Decision 4 and W3/W4: the question, Keep waiting focused; Esc closes it first, then goes back to Search. */
     @Test
     fun startBackupsAsksFirst() = withSettings(before = ::damaged) { f ->
+        waitFor("recovery-notice") // it moves what is under it
         f.files.nextFolder = f.folder("sync")
         onNodeWithTag("sync-pick").performClick()
         waitText("notice-title", "Your items are being read back")
@@ -310,10 +311,10 @@ class SettingsWindowsTest {
     /** Every size from the tokens: targets, the column, the language list, the note's edge and icon. */
     @Test
     fun sizesMatchTheDesign() = withSettings(before = ::damaged) { f ->
+        waitFor("recovery-notice") // it moves what is under it
         f.files.nextFolder = f.folder("sync")
         onNodeWithTag("sync-pick").performClick()
         waitFor("sync-folder")
-        waitFor("recovery-notice")
         onNodeWithTag("settings-back").isSquareTarget().assert(hasContentDescription("Back to Search"))
         onNodeWithTag("sync-change").isTarget()
         onNodeWithTag("sync-clear").isTarget()
