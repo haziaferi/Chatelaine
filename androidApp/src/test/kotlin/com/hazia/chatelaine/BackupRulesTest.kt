@@ -45,6 +45,13 @@ class BackupRulesTest {
         }
     }
 
+    /** R18: Android's settings offer the app's languages only when the manifest names their list. */
+    @Test
+    fun androidIsToldWhichLanguagesThereAre() {
+        val application = elements(parse("src/main/AndroidManifest.xml")).first { it.tagName == "application" }
+        assertEquals("@xml/locales_config", application.getAttributeNS(android, "localeConfig"))
+    }
+
     /** No dependency list sealed with Google's key goes into the APK or a bundle. */
     @Test
     fun noGoogleSealedDependencyList() {

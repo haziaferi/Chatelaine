@@ -25,6 +25,15 @@ class OpenFailureTest {
         compose.onNodeWithText(EnStrings.databaseUnopenablePhone).assertExists()
     }
 
+    /** R18: the line is in the app's language, which Android gives the activity. */
+    @Test
+    @Config(sdk = [36], qualifiers = "it")
+    fun theFailureIsInTheAppsLanguage() {
+        compose.setContent { AppHost(session = null, failed = true) }
+
+        compose.onNodeWithText(ItStrings.databaseUnopenablePhone).assertExists()
+    }
+
     /** L3: no other program holds the app's own files on a phone, and its private folder means nothing to the person. */
     @Test
     fun thePhoneLineNamesNoFolderAndNoOtherProgram() {

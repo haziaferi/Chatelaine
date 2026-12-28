@@ -969,10 +969,12 @@ class PlaceModel(
     /** Reads what deleting the place would do, and asks; the word field starts empty. */
     suspend fun requestDelete() {
         if (_state.value.gone) return
-        val word = strings().deleteWord
         val preview = preview() ?: return
-        _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = word, sheet = null) }
+        _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = strings().deleteWord, sheet = null) }
     }
+
+    /** The app's language changed: an open delete question asks for its word in the new one. */
+    fun refresh() = _state.update { if (it.deleting != null) it.copy(word = strings().deleteWord) else it }
 
     fun setTyped(text: String) = _state.update { if (it.deleting != null) it.copy(typed = text) else it }
 

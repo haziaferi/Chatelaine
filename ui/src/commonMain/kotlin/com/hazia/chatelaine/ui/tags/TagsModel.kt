@@ -396,7 +396,6 @@ class TagsModel(
     /** Reads what deleting the open tag would do, and asks (R152). */
     suspend fun requestDelete() {
         val tag = _state.value.open?.tag ?: return
-        val word = strings().deleteWord
         val preview = try {
             withContext(NonCancellable) { app.inventory.deletePreview(tag.id) }
         } catch (e: CancellationException) {
@@ -405,7 +404,7 @@ class TagsModel(
             failed()
             return
         }
-        derive { if (it.openId == tag.id) it.copy(deleting = preview, typed = "", word = word, removingKind = null, sheet = null) else it }
+        derive { if (it.openId == tag.id) it.copy(deleting = preview, typed = "", removingKind = null, sheet = null) else it }
     }
 
     /**
@@ -688,7 +687,7 @@ class TagsModel(
             moveTargets = moveTargets,
             deleting = deleting,
             removingKind = removing,
-            question = question,
+            question = question, word = if (deleting != null) str.deleteWord else "",
         )
     }
 

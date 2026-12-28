@@ -154,7 +154,9 @@ class AppSession(
         scope.launch { model.unseenFailure()?.let { late.say(LateFailure.Photo(it)) } }
     }
 
-    private val placePageModel = MutableStateFlow<PlaceModel?>(null)
+    private val placePageModel = MutableStateFlow<PlaceModel?>(null).also { open ->
+        scope.launch { language.collect { open.value?.refresh() } }
+    }
 
     /** On Windows the places open in Places' pane: one visit, until another screen opens, as Search's (R31). */
     private val placesVisit = AskedPhotos().also { visit ->
