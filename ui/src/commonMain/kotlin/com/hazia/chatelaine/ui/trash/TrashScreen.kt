@@ -68,6 +68,7 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.LocalKeyboard
 
 /**
  * The trash (docs/design/trash.md), reached from Settings: the title and back, what the trash is, the deleted items
@@ -94,7 +95,13 @@ fun TrashScreen(model: TrashModel, nav: Navigator, wide: Boolean, openItem: (Str
     // The row being restored and its place in the list: once it has gone, the next row's Restore takes the focus.
     var restoring by remember { mutableStateOf<Pair<String, Int>?>(null) }
     if (wide) {
+        val keyboard = LocalKeyboard.current
+        var asked by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { root.requestFocus() }
+        LaunchedEffect(state.asking) {
+            if (state.asking) keyboard.opened() else if (asked && !keyboard.back()) root.requestFocus()
+            asked = state.asking
+        }
         LaunchedEffect(state.rows) {
             if (restoring?.let { (id, _) -> state.rows.none { it.itemId == id } } == true) {
                 if (state.rows.isNotEmpty()) next.requestFocus()

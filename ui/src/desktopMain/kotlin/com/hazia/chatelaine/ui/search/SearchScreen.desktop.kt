@@ -105,6 +105,7 @@ import com.hazia.chatelaine.ui.components.PickerFoot
 import androidx.compose.ui.input.key.isAltPressed
 import com.hazia.chatelaine.ui.components.keepsKeys
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 
 /** The keyboard modifiers of the last press on a row, read before the row's click (decision 8: Ctrl- and Shift-click). */
 private class PressModifiers {
@@ -197,6 +198,16 @@ actual fun SearchScreen(
     val itemHidden = selecting && (hiddenAt < 0 || pane.opened == hiddenAt)
     // A picker acts on the selection: with none left (cleared elsewhere, items deleted), it closes for good.
     val panel = if (selecting) picker else TagPanel.None
+    // What selecting put away comes back without the cursor: the openings of the item and of Quick add that have had it.
+    var named by remember { mutableIntStateOf(-1) }
+    var quickGiven by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(selecting, panel) {
+        if (selecting) {
+            // With no panel over it, an item opened since selecting started is one to give the cursor to.
+            named = maxOf(named, if (panel == TagPanel.None) hiddenAt else pane.opened)
+            quickGiven = quickFocusTick
+        }
+    }
     val openIndex = results.indexOfFirst { it.id == openId }
     // While typing in the field: the panel covers the rows under it, so it goes when the field is left.
     val suggestions = if (!(fieldFocused || suggestFocused >= 0) || typeAheadClosed || state.text.isBlank()) {
@@ -293,6 +304,8 @@ actual fun SearchScreen(
             if (handled && item.state.value.viewing == null) rootFocus.requestFocus()
             return handled
         }
+        // A panel of the item holds the keys, as a question does (R154).
+        if (itemNow?.sheet != null && e.isCtrlPressed && (e.key == Key.F || e.key == Key.N)) return true
         if (e.isCtrlPressed && e.key == Key.N && panel == TagPanel.None) {
             openQuick()
             return true
@@ -618,7 +631,7 @@ actual fun SearchScreen(
                 } else if (quickShown && visit != null) {
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
                         QuickAddPane(
-                            visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = quickFocusTick,
+                            visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = if (quickFocusTick == quickGiven) -1 else quickFocusTick,
                             onFieldFocus = { quickFieldFocused = it },
                             notice = if (pane.backFromGone) notice else null,
                         )
@@ -627,7 +640,8 @@ actual fun SearchScreen(
                     Box(Modifier.fillMaxHeight().onFocusChanged { itemFocused = it.hasFocus }) {
                         key(itemModel) {
                             ItemPane(
-                                itemModel, onClose = ::closeItem, focusName = if (pane.focusName) pane.opened else -1,
+                                itemModel, onClose = ::closeItem,
+                                focusName = if (pane.focusName && pane.opened != named) pane.opened else -1,
                                 focus = itemFields, paneFocus = itemFocus, onOpenPlace = openPlace, onOpenItem = ::showItem,
                             )
                         }

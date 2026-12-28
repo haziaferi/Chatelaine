@@ -80,8 +80,9 @@ text size the hint takes as many lines as it needs, and the field grows with it.
 time (at twice the text, with the keyboard up), the field, the buttons under it and at least part of the list keep their
 place, and the rest scrolls with the list: the title, the count, the notices, an empty list's words. What is typed takes
 the list to its first result, with the title a scroll above it; the suggested tags take at most half of the height over
-the field, and the selection toolbar at most half of the screen's. The same holds in "Add items…", Quick add and the
-trash. At any text size, after "Remove tag", which keeps the selection, the undo bar has its room before the toolbar.
+the field, and the selection toolbar at most half of the screen's. The same holds in "Add items…". In Quick add the
+title and ✕ stay, and the count or the empty text scrolls; in the trash the title stays, and the line under it and
+"Empty trash…" scroll with the list. At any text size, after "Remove tag", which keeps the selection, the undo bar has its room before the toolbar.
 
 The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in

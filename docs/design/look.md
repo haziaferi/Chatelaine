@@ -58,7 +58,11 @@ a line in the page's colour runs inside it, and round the shutter it sits in the
 **A button beside words (R154, 2026-12-28, build):** a count, a reason or a button that ends a row stays beside the words
 while their longest word fits; where it would break that word, it goes under them. Beside a text field, the field's hint
 decides instead, so nothing moves while one types. So in the pick rows, the bars, an earlier value and a trash row with
-Restore, a field's type with Change, and Quick add's field with Add.
+Restore, a field's type with Change, and Quick add's field with Add; and so with the ✕, pencil, check or chevron of a
+row or of the photo question, which goes under at its own side, the end.
+A title gives way the other way round: where the back arrow or the ✕ beside it would break its longest word, the button
+goes on a line over it, at its own side, and the title has the whole width. A single word longer than the whole line
+still breaks: a long name in a question's title, a file's name. That is a known limit.
 
 **Where the keyboard is on Windows (2026-12-28, build):** a screen or a pane that has the focus itself, for its arrows,
 Esc and shortcuts, shows the ring round it, or on the open row of its list, once a key has been pressed; a click takes

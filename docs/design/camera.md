@@ -52,7 +52,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `regions-title`, `regions-back`, `regions-hint`, `regions-photo` | the marking screen | type `title`; hint type `meta` `colour-sub` | same, title "Mark items · Cabinet under the sink" |
 | `region-N` (`-name`), new frame | region/select | as `photo-region-N`; selected 4 dp edge; a new frame dashed; no handles until a frame can be resized | same |
 | `marked`, `marked-N`, `marked-N-remove`, `marked-unmarked` | the Marked list; item/open; region/remove | Places' rows; ✕ `size-target` square | same |
-| `region-selected` (`-name`), `region-open`, `region-remove` | the selected bar | `colour-surface` bar at the screen's foot; Open outlined, Remove mark plain; a button goes under the name when it would leave the name less than 120 dp, more at a larger text size (2026-12-27) | at the side panel's foot |
+| `region-selected` (`-name`), `region-open`, `region-remove` | the selected bar | `colour-surface` bar at the screen's foot; Open outlined, Remove mark plain; the whole name shows; a button goes under it when it would leave the name less than 120 dp, more at a larger text size (2026-12-28) | at the side panel's foot |
 | `region-removed-text`, `region-undo` | the undo bar | Search's undo bar | same, tooltip Ctrl+Z (2026-12-25) |
 | `sheet-title`, `region-find`, `region-item-N`, `region-new`, `region-confirm` | the picker | a half sheet (52 % of the screen); Search's pick rows; Mark it filled at the foot | in the side panel |
 

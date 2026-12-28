@@ -42,6 +42,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.PickerFoot
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
  * The phone's marking screen (camera.md decisions 8 and 9): back and "Mark items", the hint, the whole photo with its
@@ -123,13 +124,12 @@ private fun PickerSheet(model: RegionsModel, state: RegionsState) {
                 // Taps on the sheet stay on the sheet.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close") }, atStart = false,
                 Modifier.fillMaxWidth().padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("l")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                verticalAlignment = Alignment.CenterVertically,
+                space = spaceToken("s"),
             ) {
-                BasicText(s.whichItem, Modifier.testTag("sheet-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-                IconButton(LineIcons.x, s.close, { model.dropFrame() }, testTag = "sheet-close")
+                BasicText(s.whichItem, Modifier.testTag("sheet-title").semantics { heading() }, style = type("title", p.ink))
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())

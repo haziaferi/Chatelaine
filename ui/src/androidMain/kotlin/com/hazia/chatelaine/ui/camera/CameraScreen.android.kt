@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -97,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /** The shutter's ring (camera.md: 72 dp, `colour-ink`; not a token on purpose, a camera's usual size). */
 private val SHUTTER = 72.dp
@@ -184,15 +184,13 @@ actual fun CameraScreen(model: CameraModel, onClose: () -> Unit) = Dark {
 
     Box(Modifier.testTag("camera-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
+            TitleRow(
+                { IconButton(LineIcons.x, s.closeCamera, onClose, testTag = "camera-close") }, atStart = true,
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken("s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(LineIcons.x, s.closeCamera, onClose, testTag = "camera-close")
                 BasicText(
-                    s.photoOf(state.name), Modifier.testTag("camera-title").weight(1f).semantics { heading() },
+                    s.photoOf(state.name), Modifier.testTag("camera-title").semantics { heading() },
                     style = type("title", p.ink),
                 )
             }
@@ -413,13 +411,14 @@ private fun CamButton(label: String, icon: LineIcon, onClick: () -> Unit, testTa
             .background(if (pressed) p.selected else Color.Transparent)
             .focusRing(source, shape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { if (testTag == "camera-flash") stateDescription = label }
             .padding(horizontal = spaceToken("s")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon)
-        BasicText(label, style = type("action", p.ink))
+        // Flash's own words say whether it is on: said again as they change.
+        val said = if (testTag == "camera-flash") Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+        BasicText(label, said, style = type("action", p.ink))
     }
 }
 

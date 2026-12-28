@@ -18,7 +18,7 @@ private val ROOM = 360.dp
 
 /**
  * True when a screen [height] tall (with the keyboard up, what is left) has no room, at the person's text size, for
- * everything that otherwise stays in view: its title then scrolls with its list, and what is typed in stays.
+ * everything that otherwise stays in view: part of it then scrolls with the list, and what is typed in stays.
  */
 @Composable
 internal fun crowded(height: Dp): Boolean {

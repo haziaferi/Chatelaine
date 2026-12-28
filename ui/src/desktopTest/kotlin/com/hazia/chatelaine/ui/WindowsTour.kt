@@ -158,6 +158,7 @@ private suspend fun tourSeed(app: LocalAppData): TourSeed {
         app.fields.attachToPlace(field, wardrobe)
         app.fields.attachToItem(field, scarf)
     }
+    for (cm in listOf(10.0, 12.0)) app.fields.set(scarf, width, FieldInput.Number(cm, "cm"))
     for (owner in listOf(wardrobe, scarf)) {
         app.fields.set(owner, manual, FieldInput.Web("https://example.org"))
         app.fields.addLink(owner, link, buttons)
@@ -281,6 +282,11 @@ private class WindowsTour(
         stop("An item: photo", "photo-dialog", "photo-dialog") { model.openPhoto(0) }
         stop("An item: Delete photo", "photo-delete-dialog", "photo-delete-dialog") { runBlocking { model.askDeletePhoto() } }
         end("photo-dialog") { model.cancelDeletePhoto(); model.closePhoto() }
+        val before = model.state.value.fields.indexOfFirst { it.def.type == FieldType.NUMBER }
+        stop("An item: a field's earlier values", "item-panel", "item-panel") {
+            model.openSheet(ItemSheet.FieldEarlier(model.state.value.fields[before].def.id))
+        }
+        end("item-panel") { model.closeSheet() }
         ui.runOnIdle { runBlocking { session.app.inventory.setPhotoOutdated(seed.scarf, false) } }
         until("the photo to be right again") { !model.state.value.item!!.photoOutdated }
         stop("An item: is the photo right", "outdated") { runBlocking { model.stepCount(1) } }
@@ -349,11 +355,29 @@ private class WindowsTour(
         end("delete-dialog") { model.cancelDelete() }
         stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(NewPhotoVia.entries.first()) } }
         end("replace-dialog") { model.keepPhoto() }
+        ui.runOnIdle { runBlocking { session.app.inventory.setPhotoOutdated(seed.wardrobe, false) } }
+        until("the place's photo to be right again") { model.state.value.place?.photoOutdated == false }
+        stop("A place: is the photo right", "outdated-close") {
+            runBlocking { model.addItemHere("Asciugamano") }
+        }
+        ui.runOnIdle { model.closePhotoQuestion() }
         stop("Mark items", "region-0") { nav.open(Route.Regions(seed.wardrobe)) }
         val regions = session.regions(seed.wardrobe)
         stop("Mark items: one selected", "region-selected") { regions.select(regions.state.value.marks.first().regionId) }
         stop("Mark items: Which item", "sheet-title", "regions-picker") { regions.drawFrame(FrameBox(0.05, 0.05, 0.2, 0.2)) }
         end("sheet-title") { regions.dropFrame() }
+        ui.runOnIdle { go(Route.Search) }
+        wait("row-3")
+        stop("Search, moved: is the photo right", "outdated-close") {
+            val sel = session.search.selection
+            sel.selectAll(listOf(seed.buttons))
+            sel.openMove()
+            sel.pickMove(seed.sink)
+            runBlocking { sel.confirmMove() }
+            // The next action ends the undo bar, which shows before the question.
+            repeat(2) { sel.toggle(seed.scarf) }
+        }
+        ui.runOnIdle { session.search.selection.closePhotoQuestion() }
     }
 
     private fun fields() {

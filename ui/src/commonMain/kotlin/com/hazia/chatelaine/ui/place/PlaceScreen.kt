@@ -331,8 +331,10 @@ internal fun PlaceSections(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(LineIcons.tag)
-                BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-                IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub)
+                WithEnd(
+                    { IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub) },
+                    Modifier.weight(1f), under = Alignment.End,
+                ) { BasicText(label, style = type("body", p.ink)) }
             }
         }
         ActionButton(
@@ -388,11 +390,14 @@ internal fun PathLink(text: String, description: String, onClick: () -> Unit, te
     Box(
         Modifier.testTag(testTag).sizeIn(minWidth = sizeToken("target-min"), minHeight = sizeToken("target-min"))
             .focusRing(source, shapeToken("control"))
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(text, style = type(if (strong) "meta-strong" else "meta", p.ink).copy(textDecoration = TextDecoration.Underline))
+        BasicText(
+            // On the text, not on the button: a screen reader would read both.
+            text, Modifier.semantics { contentDescription = description },
+            style = type(if (strong) "meta-strong" else "meta", p.ink).copy(textDecoration = TextDecoration.Underline),
+        )
     }
 }
 
@@ -485,12 +490,16 @@ internal fun PhotoQuestion(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.Top) {
             Icon(LineIcons.info, color = p.info)
-            BasicText(
-                question ?: s.photoAsk(name, many),
-                Modifier.testTag("outdated-text").weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = type("body", p.ink),
-            )
-            IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close")
+            WithEnd(
+                { IconButton(LineIcons.x, s.close, onClose, testTag = "outdated-close") }, Modifier.weight(1f),
+                space = spaceToken("s"), height = Alignment.Top, under = Alignment.End,
+            ) {
+                BasicText(
+                    question ?: s.photoAsk(name, many),
+                    Modifier.testTag("outdated-text").semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type("body", p.ink),
+                )
+            }
         }
         FlowRow(
             Modifier.padding(top = spaceToken("s")),
@@ -609,7 +618,7 @@ internal fun FieldEntry(
                         ActionButton(
                             // With no browser to open it, nothing opens.
                             s.openLink, { runCatching { browser.openUri(address) } }, testTag = "field-$i-open",
-                            kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = s.openLinkOf(name) },
+                            kind = ButtonKind.Secondary, spoken = s.openLinkOf(name),
                         )
                     }
                 }

@@ -243,15 +243,34 @@ internal fun TextButton(
     }
 }
 
-/** − or + (`qty-less`, `split-more` …): a `size-target` square with a `colour-edge` outline; disabled, its icon `colour-sub`. */
+/**
+ * − or + (`qty-less`, `split-more` …): a `size-target` square with a `colour-edge` outline; disabled, its icon
+ * `colour-sub`. [next] is the button that takes the keys where this press is the last one this button takes.
+ */
 @Composable
-internal fun StepButton(icon: LineIcon, description: String, onClick: () -> Unit, testTag: String, enabled: Boolean = true) {
+internal fun StepButton(
+    icon: LineIcon,
+    description: String,
+    onClick: () -> Unit,
+    testTag: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    next: FocusRequester? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
     val p = LocalPalette.current
     val shape = shapeToken("control")
     Box(
         Modifier.size(sizeToken("target")).clip(shape).background(p.surface).border(sizeToken("rule"), p.edge, shape),
     ) {
-        IconButton(icon, description, onClick, testTag = testTag, enabled = enabled)
+        IconButton(
+            icon, description,
+            {
+                if (focused) next?.requestFocus()
+                onClick()
+            },
+            testTag = testTag, modifier = modifier.onFocusChanged { focused = it.isFocused }, enabled = enabled,
+        )
     }
 }
 
@@ -474,11 +493,10 @@ internal fun ItemSections(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(LineIcons.tag)
-                BasicText(label, Modifier.weight(1f), style = type("body", p.ink))
-                IconButton(
-                    LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } },
-                    testTag = "tag-$i-remove", tint = p.sub,
-                )
+                WithEnd(
+                    { IconButton(LineIcons.x, s.removeTagNamed(label), { model.save { removeTag(tag.id) } }, testTag = "tag-$i-remove", tint = p.sub) },
+                    Modifier.weight(1f), under = Alignment.End,
+                ) { BasicText(label, style = type("body", p.ink)) }
             }
         }
         ActionButton(
@@ -616,6 +634,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
     val count = item.count
     // − and + step from what the field holds now (a typed count, else the stored one).
     val shown = if (state.countEdit.dirty) state.draftCount.toLongOrNull() else count
+    val more = remember { FocusRequester() }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
@@ -623,7 +642,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
     ) {
         StepButton(
             LineIcons.minus, s.oneLess, { model.save { stepCount(-1) } },
-            testTag = "qty-less", enabled = (shown ?: 0) > 0,
+            testTag = "qty-less", enabled = (shown ?: 0) > 0, next = more.takeIf { shown == 1L },
         )
         NumberField(
             state.draftCount,
@@ -641,7 +660,7 @@ private fun QuantityRow(model: ItemModel, state: ItemPageState, focus: FieldFocu
         StepButton(
             LineIcons.plus, s.oneMore,
             { model.save { stepCount(1) } },
-            testTag = "qty-more",
+            testTag = "qty-more", modifier = Modifier.focusRequester(more),
         )
         if (count != null && count > 0) {
             ToggleChip(
@@ -718,6 +737,7 @@ internal fun sheetTitle(s: Strings, sheet: ItemSheet, name: String): String = wh
  * What a split does and its confirm (decision 6): a counted item makes its count ("Makes 3 items of 1"); one with no
  * count or an "about" count gets the picker, from 2, starting at the about number. [onDone] after Make N items.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SplitBody(model: ItemModel, state: ItemPageState, onDone: () -> Unit, confirmModifier: Modifier = Modifier) {
     val item = state.item ?: return
@@ -743,12 +763,18 @@ internal fun SplitBody(model: ItemModel, state: ItemPageState, onDone: () -> Uni
             style = type("body", p.ink),
         )
     } else {
-        Row(
+        val fewer = remember { FocusRequester() }
+        val more = remember { FocusRequester() }
+        FlowRow(
             Modifier.padding(vertical = spaceToken("s")),
             horizontalArrangement = Arrangement.spacedBy(spaceToken("m")),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(spaceToken("m")),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            StepButton(LineIcons.minus, s.splitFewer, { set(parts - 1) }, testTag = "split-less", enabled = parts > 2)
+            StepButton(
+                LineIcons.minus, s.splitFewer, { set(parts - 1) }, testTag = "split-less", enabled = parts > 2,
+                modifier = Modifier.focusRequester(fewer), next = more.takeIf { parts == 3 },
+            )
             NumberField(
                 text,
                 {
@@ -760,7 +786,10 @@ internal fun SplitBody(model: ItemModel, state: ItemPageState, onDone: () -> Uni
                 label = s.splitCountLabel,
                 onDone = { set(parts) },
             )
-            StepButton(LineIcons.plus, s.splitMore, { set(parts + 1) }, testTag = "split-more", enabled = parts < MAX_PARTS)
+            StepButton(
+                LineIcons.plus, s.splitMore, { set(parts + 1) }, testTag = "split-more", enabled = parts < MAX_PARTS,
+                modifier = Modifier.focusRequester(more), next = fewer.takeIf { parts == MAX_PARTS - 1 },
+            )
             BasicText(s.splitMakes(parts), Modifier.testTag("split-makes"), style = type("body", p.ink))
         }
     }

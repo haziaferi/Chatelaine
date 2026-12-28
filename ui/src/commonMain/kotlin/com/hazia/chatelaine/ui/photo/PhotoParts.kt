@@ -62,6 +62,7 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
 import com.hazia.chatelaine.ui.components.rememberPicture
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /*
  * What the Item and Place pages share for their photos (item.md P11, place.md decision 12, camera.md decisions 4
@@ -246,15 +247,16 @@ internal fun PhotoViewFrame(
     // Named as a pane: a screen reader leaves out what it covers.
     Box((if (wide) holdsTab else Modifier).then(modifier).semantics { paneTitle = title }.background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
+            TitleRow(
+                {
+                    if (!wide) IconButton(LineIcons.back, s.back, onClose, testTag = "photo-back")
+                    else Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close", modifier = Modifier.focusRequester(close)) }
+                },
+                atStart = !wide,
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken(if (wide) "gutter" else "s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!wide) IconButton(LineIcons.back, s.back, onClose, testTag = "photo-back")
-                BasicText(title, Modifier.testTag("photo-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
-                if (wide) Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "photo-close", modifier = Modifier.focusRequester(close)) }
+                BasicText(title, Modifier.testTag("photo-title").semantics { heading() }, style = type("title", p.ink))
             }
             if (flag != null) Box(Modifier.padding(start = spaceToken("gutter"), end = spaceToken("gutter"), bottom = spaceToken("s"))) { flag() }
             Box(Modifier.testTag("photo-view").weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, content = view)

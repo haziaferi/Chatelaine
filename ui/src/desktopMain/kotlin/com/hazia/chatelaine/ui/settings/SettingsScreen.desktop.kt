@@ -42,6 +42,9 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.LocalKeyboard
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * The Windows layout (W1 to W4): the top bar (back to Search, "Settings"), then one column at `size-content`, left-aligned
@@ -55,7 +58,12 @@ internal actual fun SettingsLayout(model: SettingsModel, nav: Navigator) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val rootFocus = remember { FocusRequester() }
-    LaunchedEffect(state.askingStartBackups) { if (!state.askingStartBackups) rootFocus.requestFocus() }
+    val keyboard = LocalKeyboard.current
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(state.askingStartBackups) {
+        if (state.askingStartBackups) keyboard.opened() else if (!asked || !keyboard.back()) rootFocus.requestFocus()
+        asked = state.askingStartBackups
+    }
 
     Box(
         Modifier

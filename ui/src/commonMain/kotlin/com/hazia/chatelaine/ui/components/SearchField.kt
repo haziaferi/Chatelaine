@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -93,8 +94,16 @@ fun SearchField(
                 if (icon != null) Icon(icon, color = p.sub)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (placeholder.isNotEmpty()) {
+                        // A hint the field's name already says is not read a second time.
+                        val s = LocalStrings.current
+                        val named = label == placeholder || label == s.searchSpoken || label == s.linkFindSpoken
                         BasicText(
-                            placeholder, if (value.isEmpty()) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                            placeholder,
+                            when {
+                                value.isNotEmpty() -> Modifier.alpha(0f).clearAndSetSemantics { }
+                                named -> Modifier.semantics { hideFromAccessibility() }
+                                else -> Modifier
+                            },
                             style = type("body", p.sub),
                         )
                     }

@@ -31,8 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
@@ -53,6 +52,7 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.pickEnds
 
 /*
  * The marking screen (docs/design/camera.md decisions 8–10): the phone's (`Route.Regions`) in `androidMain`, Windows'
@@ -134,7 +134,15 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
         state.marks.forEachIndexed { i, mark ->
             val source = rememberSource()
             val lit = mark.regionId == state.selected
-            Row(
+            WithEnd(
+                {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            LineIcons.x, s.removeMarkOn(mark.name), { model.save { remove(mark.regionId) } }, testTag = "marked-$i-remove", tint = p.sub,
+                        )
+                        Icon(LineIcons.chevron, color = p.sub)
+                    }
+                },
                 Modifier.testTag("marked-$i").fillMaxWidth().heightIn(min = sizeToken("target"))
                     .background(if (lit) p.selected else Color.Transparent)
                     .bottomRule(sizeToken("rule"), p.rule)
@@ -142,14 +150,10 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
                     .clickable(interactionSource = source, indication = null, role = Role.Button) { onOpenItem(mark.itemId) }
                     .semantics { selected = lit }
                     .padding(start = spaceToken("xs")),
-                horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-                verticalAlignment = Alignment.CenterVertically,
+                space = spaceToken("s"),
+                under = Alignment.End,
             ) {
-                BasicText(mark.name, Modifier.weight(1f), style = type("body", p.ink))
-                IconButton(
-                    LineIcons.x, s.removeMarkOn(mark.name), { model.save { remove(mark.regionId) } }, testTag = "marked-$i-remove", tint = p.sub,
-                )
-                Icon(LineIcons.chevron, color = p.sub)
+                BasicText(mark.name, style = type("body", p.ink))
             }
         }
         if (state.unmarked.isNotEmpty()) {
@@ -163,14 +167,14 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
 }
 
 /** The name in the selected mark's bar keeps this width, more at a larger text size: a button that would take it goes under. */
-private val NAME_MIN = 120.sp
+private val NAME_MIN = 120.dp
 
 /** The selected mark's bar (`region-selected`): its name, Open (`region-open`), Remove mark (`region-remove`). */
 @Composable
 internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val nameMin = with(LocalDensity.current) { NAME_MIN.toDp() }
+    val nameMin = NAME_MIN * LocalDensity.current.fontScale
     FlowRow(
         modifier.testTag("region-selected").fillMaxWidth().background(p.surface)
             .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
@@ -180,7 +184,7 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
     ) {
         BasicText(
             mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
-            style = type("body", p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = type("body", p.ink),
         )
         ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
         TextButton(s.removeMark, LineIcons.bin, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
@@ -303,13 +307,11 @@ private fun PickLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon)
-        val ends: (@Composable () -> Unit)? = meta?.let { { BasicText(it, style = type("meta", p.sub)) } }
-        WithEnd(ends, Modifier.weight(1f)) {
+        WithEnd(pickEnds(meta, picked, tag), Modifier.weight(1f), under = if (meta == null) Alignment.End else Alignment.Start) {
             Column {
                 BasicText(label, style = type("body", p.ink))
                 if (sub != null) BasicText(sub, style = type("meta", p.sub))
             }
         }
-        if (picked) Icon(LineIcons.check)
     }
 }

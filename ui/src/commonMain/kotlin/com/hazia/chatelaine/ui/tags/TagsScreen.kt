@@ -57,6 +57,7 @@ import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.ReadWhileShown
+import com.hazia.chatelaine.ui.components.WithEnd
 
 /**
  * The Tags screen (docs/design/tags.md). The phone's layout (a list page, and a tag's page in its place) lives in
@@ -172,27 +173,29 @@ internal fun TagList(
 private fun KindListRow(kind: KindRow, i: Int, model: TagsModel, anchor: (String) -> Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
-    Row(
+    WithEnd(
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s"))) {
+                Tip(s.renameKindNamed(kind.shownName)) {
+                    IconButton(
+                        LineIcons.pencil, s.renameKindNamed(kind.shownName), { model.openSheet(TagsSheet.RenameKind(kind.id)) },
+                        testTag = "kind-$i-edit", modifier = anchor("kind-$i-edit"),
+                    )
+                }
+                Tip(s.removeKindNamed(kind.shownName)) {
+                    IconButton(
+                        LineIcons.x, s.removeKindNamed(kind.shownName), { model.launch { requestRemoveKind(kind.id) } },
+                        testTag = "kind-$i-delete",
+                    )
+                }
+            }
+        },
         // One node for a screen reader (the kind's name); its two buttons stay their own.
         Modifier.testTag("kind-$i").semantics(mergeDescendants = true) {}.fillMaxWidth().heightIn(min = sizeToken("target"))
             .bottomRule(sizeToken("rule"), p.rule).padding(start = spaceToken("gutter"), end = spaceToken("s")),
-        horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(kind.shownName, Modifier.weight(1f), style = type("body", p.ink))
-        Tip(s.renameKindNamed(kind.shownName)) {
-            IconButton(
-                LineIcons.pencil, s.renameKindNamed(kind.shownName), { model.openSheet(TagsSheet.RenameKind(kind.id)) },
-                testTag = "kind-$i-edit", modifier = anchor("kind-$i-edit"),
-            )
-        }
-        Tip(s.removeKindNamed(kind.shownName)) {
-            IconButton(
-                LineIcons.x, s.removeKindNamed(kind.shownName), { model.launch { requestRemoveKind(kind.id) } },
-                testTag = "kind-$i-delete",
-            )
-        }
-    }
+        space = spaceToken("s"),
+        under = Alignment.End,
+    ) { BasicText(kind.shownName, style = type("body", p.ink)) }
 }
 
 /** A line under the page's title (`tag-path`, `tag-count`, `subtags-none`): `meta` in `colour-sub`, at the gutter. */

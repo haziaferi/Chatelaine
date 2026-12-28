@@ -27,7 +27,8 @@ fun AndroidComposeTestRule<*, MainActivity>.saidByTalkBack(tag: String): List<St
         val provider = checkNotNull(composeView(activity.window.decorView)) { "no Compose view" }.accessibilityNodeProvider
         fun words(node: Int): List<String> {
             val info = provider.createAccessibilityNodeInfo(node) ?: return emptyList()
-            val own = info.contentDescription ?: info.text
+            // What is hidden from a screen reader is still in the tree, as not important.
+            val own = (info.contentDescription ?: info.text).takeIf { info.isImportantForAccessibility }
             // Compose gives the ids of a node's children as it gives the node, in the order they are read.
             return listOfNotNull(own?.toString()?.ifBlank { null }) + children(info).flatMap(::words)
         }

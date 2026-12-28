@@ -152,8 +152,7 @@ fun PickRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color = if (enabled) p.ink else p.sub)
-        val ends: (@Composable () -> Unit)? = count?.let { { BasicText(it, style = type("meta", p.sub)) } }
-        WithEnd(ends, Modifier.weight(1f)) {
+        WithEnd(pickEnds(count, picked == true, testTag), Modifier.weight(1f), under = if (count == null) Alignment.End else Alignment.Start) {
             Column {
                 BasicText(
                     marked(label, words, FontWeight.Bold),
@@ -163,6 +162,15 @@ fun PickRow(
                 if (!sub.isNullOrEmpty()) BasicText(sub, Modifier.testTag("$testTag-sub").clearAndSetSemantics { text = AnnotatedString(subSpoken.orEmpty()) }, style = type("meta", p.sub))
             }
         }
-        if (picked == true) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
+    }
+}
+
+/** What a picker's row ends with: its [count] or reason, and the check (`-check`) of the one picked; null for neither. */
+internal fun pickEnds(count: String?, picked: Boolean, testTag: String): (@Composable () -> Unit)? = if (count == null && !picked) null else {
+    {
+        Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("m")), verticalAlignment = Alignment.CenterVertically) {
+            if (count != null) BasicText(count, Modifier.weight(1f, fill = false), style = type("meta", LocalPalette.current.sub))
+            if (picked) Icon(LineIcons.check, Modifier.testTag("$testTag-check"))
+        }
     }
 }

@@ -1,11 +1,9 @@
 package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -45,6 +42,7 @@ import com.hazia.chatelaine.ui.search.ResultCount
 import com.hazia.chatelaine.ui.search.SearchEmpty
 import com.hazia.chatelaine.ui.search.notPlaced
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
  * The phone layout, as Search's (field at the bottom, in thumb reach): the title and ✕; every result with its box
@@ -68,18 +66,16 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
             val crowded = crowded(maxHeight)
             val list = rememberResultsList(crowded, search.resultWords)
             val head = @Composable {
-                Row(
+                TitleRow(
+                    { IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close") }, atStart = false,
                     Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                         .padding(start = spaceToken("gutter"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
-                    horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(
                         s.addItemsTitle(state.tag?.name.orEmpty()),
-                        Modifier.testTag("tag-items-title").weight(1f).semantics { heading() },
+                        Modifier.testTag("tag-items-title").semantics { heading() },
                         style = type("title", p.ink),
                     )
-                    IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close")
                 }
             }
             Column(Modifier.fillMaxSize()) {

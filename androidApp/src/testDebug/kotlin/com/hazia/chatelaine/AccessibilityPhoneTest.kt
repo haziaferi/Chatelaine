@@ -1,6 +1,7 @@
 package com.hazia.chatelaine
 
 import android.view.View
+import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -29,11 +30,20 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.app.AppData
+import com.hazia.chatelaine.data.app.RecoveryState
 import com.hazia.chatelaine.data.io.bytesSource
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.place.NewPhotoVia
 import com.hazia.chatelaine.ui.theme.Tokens
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -74,6 +84,7 @@ open class AccessibilityPhoneTest {
     private lateinit var wardrobe: String
     private lateinit var scarf: String
     private lateinit var sewing: String
+    private lateinit var clothes: String
 
     @Before
     fun seed() {
@@ -92,16 +103,26 @@ open class AccessibilityPhoneTest {
             inv.setQuantity(scarf, 1, approx = false)
             inv.setQuantity(scarf, 2, approx = true)
             val buttons = inv.addItem("Bottoni di madreperla", wardrobe)
+            // Names of one long word, as wide as a line has room for beside nothing else.
+            val dryer = inv.addItem("Asciugabiancheria", wardrobe)
             inv.addItem("Candeggina delicata", sink)
             inv.addItem("Spille")
             sewing = inv.addTag("cucito")
             val bits = inv.addTag("bottoni di madreperla", sewing)
             inv.addTag("cucina")
-            val winter = inv.addTag("inverno", inv.addTag("abbigliamento"))
+            clothes = inv.addTag("abbigliamento")
+            val winter = inv.addTag("inverno", clothes)
             inv.tag(listOf(scarf, buttons), bits)
             inv.tag(listOf(scarf), winter)
             inv.tagPlace(wardrobe, winter)
-            inv.addRegion(app.photos.add(null, wardrobe, picture(3)), 0.3, 0.3, 0.4, 0.4, buttons)
+            val appliances = inv.addTag("Elettrodomestici")
+            inv.tag(listOf(scarf), appliances)
+            inv.tagPlace(wardrobe, appliances)
+            inv.addKind("Elettrodomestici")
+            inv.addKind("Stagione")
+            val photo = app.photos.add(null, wardrobe, picture(3))
+            inv.addRegion(photo, 0.3, 0.3, 0.4, 0.4, buttons)
+            inv.addRegion(photo, 0.75, 0.75, 0.2, 0.2, dryer)
             inv.setPhotoOutdated(wardrobe, true)
             app.photos.add(scarf, null, picture(5))
             val care = app.fields.define("Lavaggio", FieldType.CHOICE, options = listOf("Da portare in lavanderia", "A mano"))
@@ -113,11 +134,13 @@ open class AccessibilityPhoneTest {
                 app.fields.attachToPlace(field, wardrobe)
                 app.fields.attachToItem(field, scarf)
             }
+            app.fields.set(scarf, care, FieldInput.Choice(listOf(app.fields.options(care).first().id)))
             app.fields.set(scarf, width, FieldInput.Number(10.0, "cm"))
             app.fields.set(scarf, width, FieldInput.Number(12.0, "cm"))
             for (owner in listOf(wardrobe, scarf)) {
                 app.fields.set(owner, manual, FieldInput.Web("https://example.org"))
                 app.fields.addLink(owner, link, buttons)
+                app.fields.addLink(owner, link, dryer)
                 app.fields.addLink(owner, link, sink)
             }
             app.fields.attachToTag(care, winter)
@@ -297,8 +320,24 @@ open class AccessibilityPhoneTest {
         sheet("Earlier notes", "notes-earlier")
         sheet("Link to", "link-add-0", keyboard = true)
         sheet("A field's earlier values", "field-2-earlier")
+        sheet("Split an item", "item-split", shows = "split-confirm", keyboard = true)
+        sheet("Add a field", "field-add")
+        sheet("Add a photo", "item-photo-add", shows = "photo-add-gallery")
         sheet("Delete an item", "item-delete", shows = "delete-confirm")
-        sheet("An item's photo", "item-photo-0", shows = "photo-title")
+        aPhoto("An item's photo", "item-photo-0")
+        tap("qty-more")
+        waitFor("outdated-close")
+        look("An item: is the photo right")
+    }
+
+    /** The photo view that [tag] opens, and the question of its delete. */
+    private fun aPhoto(name: String, tag: String, at: Float = 0.5f) {
+        compose.onNodeWithTag(tag).performScrollTo().performTouchInput { click(Offset(width * at, height * 0.5f)) }
+        waitFor("photo-title")
+        look(name)
+        sheet("$name: delete", "photo-delete", shows = "photo-delete-confirm")
+        back()
+        waitFor("photo-title", there = false)
     }
 
     @Test
@@ -315,6 +354,24 @@ open class AccessibilityPhoneTest {
         sheet("New place inside", "place-child-add", keyboard = true)
         sheet("New item inside", "place-item-add", keyboard = true)
         sheet("Delete a place", "place-delete", shows = "delete-confirm", keyboard = true)
+        sheet("Add a field to a place", "field-add")
+        sheet("A place's link", "link-add-0", keyboard = true)
+        // Beside the mark, which would open its item.
+        aPhoto("A place's photo", "place-photo", at = 0.05f)
+        val page = session.placePage(wardrobe)
+        compose.runOnIdle { runBlocking { page.newPhoto(NewPhotoVia.Sheet) } }
+        waitFor("replace-confirm")
+        look("Replace a photo")
+        back()
+        waitFor("replace-confirm", there = false)
+        runBlocking { session.app.inventory.setPhotoOutdated(wardrobe, false) }
+        compose.waitUntil(timeoutMillis = 5_000) { page.state.value.place?.photoOutdated == false }
+        tap("place-item-add")
+        waitFor("new-here-field")
+        compose.onNodeWithTag("new-here-field").performTextInput("Asciugacapelli")
+        tap("new-here-add")
+        waitFor("outdated-close")
+        look("A place: is the photo right")
     }
 
     @Test
@@ -323,9 +380,23 @@ open class AccessibilityPhoneTest {
         waitFor("tag-row-0")
         look("Tags")
         sheet("New tag", "tag-new", keyboard = true)
-        tap("tag-row-1")
+        sheet("New kind", "kind-new", shows = "rename-title", keyboard = true)
+        val kinds = session.tags.state.value.kinds.map { it.shownName }
+        sheet("Rename a kind", "kind-${kinds.indexOf("Elettrodomestici")}-edit", shows = "rename-title", keyboard = true)
+        sheet("Remove a kind", "kind-${kinds.indexOf("Stagione")}-delete", shows = "kind-remove-confirm")
+        for (row in listOf("tag-row-1", "tag-row-3")) {
+            tap(row)
+            waitFor("tag-title")
+            look("A tag, $row")
+            back()
+            waitFor(row)
+        }
+        // A name as wide as a sheet's title has room for.
+        tap("tag-row-0")
         waitFor("tag-title")
         look("A tag")
+        sheet("New sub-tag", "tag-new-sub", keyboard = true)
+        sheet("Delete a tag", "tag-delete", shows = "delete-confirm")
         sheet("Rename a tag", "tag-rename", shows = "rename-title", keyboard = true)
         sheet("Move a tag", "tag-move", keyboard = true)
         sheet("A tag's kind", "tag-kind", keyboard = true)
@@ -336,6 +407,14 @@ open class AccessibilityPhoneTest {
         waitFor("suggest-tag-0")
         look("Add items to a tag, tags suggested", keyboard = true)
         resultShowsWhileTyping()
+        open(Route.TagItems(clothes))
+        compose.waitUntil(timeoutMillis = 5_000) { session.nav.stack.value.last() == Route.TagItems(clothes) }
+        waitFor("row-0")
+        look("Add items to a tag with a long name")
+        tap("row-0")
+        back()
+        waitFor("leave-keep")
+        look("Leave items unsaved")
     }
 
     @Test
@@ -354,6 +433,9 @@ open class AccessibilityPhoneTest {
             tap(row)
             waitFor("field-name-label")
             look("A field, $row", keyboard = true)
+            if (exists("field-tag-add")) sheet("A field, $row: Add tag", "field-tag-add", keyboard = true)
+            if (exists("field-delete")) sheet("A field, $row: Delete", "field-delete", shows = "delete-confirm")
+            if (exists("field-choice-0-remove")) sheet("A field, $row: Remove choice", "field-choice-0-remove", shows = "choice-remove-confirm")
             back()
             waitFor(row)
         }
@@ -373,6 +455,25 @@ open class AccessibilityPhoneTest {
         tap("trash-empty")
         waitFor("empty-trash-confirm")
         look("Empty the trash")
+        backupsThatWait()
+    }
+
+    /** Settings after a database that would not open (R50): the app over the same data, saying so. */
+    private fun backupsThatWait() {
+        val held = object : AppData by session.app {
+            override suspend fun recovery() = RecoveryState(listOf("chatelaine.db.unopenable"), waitingForOwnLog = true, backupsHeld = true)
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val mine = AppSession(held, session.settings, scope, deviceTag = "it-IT", files = session.files)
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            compose.runOnUiThread { mine.nav.open(Route.Settings) }
+            waitFor("notice-start-backups")
+            look("Settings, backups waiting")
+            sheet("Start backups", "notice-start-backups", shows = "start-backups-confirm")
+        } finally {
+            scope.cancel()
+        }
     }
 
     /** The place page behind its photo, and the marking screen behind its picker, are not there for a screen reader. */
@@ -399,6 +500,14 @@ open class AccessibilityPhoneTest {
         open(Route.Regions(wardrobe))
         waitFor("region-0")
         look("Marking a photo")
+        val regions = session.regions(wardrobe)
+        for (mark in regions.state.value.marks) {
+            compose.runOnIdle { regions.select(mark.regionId) }
+            waitFor("region-selected")
+            look("Marking a photo: ${mark.name} selected")
+        }
+        compose.runOnIdle { regions.select(null) }
+        waitFor("region-selected", there = false)
         compose.onNodeWithTag("regions-photo").performTouchInput {
             down(Offset(width * 0.05f, height * 0.05f))
             for (i in 1..4) moveTo(Offset(width * (0.05f + 0.05f * i), height * (0.05f + 0.05f * i)))
@@ -418,6 +527,34 @@ open class AccessibilityPhoneTest {
         session.camera(camera).refused()
         waitFor("camera-denied-title")
         look("The camera is off")
+    }
+
+    /** What a screen reader finds on a control whose words on the screen say less than it does: all of it, and once. */
+    @Test
+    fun eachIsReadOnce() {
+        val s = ItStrings
+        open(Route.Item(scarf))
+        waitFor("field-3-label")
+        val web = (0..4).first { exists("field-$it-open") }
+        compose.onNodeWithTag("field-$web-open").performScrollTo()
+        assertEquals(listOf(s.openLinkOf("Istruzioni")), compose.saidByTalkBack("field-$web-open"))
+        compose.onNodeWithTag("item-place-path-0").performScrollTo()
+        assertEquals(1, compose.saidByTalkBack("item-place-path-0").size)
+        tap("item-move")
+        waitFor("move-field")
+        assertEquals(listOf(s.findPlace), compose.saidByTalkBack("move-field"))
+        back()
+        waitFor("move-field", there = false)
+        tap("link-add-0")
+        waitFor("link-find")
+        assertEquals(listOf(s.linkFindSpoken), compose.saidByTalkBack("link-find"))
+        open(Route.Search)
+        waitFor("search-field")
+        assertEquals(listOf(s.searchSpoken), compose.saidByTalkBack("search-field"))
+        // A hint that says something else than the field's name is read too.
+        open(Route.QuickAdd)
+        waitFor("quick-field")
+        assertEquals(listOf(s.quickAddTitle, s.itemName), compose.saidByTalkBack("quick-field"))
     }
 
     /** What each Restore says, and the row it is in: which one it is, once, and never a whole note again. */
@@ -450,6 +587,15 @@ private fun TextLayoutResult.fault(): String? {
     val lines = 0 until lineCount
     // Not hasVisualOverflow: true for any centred label narrower than the room it was given.
     val cut = didOverflowHeight || lines.any { isLineEllipsized(it) || getLineRight(it) > layoutInput.constraints.maxWidth + 0.5f }
-    val broken = lines.any { line -> getLineEnd(line).let { it in 1 until words.length && words[it - 1].isLetter() && words[it].isLetter() } }
+    val broken = lines.any { line ->
+        val end = getLineEnd(line)
+        end in 1 until words.length && words[end - 1].isLetter() && words[end].isLetter() && !words.isInFileName(end)
+    }
     return if (cut) "is cut" else if (broken) "is broken in a word" else null
+}
+
+/** Whether [at] is inside a file's name or an address, which has no spaces to break at. */
+private fun String.isInFileName(at: Int): Boolean {
+    val word = substring(0, at).takeLastWhile { !it.isWhitespace() } + substring(at).takeWhile { !it.isWhitespace() }
+    return Regex("\\p{L}\\.\\p{L}").containsMatchIn(word)
 }

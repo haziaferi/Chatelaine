@@ -48,6 +48,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.place.FieldRow
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.WithEnd
 
 /** What the page does for a link field: open a link, take one off, and open the picker, whose button gets [pickModifier]. */
 internal class LinkActions(
@@ -78,21 +79,29 @@ internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions) {
         ) {
             // Read too: an item's name and line can be the same as a place's.
             if (target.isPlace) Icon(placeIcon(target), Modifier.semantics { contentDescription = s.placeLabel }, color = p.sub)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
-                BasicText(target.name, style = type("name", p.ink))
-                val detail = target.detail(s)
-                if (detail.isNotEmpty()) {
-                    val said = target.detail(s, spoken = true)
-                    BasicText(
-                        detail, Modifier.testTag("link-$i-$n-meta").clearAndSetSemantics { text = AnnotatedString(said) },
-                        style = type("meta", p.sub),
-                    )
+            WithEnd(
+                {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("m")), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            LineIcons.x, s.removeTagNamed(target.name), { actions.onRemove(target) }, testTag = "link-$i-$n-remove", tint = p.sub,
+                        )
+                        Icon(LineIcons.chevron, color = p.sub)
+                    }
+                },
+                Modifier.weight(1f), under = Alignment.End,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spaceToken("xs"))) {
+                    BasicText(target.name, style = type("name", p.ink))
+                    val detail = target.detail(s)
+                    if (detail.isNotEmpty()) {
+                        val said = target.detail(s, spoken = true)
+                        BasicText(
+                            detail, Modifier.testTag("link-$i-$n-meta").clearAndSetSemantics { text = AnnotatedString(said) },
+                            style = type("meta", p.sub),
+                        )
+                    }
                 }
             }
-            IconButton(
-                LineIcons.x, s.removeTagNamed(target.name), { actions.onRemove(target) }, testTag = "link-$i-$n-remove", tint = p.sub,
-            )
-            Icon(LineIcons.chevron, color = p.sub)
         }
     }
     val change = !row.def.multi && row.links.isNotEmpty()

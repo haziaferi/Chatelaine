@@ -27,6 +27,7 @@ import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -237,5 +238,118 @@ class KeyboardWindowsTest {
         assertEquals("search-field", focused())
         press(Key.Spacebar)
         assertEquals(emptySet(), session.search.selection.state.value.selected)
+    }
+
+    private fun ComposeUiTest.withCtrl(key: Key) {
+        onAllNodes(isRoot()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(key) } }
+        waitForIdle()
+    }
+
+    /** The open item comes back as a selection ends, without the cursor: Ctrl+Z is still the selection's. */
+    @Test
+    fun theItemComesBackWithoutTheCursor() = withApp({ app ->
+        app.inventory.addPlace("Shed")
+        listOf("Buttons", "Needles", "Pins").map { app.inventory.addItem(it) }
+    }) { session, items ->
+        waitFor("row-2")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        assertEquals("item-name", focused())
+        runOnIdle { session.search.selection.selectAll(items.drop(1)) }
+        waitFor("search-move")
+        waitFor("item-name", there = false)
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-field")
+        onNodeWithTag("move-0").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitFor("undo-text")
+        waitFor("item-name")
+        assertNotEquals("item-name", focused())
+        withCtrl(Key.Z)
+        waitUntil { runBlocking { session.app.inventory.items().all { it.placeId == null } } }
+    }
+
+    /** One opened while selecting has had the cursor by the time a panel covers it, and does not take it back. */
+    @Test
+    fun anItemOpenedWhileSelectingTakesTheCursorOnce() = withApp({ app ->
+        app.inventory.addPlace("Shed")
+        listOf("Buttons", "Needles", "Pins").map { app.inventory.addItem(it) }
+    }) { session, items ->
+        waitFor("row-2")
+        runOnIdle { session.search.selection.selectAll(items.drop(1)) }
+        waitFor("search-move")
+        onNodeWithTag("row-0").performClick()
+        waitFor("item-name")
+        assertEquals("item-name", focused())
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-field")
+        onNodeWithTag("move-close").performClick()
+        waitFor("item-name")
+        assertNotEquals("item-name", focused())
+    }
+
+    /** The same for Quick add in the pane: its own last add stays. */
+    @Test
+    fun quickAddComesBackWithoutTheCursor() = withApp({ app ->
+        app.inventory.addPlace("Shed")
+        listOf("Buttons", "Needles").map { app.inventory.addItem(it) }
+    }) { session, items ->
+        waitFor("row-1")
+        withCtrl(Key.N)
+        waitFor("quick-field")
+        assertEquals("quick-field", focused())
+        runOnIdle { session.search.selection.selectAll(items) }
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-field")
+        onNodeWithTag("move-close").performClick()
+        waitFor("quick-field")
+        assertNotEquals("quick-field", focused())
+        withCtrl(Key.N)
+        assertEquals("quick-field", focused())
+    }
+
+    /** Ctrl+F and Ctrl+N wait while a panel of the open item has the keys. */
+    @Test
+    fun searchsKeysWaitForAnOpenPanel() = withApp({ app -> app.inventory.addItem("Drill") }) { session, drill ->
+        runOnIdle { session.nav.open(Route.Item(drill)) }
+        waitFor("item-tag-add")
+        tabTo("item-tag-add")
+        press(Key.Enter)
+        waitFor("item-panel")
+        val at = focused()
+        for (key in listOf(Key.F, Key.N)) {
+            withCtrl(key)
+            assertEquals(at, focused())
+            assertTrue(exists("item-panel") && !exists("quick-field"))
+        }
+    }
+
+    /** Fewer, down to the least: the keys go on to More, not to the panel's ✕, where one more Enter would close it. */
+    @Test
+    fun splitKeepsTheKeysAtItsLeast() = withApp({ app -> app.inventory.addItem("Drill") }) { session, drill ->
+        runOnIdle { session.nav.open(Route.Item(drill)) }
+        waitFor("item-split")
+        tabTo("item-split")
+        press(Key.Enter)
+        waitFor("split-more")
+        tabTo("split-more")
+        press(Key.Enter)
+        tabTo("split-less")
+        press(Key.Enter)
+        assertEquals("split-more", focused())
+    }
+
+    /** The trash's question gives the keys back to its button. */
+    @Test
+    fun theTrashGivesTheKeysBack() = withApp({ app -> listOf("Drill", "Saw").forEach { app.inventory.trashItem(app.inventory.addItem(it)) } }) { session, _ ->
+        runOnIdle { session.nav.open(Route.Trash) }
+        waitFor("trash-row-1")
+        tabTo("trash-empty")
+        press(Key.Enter)
+        waitFor("empty-trash-dialog")
+        press(Key.Escape)
+        waitFor("empty-trash-dialog", there = false)
+        assertEquals("trash-empty", focused())
     }
 }
