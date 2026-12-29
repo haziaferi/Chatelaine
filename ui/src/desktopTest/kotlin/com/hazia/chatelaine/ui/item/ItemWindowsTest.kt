@@ -488,6 +488,36 @@ class ItemWindowsTest {
         waitText("item-quantity", "3")
     }
 
+    /** R28: Ctrl+Shift+S and the button from a field being typed in: the panel offers the count as typed. */
+    @Test
+    fun splitTakesTheCountJustTyped() = withSession { f ->
+        openPins()
+        onNodeWithTag("item-quantity").performTextReplacement("4")
+        ctrl(Key.S, "item-quantity", shift = true)
+        waitText("split-makes", "Makes 4 items of 1 (How many is 4).")
+        keys("split-confirm") { pressKey(Key.Escape) }
+        waitGone("split-confirm")
+        // The page reads its item again late: the panel does not wait for that.
+        f.failing.changesHeld = true
+        onNodeWithTag("item-quantity").performTextReplacement("5")
+        onNodeWithTag("item-split").performClick()
+        waitText("split-makes", "Makes 5 items of 1 (How many is 5).")
+        f.failing.changesHeld = false
+        onNodeWithTag("split-confirm").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.count { it.name == "Pins" } == 5 }
+    }
+
+    /** W2: from the results, where the arrows go on, Ctrl+Shift+S splits the open item, a count not saved yet taken too. */
+    @Test
+    fun ctrlShiftSFromTheResultsSplitsTheOpenItem() = withSession { f ->
+        openPins()
+        onNodeWithTag("search-screen").requestFocus()
+        val page = f.session.openItemPage!!
+        runOnIdle { page.editCount("4") }
+        ctrl(Key.S, "search-screen", shift = true)
+        waitText("split-makes", "Makes 4 items of 1 (How many is 4).")
+    }
+
     @Test
     fun removingATagShowsTheUndoBar() = withSession { f ->
         openPins()

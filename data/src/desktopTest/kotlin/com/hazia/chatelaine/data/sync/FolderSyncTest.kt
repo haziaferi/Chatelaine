@@ -717,6 +717,53 @@ class FolderSyncTest {
         }
     }
 
+    /**
+     * R28: a split made on one device has its fields and values on the other, where a new item's own value can change;
+     * the split undone, neither device keeps anything of the new items, the change made elsewhere included.
+     */
+    @Test
+    fun aSplitsFieldsReachTheOtherDeviceAndGoWithItsUndo() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val lamp = a.create("lamp")
+        val colour = runBlocking { a.fields.define("colour", FieldType.TEXT, itemId = lamp) }
+        val made = runBlocking { a.fields.define("made", FieldType.DATE, itemId = lamp) }
+        runBlocking {
+            a.fields.set(lamp, colour, FieldInput.Text("brass"))
+            a.fields.set(lamp, made, FieldInput.Date(2019, 6, null))
+            a.inventory.setQuantity(lamp, 3, approx = false)
+        }
+        w.settle(listOf(a, b))
+
+        w.syncthing.now = 10
+        val parts = runBlocking { a.inventory.splitItem(lamp, 3) }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) for (part in parts) runBlocking {
+            assertEquals(setOf(colour, made), d.fields.fieldsFor(part).map { it.id }.toSet(), "${d.name}: $part")
+            assertEquals(FieldInput.Text("brass"), d.fields.get(part, colour))
+            assertEquals(FieldInput.Date(2019, 6, null), d.fields.get(part, made))
+        }
+
+        w.syncthing.now = 20
+        runBlocking { b.fields.set(parts[1], colour, FieldInput.Text("gold")) }
+        w.settle(listOf(a, b))
+        assertEquals(
+            listOf("brass", "gold", "brass").map { FieldInput.Text(it) },
+            parts.map { runBlocking { a.fields.get(it, colour) } },
+        )
+
+        w.syncthing.now = 30
+        runBlocking { a.inventory.undoSplit(lamp, parts.drop(1), 3, approx = false) }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) {
+            assertEquals(setOf(lamp), d.rows().keys, d.name)
+            assertEquals(2, d.rows(FIELD_VALUE).size, d.name)
+            assertEquals(2, d.rows(FIELD_ATTACH).size, d.name)
+            assertEquals(FieldInput.Text("brass"), runBlocking { d.fields.get(lamp, colour) })
+        }
+    }
+
     /** A snapshot can hold a row beside the purge of its owner in one chunk: the row is dropped, not applied. */
     @Test
     fun aRowAndThePurgeOfItsOwnerInOneFileLeaveNoRow() {

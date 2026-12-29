@@ -671,7 +671,8 @@ class ItemModel(
     /**
      * Opens Split's sheet once what is typed on the page is saved: the sheet says how many the count makes, and every
      * item of the split has the name, the notes and the values as typed (on the phone a tap on Split does not leave the
-     * field). One that cannot be saved shows its bar instead.
+     * field). When a save fails, its bar shows instead; a blank name, or a value that does not read as its type, is put
+     * back as on leaving the field, and the sheet opens.
      */
     suspend fun openSplit() {
         val failures = _state.value.failures

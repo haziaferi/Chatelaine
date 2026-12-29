@@ -656,7 +656,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** A set of identical things can be one item with a quantity ("headphones ×3"), and it can be split into separate items later, each with the same name, place, notes, tags and custom fields with their values; its photos stay with the first.
 
-**Evidence:** The split and its Undo: `ItemTagTest.splitThreeHeadphonesIntoThree`, `undoSplitDeletesTheCopiesAndRestoresTheCount`; the fields: `FieldsTest.everyItemOfASplitKeepsTheFieldsAndTheirValues`, `aSplitCopiesWhatTheItemKeepsStored`; what is typed right before: `ItemModelTest.aSplitSavesWhatIsTypedFirst`, `ItemPhoneTest.whatIsTypedBeforeASplitIsOnEveryItem`, 2026-12-29. Not checked yet: R06 at stage 4.
+**Evidence:** The split and its Undo: `ItemTagTest.splitThreeHeadphonesIntoThree`, `undoSplitDeletesTheCopiesAndRestoresTheCount`; the fields: `FieldsTest.everyItemOfASplitKeepsTheFieldsAndTheirValues`, `aSplitCopiesWhatTheItemKeepsStored`; what is typed right before: `ItemModelTest.aSplitSavesWhatIsTypedFirst`, `ItemPhoneTest.whatIsTypedBeforeASplitIsOnEveryItem`, `ItemWindowsTest.splitTakesTheCountJustTyped`; on two devices: `FolderSyncTest.aSplitsFieldsReachTheOtherDeviceAndGoWithItsUndo`, 2026-12-30. Not checked yet: R06 at stage 4.
 
 **Acceptance:** "Headphones ×3" is one item with a count of 3; splitting it makes three items of 1 with the same name, place, notes and tags, and Undo makes it one item of 3 again. At stage 4, R06 passes with the three headphones saved as one item with a count of three. Each item of a split keeps the custom fields and their values.
 
