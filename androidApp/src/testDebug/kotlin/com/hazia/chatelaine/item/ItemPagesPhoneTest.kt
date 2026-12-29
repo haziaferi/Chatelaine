@@ -63,7 +63,8 @@ class ItemPagesPhoneTest {
             pageB.editNotes("On the shelf")
             app.failing = true
             session.closeItemPage(b) // fails with nothing open: B's screen comes back, once
-            waitUntil("B back") { session.openItemPage === pageB }
+            // The page is taken up first, its screen put on the stack next.
+            waitUntil("B back") { session.openItemPage === pageB && session.nav.stack.value.size == 2 }
             assertEquals(listOf(Route.Search, Route.Item(b)), session.nav.stack.value)
             // Both ends have settled: no further reopen can come.
             waitUntil("two ends settled") { session.itemPageSettles.value == 2 }
