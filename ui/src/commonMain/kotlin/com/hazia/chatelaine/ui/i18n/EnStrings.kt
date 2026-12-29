@@ -515,6 +515,7 @@ object EnStrings : Strings {
     override fun linkSelf(place: Boolean) = if (place) "this place" else "this item"
     override fun linkNothing(text: String) = "Nothing is called “$text”."
     override fun linkRemoved(name: String, field: String) = "Removed “$name” from “$field”"
+    override fun fieldRemovedOne(field: String) = "Removed “$field”"
     override fun fieldTypeFixed(type: String) = "$type · the type can’t be changed"
     override val choicesLabel = "Choices"
     override val addChoice = "Add choice"

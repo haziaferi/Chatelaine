@@ -520,6 +520,9 @@ interface Strings {
     fun linkSelf(place: Boolean): String
     fun linkNothing(text: String): String
     fun linkRemoved(name: String, field: String): String
+
+    /** The undo bar after a field's ✕ on an item's or a place's page. */
+    fun fieldRemovedOne(field: String): String
     fun fieldTypeFixed(type: String): String
     val choicesLabel: String
     val addChoice: String

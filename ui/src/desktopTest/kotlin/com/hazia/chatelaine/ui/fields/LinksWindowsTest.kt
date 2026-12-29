@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.fields
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,12 +12,15 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
@@ -39,6 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** A link field in Search's item pane and Places' place pane on Windows (docs/design/fields.md decision 10). */
 @OptIn(ExperimentalTestApi::class)
@@ -150,6 +155,45 @@ class LinksWindowsTest {
         waitFor("link-0-0")
         onNodeWithTag("link-0-0").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("item-name").assertTextEquals("Rubber gloves") }.isSuccess }
+    }
+
+    /** R46: ✕ beside the name of a field added here takes it off, from the keyboard too; one from a tag has none. */
+    @Test
+    fun aFieldIsTakenOff() = withHome { h ->
+        runBlocking {
+            val inv = h.app.inventory
+            val tag = inv.addTag("cleaning")
+            inv.tag(listOf(h.bleach), tag)
+            inv.tagPlace(h.cabinet, tag)
+            h.app.fields.define("Amount", FieldType.TEXT, tagIds = listOf(tag))
+            h.app.fields.addLink(h.bleach, h.goesWith, h.cloths)
+        }
+        runOnIdle { h.session.nav.open(Route.Item(h.bleach)) }
+        waitFor("field-1-remove")
+        onNodeWithTag("field-0-label").assertTextEquals("Amount")
+        assertFalse(exists("field-0-remove"))
+        waitFor("link-1-0")
+        onNodeWithTag("field-1-remove").performScrollTo().assertContentDescriptionEquals("Remove Goes with")
+        onNodeWithTag("field-1-remove").requestFocus()
+        onNodeWithTag("field-1-remove").performKeyInput { pressKey(Key.Enter) }
+        waitGone("field-1-label")
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextEquals("Removed “Goes with”")
+        assertTrue(exists("field-0-label"))
+        // The pane has the keys again: Ctrl+Z is Undo.
+        waitForIdle()
+        onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        waitFor("link-1-0")
+        onNodeWithTag("link-1-0").assertTextContains("Window cloths")
+
+        runOnIdle { h.session.places.open(h.cabinet); h.session.nav.open(Route.Places) }
+        waitFor("field-1-remove")
+        assertFalse(exists("field-0-remove"))
+        onNodeWithTag("field-1-remove").performScrollTo().performClick()
+        waitGone("field-1-label")
+        waitFor("undo")
+        onNodeWithTag("undo").performClick()
+        waitFor("field-1-label")
     }
 
     /** From an item's pane, a link to a place opens it in Places; the panel keeps its place as its list changes. */

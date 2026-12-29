@@ -523,6 +523,7 @@ object ItStrings : Strings {
     override fun linkSelf(place: Boolean) = if (place) "questo posto" else "questo oggetto"
     override fun linkNothing(text: String) = "Nessun oggetto o posto si chiama «$text»."
     override fun linkRemoved(name: String, field: String) = "Collegamento rimosso: «$name»"
+    override fun fieldRemovedOne(field: String) = "Tolto il campo «$field»"
     override fun fieldTypeFixed(type: String) = "$type · il tipo non si può cambiare"
     override val choicesLabel = "Scelte"
     override val addChoice = "Aggiungi scelta"

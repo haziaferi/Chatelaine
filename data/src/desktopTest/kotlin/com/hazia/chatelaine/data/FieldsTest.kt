@@ -22,6 +22,7 @@ class FieldsTest {
     private val writes = LocalWrites(db, clock)
     private val inventory = Inventory(db, writes)
     private val fields = Fields(db, writes)
+    private val history = History(db, writes)
 
     @AfterTest
     fun close() = db.close()
@@ -314,6 +315,56 @@ class FieldsTest {
         fields.addLink(jar, links, shelf)
         inventory.deletePlace(shelf)
         assertEquals(0, fields.valueCount(links))
+    }
+
+    /** R44: a number, a date and a web link can be emptied; the other types take no empty text. */
+    @Test
+    fun aValueIsEmptied() = run {
+        val jar = inventory.addItem("jar")
+        val held = mapOf(
+            FieldType.NUMBER to FieldInput.Number(5.0, "kg"), FieldType.DATE to FieldInput.Date(2027, 3, 31),
+            FieldType.WEB_LINK to FieldInput.Web("https://example.org"),
+        )
+        for ((type, value) in held) {
+            val def = fields.define("a ${type.name}", type).also { fields.attachToItem(it, jar) }
+            fields.set(jar, def, value)
+            fields.set(jar, def, FieldInput.EMPTIED)
+            assertEquals(FieldInput.EMPTIED, fields.get(jar, def))
+            assertEquals(0, fields.valueCount(def))
+            assertFailsWith<IllegalArgumentException> { fields.set(jar, def, FieldInput.Text("soon")) }
+            // Among its earlier values the one before is there to be put back.
+            history.restore(history.earlierFieldValues(jar, def).single())
+            assertEquals(value, fields.get(jar, def))
+        }
+        for (type in listOf(FieldType.CHOICE, FieldType.CHECKBOX, FieldType.LINK)) {
+            val def = fields.define("a ${type.name}", type).also { fields.attachToItem(it, jar) }
+            assertFailsWith<IllegalArgumentException> { fields.set(jar, def, FieldInput.EMPTIED) }
+        }
+    }
+
+    /** R46: what can be taken off is what only this item or place has; off and on again, it holds what it held. */
+    @Test
+    fun aFieldAddedAloneComesOffWithItsValueKept() = run {
+        val wearable = inventory.addTag("wearable")
+        val coat = inventory.addItem("coat")
+        val shelf = inventory.addPlace("shelf")
+        inventory.tag(listOf(coat), inventory.addTag("coats", wearable))
+        inventory.tagPlace(shelf, wearable)
+        val size = fields.define("size", FieldType.NUMBER, tagIds = listOf(wearable))
+        val brand = fields.define("brand", FieldType.TEXT, itemId = coat)
+        fields.attachToPlace(brand, shelf)
+        assertEquals(setOf(brand), fields.addedAlone(coat))
+        assertEquals(setOf(brand), fields.addedAlone(shelf))
+        // Added to the item as well as to its tag: without the first it would still be there.
+        fields.attachToItem(size, coat)
+        assertEquals(setOf(brand), fields.addedAlone(coat))
+
+        fields.set(coat, brand, FieldInput.Text("Acme"))
+        fields.detachFromItem(brand, coat)
+        assertEquals(listOf(size), fields.fieldsFor(coat).map { it.id })
+        assertEquals(setOf(brand), fields.addedAlone(shelf))
+        fields.attachToItem(brand, coat)
+        assertEquals(FieldInput.Text("Acme"), fields.get(coat, brand))
     }
 
     @Test

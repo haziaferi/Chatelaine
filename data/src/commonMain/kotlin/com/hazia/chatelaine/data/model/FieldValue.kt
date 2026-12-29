@@ -137,6 +137,11 @@ sealed interface FieldInput {
     data class Link(val ids: List<String>) : FieldInput
 
     data class Web(val url: String) : FieldInput
+
+    companion object {
+        /** A number, a date or a web link emptied (R44): the empty text, which any version reads as nothing. */
+        val EMPTIED: FieldInput = Text("")
+    }
 }
 
 /**

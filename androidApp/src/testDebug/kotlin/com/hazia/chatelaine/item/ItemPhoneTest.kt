@@ -223,6 +223,32 @@ class ItemPhoneTest {
         waitFor("link-0-0")
     }
 
+    /** R44, R46: a date emptied and left is empty; ✕ takes the field off, and Undo brings it back with its value. */
+    @Test
+    fun aFieldIsEmptiedAndTakenOff() {
+        val id = sewingSet()
+        val field = runBlocking {
+            session.app.fields.define("Best before", FieldType.DATE, itemId = id)
+                .also { session.app.fields.set(id, it, FieldInput.Date(2027, 3, 31)) }
+        }
+        fun stored() = runBlocking { session.app.fields.get(id, field) }
+        openPins()
+        waitFor("field-0-remove")
+        node("field-0-remove").performScrollTo().assert(hasContentDescription("Remove Best before")).isSquareTarget()
+        node("field-0-remove").performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Removed “Best before”")
+        compose.waitUntil(timeoutMillis = 5_000) { !exists("field-0") }
+        node("undo").performClick()
+        waitFor("field-0")
+        node("field-0").performScrollTo().assertTextContains("31 Mar 2027")
+
+        node("field-0").performTextReplacement("")
+        node("field-0").performImeAction()
+        compose.waitUntil(timeoutMillis = 5_000) { stored() == FieldInput.EMPTIED }
+        waitFor("field-0-earlier")
+    }
+
     /** Two items linked to each other: the one deleted on its second page has no first page to go back to. */
     @Test
     fun deletingAnItemReachedThroughLinks() {

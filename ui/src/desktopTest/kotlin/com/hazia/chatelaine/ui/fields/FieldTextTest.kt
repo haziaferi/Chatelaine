@@ -62,10 +62,25 @@ class FieldTextTest {
         }
     }
 
+    /** No text empties the field, and so does a number's unit left alone; a text field holds what is typed. */
+    @Test
+    fun noTextIsEmptied() {
+        val weight = number.copy(unit = "kg")
+        for (s in both) {
+            for (text in listOf("", "  ")) for (def in listOf(date, monthYear, weight, weight.copy(type = FieldType.WEB_LINK, unit = null))) {
+                assertEquals(FieldInput.EMPTIED, parse(def, text, s), "${def.type} «$text»")
+            }
+            assertEquals(FieldInput.EMPTIED, parse(weight, " kg", s))
+            assertEquals(FieldInput.EMPTIED, parse(weight, "g", s, FieldInput.Number(5.0, "g")))
+            assertNull(parse(weight, "- kg", s))
+            assertNull(parse(weight, "lb", s))
+        }
+    }
+
     /** Nothing is guessed: a day there is not, a year of two digits, a time. */
     @Test
     fun whatIsNoDateIsRefused() {
-        for (s in both) for (text in listOf("", "soon", "31/02/2027", "31/13/2027", "31/3", "31/3/27", "2027", "12:30", "1/2/3/2027", "250612", "311210", "202703", "1/3/0027")) {
+        for (s in both) for (text in listOf("soon", "31/02/2027", "31/13/2027", "31/3", "31/3/27", "2027", "12:30", "1/2/3/2027", "250612", "311210", "202703", "1/3/0027")) {
             assertNull(parse(date, text, s), text)
         }
     }

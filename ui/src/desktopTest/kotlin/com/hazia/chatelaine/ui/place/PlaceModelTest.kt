@@ -8,6 +8,7 @@ import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
+import com.hazia.chatelaine.ui.FailingFields
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.item.ItemUndo
@@ -266,6 +267,86 @@ class PlaceModelTest {
         m.editField(volume, "a lot")
         assertFalse(m.commitField(volume))
         assertTrue(volume !in m.state.value.fieldDrafts)
+        m.close()
+    }
+
+    /** R44: a date, or a number, emptied and left is empty; half-way through, or never filled in, nothing is written. */
+    @Test
+    fun aValueIsEmptied() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Pantry")
+        val expiry = app.fields.define("Best before", FieldType.DATE, placeId = id)
+        val weight = app.fields.define("Weight", FieldType.NUMBER, unit = "kg", placeId = id)
+        app.fields.set(id, expiry, FieldInput.Date(2027, 3, 31))
+        app.fields.set(id, weight, FieldInput.Number(5.0, "kg"))
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 2 }
+        fun value(def: String) = m.state.value.fields.single { it.def.id == def }
+        m.editField(expiry, "")
+        // Left for a moment: what is being typed is not over yet.
+        m.saveDrafts()
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, expiry))
+        assertTrue(m.commitField(expiry))
+        m.state.await { value(expiry).shown(EnStrings).isEmpty() }
+        assertEquals(FieldInput.EMPTIED, app.fields.get(id, expiry))
+        assertEquals(emptyMap(), m.state.value.fieldDrafts)
+
+        // A number's digits taken out, and its unit left there.
+        m.editField(weight, " kg")
+        m.saveDrafts()
+        assertEquals(FieldInput.Number(5.0, "kg"), app.fields.get(id, weight))
+        assertTrue(m.commitField(weight))
+        assertEquals(FieldInput.EMPTIED, app.fields.get(id, weight))
+        m.state.await { value(weight).shown(EnStrings).isEmpty() }
+        // What does not read as a number is still put back.
+        m.editField(weight, "some")
+        assertFalse(m.commitField(weight))
+        assertEquals(FieldInput.EMPTIED, app.fields.get(id, weight))
+
+        // A field never filled in stays so.
+        app.fields.define("Width", FieldType.NUMBER, placeId = id).let { width ->
+            m.state.await { it.fields.size == 3 }
+            m.editField(width, " ")
+            assertTrue(m.commitField(width))
+            assertNull(app.fields.get(id, width))
+            assertEquals(emptyMap(), m.state.value.fieldDrafts)
+        }
+        m.close()
+    }
+
+    /** R46: ✕ takes a field added here off, with what is typed in it saved; Undo brings both back. */
+    @Test
+    fun aFieldTakenOffComesBackWithItsValue() = withApp { real, scope ->
+        val app = FailingFields(real)
+        val id = real.inventory.addPlace("Pantry")
+        val brand = real.fields.define("Brand", FieldType.TEXT, placeId = id)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.singleOrNull()?.alone == true }
+        m.editField(brand, "Acme")
+        // Not saved: the field stays with its text.
+        app.failing = true
+        assertFalse(m.removeField(brand))
+        assertEquals("Acme", m.state.value.fieldDrafts[brand])
+        assertNull(m.state.value.undo)
+        app.failing = false
+        assertTrue(m.removeField(brand))
+        m.state.await { it.fields.isEmpty() }
+        assertEquals("Brand", (m.state.value.undo as ItemUndo.FieldRemoved).def.name)
+        assertFalse(m.removeField(brand))
+        m.undo()
+        assertEquals("Acme", m.state.await { it.fields.size == 1 }.fields.single().shown(EnStrings))
+        assertNull(m.state.value.undo)
+
+        // Added again from Add field, there is nothing to take back; deleted meanwhile, nothing to bring back.
+        assertTrue(m.removeField(brand))
+        m.state.await { it.fields.isEmpty() }
+        m.addField(brand)
+        assertNull(m.state.value.undo)
+        m.state.await { it.fields.size == 1 }
+        assertTrue(m.removeField(brand))
+        real.fields.delete(brand)
+        m.undo()
+        assertNull(m.state.value.undo)
+        assertFalse(m.state.value.failed)
         m.close()
     }
 
