@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -31,11 +32,29 @@ internal class Saves(private val scope: CoroutineScope) {
         }
     }
 
+    /** As [start], and gives what [block] returns. The caller may be gone by then, as a composable is: it runs on. */
+    suspend fun <T> result(block: suspend () -> T): T {
+        running.update { it + 1 }
+        return scope.async {
+            try {
+                block()
+            } finally {
+                running.update { it - 1 }
+            }
+        }.await()
+    }
+
     /** Waits until every save asked for has ended, saved or failed. */
     suspend fun ended() {
         running.first { it == 0 }
     }
 }
+
+/**
+ * Runs [read] in this scope, a page's own, for a composable that asks from the window's: closing the window waits for
+ * the session's work before it closes the database, and knows nothing of what runs in the window's scope.
+ */
+internal suspend fun <T> CoroutineScope.readHere(read: suspend () -> T): T = async { read() }.await()
 
 /** One write, not cancelled with its screen: false when it failed. A write is one transaction, so nothing is half done. */
 internal suspend fun wrote(block: suspend () -> Unit): Boolean = try {

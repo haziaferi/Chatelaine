@@ -73,6 +73,7 @@ import com.hazia.chatelaine.data.LinkChange
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.Unseen
+import com.hazia.chatelaine.ui.readHere
 import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.wrote
 
@@ -945,7 +946,7 @@ class PlaceModel(
     suspend fun itemAt(x: Double, y: Double): String? {
         val photo = _state.value.photo ?: return null
         return try {
-            withContext(NonCancellable) { app.inventory.itemAt(photo.id, x, y) }
+            own.readHere { app.inventory.itemAt(photo.id, x, y) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

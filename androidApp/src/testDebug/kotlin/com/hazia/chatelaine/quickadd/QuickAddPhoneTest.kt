@@ -32,9 +32,10 @@ import com.hazia.chatelaine.ui.theme.Tokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -227,7 +228,7 @@ class QuickAddPhoneTest {
             assertNull(session.quickAddOpen.value)
             assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
         } finally {
-            scope.cancel()
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
     }
 
@@ -256,7 +257,7 @@ class QuickAddPhoneTest {
             waitGone("save-failed-text")
             waitFor("undo-text")
         } finally {
-            scope.cancel()
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
     }
 
