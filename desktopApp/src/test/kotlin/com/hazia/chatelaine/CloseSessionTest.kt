@@ -11,7 +11,9 @@ import com.hazia.chatelaine.ui.AppSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -49,6 +51,8 @@ class CloseSessionTest {
             block(real, app, session, scope)
         } finally {
             app.stuck?.countDown()
+            // The write let go here runs on: closing the database under it can crash the whole test process.
+            scope.coroutineContext.job.cancelAndJoin()
             real.close()
             dir.deleteRecursively()
         }
