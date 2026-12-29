@@ -193,7 +193,40 @@ class LinksWindowsTest {
         waitGone("field-1-label")
         waitFor("undo")
         onNodeWithTag("undo").performClick()
+        waitFor("field-1-remove")
+        waitGone("undo")
+        onNodeWithTag("field-1-remove").requestFocus()
+        onNodeWithTag("field-1-remove").performKeyInput { pressKey(Key.Enter) }
+        waitGone("field-1-label")
+        waitForIdle()
+        onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
         waitFor("field-1-label")
+    }
+
+    /** R44: a date's text deleted and the field left, the date is gone, on an item's and a place's pane; Esc instead keeps it. */
+    @Test
+    fun aDateIsEmptied() = withHome { h ->
+        val fields = h.app.fields
+        val date = FieldInput.Date(2027, 3, 31)
+        val cleaned = runBlocking { fields.define("Last cleaned", FieldType.DATE, itemId = h.bleach, placeId = h.cabinet) }
+        for (owner in listOf(h.bleach, h.cabinet)) {
+            runBlocking { fields.set(owner, cleaned, date) }
+            runOnIdle {
+                if (owner == h.bleach) h.session.nav.open(Route.Item(owner)) else { h.session.places.open(owner); h.session.nav.open(Route.Places) }
+            }
+            waitFor("field-1-remove")
+            waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-1").assertTextContains("31 Mar 2027") }.isSuccess }
+            onNodeWithTag("field-1").performScrollTo().performClick()
+            onNodeWithTag("field-1").performTextReplacement("")
+            onNodeWithTag("field-1").performKeyInput { pressKey(Key.Escape) }
+            waitForIdle()
+            onNodeWithTag("field-1").assertTextContains("31 Mar 2027")
+            assertEquals(date, runBlocking { fields.get(owner, cleaned) })
+            onNodeWithTag("field-1").performClick()
+            onNodeWithTag("field-1").performTextReplacement("")
+            onNodeWithTag("field-1").performKeyInput { pressKey(Key.Tab) }
+            waitUntil(timeoutMillis = 5_000) { runBlocking { fields.get(owner, cleaned) } == FieldInput.EMPTIED }
+        }
     }
 
     /** From an item's pane, a link to a place opens it in Places; the panel keeps its place as its list changes. */

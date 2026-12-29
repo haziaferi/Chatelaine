@@ -127,10 +127,15 @@ class GatedApp(private val real: AppData) : AppData by real {
         }
 }
 
-/** [real], its fields failing while [failing]. */
+/** [real], its fields failing while [failing], or at their next use alone ([failNext]). */
 class FailingFields(private val real: AppData) : AppData by real {
+    private val next = java.util.concurrent.atomic.AtomicBoolean()
+
     @Volatile var failing = false
-    override val fields: Fields get() = if (failing) throw IllegalStateException("a forced failure") else real.fields
+    override val fields: Fields
+        get() = if (next.getAndSet(false) || failing) throw IllegalStateException("a forced failure") else real.fields
+
+    fun failNext() = next.set(true)
 }
 
 /** [real], its fields' uses waiting at [gate] while it is set: a slow write. */

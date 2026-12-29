@@ -328,12 +328,11 @@ class PlaceModelTest {
         val m = PlaceModel(app, id, scope)
         m.state.await { it.fields.singleOrNull()?.alone == true }
         m.editField(brand, "Acme")
-        // Not saved: the field stays with its text.
-        app.failing = true
+        // Not saved: the field stays with its text, though it could be taken off.
+        app.failNext()
         assertFalse(m.removeField(brand))
         assertEquals("Acme", m.state.value.fieldDrafts[brand])
         assertNull(m.state.value.undo)
-        app.failing = false
         assertTrue(m.removeField(brand))
         m.state.await { it.fields.isEmpty() }
         assertEquals("Brand", (m.state.value.undo as ItemUndo.FieldRemoved).def.name)

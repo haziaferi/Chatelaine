@@ -235,15 +235,15 @@ class ItemModelTest {
         val id = real.inventory.addItem("Pins")
         val red = real.inventory.addTag("red")
         real.inventory.tag(listOf(id), red)
-        val m = page(app, id, scope, undoMillis = 3_000)
+        val m = page(app, id, scope, undoMillis = 4_000)
         m.state.await { it.tags.size == 1 }
         m.removeTag(red)
-        delay(1_000)
+        delay(3_000)
         app.failing = true
         m.undo()
         app.failing = false
         assertNotNull(m.state.value.undo, "offered again")
-        delay(2_500) // past the first offer's end (3 s), well before the second's (4 s)
+        delay(2_500) // a second and a half past the first offer's end (4 s), and before the second's (7 s)
         assertNotNull(m.state.value.undo, "the first offer's timer leaves the second alone")
     }
 
@@ -797,12 +797,11 @@ class ItemModelTest {
         val m = page(app, id, scope)
         m.state.await { it.fields.singleOrNull()?.alone == true }
         m.editField(brand, "Acme")
-        // Not saved: the field stays with its text.
-        app.failing = true
+        // Not saved: the field stays with its text, though it could be taken off.
+        app.failNext()
         assertFalse(m.removeField(brand))
         assertEquals("Acme", m.state.value.fieldDrafts[brand])
         assertNull(m.state.value.undo)
-        app.failing = false
         assertTrue(m.removeField(brand))
         m.state.await { it.fields.isEmpty() }
         assertEquals("Brand", (m.state.value.undo as ItemUndo.FieldRemoved).def.name)
