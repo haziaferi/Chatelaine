@@ -229,6 +229,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `linkSelf` (a place) | questo posto | this place |
 | `linkNothing` | Nessun oggetto o posto si chiama «Forbici». | Nothing is called “Scissors”. |
 | `linkRemoved` | Collegamento rimosso: «Forbici» | Removed “Scissors” from “Brand” |
+| `fieldRemovedOne` | Tolto il campo «Marca» | Removed “Brand” |
 | `fieldTypeFixed` | Testo · il tipo non si può cambiare | Text · the type can’t be changed |
 | `choiceCount` (0) | non usata | used 0 times |
 | `choiceCount` (1) | usata 1 volta | used once |

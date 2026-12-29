@@ -85,12 +85,14 @@ data class InsideItem(val item: Item, val tags: String)
 /**
  * A field on a place or an item (R43–R46): [value] as stored, and [options] a choice list's picks. A text, number, date
  * or web link field is typed into; a checkbox is ticked, a choice picked. [links] are what a link field points to.
+ * [alone]: it is there only because it was added to this one place or item, which its ✕ takes it off (R46).
  */
 data class FieldRow(
     val def: FieldDef,
     val value: FieldInput? = null,
     val options: List<FieldOption> = emptyList(),
     val links: List<LinkTarget> = emptyList(),
+    val alone: Boolean = false,
 ) {
     /** The value as the row reads it in [s]'s language; a link field's, the names of what it points to. */
     fun shown(s: Strings): String =
@@ -168,7 +170,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * the Item page's. [photo] its newest photo, if any; [askPhoto] while the question about it shows (decision 10, R31),
  * [askPlaces] the one about the photos of other places: those this one was moved out of or into, or that a mark took an
  * item from.
- * [undo] what the undo bar offers to take back, as the Item page's: a tag or a link taken off.
+ * [undo] what the undo bar offers to take back, as the Item page's: a tag, a field or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
@@ -332,7 +334,8 @@ class PlaceModel(
             .map { it to tagPath(it, tree) }
             .sortedWith { a, b -> compareNames(a.second, b.second) }
         val fields = app.fields.fieldsForPlace(placeId)
-        val rows = fields.map { fieldRow(app, placeId, it) }
+        val alone = app.fields.addedAlone(placeId)
+        val rows = fields.map { fieldRow(app, placeId, it, alone) }
         val addable = addableFields(app, fields.mapTo(HashSet()) { it.id })
         askedPhotos.begin(app)
         val photo = app.photos.of(placeId).lastOrNull()
@@ -526,8 +529,8 @@ class PlaceModel(
     }
 
     /**
-     * The undo bar's Undo: the tag back on (one deleted meanwhile has nothing to go back on), or the link. A failed one
-     * offers Undo again.
+     * The undo bar's Undo: the tag back on (one deleted meanwhile has nothing to go back on), the field with its value, or
+     * the link. A failed one offers Undo again.
      */
     suspend fun undo() {
         val u = _state.value.undo ?: return
@@ -535,6 +538,9 @@ class PlaceModel(
         val done = when (u) {
             is ItemUndo.TagRemoved -> write("tag ${u.tagId}") {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tagPlace(placeId, u.tagId)
+            }
+            is ItemUndo.FieldRemoved -> write("add field ${u.def.id}") {
+                if (app.fields.getDef(u.def.id) != null) app.fields.attachToPlace(u.def.id, placeId)
             }
             is ItemUndo.LinkRemoved -> write("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
             is ItemUndo.Split -> true // an item's
@@ -594,9 +600,10 @@ class PlaceModel(
             return true
         }
         val input = parse(row.def, draft, strings(), row.value)
-        if (input == null) {
+        // Nor is there anything to empty in a field that holds nothing.
+        if (input == null || input == FieldInput.EMPTIED && row.shown(strings()).isEmpty()) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
-            return false
+            return input != null
         }
         if (!write(null) { app.fields.set(placeId, defId, input) }) return false
         _state.update {
@@ -657,14 +664,26 @@ class PlaceModel(
 
     /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
     suspend fun addField(defId: String) {
+        endUndo()
         write("add field $defId") { app.fields.attachToPlace(defId, placeId) }
         closeSheet()
     }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this place. */
     suspend fun addReady(preset: PresetDef) {
+        endUndo()
         write("add field ${preset.module} ${preset.key}") { app.fields.attachToPlace(app.fields.definePreset(preset), placeId) }
         closeSheet()
+    }
+
+    /** ✕ on a field added to this place alone, as on an item's page. */
+    suspend fun removeField(defId: String): Boolean {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId && it.alone } ?: return false
+        commitField(defId)
+        if (defId in _state.value.fieldDrafts) return false
+        if (!write("add field $defId") { app.fields.detachFromPlace(defId, placeId) }) return false
+        offerUndo(ItemUndo.FieldRemoved(row.def))
+        return true
     }
 
     // ---- Moving (decision 7, R29) ----
@@ -1166,7 +1185,8 @@ internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> M
  */
 internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>, s: Strings): List<String> = drafts.keys.filter { id ->
     val text = drafts.getValue(id)
-    text.isNotBlank() && fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) } != null
+    val input = fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) }
+    text.isNotBlank() && input != null && input != FieldInput.EMPTIED
 }
 
 /**
@@ -1189,8 +1209,8 @@ internal fun standing(saves: Map<String, FieldSave>, rows: List<FieldRow>): Map<
     }
 
 /** The row of the field [def] on [ownerId], with its value, a choice list's options and what a link points to. */
-internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef): FieldRow {
+internal suspend fun fieldRow(app: AppData, ownerId: String, def: FieldDef, alone: Set<String>): FieldRow {
     val value = app.fields.get(ownerId, def.id)
     val options = if (def.type == FieldType.CHOICE) app.fields.options(def.id) else emptyList()
-    return FieldRow(def, value, options, linkTargets(app, (value as? FieldInput.Link)?.ids.orEmpty()))
+    return FieldRow(def, value, options, linkTargets(app, (value as? FieldInput.Link)?.ids.orEmpty()), def.id in alone)
 }

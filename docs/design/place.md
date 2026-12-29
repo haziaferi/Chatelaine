@@ -52,7 +52,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-item-N`, `place-item-add` | item/open; place/new-item | Search's result row; outlined button with plus | same |
 | `place-children-none`, `place-items-none` | "None yet." | type `meta`, `colour-sub` | same |
 | `tag-N`, `tag-add`, `place-notes` | as the Item page's | as the Item page | same |
-| `fields`, `field-N`, `field-N-label`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
+| `fields`, `field-N`, `field-N-label`, `field-N-remove`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
 | `outdated`, `outdated-text`, `outdated-close`, `outdated-keep`, `outdated-raise`, `outdated-hint` | the photo question | card: no fill, edge `size-rule-strong` `colour-info`, info icon `colour-info`; ✕ `size-target` at the question's end; buttons outlined, height `size-target` | same |
 | `move-field`, `move-top`, `move-N`, `move-confirm` | the picker | Search's sheet, tall (`size-target` from the top); rows indented `space-l` per level; Move here the primary | Search's panel, tall |
 | `place-delete` | place/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the header's second row, which wraps when its commands do not fit (2026-12-27), tooltip Delete |
@@ -104,9 +104,12 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 
 Singular and plural parts of the delete bodies follow `placeCount` (`docs/design/places.md`); a part at zero is left out.
 `deleteTopPlaceBody` is for a top-level place that is not a site (decision 8 words only the other two cases).
-A tag taken off has the Item page's undo bar ("Removed “damp” · Undo", 10 s or until the next tag is added; 2026-12-25,
+A tag taken off has the Item page's undo bar ("Removed “damp” · Undo", 10 s or until the next tag or field is added; 2026-12-25,
 build): the same button does the same on both pages (R96). "Add field" stays when every field is on the place already,
 since its sheet offers "New field…" too; so on the Item page.
+A field added to this place alone has the Item page's ✕, with Undo, and a value is emptied as there (`item.md` P10; 2026-12-29).
+The value before is kept, but this page has no "Earlier values" to show it (`docs/design-register.md`, "Earlier values of a
+place").
 "Add photo" (decision 12) is built with its sources: the camera and the gallery on the phone, the system's file window
 on Windows.
 

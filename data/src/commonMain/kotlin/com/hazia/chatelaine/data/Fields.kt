@@ -400,6 +400,19 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         return shown(underTags(tagIds) + attaches.attachesToPlace(placeId))
     }
 
+    /**
+     * The fields on [ownerId], an item or a place, only because each was added to it alone (R46): taken off
+     * ([detachFromItem], [detachFromPlace]), they go. One that also comes from a tag, or is on every item, would stay.
+     */
+    suspend fun addedAlone(ownerId: String): Set<String> {
+        val alone = attaches.attachesToItem(ownerId) + attaches.attachesToPlace(ownerId)
+        if (alone.isEmpty()) return emptySet()
+        val tagIds = links.linksOfItem(ownerId).filter { !it.suggested }.map { it.tagId } +
+            db.placeTagDao().linksOfPlace(ownerId).map { it.tagId }
+        val otherwise = underTags(tagIds) + if (items.item(ownerId) != null) attaches.attachesToEveryItem() else emptyList()
+        return alone.mapTo(HashSet()) { it.defId } - otherwise.mapTo(HashSet()) { it.defId }
+    }
+
     /** The attachments to [tagIds] and their ancestors. */
     private suspend fun underTags(tagIds: List<String>): List<FieldAttachEntity> {
         val seen = tagIds.toMutableSet()
@@ -430,7 +443,8 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     /**
      * Sets what [ownerId], an item or a place, holds in [defId]. The input must match the field's type; a choice
-     * names options of the field, one unless the field takes several. The field must be on the owner (R46), and a link
+     * names options of the field, one unless the field takes several; a number, a date or a web link is emptied with
+     * [FieldInput.EMPTIED]. The field must be on the owner (R46), and a link
      * must name items (not in the trash) or places that exist. The owner's "photo outdated" flag is left as
      * it is: the person is asked (R31).
      */
@@ -535,7 +549,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
 
     private fun requireFits(def: FieldDef, options: List<FieldOption>, value: FieldInput) {
         val fits = when (value) {
-            is FieldInput.Text -> def.type == FieldType.TEXT
+            is FieldInput.Text -> def.type == FieldType.TEXT || value == FieldInput.EMPTIED && def.type in EMPTIED_AS_TEXT
             is FieldInput.Number -> def.type == FieldType.NUMBER
             is FieldInput.Date -> def.type == FieldType.DATE
             is FieldInput.Choice -> def.type == FieldType.CHOICE
@@ -576,3 +590,6 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
         }
     }
 }
+
+/** The types whose value, emptied, is [FieldInput.EMPTIED]; the others have an empty value of their own. */
+private val EMPTIED_AS_TEXT = setOf(FieldType.NUMBER, FieldType.DATE, FieldType.WEB_LINK)

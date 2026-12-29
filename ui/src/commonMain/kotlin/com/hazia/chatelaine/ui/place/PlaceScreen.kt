@@ -366,6 +366,7 @@ internal fun PlaceSections(
                         pickModifier = anchor("link-${row.def.id}"),
                     ),
                     onFocus = { focus.typed = it },
+                    onRemove = if (row.alone) ({ model.save { removeField(row.def.id) } }) else null,
                 )
             }
         }
@@ -562,7 +563,8 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFoc
 }
 
 /**
- * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values) over its
+ * A field (`field-N-row`): its name (`field-N-label`, with [trailing] beside it: the Item page's Earlier values, and
+ * [onRemove]'s ✕, `field-N-remove`, on a field added to this one item or place) over its
  * value (`field-N`). A text, number, date or web link field is typed into ([draft] while typed, [onEdit], [onCommit] on
  * leaving it or on Enter), an empty date saying how one is typed; a saved web address has Open beside it (`field-N-open`,
  * R44). A checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles one); a link field
@@ -581,6 +583,7 @@ internal fun FieldEntry(
     onChoice: ((String) -> Unit)? = null,
     links: LinkActions? = null,
     onFocus: (Boolean) -> Unit = {},
+    onRemove: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val p = LocalPalette.current
@@ -588,7 +591,13 @@ internal fun FieldEntry(
     val name = fieldName(row.def, s)
     val shown = row.shown(s)
     Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
-        WithEnd(trailing, Modifier.fillMaxWidth(), space = spaceToken("s")) {
+        val end: @Composable () -> Unit = if (onRemove == null) trailing else ({
+            Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f, fill = false)) { trailing() }
+                IconButton(LineIcons.x, s.removeTagNamed(name), onRemove, testTag = "field-$i-remove", tint = p.sub)
+            }
+        })
+        WithEnd(end, Modifier.fillMaxWidth(), space = spaceToken("s"), under = if (onRemove == null) Alignment.Start else Alignment.End) {
             BasicText(name, Modifier.testTag("field-$i-label").semantics { heading() }, style = type("meta-strong", p.sub))
         }
         val checked = (row.value as? FieldInput.Check)?.on == true
@@ -809,8 +818,8 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
 }
 
 /**
- * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag or a
- * link taken off can be put back. [undoTip] is Undo's Windows tooltip.
+ * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag, a
+ * field or a link taken off can be put back. [undoTip] is Undo's Windows tooltip.
  */
 @Composable
 internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {

@@ -232,6 +232,7 @@ class SentencesTest {
         one("linkSelf", "a place") { linkSelf(true) },
         one("linkNothing") { linkNothing(it.item) },
         one("linkRemoved") { linkRemoved(it.item, it.field) },
+        one("fieldRemovedOne") { fieldRemovedOne(it.field) },
         one("fieldTypeFixed") { fieldTypeFixed(it.type) },
         counts("choiceCount", 0, 1, 2) { _, n -> choiceCount(n) },
         counts("choiceName", 2) { _, n -> choiceName(n) },

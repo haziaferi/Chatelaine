@@ -330,6 +330,9 @@ open class AccessibilityPhoneTest {
         tap("qty-more")
         waitFor("outdated-close")
         look("An item: is the photo right")
+        tap("field-0-remove")
+        waitFor("undo-text")
+        look("An item: a field taken off")
     }
 
     /** The photo view that [tag] opens, and the question of its delete. */

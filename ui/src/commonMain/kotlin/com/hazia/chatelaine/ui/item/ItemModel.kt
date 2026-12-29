@@ -85,6 +85,9 @@ sealed interface ItemUndo {
     /** A tag row's ✕: [label] is the tag's path as its row showed it. */
     data class TagRemoved(val tagId: String, val label: String) : ItemUndo
 
+    /** The field [def] taken off this one item or place (its ✕); its value waits, out of sight. */
+    data class FieldRemoved(val def: FieldDef) : ItemUndo
+
     /** A link taken off the field [def], or replaced there: [name] is what it pointed to. */
     data class LinkRemoved(val change: LinkChange, val def: FieldDef, val name: String) : ItemUndo
 
@@ -350,7 +353,8 @@ class ItemModel(
         val places = inventory.places().associateBy { it.id }
         val path = item.placeId?.let { places[it] }?.let { pathTo(it, places) }.orEmpty()
         val defs = app.fields.fieldsFor(itemId)
-        val rows = defs.map { fieldRow(app, itemId, it) }
+        val alone = app.fields.addedAlone(itemId)
+        val rows = defs.map { fieldRow(app, itemId, it, alone) }
         val on = defs.mapTo(HashSet()) { it.id }
         val addable = addableFields(app, on)
         val fieldsEarlier = history.fieldsWithEarlier(itemId, on)
@@ -711,8 +715,9 @@ class ItemModel(
     }
 
     /**
-     * The undo bar's Undo: the tag or the link back on, or the split taken back (one write). A failed one offers Undo again. A tag
-     * deleted meanwhile has nothing to go back on: the bar ends, as Search's does (`SelectionModel.undoRemoval`).
+     * The undo bar's Undo: the tag, the field with its value or the link back on, or the split taken back (one write). A
+     * failed one offers Undo again. A tag or a field deleted meanwhile has nothing to go back on: the bar ends, as
+     * Search's does (`SelectionModel.undoRemoval`).
      */
     suspend fun undo() {
         val u = _state.value.undo ?: return
@@ -720,6 +725,9 @@ class ItemModel(
         val done = when (u) {
             is ItemUndo.TagRemoved -> act("tag ${u.tagId}") {
                 if (app.inventory.getTag(u.tagId) != null) app.inventory.tag(listOf(itemId), u.tagId)
+            }
+            is ItemUndo.FieldRemoved -> act("add field ${u.def.id}") {
+                if (app.fields.getDef(u.def.id) != null) app.fields.attachToItem(u.def.id, itemId)
             }
             is ItemUndo.LinkRemoved -> act("undo link ${u.change.defId}") { app.fields.undoLinks(u.change) }
             is ItemUndo.Split -> act("undo split") { app.inventory.undoSplit(itemId, u.copies, u.count, u.approx) }
@@ -872,9 +880,10 @@ class ItemModel(
             return true
         }
         val input = parse(row.def, draft, strings(), row.value)
-        if (input == null) {
+        // Nor is there anything to empty in a field that holds nothing.
+        if (input == null || input == FieldInput.EMPTIED && row.shown(strings()).isEmpty()) {
             _state.update { it.copy(fieldDrafts = it.fieldDrafts - defId) }
-            return false
+            return input != null
         }
         if (!saveDraft { app.fields.set(itemId, defId, input) }) return false
         _state.update {
@@ -937,13 +946,28 @@ class ItemModel(
     /** "Add field": [defId] goes on this item. */
     suspend fun addField(defId: String) {
         closeSheet()
+        endUndo()
         act("add field $defId") { app.fields.attachToItem(defId, itemId) }
     }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this item. */
     suspend fun addReady(preset: PresetDef) {
         closeSheet()
+        endUndo()
         act("add field ${preset.module} ${preset.key}") { app.fields.attachToItem(app.fields.definePreset(preset), itemId) }
+    }
+
+    /**
+     * ✕ on a field added to this item alone (R46): it goes, with what is typed in it saved first, and the undo bar offers
+     * to put it back with its value. While that text is not saved, the field stays, and the failure's bar says so.
+     */
+    suspend fun removeField(defId: String): Boolean {
+        val row = _state.value.fields.firstOrNull { it.def.id == defId && it.alone } ?: return false
+        commitField(defId)
+        if (defId in _state.value.fieldDrafts) return false
+        if (!act("add field $defId") { app.fields.detachFromItem(defId, itemId) }) return false
+        offerUndo(ItemUndo.FieldRemoved(row.def))
+        return true
     }
 
     // ---- Photos (P11, P14, R31) ----

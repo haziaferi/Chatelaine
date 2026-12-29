@@ -89,24 +89,31 @@ private fun plainDigits(n: Double): String {
 
 /**
  * What a typed field's text saves as; null when it does not read as the field's type. All that [shown] writes reads
- * back. [held] is the value there now: its unit is read too, when the field's has changed since.
+ * back. No text, or a number's unit left alone, is [FieldInput.EMPTIED]. [held] is the value there now: its unit is
+ * read too, when the field's has changed since.
  */
 internal fun parse(def: FieldDef, text: String, s: Strings, held: FieldInput? = null): FieldInput? = when (def.type) {
     FieldType.TEXT -> FieldInput.Text(text)
+    FieldType.NUMBER, FieldType.DATE, FieldType.WEB_LINK -> if (text.isBlank()) FieldInput.EMPTIED else read(def, text, s, held)
+    else -> null
+}
+
+private fun read(def: FieldDef, text: String, s: Strings, held: FieldInput?): FieldInput? = when (def.type) {
     FieldType.NUMBER -> readAmount(text.trim(), def.unit, (held as? FieldInput.Number)?.unit, s)
     FieldType.DATE -> readDate(text)?.let { if (def.monthYear) it.copy(day = null) else it }
-    FieldType.WEB_LINK -> text.trim().takeIf { it.isNotEmpty() }?.let { FieldInput.Web(it) }
+    FieldType.WEB_LINK -> FieldInput.Web(text.trim())
     else -> null
 }
 
 /** A number, alone (it takes the field's [unit]) or followed by [unit] or [heldUnit], in either language. */
-private fun readAmount(text: String, unit: String?, heldUnit: String?, s: Strings): FieldInput.Number? {
+private fun readAmount(text: String, unit: String?, heldUnit: String?, s: Strings): FieldInput? {
     val names = listOfNotNull(unit, heldUnit).distinct().flatMap { u ->
         AppLanguage.entries.flatMap { l -> stringsFor(l).let { listOf(u, it.unitName(u, true), it.unitName(u, false)) } }
             .distinct().map { it to u }
     }.sortedByDescending { it.first.length }
     val named = names.firstOrNull { (name, _) -> text.endsWith(name, ignoreCase = true) }
     val digits = if (named == null) text else text.dropLast(named.first.length)
+    if (digits.isBlank()) return FieldInput.EMPTIED
     return readNumber(digits, s.decimalMark)?.let { FieldInput.Number(it, named?.second ?: unit) }
 }
 

@@ -531,6 +531,7 @@ internal fun ItemSections(
                         pickModifier = anchor("link-$id"),
                     ),
                     onFocus = { focus.typed = it },
+                    onRemove = if (row.alone) ({ model.save { removeField(id) } }) else null,
                 ) {
                     if (id in state.fieldsEarlier) {
                         TextButton(
@@ -707,10 +708,12 @@ private fun NotesField(model: ItemModel, state: ItemPageState, focus: FieldFocus
 }
 
 /**
- * The undo bar's text for [undo]: a tag (`tagRemovedOne`) or a link taken off (`linkRemoved`), or a split (`splitDone`).
+ * The undo bar's text for [undo]: a tag (`tagRemovedOne`), a field (`fieldRemovedOne`) or a link taken off
+ * (`linkRemoved`), or a split (`splitDone`).
  */
 internal fun undoText(s: Strings, undo: ItemUndo): String = when (undo) {
     is ItemUndo.TagRemoved -> s.tagRemovedOne(undo.label)
+    is ItemUndo.FieldRemoved -> s.fieldRemovedOne(fieldName(undo.def, s))
     is ItemUndo.LinkRemoved -> s.linkRemoved(undo.name, fieldName(undo.def, s))
     is ItemUndo.Split -> s.splitDone(undo.name, undo.parts)
 }

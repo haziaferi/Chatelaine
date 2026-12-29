@@ -12,11 +12,15 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
+import com.hazia.chatelaine.data.FieldInput
+import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
@@ -160,6 +164,29 @@ class PlacePhoneTest {
         waitFor("place-children-none")
         assertEquals(emptyList<String>(), runBlocking { inv.childrenOfPlace(home.id) }.map { it.name })
         assertEquals(listOf("Towel"), runBlocking { inv.items() }.filter { it.placeId == home.id }.map { it.name })
+    }
+
+    /** R44, R46: a field added to this place is emptied, and its ✕ takes it off; Undo brings it back. */
+    @Test
+    fun aFieldIsEmptiedAndTakenOff() {
+        homeSet()
+        val fields = session.app.fields
+        val home = runBlocking { session.app.inventory.sites() }.single().id
+        val filter = runBlocking {
+            fields.define("Filter changed", FieldType.DATE, placeId = home).also { fields.set(home, it, FieldInput.Date(2027, 3, 31)) }
+        }
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("field-0-remove")
+        node("field-0").performScrollTo().performTextReplacement("")
+        node("field-0").performImeAction()
+        compose.waitUntil(timeoutMillis = 5_000) { runBlocking { fields.get(home, filter) } == FieldInput.EMPTIED }
+        node("field-0-remove").performScrollTo().assertHeightIsEqualTo(target).performClick()
+        waitText("undo-text", "Removed “Filter changed”")
+        waitGone("field-0")
+        node("undo").performClick()
+        waitFor("field-0-remove")
     }
 
     /** Places decision 5: with no places yet, the empty state and New place. */
