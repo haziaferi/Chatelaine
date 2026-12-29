@@ -12,6 +12,7 @@ import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.item.ItemUndo
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.places.PlacesModel
@@ -510,7 +511,10 @@ class PlaceModelTest {
         m.close()
     }
 
-    /** Two quick taps on Add in Item here make one item; a failed one gives the name back, the sheet open. */
+    /**
+     * Two quick taps on Add in Item here make one item, not asked about while it saves; a failed one gives the name back,
+     * the sheet open.
+     */
     @Test
     fun aSecondAddDoesNothingAndAFailedOneKeepsTheName() = withApp { real, scope ->
         val id = real.inventory.addPlace("Hall")
@@ -521,14 +525,17 @@ class PlaceModelTest {
         m.editDraft("Coat")
         val gate = GatedApp.Gate(fail = false)
         app.gate = gate
+        assertEquals(Unsaved.Name("Coat"), m.unsaved)
         val first = scope.async { m.submitDraft() }
         gate.awaitEntered()
+        val whileSaving = m.unsaved
         val second = scope.async { m.submitDraft() }
         while (!second.isCompleted && gate.entries.get() < 2) delay(5)
         app.gate = null
         gate.open.countDown()
         assertNotNull(first.await())
         assertNull(second.await())
+        assertNull(whileSaving)
         assertEquals(listOf("Coat"), real.inventory.items().map { it.name })
 
         m.openSheet(PlaceSheet.NewItem)

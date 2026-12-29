@@ -109,6 +109,12 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
     /** The failures the screen has shown: one more, and leaving it now would lose a name the person thinks is saved. */
     internal val failuresSeen: Int get() = seen.count
 
+    /**
+     * Empties the field: Delete, asked on leaving. A name whose save failed under the question takes its place, as its bar
+     * was not seen and it is there to be added again; a save still pending finds the field empty for it.
+     */
+    internal fun letGo() = _state.update { it.copy(text = it.failedName?.takeIf { _ -> it.failures > seen.count }.orEmpty()) }
+
     /** The screen has drawn [state]: with the failure bar, its failures have been seen ([failuresSeen]). */
     internal fun drawn(state: QuickAddState) {
         if (state.failedName != null) seen.drawn(state.failures)

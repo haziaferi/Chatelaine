@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.i18n.Strings
@@ -297,6 +298,28 @@ class TagsModelTest {
         assertEquals(listOf("Function", "Project", "Season", "Place-like", "Other"), en.state.value.kinds.map { it.shownName })
         val it = model(app, scope) { ItStrings }
         assertEquals(listOf("Funzione", "Progetto", "Stagione", "Luogo d’uso", "Altro"), it.state.value.kinds.map { k -> k.shownName })
+    }
+
+    /** A field that still holds the name it opened with has nothing typed in it, whatever another device did since. */
+    @Test
+    fun aNameChangedElsewhereIsNothingTyped() = withApp { app, scope ->
+        val inv = app.inventory
+        val sewing = inv.addTag("sewing")
+        val kind = inv.kinds().first().id
+        val m = model(app, scope)
+        m.state.await { !it.loading }
+        m.open(sewing)
+        m.openSheet(TagsSheet.Rename)
+        inv.renameTag(sewing, "mending")
+        m.state.await { it.open?.tag?.name == "mending" }
+        assertNull(m.unsaved)
+        m.editDraft("hems")
+        assertEquals(Unsaved.Rename("mending"), m.unsaved)
+
+        m.openSheet(TagsSheet.RenameKind(kind))
+        inv.renameKind(kind, "Use")
+        m.state.await { s -> s.kinds.any { it.shownName == "Use" } }
+        assertNull(m.unsaved)
     }
 
     /** R82: a renamed default kind shows its new name in both languages; a user tag's name never changes with them. */

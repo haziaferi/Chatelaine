@@ -26,6 +26,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,10 +76,11 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val leaving = remember { Leaving() }
+    var left by remember { mutableStateOf(false) }
     val leave = {
         leaving.leave(model.unsaved) {
-            // Emptied, so that a save still pending finds its own place in it if it fails.
-            model.setText("")
+            left = true
+            model.letGo()
             nav.back()
         }
     }
@@ -124,7 +127,8 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                     }
                 }
 
-                SideEffect { model.drawn(state) }
+                // Under the question, or on the way out after it, a failure's bar has not been seen.
+                if (!leaving.asking && !left) SideEffect { model.drawn(state) }
                 val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
                 val failed = state.failedName
                 val last = state.lastAdd

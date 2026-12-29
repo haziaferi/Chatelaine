@@ -98,7 +98,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             }
             FieldsFoot(
                 model, state, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
-                covered = draft != null || state.tagPicking,
+                covered = draft != null || state.tagPicking || leaving.asking,
             )
             if (state.openId == null) {
                 Row(

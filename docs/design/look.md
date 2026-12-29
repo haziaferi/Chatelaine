@@ -142,7 +142,7 @@ field's page, and on Windows' Fields also another row, New field, Ctrl+N and the
 | What is typed | Title | Text |
 |---|---|---|
 | the name in New item, New place, Place here, Item here, New tag, New sub-tag or New kind, or in a field's "Add choice" | Delete “Thimble”? | This name isn’t saved yet. |
-| another name in Rename, for a tag or a kind (blank, or the name it has, is nothing typed) | Delete the new name? | The name stays “sewing”. |
+| another name in Rename, for a tag or a kind (blank, the name it has, or the name the field opened with is nothing typed) | Delete the new name? | The name stays “sewing”. |
 | New field, once it has a name, a type or a tag | Delete “Weight”? With no name yet: Delete the new field? | This field isn’t saved yet. |
 
 - The buttons are "Keep it" and "Delete". It is the app's one question (`item.md`, "Every question"):
@@ -150,6 +150,8 @@ field's page, and on Windows' Fields also another row, New field, Ctrl+N and the
   was; Delete closes the form, and nothing is saved. On the phone the keyboard closes while it asks.
 - Two steps come before it, as they did: on the phone the first back closes the keyboard, and in New item on Windows the
   first Esc clears the field.
+- A name being saved is not asked about. If one fails while New item asks about the next name, its line counts as not
+  shown ("A failure after its screen has gone"): after Delete, New item stays or comes back with that name and its line.
 - Not asked about: the check box of New place on its own, words typed to find something, a row picked in a list, and what
   the pages save by themselves (an item's, a place's or a field's own name and values).
 - "Add items…" keeps its own question, "Leave without saving?" (`tags.md`, A7).

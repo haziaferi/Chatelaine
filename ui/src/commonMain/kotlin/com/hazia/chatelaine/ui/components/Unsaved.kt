@@ -1,17 +1,22 @@
 package com.hazia.chatelaine.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 
@@ -72,20 +77,27 @@ internal class Leaving {
     }
 }
 
-/** The question of [leaving], over the whole window, while it asks. [onKept] gives the keys back to the form. */
+/**
+ * The question of [leaving], over the whole window, while it asks. [now] is what is unsaved at present: a name kept may
+ * be renamed on another device meanwhile. [onKept] gives the keys back to the form.
+ */
 @Composable
-internal fun UnsavedQuestion(leaving: Leaving, wide: Boolean, onKept: () -> Unit) {
+internal fun UnsavedQuestion(leaving: Leaving, wide: Boolean, now: Unsaved? = null, onKept: () -> Unit) {
     LaunchedEffect(leaving.kept) { if (leaving.kept > 0) onKept() }
-    val (unsaved, _) = leaving.asked ?: return
+    val (asked, _) = leaving.asked ?: return
+    val unsaved = now as? Unsaved.Rename ?: asked
     val s = LocalStrings.current
     // A touched button takes no focus on the phone: left to the field, the keyboard's Add would still save the name.
-    val focus = LocalFocusManager.current
-    if (!wide) LaunchedEffect(Unit) { focus.clearFocus(force = true) }
+    // Held here and not only cleared, or Esc on a keyboard would reach nothing.
+    val hold = remember { FocusRequester() }
+    if (!wide) LaunchedEffect(Unit) { hold.requestFocus() }
     SystemBack(enabled = true, leaving::keep)
     val (title, body) = when (unsaved) {
         is Unsaved.Name -> s.deleteTitle(unsaved.name) to s.nameNotSaved
         is Unsaved.Rename -> s.deleteNewNameTitle to s.nameStays(unsaved.kept)
         is Unsaved.Field -> (if (unsaved.name.isBlank()) s.deleteNewFieldTitle else s.deleteTitle(unsaved.name)) to s.fieldNotSaved
     }
-    QuestionDialog("unsaved", title, body, s.keepIt, s.delete, leaving::keep, leaving::delete, wide)
+    Box(if (wide) Modifier else Modifier.focusRequester(hold).focusTarget()) {
+        QuestionDialog("unsaved", title, body, s.keepIt, s.delete, leaving::keep, leaving::delete, wide)
+    }
 }

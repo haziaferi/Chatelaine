@@ -261,8 +261,7 @@ actual fun SearchScreen(
     /** ✕ or Esc: the visit ends, and the keys come back to the screen; a name in its field is asked about first. */
     val leaving = remember(quick) { Leaving() }
     fun closeQuick() = leaving.leave(quick?.unsaved) {
-        // Emptied, so that a save still pending finds its own place in it if it fails.
-        quick?.setText("")
+        quick?.letGo()
         quickAdd.endQuickAdd()
         rootFocus.requestFocus()
     }

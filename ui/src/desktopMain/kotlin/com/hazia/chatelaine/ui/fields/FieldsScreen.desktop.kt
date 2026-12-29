@@ -87,6 +87,8 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val closeNew: () -> Unit = { leave { if (model.closeNew() && fromPage) nav.leave(Route.Fields) } }
     // The page stays open under a place's, so its typed choice is emptied here.
     val openOwnerAsked: (String, Boolean) -> Unit = { id, isPlace -> leave { model.setNewChoice(""); openOwner(id, isPlace) } }
+    // Fields may be further down too, under a place opened from it: what goes is emptied here, not only by the screen.
+    val goBack = { leave { model.closeNew(); model.setNewChoice(""); nav.back() } }
     val formFocus = remember(draft?.form) { FocusRequester() }
     val choiceFocus = remember(state.openId) { FocusRequester() }
 
@@ -142,7 +144,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, { leave { nav.back() } }, testTag = "fields-back") }
+                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, goBack, testTag = "fields-back") }
                 BasicText(s.navFields, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
                 Tip(s.keyNewTag) {
                     ActionButton(s.newField, { leave { model.startNew() } }, testTag = "field-new", kind = ButtonKind.Secondary, icon = LineIcons.plus)
@@ -156,6 +158,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     FieldsFoot(
                         model, state,
                         Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                        covered = leaving.asking,
                     )
                 }
                 when {

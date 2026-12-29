@@ -22,6 +22,7 @@ import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
+import com.hazia.chatelaine.ui.fields.FieldOn
 import com.hazia.chatelaine.ui.nav.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class UnsavedWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp) {
+        val colour = runBlocking { app.fields.allDefs() }.single { it.name == "Colour" }.id
+    }
 
     private fun withSession(check: suspend ComposeUiTest.(Fixture) -> Unit) {
         val dir = testDir()
@@ -276,8 +279,7 @@ class UnsavedWindowsTest {
                 { ctrlN() }, { press("field-item-0") }, { press("field-close") },
             ),
         )
-        val colour = runBlocking { f.app.fields.allDefs() }.single { it.name == "Colour" }.id
-        assertEquals(emptyList(), runBlocking { f.app.fields.options(colour) })
+        assertEquals(emptyList(), runBlocking { f.app.fields.options(f.colour) })
 
         press("field-row-0")
         waitFor("field-choice-new")
@@ -293,7 +295,90 @@ class UnsavedWindowsTest {
         press("fields-back")
         press("unsaved-confirm")
         waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
-        assertEquals(emptyList(), runBlocking { f.app.fields.options(colour) })
+        assertEquals(emptyList(), runBlocking { f.app.fields.options(f.colour) })
+    }
+
+    /** With Fields open under a place too, Back's Delete empties the one page both show. */
+    @Test
+    fun deletedWithFieldsFurtherDown() = withSession { f ->
+        fun twice() {
+            openFields()
+            press("field-row-0")
+            press("field-item-0")
+            waitFor("places-back")
+            runOnIdle { f.session.fields.startNew(FieldOn.Place(f.session.places.state.value.openId!!, "Wardrobe")); f.session.nav.open(Route.Fields) }
+            waitFor("field-name")
+        }
+        twice()
+        onNodeWithTag("field-name").performTextInput("Weight")
+        press("fields-back")
+        press("unsaved-confirm")
+        press("places-back")
+        waitFor("fields-screen")
+        waitForIdle()
+        assertFalse(exists("field-new-title"))
+
+        press("field-row-0")
+        press("field-item-0")
+        waitFor("places-back")
+        runOnIdle { f.session.fields.open(f.colour); f.session.nav.open(Route.Fields) }
+        waitFor("field-choice-new")
+        onNodeWithTag("field-choice-new").performScrollTo().performTextInput("Red")
+        press("fields-back")
+        press("unsaved-confirm")
+        press("places-back")
+        waitFor("field-choice-new")
+        assertEquals("", textIn("field-choice-new"))
+    }
+
+    /** Renamed on another device while it asks, the tag's name in the question is the one it has now. */
+    @Test
+    fun theNameThatStaysIsTheOneItHasNow() = withSession { f ->
+        press("nav-tags")
+        press("tag-row-0")
+        press("tag-rename")
+        waitFocus("rename-field")
+        onNodeWithTag("rename-field").performTextReplacement("hems")
+        press("pop-close")
+        waitFor("unsaved-body")
+        onNodeWithTag("unsaved-body", useUnmergedTree = true).assertTextEquals("The name stays “sewing”.")
+        runBlocking { f.app.inventory.renameTag(f.app.inventory.tags().single().id, "mending") }
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag("unsaved-body", useUnmergedTree = true).assertTextEquals("The name stays “mending”.") }.isSuccess
+        }
+    }
+
+    /**
+     * Pins still saving and about to fail, Thimble typed and deleted: Pins was not said to be lost yet, so New item stays
+     * with its bar and its name, whether it fails while the question is open or after.
+     */
+    @Test
+    fun deleteDoesNotLoseANameThatFailsMeanwhile() = withSession { f ->
+        for (underTheQuestion in listOf(true, false)) {
+            press("quick-add")
+            waitFor("quick-field")
+            f.failing.delayMillis = 1_500
+            f.failing.failing = true
+            onNodeWithTag("quick-field").performTextInput("Pins")
+            onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+            waitUntil(timeoutMillis = 5_000) { textIn("quick-field") == "" }
+            onNodeWithTag("quick-field").performTextInput("Thimble")
+            press("quick-close")
+            waitFor("unsaved-dialog")
+            val quick = f.session.quickAdd()
+            if (underTheQuestion) waitUntil(timeoutMillis = 5_000) { quick.state.value.failures == 1 }
+            waitForIdle()
+            assertEquals(if (underTheQuestion) 1 else 0, quick.state.value.failures)
+            press("unsaved-confirm")
+            waitUntil(timeoutMillis = 5_000) { exists("save-failed-text") && textIn("quick-field") == "Pins" }
+            f.failing.delayMillis = 0
+            f.failing.failing = false
+            // Seen now: left, it is over.
+            press("quick-close")
+            press("unsaved-confirm")
+            waitGone("quick-field")
+        }
+        assertEquals(emptyList(), runBlocking { f.app.inventory.items() })
     }
 
     /** A save that fails while it asks leaves the keys with the question: Enter keeps, and adds nothing. */

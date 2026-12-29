@@ -73,7 +73,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
     var focusTick by remember { mutableIntStateOf(0) }
     Box {
         QuickAddPane(
-            model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { leaving.leave(model.unsaved) { nav.back() } }, focusTick = focusTick,
+            model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { leaving.leave(model.unsaved) { model.letGo(); nav.back() } }, focusTick = focusTick,
             asking = leaving.asking,
         )
         UnsavedQuestion(leaving, wide = true) { focusTick++ }
@@ -88,7 +88,8 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
  * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
  * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1). [notice] is Search's line after a delete,
  * shown where the undo bar sits when there is nothing else to show: an item shown over the visit and deleted gives the
- * pane back to Quick add, which says so. While the question about the typed name is up ([asking]), the focus is its own.
+ * pane back to Quick add, which says so. While the question about the typed name is up ([asking]), the focus is its own
+ * and a failure's bar under it does not count as seen.
  */
 @Composable
 internal fun QuickAddPane(
@@ -190,7 +191,7 @@ internal fun QuickAddPane(
             }
         }
 
-        SideEffect { model.drawn(state) }
+        if (!asking) SideEffect { model.drawn(state) }
         val failed = state.failedName
         val last = state.lastAdd
         when {

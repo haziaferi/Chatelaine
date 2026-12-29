@@ -3,6 +3,7 @@ package com.hazia.chatelaine.ui.places
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.withApp
@@ -103,7 +104,7 @@ class PlacesModelTest {
         m.state.await { !it.deletedElsewhere }
     }
 
-    /** Two quick taps on Add place make one place. */
+    /** Two quick taps on Add place make one place; a name being saved is not asked about. */
     @Test
     fun aSecondAddDoesNothing() = withApp { real, scope ->
         val app = GatedApp(real)
@@ -113,14 +114,17 @@ class PlacesModelTest {
         m.editDraft("Garage")
         val gate = GatedApp.Gate(fail = false)
         app.gate = gate
+        assertEquals(Unsaved.Name("Garage"), m.unsaved)
         val first = scope.async { m.add() }
         gate.awaitEntered()
+        val whileSaving = m.unsaved
         val second = scope.async { m.add() }
         while (!second.isCompleted && gate.entries.get() < 2) delay(5)
         app.gate = null
         gate.open.countDown()
         first.await()
         second.await()
+        assertNull(whileSaving)
         assertEquals(listOf("Garage"), real.inventory.places().map { it.name })
     }
 

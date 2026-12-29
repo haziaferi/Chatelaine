@@ -1,5 +1,6 @@
 package com.hazia.chatelaine
 
+import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,6 +20,13 @@ import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.ui.AppSession
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.quickadd.QuickAddModel
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Leaving a form with something typed on the phone (docs/design/look.md): ✕ never adds it; ✕, back and
- * a tap outside, and Esc on a keyboard, ask first, Keep it (its button or back) goes back to the field with the text in it, Delete leaves.
+ * a tap outside, and Esc on a keyboard, ask first, Keep it (its button, back or Esc) goes back to the field with the text in it, Delete leaves.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h915dp")
@@ -71,6 +79,13 @@ class UnsavedPhoneTest {
 
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
+    /** Esc on a keyboard as Android sends it: to the view that has the focus, if one has. */
+    private fun escKey() = compose.runOnUiThread {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            compose.activity.window.decorView.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ESCAPE))
+        }
+    }
+
     /** A tap at the screen's top, above every sheet. */
     private fun outside() {
         compose.onRoot().performTouchInput { click(topCenter.copy(y = topCenter.y + 4f)) }
@@ -91,7 +106,11 @@ class UnsavedPhoneTest {
             compose.waitUntil("$field gives the keyboard up", 5_000) { !focused(field) }
             compose.onNodeWithTag("unsaved-title", useUnmergedTree = true).assertTextEquals(title)
             compose.onNodeWithTag("unsaved-body", useUnmergedTree = true).assertTextEquals(body)
-            if (i % 2 == 0) press("unsaved-keep") else back()
+            when (i % 3) {
+                0 -> press("unsaved-keep")
+                1 -> back()
+                else -> escKey()
+            }
             waitGone("unsaved-dialog")
             waitFocus(field)
             assertEquals(typed, textIn(field))
@@ -120,6 +139,52 @@ class UnsavedPhoneTest {
         assertEquals("", textIn("quick-field"))
         press("quick-close")
         waitGone("quick-field")
+    }
+
+    /**
+     * Pins still saving and about to fail, Thimble typed and deleted: New item stays or comes back with Pins and its bar,
+     * whether it fails while the question is open or after.
+     */
+    @Test
+    fun deleteDoesNotLoseANameThatFailsMeanwhile() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val app = FailingAppData(session.app)
+            for (underTheQuestion in listOf(true, false)) {
+                waitFor("quick-add")
+                val quick = QuickAddModel(app, scope)
+                session.startQuickAdd(quick)
+                compose.runOnUiThread { session.nav.open(Route.QuickAdd) }
+                waitFor("quick-field")
+                val gate = CountDownLatch(1)
+                app.gate = gate
+                app.failing = true
+                node("quick-field").performTextInput("Pins")
+                node("quick-add-item").performClick()
+                compose.waitUntil(timeoutMillis = 5_000) { textIn("quick-field") == "" }
+                node("quick-field").performTextInput("Thimble")
+                press("quick-close")
+                waitFor("unsaved-dialog")
+                if (underTheQuestion) {
+                    gate.countDown()
+                    compose.waitUntil(timeoutMillis = 5_000) { quick.state.value.failures == 1 }
+                    compose.waitForIdle()
+                }
+                press("unsaved-confirm")
+                waitGone("unsaved-dialog")
+                gate.countDown()
+                compose.waitUntil("Pins is back", 5_000) { exists("save-failed-text") && textIn("quick-field") == "Pins" }
+                app.gate = null
+                app.failing = false
+                compose.waitForIdle()
+                press("quick-close")
+                press("unsaved-confirm")
+                waitGone("quick-field")
+            }
+            assertEquals(emptyList<Any>(), runBlocking { session.app.inventory.items() })
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

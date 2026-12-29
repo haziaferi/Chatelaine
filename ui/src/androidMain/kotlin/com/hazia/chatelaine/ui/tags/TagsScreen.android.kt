@@ -136,7 +136,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             Sheet(sheetTitle(s, sheet, state), closeSheet, titleTag = sheetTitleTag(sheet, "sheet-title")) {
                 SheetBody(model, state, sheet, focus)
             }
-            UnsavedQuestion(leaving, wide = false) { focus.requestFocus() }
+            UnsavedQuestion(leaving, wide = false, model.unsaved) { focus.requestFocus() }
         }
 
         TagsQuestionDialog(model, state, wide = false)
