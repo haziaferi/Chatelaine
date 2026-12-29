@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -65,6 +66,50 @@ class SearchModelTest {
         assertTrue(shown.none { it.resultsText == "p" }, "a state carried the results for \"p\"")
         assertTrue(shown.none { s -> s.names().toSet() == setOf("paper", "pins") })
         assertEquals(listOf("pins"), model.state.value.names())
+    }
+
+    /** The line after a delete (item.md P12): its Undo brings the item back, once; one no longer in the trash is left. */
+    @Test
+    fun undoOfADelete() = withApp { app, scope ->
+        val inv = app.inventory
+        val pins = inv.addItem("pins")
+        val model = SearchModel(app, scope)
+        inv.trashItem(pins)
+        model.showNotice(SearchNotice.Deleted(pins, "pins"))
+        model.undoDelete()
+        model.undoDelete()
+        assertNull(model.notice.value)
+        model.state.await { it.names() == listOf("pins") }
+        delay(200)
+        assertNull(model.notice.value, "pressed twice, nothing failed")
+
+        // Emptied from the trash meanwhile, or restored there: nothing to do, and nothing to say.
+        inv.trashItem(pins)
+        inv.emptyTrash(setOf(pins), Long.MAX_VALUE / 2)
+        model.showNotice(SearchNotice.Deleted(pins, "pins"))
+        model.undoDelete()
+        delay(200)
+        assertNull(model.notice.value)
+
+        // Deleted elsewhere: nothing here takes it back.
+        model.showNotice(SearchNotice.DeletedElsewhere)
+        model.undoDelete()
+        assertEquals(SearchNotice.DeletedElsewhere, model.notice.value)
+    }
+
+    /** The line ends by itself, its failed Undo's too, and the item stays in the trash. */
+    @Test
+    fun theLineAfterADeleteEndsByItself() = withApp { app, scope ->
+        val pins = app.inventory.addItem("pins")
+        app.inventory.trashItem(pins)
+        val model = SearchModel(app, scope, undoMillis = { 300 })
+        for (line in listOf(SearchNotice.Deleted(pins, "pins"), SearchNotice.UndoFailed(pins))) {
+            model.showNotice(line)
+            assertEquals<SearchNotice?>(line, model.notice.value)
+            model.notice.await { it == null }
+        }
+        model.undoDelete()
+        assertEquals(1, app.inventory.trash().size)
     }
 
     /** The empty state names the text whose results it shows, not the text still waiting for its results. */

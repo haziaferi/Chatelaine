@@ -616,3 +616,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-28 · spec · changed · Evidence on R18 (the app tells the system its language); no rule's text changed · builder
 - 2026-12-28 · spec · changed · Evidence on R22 (the publish check fails without its word list); no rule's text changed · builder
 - 2026-12-29 · spec · changed · Evidence on R44 and R46 (a value emptied, a field taken off); no rule's text changed · builder
+- 2026-12-29 · spec · changed · Evidence on R152 (an item's delete at once, with Undo); no rule's text changed · builder

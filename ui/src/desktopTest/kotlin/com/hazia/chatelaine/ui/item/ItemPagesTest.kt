@@ -6,9 +6,12 @@ import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.nav.Route
+import com.hazia.chatelaine.ui.search.SearchNotice
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +22,7 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -67,6 +71,91 @@ class ItemPagesTest {
         real.inventory.addTag("poke ${System.nanoTime()}")
         page.loaded()
         return page
+    }
+
+    /**
+     * Item.md P12: an item brought back by Undo opens a live page, though the deleted one is still held by a save of its
+     * own (a large photo being stored).
+     */
+    @Test
+    fun anItemBroughtBackOpensALivePage() = withSession {
+        val id = real.inventory.addItem("Pins")
+        val first = open(id)
+        val storing = CompletableDeferred<Unit>()
+        first.save { storing.await() }
+        first.delete()
+        session.closeItemPage(id)
+        session.search.undoDelete()
+        waitUntil("Pins back") { kotlinx.coroutines.runBlocking { real.inventory.getItem(id) } != null }
+        val again = session.itemPage(id)
+        val live = again !== first
+        storing.complete(Unit)
+        assertTrue(live, "the deleted page came back")
+        again.loaded()
+        assertFalse(again.state.value.gone)
+        again.editNotes("In the tin")
+        session.closeItemPage(id)
+        waitUntil("the notes saved") { notes(id) == "In the tin" }
+    }
+
+    /** The same for a page open under another screen while its item goes and comes back, here by a sync. */
+    @Test
+    fun anItemBroughtBackUnderAnotherScreenOpensALivePage() = withSession {
+        val id = real.inventory.addItem("Pins")
+        val first = open(id)
+        session.nav.open(Route.Settings)
+        real.inventory.trashItem(id)
+        first.state.await { it.gone }
+        waitUntil("its page ended") { session.openItemPage == null }
+        real.inventory.restoreFromTrash(id)
+        val again = open(id)
+        assertFalse(again.state.value.gone)
+        again.editNotes("In the tin")
+        session.closeItemPage(id)
+        waitUntil("the notes saved") { notes(id) == "In the tin" }
+    }
+
+    /** Item.md P12: a page left while its delete is under way still gets the line, and its Undo. */
+    @Test
+    fun aDeleteThatEndsAfterItsPageIsLeftHasUndo() = withSession {
+        val id = real.inventory.addItem("Pins")
+        val page = open(id)
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        page.save { delete() }
+        gate.awaitEntered()
+        session.closeItemPage(id)
+        val before = session.search.notice.value
+        app.gate = null
+        gate.open.countDown()
+        waitUntil("the line") { session.search.notice.value == SearchNotice.Deleted(id, "Pins") }
+        assertEquals(null, before)
+        session.search.undoDelete()
+        waitUntil("Pins back") { runBlocking { real.inventory.getItem(id) } != null }
+    }
+
+    /** Opened again from a list not read again yet, an item deleted here is not called deleted elsewhere: Undo stays. */
+    @Test
+    fun openingAnItemJustDeletedKeepsItsUndo() = withSession {
+        val id = real.inventory.addItem("Pins")
+        open(id).delete()
+        session.closeItemPage(id)
+        session.search.showInPane(id)
+        session.itemPage(id).state.await { it.gone }
+        waitUntil("the pane empty") { session.search.pane.value.openId == null }
+        assertEquals(SearchNotice.Deleted(id, "Pins"), session.search.notice.value)
+    }
+
+    /** Item.md P12: the trash's "Pins is back" ends with the line of a newer delete, which it would contradict. */
+    @Test
+    fun aDeleteEndsTheTrashsNotice() = withSession {
+        val id = real.inventory.addItem("Pins")
+        real.inventory.trashItem(id)
+        session.trash.restore(id)
+        assertEquals(id, session.trash.state.value.restored?.itemId)
+        open(id).delete()
+        assertEquals(SearchNotice.Deleted(id, "Pins"), session.search.notice.value)
+        assertEquals(null, session.trash.state.value.restored)
     }
 
     /** N1: two pages whose saves keep failing do not hand the pane to each other; the earlier one waits on Search. */

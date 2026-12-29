@@ -16,6 +16,7 @@ import com.hazia.chatelaine.ui.selection.SelectionModel
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.settings.OWN_LOG_TABLE
 import com.hazia.chatelaine.ui.settings.dueNotice
+import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -124,12 +125,20 @@ data class PaneChoice(
     val backFromGone: Boolean = false,
 )
 
-/** A line Search shows where its undo bar sits, with nothing to take back (item.md decisions 7 and 10). */
+/** A line Search shows where its undo bar sits, about an item that is gone (item.md decisions 7 and 10, P12). */
 sealed interface SearchNotice {
-    /** An item deleted from its page: "Deleted “Pins”". */
-    data class Deleted(val name: String) : SearchNotice
+    /** One [SearchModel.undoDelete] brings back: the item [itemId], in the trash. */
+    sealed interface Undoable : SearchNotice {
+        val itemId: String
+    }
 
-    /** The open item deleted on another device. */
+    /** An item deleted from its page: "Deleted “Pins”", with Undo. */
+    data class Deleted(override val itemId: String, val name: String) : Undoable
+
+    /** Its Undo failed: said, and offered again. */
+    data class UndoFailed(override val itemId: String) : Undoable
+
+    /** The open item deleted on another device: nothing to take back here. */
     data object DeletedElsewhere : SearchNotice
 }
 
@@ -211,7 +220,7 @@ class SearchModel(
 
     private val _notice = MutableStateFlow<SearchNotice?>(null)
 
-    /** The line where the undo bar sits ("Deleted “Pins”"), for [UNDO_MILLIS] or until the next one. */
+    /** The line where the undo bar sits ("Deleted “Pins”"), for [UNDO_MILLIS] or until the next one, or its Undo. */
     val notice: StateFlow<SearchNotice?> = _notice.asStateFlow()
 
     private val noticeCount = MutableStateFlow(0)
@@ -223,6 +232,23 @@ class SearchModel(
             delay(undoMillis())
             // Only this one's time ends; a later one keeps its own.
             if (noticeCount.value == mine) _notice.compareAndSet(notice, null)
+        }
+    }
+
+    /**
+     * The line's Undo (P12): the item comes back from the trash, whole, and the line goes. One that is not in the trash any
+     * more (restored, or the trash emptied, here or on another device) leaves nothing to do. A failed one is said, with
+     * Undo again.
+     */
+    fun undoDelete() {
+        val shown = _notice.value as? SearchNotice.Undoable ?: return
+        if (!_notice.compareAndSet(shown, null)) return
+        scope.launch {
+            val done = wrote {
+                val inventory = app.inventory
+                if (inventory.trash().any { it.item.id == shown.itemId }) inventory.restoreFromTrash(shown.itemId)
+            }
+            if (!done) showNotice(SearchNotice.UndoFailed(shown.itemId))
         }
     }
 

@@ -326,7 +326,6 @@ open class AccessibilityPhoneTest {
         sheet("Split an item", "item-split", shows = "split-confirm", keyboard = true)
         sheet("Add a field", "field-add")
         sheet("Add a photo", "item-photo-add", shows = "photo-add-gallery")
-        sheet("Delete an item", "item-delete", shows = "delete-confirm")
         aPhoto("An item's photo", "item-photo-0")
         tap("qty-more")
         waitFor("outdated-close")
@@ -334,6 +333,10 @@ open class AccessibilityPhoneTest {
         tap("field-0-remove")
         waitFor("undo-text")
         look("An item: a field taken off")
+        tap("item-delete")
+        waitFor("search-field")
+        compose.waitUntil(timeoutMillis = 5_000) { session.search.notice.value != null }
+        look("Search, an item deleted")
     }
 
     /** The photo view that [tag] opens, and the question of its delete. */

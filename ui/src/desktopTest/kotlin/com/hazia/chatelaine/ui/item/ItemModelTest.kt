@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.test.Test
@@ -333,28 +334,110 @@ class ItemModelTest {
         assertTrue(inv.tagsOf(id).any { it.id == skirt })
     }
 
-    /** R152. */
+    /** P12, R152: at once, with no question, and to the trash. */
     @Test
-    fun deleteAsksFirst() = withApp { app, scope ->
+    fun deleteActsAtOnce() = withApp { app, scope ->
         val id = app.inventory.addItem("Pins")
         var heard: ItemPageState? = null
         val m = ItemModel(app, id, scope) { heard = it }
         m.loaded()
-        m.requestDelete()
-        assertTrue(m.state.value.confirmingDelete)
-        assertNotNull(app.inventory.getItem(id))
-        m.cancelDelete()
-        assertFalse(m.state.value.confirmingDelete)
-        assertNotNull(app.inventory.getItem(id))
-
-        m.requestDelete()
-        m.confirmDelete()
+        m.delete()
 
         val s = m.state.value
         assertTrue(s.gone)
         assertTrue(s.deletedHere)
         assertNull(app.inventory.getItem(id))
+        assertEquals(listOf(id), app.inventory.trash().map { it.item.id })
         assertEquals("Pins", heard?.item?.name)
+    }
+
+    /** P12: what was typed and not saved yet goes with the item, so Undo brings that back too; the line has the new name. */
+    @Test
+    fun aDeleteSavesWhatWasTypedFirst() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        val shop = app.fields.define("Shop", FieldType.TEXT)
+        app.fields.attachToItem(shop, id)
+        var heard: ItemPageState? = null
+        val m = ItemModel(app, id, scope) { heard = it }
+        m.state.await { it.fields.isNotEmpty() }
+        m.editName("Glass head pins")
+        m.editNotes("In the tin")
+        m.editCount("12")
+        m.editField(shop, "Rossi")
+        m.delete()
+
+        assertEquals("Glass head pins", heard?.item?.name)
+        app.inventory.restoreFromTrash(id)
+        val back = assertNotNull(app.inventory.getItem(id))
+        assertEquals("Glass head pins", back.name)
+        assertEquals("In the tin", back.notes)
+        assertEquals(12L, back.count)
+        assertEquals("Rossi", page(app, id, scope).state.value.fields.single().shown(EnStrings))
+    }
+
+    /** What cannot be saved would be lost with the item: it stays, and so does the page, with its bar. */
+    @Test
+    fun aDraftThatCannotBeSavedKeepsTheItem() = withApp { real, scope ->
+        val app = FailingApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(app, id, scope)
+        m.editNotes("In the tin")
+        app.failing = true
+        m.delete()
+        app.failing = false
+
+        val s = m.state.value
+        assertFalse(s.gone)
+        assertEquals(ItemFailure.Change, s.failure)
+        assertEquals("In the tin", s.draftNotes)
+        assertNotNull(real.inventory.getItem(id))
+        // Pressed again, it all goes.
+        m.delete()
+        assertTrue(m.state.value.gone)
+        assertEquals(listOf("In the tin"), real.inventory.trash().map { it.item.notes })
+    }
+
+    /** The Delete key right after an arrow (Windows): nothing goes before the page has read what it would delete. */
+    @Test
+    fun nothingIsDeletedBeforeThePageHasIt() = withApp { real, scope ->
+        val gated = GatedApp(real)
+        val id = real.inventory.addItem("Pins")
+        val gate = GatedApp.Gate(fail = false)
+        gated.gate = gate
+        val m = ItemModel(gated, id, scope)
+        withContext(Dispatchers.IO) { gate.awaitEntered() }
+        val pressed = scope.launch { m.delete() }
+        withTimeoutOrNull(1_000) { pressed.join() }
+        gated.gate = null
+        gate.open.countDown()
+        pressed.join()
+        m.loaded()
+        assertFalse(m.state.value.gone)
+        assertNotNull(real.inventory.getItem(id))
+    }
+
+    /** Two presses in a row are one delete: the second has nothing to do, and nothing fails. */
+    @Test
+    fun aSecondPressIsNotASecondDelete() = withApp { real, scope ->
+        val gated = GatedApp(real)
+        val id = real.inventory.addItem("Pins")
+        val m = page(gated, id, scope)
+        val gate = GatedApp.Gate(fail = false)
+        gated.gate = gate
+        val first = scope.launch { m.delete() }
+        withContext(Dispatchers.IO) { gate.awaitEntered() }
+        val second = scope.launch { m.delete() }
+        withTimeoutOrNull(2_000) { second.join() }
+        val waited = second.isActive
+        val underWay = first.isActive
+        gated.gate = null
+        gate.open.countDown()
+        first.join()
+        second.join()
+        assertTrue(underWay, "the first press was still under way")
+        assertFalse(waited, "the second press began a delete of its own")
+        assertTrue(m.state.value.gone)
+        assertEquals(0, m.state.value.failures)
     }
 
     @Test
@@ -403,9 +486,8 @@ class ItemModelTest {
         val app = HeldDeleteApp(real)
         val id = real.inventory.addItem("Pins")
         val m = page(app, id, scope)
-        m.requestDelete()
         app.deleteNext = id
-        val deleting = scope.launch { m.confirmDelete() }
+        val deleting = scope.launch { m.delete() }
         try {
             withTimeout(5_000) { app.deleted.await() }
             val held = m.state.await { it.gone }
@@ -426,9 +508,8 @@ class ItemModelTest {
         val app = FailingApp(real)
         val id = real.inventory.addItem("Pins")
         val m = page(app, id, scope)
-        m.requestDelete()
         app.failing = true
-        m.confirmDelete()
+        m.delete()
         app.failing = false
         assertFalse(m.state.value.gone)
         assertEquals(ItemFailure.Action, m.state.value.failure)

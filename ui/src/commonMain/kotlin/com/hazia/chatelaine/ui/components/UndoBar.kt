@@ -28,7 +28,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * The bar after a removal (record decision 6): [text] (`undo-text`) in `meta` and an underlined Undo (`undo`) in
  * `action` type, on `colour-selected` inside a `colour-edge` outline. The screen shows it for 10 s or until the next
  * action. [undoTip] is Undo's Windows tooltip (Quick add's "Ctrl+Z"). With no [onUndo], the bar is a line in the same
- * place with nothing to take back (the Item page's "Deleted “Pins”"). [actionLabel] names another button in Undo's
+ * place with nothing to take back (an item deleted on another device). [actionLabel] names another button in Undo's
  * place (the trash's "Open"), with its own [textTag] and [actionTag].
  */
 @Composable

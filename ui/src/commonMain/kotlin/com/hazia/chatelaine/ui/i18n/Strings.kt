@@ -460,8 +460,6 @@ interface Strings {
     fun valueFromDevice(who: String, date: String): String
     /** A day of another year, and its time ("3 Dec 2025, 14:20"). */
     fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int): String
-    /** The delete question's body: to the trash (P12, R152). */
-    val deleteToTrashBody: String
 
     // ---- Moving several items, from Search (docs/design/search.md S1-S6) ----
 

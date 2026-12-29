@@ -55,7 +55,7 @@ import androidx.compose.foundation.pager.rememberPagerState
  * The phone layout (docs/design/item.md): the back arrow and "Item" at the top, then the fields, each under its label
  * (the photos, Name, Place, How many, Tags, Notes, Fields), "Split into separate items" while there is something to split, and "Delete item" at
  * the page's end under a rule. The undo bar sits at the screen's foot. Split, Earlier values, Add tag, Move… and Add
- * field open Search's bottom sheet; Delete asks first, in a dialog with Keep it focused. Back closes a sheet or the question first, then
+ * field open Search's bottom sheet; Delete acts at once (P12). Back closes a sheet first, then
  * leaves (the fields are saved as the page ends). When the item is gone, the page closes.
  */
 @Composable
@@ -67,11 +67,10 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
     val sheet = state.sheet
 
     val openCamera = LocalOpenCamera.current
-    SystemBack(enabled = sheet != null || state.confirmingDelete || state.viewing != null) {
+    SystemBack(enabled = sheet != null || state.viewing != null) {
         when {
             state.deletingPhoto != null -> model.cancelDeletePhoto()
             state.viewing != null -> model.closePhoto()
-            state.confirmingDelete -> model.cancelDelete()
             else -> model.closeSheet()
         }
     }
@@ -119,7 +118,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                             .topRule(sizeToken("rule"), p.rule)
                             .padding(top = spaceToken("l")),
                     ) {
-                        TextButton(s.deleteItem, LineIcons.bin, model::requestDelete, testTag = "item-delete", strong = true)
+                        TextButton(s.deleteItem, LineIcons.bin, { model.save { delete() } }, testTag = "item-delete", strong = true)
                     }
                 }
             }
@@ -155,8 +154,6 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                 }
             }
         }
-
-        ItemDeleteQuestion(model, state, wide = false)
 
         val viewing = state.viewing
         if (viewing != null && state.item != null) ItemPhotoView(model, state, viewing)

@@ -405,21 +405,25 @@ class AppSession(
 
     /**
      * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane, or a
-     * recomposition after it was deleted, so its notice stays), the held one for it, else a new one. The page open
-     * before it is ended.
+     * recomposition after it was deleted, so its notice stays), the held one for it, else a new one. A held one whose
+     * item was deleted is not used: that page stays gone, and the item may be back (the line's Undo, item.md P12). The
+     * page open before it is ended.
      */
     override fun itemPage(itemId: String): ItemModel {
         var made: ItemModel? = null
         while (true) {
             val p = pages.value
             p.open?.let { if (it.itemId == itemId) return it.also { made?.close() } }
-            val model = p.held[itemId]?.model ?: made ?: newPage(itemId).also { made = it }
+            val kept = p.held[itemId]?.model
+            val model = kept?.takeUnless { it.state.value.gone } ?: made ?: newPage(itemId).also { made = it }
             val ending = p.open
             val token = Any()
             var held = p.held - itemId
             if (ending != null) held = held + (ending.itemId to Held(ending, token, unsaved = false))
             if (move(p, p.copy(open = model, held = held))) {
                 if (made != null && made !== model) made.close()
+                // Its own end no longer counts, so it is closed here; its saves under way go on in the session's scope.
+                if (kept !== model) kept?.close()
                 if (ending != null) finishLater(ending, token)
                 return model
             }
@@ -547,25 +551,37 @@ class AppSession(
     /**
      * An item with a page was deleted. Its page on screen (item.md decisions 7 and 10): Search says so where its undo
      * bar sits, and Windows' pane empties; the phone's page closes itself, and the page it was opened from says so. A held page of it, not on screen, is just
-     * released (its unsaved notice goes), with nothing said.
+     * released (its unsaved notice goes), with nothing said, unless its own delete ended only now: that one has its Undo
+     * on the line. A page open under another screen ends here, since no screen of its own does it: opened again once the
+     * item is back, it would still be the deleted one.
      */
     private fun itemGone(itemId: String, gone: ItemPageState) {
         while (true) {
             val p = pages.value
             val h = p.held[itemId]
-            if (h == null) {
+            if (h == null || !h.unsaved && gone.deletedHere) {
+                val top = nav.stack.value.last()
+                val covered = top != if (itemOpensInPane) Route.Search else Route.Item(itemId)
                 // An earlier page of it, further back, has nothing to show either.
                 if (!itemOpensInPane) {
                     nav.closeItem(itemId)
                     backFromGone = nav.stack.value.last()
                 }
-                search.showNotice(
-                    if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
-                )
+                if (gone.deletedHere) {
+                    search.showNotice(SearchNotice.Deleted(itemId, gone.item?.name.orEmpty()))
+                } else if ((search.notice.value as? SearchNotice.Undoable)?.itemId != itemId) {
+                    // Not for one deleted here a moment ago, opened from a list not read again yet: its line has Undo.
+                    search.showNotice(SearchNotice.DeletedElsewhere)
+                }
+                if (gone.deletedHere) {
+                    search.selection.noticeShown()
+                    trash.noticeShown()
+                }
                 // The line is newer than the open visit's last add: its undo bar ends (quick-add.md decision 5).
                 quickAddVisit.value?.noticeShown()
                 // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).
                 search.paneItemGone(itemId)
+                if (covered) closeItemPage(itemId)
                 return
             }
             if (!h.unsaved) return // being ended: its finish sees it gone, and ends it

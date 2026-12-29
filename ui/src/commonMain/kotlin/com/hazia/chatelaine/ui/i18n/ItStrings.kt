@@ -454,7 +454,6 @@ object ItStrings : Strings {
     override fun valueFromDevice(who: String, date: String) = "$who, $date"
     override fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]} $year, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
-    override val deleteToTrashBody = "Resta nel cestino per 30 giorni, sia su questo dispositivo che sugli altri con cui si sincronizza, poi viene eliminato definitivamente. Puoi ripristinarlo in qualunque momento prima della scadenza."
 
     override val moveMany = "Sposta…"
     override fun moveManyTitle(n: Int) = if (n == 1) "Sposta 1 oggetto in…" else "Sposta $n oggetti in…"

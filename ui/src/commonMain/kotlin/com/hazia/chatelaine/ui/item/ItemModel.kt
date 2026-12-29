@@ -140,7 +140,7 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * [gone], for its name); [draftName], [draftNotes] and [draftCount] what the fields hold, and [nameEdit], [notesEdit]
  * and [countEdit] whether each is being edited and from what. [tags] are its tags by name and [tagLabels] their paths
  * from the root ("sewing › red skirt"), in the same order. [hasEarlier] names the groups with earlier values (the
- * Place section's under [ItemGroup.PLACE]). [confirmingDelete] while the delete question shows; [gone] once the item is
+ * Place section's under [ItemGroup.PLACE]). [gone] once the item is
  * deleted anywhere ([deletedHere] when by this page); [nameRefused] while a blank name's message shows. [undo] is what
  * the undo bar takes back. [failure] while the last write failed: a change kept in a field ([ItemFailure.Change]) or a
  * one-off action ([ItemFailure.Action]); its bar shows where the undo bar sits, and [failures] counts the failed writes,
@@ -166,7 +166,6 @@ data class ItemPageState(
     val draftNotes: String = "",
     val tags: List<Tag> = emptyList(),
     val hasEarlier: Set<ItemGroup> = emptySet(),
-    val confirmingDelete: Boolean = false,
     val gone: Boolean = false,
     val nameRefused: Boolean = false,
     val tagLabels: List<String> = emptyList(),
@@ -219,8 +218,8 @@ data class ItemPageState(
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
 
-    /** Something shows over the page: a panel or sheet, a question, or the photo full size. */
-    val covered: Boolean get() = sheet != null || confirmingDelete || viewing != null
+    /** Something shows over the page: a panel or sheet, or the photo full size. */
+    val covered: Boolean get() = sheet != null || viewing != null
 
     /** R30's state, as the Place section shows it. */
     val placeState: PlaceState
@@ -417,7 +416,7 @@ class ItemModel(
             val s = _state.value
             if (s.gone) return
             val next = s.copy(
-                gone = true, deletedHere = deletedHere, confirmingDelete = false, undo = null, loading = false, sheet = null,
+                gone = true, deletedHere = deletedHere, undo = null, loading = false, sheet = null,
                 nameEdit = FieldEdit(), notesEdit = FieldEdit(), countEdit = FieldEdit(), failure = null, askPhoto = false,
                 askPlaces = null,
                 fieldDrafts = emptyMap(), fieldSaves = emptyMap(), viewing = null, deletingPhoto = null,
@@ -1175,22 +1174,38 @@ class ItemModel(
 
     // ---- Delete (P12, R152) ----
 
-    fun requestDelete() {
-        _state.update { if (it.gone) it else it.copy(confirmingDelete = true, sheet = null) }
-        closePicker()
+    /**
+     * Moves the item to the trash at once (R152): no question, since the line that says so has Undo. The drafts are saved
+     * first, so that Undo brings back what was typed too; one that cannot be saved keeps the item, and the page with its
+     * bar. The page then closes ([ItemPageState.gone]). A failed delete keeps everything.
+     */
+    suspend fun delete() {
+        // Nothing goes before the page has shown what it is (the Delete key right after an arrow, on Windows); and a
+        // second press while the first is under way asks for nothing more.
+        if (_state.value.let { it.gone || it.item == null } || !deletes.tryLock()) return
+        try {
+            closeSheet()
+            val failures = _state.value.failures
+            ending = true
+            try {
+                commitDrafts()
+            } finally {
+                ending = false
+            }
+            if (_state.value.let { it.gone || it.failures != failures }) return
+            // The line names the item as it was just saved, though the page may not have read it again yet.
+            _state.update { s -> s.copy(item = s.item?.let { it.copy(name = s.nameEdit.seen ?: it.name) }) }
+            // Set before the write: the read that follows the delete may see the item gone before the write returns, and
+            // must not call this page's own delete one on another device.
+            deleting = true
+            if (act("delete") { app.inventory.trashItem(itemId) }) markGone(deletedHere = true) else deleting = false
+        } finally {
+            deletes.unlock()
+        }
     }
 
-    fun cancelDelete() = _state.update { it.copy(confirmingDelete = false) }
-
-    /** Moves the item to the trash (R152); the page then closes ([ItemPageState.gone]). A failed delete keeps everything. */
-    suspend fun confirmDelete() {
-        if (_state.value.gone) return
-        _state.update { it.copy(confirmingDelete = false) }
-        // Set before the write: the read that follows the delete may see the item gone before the write returns, and
-        // must not call this page's own delete one on another device.
-        deleting = true
-        if (act("delete") { app.inventory.trashItem(itemId) }) markGone(deletedHere = true) else deleting = false
-    }
+    /** Held by the delete under way. */
+    private val deletes = Mutex()
 
     /** This page's delete is under way: an item seen gone meanwhile was deleted here. */
     @Volatile
@@ -1218,14 +1233,18 @@ class ItemModel(
         try {
             saves.ended()
             if (_state.value.gone) return true
-            commitName()
-            commitNotes()
-            commitCount()
-            for (defId in _state.value.fieldDrafts.keys) commitField(defId)
+            commitDrafts()
             return _state.value.let { it.gone || !it.edited && !it.unseen.any }
         } finally {
             ending = false
         }
+    }
+
+    private suspend fun commitDrafts() {
+        commitName()
+        commitNotes()
+        commitCount()
+        for (defId in _state.value.fieldDrafts.keys) commitField(defId)
     }
 
     /**

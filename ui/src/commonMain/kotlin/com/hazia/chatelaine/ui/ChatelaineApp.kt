@@ -38,7 +38,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import com.hazia.chatelaine.ui.camera.CameraScreen
 import com.hazia.chatelaine.ui.components.LocalKeysElsewhere
-import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.item.ItemScreen
@@ -50,9 +49,8 @@ import com.hazia.chatelaine.ui.place.photoReader
 import com.hazia.chatelaine.ui.places.PlacePages
 import com.hazia.chatelaine.ui.places.PlacesScreen
 import com.hazia.chatelaine.ui.quickadd.QuickAddScreen
-import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.search.SearchScreen
-import com.hazia.chatelaine.ui.search.noticeText
+import com.hazia.chatelaine.ui.search.NoticeBar
 import com.hazia.chatelaine.ui.settings.SettingsScreen
 import com.hazia.chatelaine.ui.tags.TagItemsScreen
 import com.hazia.chatelaine.ui.tags.TagsScreen
@@ -133,7 +131,7 @@ fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
                 Route.Search -> SearchScreen(session.search, nav, session, session, openPlace)
                 Route.QuickAdd -> {
                     val model = session.quickAdd()
-                    QuickAddScreen(model, nav, session.search.notice)
+                    QuickAddScreen(model, nav, session.search.notice, session.search::undoDelete)
                     // The visit ends when its route leaves the stack (not for a rotation or the Item page on top);
                     // by its own model, so a newer visit is never ended by an older screen.
                     DisposableEffect(model) {
@@ -201,7 +199,7 @@ fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
                         .widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
                     verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 ) {
-                    if (gone != null) UndoBar(noticeText(LocalStrings.current, gone), null, textTag = "gone-text")
+                    if (gone != null) NoticeBar(gone, session.search::undoDelete, textTag = "gone-text", actionTag = "gone-undo")
                     if (late != null) LateFailureBar(late, { session.late.close(late) }, Modifier)
                 }
             }

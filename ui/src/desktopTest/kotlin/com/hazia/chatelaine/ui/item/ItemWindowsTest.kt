@@ -214,40 +214,128 @@ class ItemWindowsTest {
         onNodeWithTag("name-error-text").assertTextEquals("An item needs a name. “Glass head pins” is kept.")
     }
 
+    /** P12: at once; the pane empties, its foot says so, and Undo there brings the item back to the list, whole. */
     @Test
-    fun deleteAsksFirst() = withSession { f ->
+    fun deleteActsAtOnceWithUndo() = withSession { f ->
         openPins()
         val id = pinsId(f)
         onNodeWithTag("item-delete").performClick()
-        waitFor("delete-dialog")
-        onNodeWithTag("delete-title").assertTextEquals("Delete “Pins”?")
-        // Keep it has the focus, so Enter keeps the item (W4).
-        waitFocused("delete-keep")
-        keys("delete-keep") { pressKey(Key.Enter) }
-        waitGone("delete-dialog")
-        assertTrue(runBlocking { f.app.inventory.getItem(id) } != null)
-
-        onNodeWithTag("item-delete").performClick()
-        waitFor("delete-confirm")
-        onNodeWithTag("delete-confirm").performClick()
-        // The pane empties, and its foot says so, with no Undo (decision 7).
         waitGone("item-name")
         waitText("undo-text", "Deleted “Pins”")
-        assertTrue(!exists("undo"))
+        assertTrue(!exists("delete-dialog"))
         assertNull(runBlocking { f.app.inventory.getItem(id) })
+        waitGone("row-3")
         assertEquals(listOf<Route>(Route.Search), f.session.nav.stack.value)
+
+        onNodeWithTag("undo").isTarget().performClick()
+        waitGone("undo-text")
+        waitFor("row-3")
+        assertEquals("In the tin with the red lid.", runBlocking { f.app.inventory.getItem(id) }?.notes)
+        assertEquals(emptyList(), runBlocking { f.app.inventory.trash() })
+        // Its page opens again as any item's.
+        openPins()
+        waitText("item-quantity", "3")
     }
 
-    /** The delete question takes Ctrl+N too: Quick add does not open over it, and the question stays. */
+    /**
+     * Deleted from the button with something typed in Name: saved first; then Ctrl+Z, though the field that had the keys
+     * has gone, brings the item back with it, and the arrows go on from the list.
+     */
     @Test
-    fun ctrlNWaitsWhileTheDeleteQuestionIsOpen() = withSession {
+    fun ctrlZBringsBackAnItemWithWhatWasTyped() = withSession { f ->
+        openPins()
+        waitFocused("item-name")
+        onNodeWithTag("item-name").performTextReplacement("Glass head pins")
+        onNodeWithTag("item-delete").performClick()
+        waitText("undo-text", "Deleted “Glass head pins”")
+        waitUntil(timeoutMillis = 5_000) { focused("search-screen") }
+        ctrl(Key.Z, "search-screen")
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.any { it.name == "Glass head pins" } }
+        waitFor("row-3")
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        assertTrue(focused("search-screen"))
+    }
+
+    /** W3: tidying from the list. After a delete the arrows go on from there, not from the top; so after its Undo. */
+    @Test
+    fun theArrowsGoOnFromADeletedItem() = withSession { f ->
+        fun names() = f.session.search.state.value.results.map { it.name }
+        fun open() = f.session.search.state.value.results.firstOrNull { it.id == f.session.search.pane.value.openId }?.name
+        fun press(key: Key, opens: String) {
+            keys { pressKey(key) }
+            waitUntil("$opens open", timeoutMillis = 5_000) { open() == opens }
+            waitFor("item-name")
+        }
+        fun delete(left: Int) {
+            keys { pressKey(Key.Delete) }
+            waitUntil("deleted", timeoutMillis = 5_000) { names().size == left && !exists("item-name") }
+        }
+        waitFor("row-3")
+        val (a, b, c, d) = names()
+        for (name in listOf(a, b, c)) press(Key.DirectionDown, name)
+        delete(3)
+        press(Key.DirectionDown, d)
+        press(Key.DirectionUp, b)
+        delete(2)
+        press(Key.DirectionUp, a)
+        press(Key.DirectionDown, d)
+        delete(1)
+        ctrl(Key.Z, "search-screen")
+        waitUntil("back", timeoutMillis = 5_000) { names() == listOf(a, d) }
+        press(Key.DirectionDown, d)
+        // The last one: the arrow stays in the list. With none left, there is nothing to open.
+        delete(1)
+        press(Key.DirectionDown, a)
+        delete(0)
+        keys { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertTrue(!exists("item-name"))
+    }
+
+    /** Another item opened hides the line, and Ctrl+Z then takes nothing back unseen. */
+    @Test
+    fun ctrlZLeavesADeleteWhoseLineIsHidden() = withSession { f ->
         openPins()
         onNodeWithTag("item-delete").performClick()
-        waitFocused("delete-keep")
-        ctrl(Key.N, "delete-keep")
+        waitText("undo-text", "Deleted “Pins”")
+        waitUntil(timeoutMillis = 5_000) { focused("search-screen") }
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        waitGone("undo-text")
+        ctrl(Key.Z, "search-screen")
+        Thread.sleep(300)
         waitForIdle()
-        assertTrue(exists("delete-dialog"))
-        assertTrue(!exists("quick-field"))
+        assertEquals(listOf("Pins"), runBlocking { f.app.inventory.trash() }.map { it.item.name })
+    }
+
+    /** An Undo that fails is said, with Undo again; the item waits in the trash meanwhile. */
+    @Test
+    fun aFailedUndoOfADeleteIsOfferedAgain() = withSession { f ->
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitText("undo-text", "Deleted “Pins”")
+        f.failing.failing = true
+        onNodeWithTag("undo").performClick()
+        waitText("undo-text", "Couldn’t save this change. Try again.")
+        assertEquals(1, runBlocking { f.app.inventory.trash() }.size)
+        f.failing.failing = false
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.items() }.size == 4 }
+    }
+
+    /** Selecting puts the open item away, not the line after a delete: its Undo stays. */
+    @Test
+    fun selectingLeavesTheUndoOfADelete() = withSession {
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitText("undo-text", "Deleted “Pins”")
+        waitGone("row-3")
+        ctrl(Key.A, "search-screen")
+        waitFor("tag-add")
+        assertTrue(exists("undo"))
     }
 
     @Test
@@ -280,13 +368,6 @@ class ItemWindowsTest {
         onNodeWithTag("split-confirm").isTarget()
         keys("split-confirm") { pressKey(Key.Escape) }
         waitGone("item-panel")
-
-        // The delete question, `size-panel-wide` wide.
-        onNodeWithTag("item-delete").performClick()
-        waitFor("delete-dialog")
-        onNodeWithTag("delete-dialog").assertWidthIsEqualTo(size.getValue("panel-wide"))
-        onNodeWithTag("delete-keep").isTarget().assertWidthIsAtLeast(BUTTON_MIN)
-        onNodeWithTag("delete-confirm").isTarget()
     }
 
     /** In a short window the Add tag panel moves up so it stays inside the pane (found in the stage 2 Windows walk). */
@@ -355,22 +436,35 @@ class ItemWindowsTest {
         waitGone("item-name")
     }
 
-    /** W2: Delete opens the question when no text field has the focus; Esc keeps the item. */
+    /** W2: Delete deletes the item when no text field has the focus, from the list or the pane; in Name it deletes text. */
     @Test
     fun deleteKeyWithTheFocusOutsideAField() = withSession { f ->
+        fun count() = runBlocking { f.app.inventory.items() }.size
         waitFor("row-3")
         keys { pressKey(Key.DirectionDown) }
         waitFor("item-name")
-        keys { pressKey(Key.Delete) }
-        waitFor("delete-dialog")
-        keys("delete-keep") { pressKey(Key.Escape) }
-        waitGone("delete-dialog")
-        assertEquals(4, runBlocking { f.app.inventory.items() }.size)
-        // In Name, Delete deletes text, not the item.
         onNodeWithTag("item-name").requestFocus()
         keys("item-name") { pressKey(Key.Delete) }
+        Thread.sleep(300)
         waitForIdle()
-        assertTrue(!exists("delete-dialog"))
+        assertTrue(exists("item-name"))
+        assertEquals(4, count())
+        // In the pane, on a button.
+        onNodeWithTag("item-close").requestFocus()
+        keys("item-close") { pressKey(Key.Delete) }
+        waitFor("undo-text")
+        waitUntil(timeoutMillis = 5_000) { count() == 3 && !exists("row-3") }
+        // In the list, on the open row.
+        waitUntil(timeoutMillis = 5_000) { focused("search-screen") }
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        keys { pressKey(Key.Delete) }
+        waitUntil(timeoutMillis = 5_000) { count() == 2 }
+        // With no item open there is nothing to delete.
+        waitGone("item-name")
+        keys { pressKey(Key.Delete) }
+        waitForIdle()
+        assertEquals(2, count())
     }
 
     /** W2: Ctrl+Shift+S opens Split; the undo bar takes it back, Ctrl+Z outside a field too. */
@@ -672,7 +766,7 @@ class ItemWindowsTest {
         onNodeWithTag("field-0").performTextReplacement("Acme Ltd")
         keys("field-0") { pressKey(Key.Delete) }
         waitForIdle()
-        assertTrue(!exists("delete-dialog"))
+        assertTrue(exists("item-name"))
         keys("field-0") { pressKey(Key.Escape) }
         waitText("field-0", "Acme")
         assertTrue(exists("item-pane"))
@@ -772,18 +866,6 @@ class ItemWindowsTest {
         onNodeWithTag("move-39").performScrollTo().performClick()
         onNodeWithTag("move-confirm").assertIsDisplayed().performClick()
         waitText("item-place-path-0", "Place 40")
-    }
-
-    /** W1, W3: Keep it chosen with Enter gives the keys back to the screen, so Esc closes the item at once. */
-    @Test
-    fun theKeysWorkAfterKeepIt() = withSession {
-        openPins()
-        onNodeWithTag("item-delete").performClick()
-        waitFocused("delete-keep")
-        keys("delete-keep") { pressKey(Key.Enter) }
-        waitGone("delete-dialog")
-        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
-        waitGone("item-name")
     }
 
     /** P15: the picked place is lit with a check and read as selected; the others are not. */

@@ -273,8 +273,6 @@ class ItemPhoneTest {
         }
         assertEquals(listOf(Route.Search, Route.Item(id), Route.Item(bobbins), Route.Item(id)), session.nav.stack.value)
         node("item-delete").performScrollTo().performClick()
-        waitFor("delete-confirm")
-        node("delete-confirm").performClick()
         compose.waitUntil(timeoutMillis = 5_000) { session.nav.stack.value == listOf(Route.Search, Route.Item(bobbins)) }
         compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("item-name").assertTextEquals("Bobbins") }.isSuccess }
         // The page it was opened from says so, and Search if it shows in time.
@@ -283,6 +281,51 @@ class ItemPhoneTest {
         waitFor("search-field")
         node("undo-text").assertTextEquals("Deleted “Pins”")
         assertFalse(exists("gone-text"))
+        node("undo").performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) { item(id) != null }
+    }
+
+    /** An item that went and came back while another screen covered its page opens at the first tap, and stays open. */
+    @Test
+    fun anItemBroughtBackUnderAnotherPageOpensAgain() {
+        val (cabinet, pins) = runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Cabinet")
+            cabinet to inv.addItem("Pins", cabinet)
+        }
+        compose.runOnUiThread { session.nav.open(Route.Item(pins)) }
+        waitFor("item-delete")
+        compose.runOnUiThread { session.nav.open(Route.Place(cabinet)) }
+        waitGone("item-delete")
+        runBlocking { session.app.inventory.trashItem(pins) }
+        compose.waitUntil(timeoutMillis = 5_000) { Route.Item(pins) !in session.nav.stack.value }
+        compose.waitUntil(timeoutMillis = 5_000) { session.openItemPage == null }
+        runBlocking { session.app.inventory.restoreFromTrash(pins) }
+        compose.runOnUiThread { session.nav.open(Route.Item(pins)) }
+        waitFor("item-delete")
+        compose.waitForIdle()
+        assertEquals(Route.Item(pins), session.nav.stack.value.last())
+    }
+
+    /** P12: the page a deleted item was opened from has Undo on its line, beside an undo bar of its own. */
+    @Test
+    fun undoOnThePageADeletedItemWasOpenedFrom() {
+        val (cabinet, pins) = runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Cabinet")
+            cabinet to inv.addItem("Pins", cabinet)
+        }
+        compose.runOnUiThread { session.nav.open(Route.Place(cabinet)); session.nav.open(Route.Item(pins)) }
+        waitFor("item-delete")
+        node("item-delete").performScrollTo().performClick()
+        waitFor("gone-text")
+        node("gone-text").assertTextEquals("Deleted “Pins”")
+        assertNull(item(pins))
+        node("gone-undo").isTarget().performClick()
+        waitGone("gone-text")
+        compose.waitUntil(timeoutMillis = 5_000) { item(pins)?.placeId == cabinet }
+        assertEquals(Route.Place(cabinet), session.nav.stack.value.last())
     }
 
     @Test
@@ -339,35 +382,37 @@ class ItemPhoneTest {
         compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the tin\nwith the red lid" }
     }
 
+    /** P12: at once, what was typed saved first; Search says so where its undo bar sits, and Undo brings it all back. */
     @Test
-    fun deleteAsksFirst() {
+    fun deleteActsAtOnceWithUndo() {
         val id = sewingSet()
         openPins()
-        node("item-delete").performScrollTo()
-        node("item-delete").performClick()
-        waitFor("delete-dialog")
-        node("delete-title").assertTextEquals("Delete “Pins”?")
-        node("delete-body").assertTextEquals(
-            "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you " +
-                "restore it. After that it is deleted for good.",
-        )
-        // Back closes the question and keeps the item. (A touch screen gives buttons no focus: Keep it's focus is for a keyboard.)
-        back()
-        waitGone("delete-dialog")
-        assertNotNull(item(id))
-        assertTrue(exists("item-name"))
-
-        node("item-delete").performScrollTo()
-        node("item-delete").performClick()
-        waitFor("delete-confirm")
-        node("delete-confirm").performClick()
-        // Back on Search, which says so for 10 s where its undo bar sits, with no Undo (decision 7).
+        node("item-name").performTextReplacement("Glass head pins")
+        node("item-delete").performScrollTo().performClick()
         waitFor("search-field")
         waitFor("undo-text")
-        node("undo-text").assertTextEquals("Deleted “Pins”")
-        assertFalse(exists("undo"))
+        node("undo-text").assertTextEquals("Deleted “Glass head pins”")
         assertNull(item(id))
         assertEquals(listOf<Route>(Route.Search), session.nav.stack.value)
+        node("undo").isTarget().performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) { item(id)?.name == "Glass head pins" }
+        waitFor("row-1")
+    }
+
+    /** The line after a delete is newer than the bar that offers the last selection back: that one gives way to it. */
+    @Test
+    fun theUndoOfADeleteIsNotHiddenByAnOlderBar() {
+        sewingSet()
+        waitFor("row-1")
+        compose.runOnUiThread { runBlocking { session.search.selection.selectAll(session.app.inventory.items().map { it.id }) } }
+        compose.runOnUiThread { session.search.selection.clearWithUndo() }
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Selection cleared")
+        openPins()
+        node("item-delete").performScrollTo().performClick()
+        waitFor("search-field")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess }
     }
 
     @Test
@@ -402,13 +447,6 @@ class ItemPhoneTest {
         node("undo").isTarget()
         // A count of 1: no Split.
         waitGone("item-split")
-
-        // The delete question.
-        node("item-delete").performScrollTo()
-        node("item-delete").performClick()
-        waitFor("delete-dialog")
-        node("delete-keep").isTarget()
-        node("delete-confirm").isTarget()
     }
 
     /** A tap on the row showing [name]: its page. */
@@ -657,15 +695,19 @@ class ItemPhoneTest {
     fun aQuestionHidesThePageFromTalkBack() {
         sewingSet()
         openPins()
-        node("item-delete").performScrollTo()
+        compose.runOnUiThread { session.nav.open(Route.Tags) }
+        waitFor("tag-row-0")
+        node("tag-row-0").performClick()
+        waitFor("tag-delete")
+        node("tag-delete").performScrollTo()
         compose.waitForIdle()
-        assertTrue(compose.reachedByTalkBack("item-delete"))
-        node("item-delete").performClick()
+        assertTrue(compose.reachedByTalkBack("tag-delete"))
+        node("tag-delete").performClick()
         waitFor("delete-dialog")
         compose.waitForIdle()
         assertTrue(compose.reachedByTalkBack("delete-keep"))
         assertTrue(compose.reachedByTalkBack("delete-title"))
-        for (tag in listOf("item-delete", "item-title")) assertFalse(tag, compose.reachedByTalkBack(tag))
+        assertFalse(compose.reachedByTalkBack("tag-delete"))
     }
 
     /** Two items on from this one and Back twice: its page is where it was left, though its model was made anew. */
