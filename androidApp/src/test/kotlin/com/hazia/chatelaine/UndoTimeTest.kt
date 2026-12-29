@@ -22,7 +22,8 @@ class UndoTimeTest {
     fun undoStaysAsLongAsAndroidAsks() {
         val app = ApplicationProvider.getApplicationContext<ChatelaineApplication>()
         val android = shadowOf(app.getSystemService(AccessibilityManager::class.java))
-        val session = runBlocking { withTimeout(10_000) { app.session.filterNotNull().first() } }
+        // The first start of a simulated Android on a busy PC took over 10 s: this only stops a start that hangs.
+        val session = runBlocking { withTimeout(60_000) { app.session.filterNotNull().first() } }
         assertEquals(10_000L, session.undoMillis())
         // Changed while the app runs: the next bar follows it.
         android.setInteractiveUiTimeout(120_000)

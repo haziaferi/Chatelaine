@@ -258,6 +258,42 @@ class ItemWindowsTest {
         assertTrue(focused("search-screen"))
     }
 
+    /** W3: tidying from the list. After a delete the arrows go on from there, not from the top; so after its Undo. */
+    @Test
+    fun theArrowsGoOnFromADeletedItem() = withSession { f ->
+        fun names() = f.session.search.state.value.results.map { it.name }
+        fun open() = f.session.search.state.value.results.firstOrNull { it.id == f.session.search.pane.value.openId }?.name
+        fun press(key: Key, opens: String) {
+            keys { pressKey(key) }
+            waitUntil("$opens open", timeoutMillis = 5_000) { open() == opens }
+            waitFor("item-name")
+        }
+        fun delete(left: Int) {
+            keys { pressKey(Key.Delete) }
+            waitUntil("deleted", timeoutMillis = 5_000) { names().size == left && !exists("item-name") }
+        }
+        waitFor("row-3")
+        val (a, b, c, d) = names()
+        for (name in listOf(a, b, c)) press(Key.DirectionDown, name)
+        delete(3)
+        press(Key.DirectionDown, d)
+        press(Key.DirectionUp, b)
+        delete(2)
+        press(Key.DirectionUp, a)
+        press(Key.DirectionDown, d)
+        delete(1)
+        ctrl(Key.Z, "search-screen")
+        waitUntil("back", timeoutMillis = 5_000) { names() == listOf(a, d) }
+        press(Key.DirectionDown, d)
+        // The last one: the arrow stays in the list. With none left, there is nothing to open.
+        delete(1)
+        press(Key.DirectionDown, a)
+        delete(0)
+        keys { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertTrue(!exists("item-name"))
+    }
+
     /** Another item opened hides the line, and Ctrl+Z then takes nothing back unseen. */
     @Test
     fun ctrlZLeavesADeleteWhoseLineIsHidden() = withSession { f ->

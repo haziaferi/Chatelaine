@@ -26,7 +26,7 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s (longer when Android's "Time to take action" setting asks for it; the same holds for every undo bar and notice) or until the next action |
 | 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
-| 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects; a result reached with Tab takes the same keys (2026-12-28) |
+| 9 | Windows: keyboard | Ctrl+F puts the cursor in the field; arrow keys move between rows, Enter opens the item, Space selects; a result reached with Tab takes the same keys (2026-12-28); after a delete the arrows go on from where the item was (2026-12-29) |
 | 10 | Windows: adding a tag | a panel under "Add tag", with the same type-ahead as the phone. In Add tag, Enter (Done on the phone) puts on the tag with exactly the name typed, or adds it as a new tag when no tag has it. |
 | 11 | Windows: a click while selecting (build, owner kept the default) | a plain click shows the row in the item pane; Ctrl-click toggles it; Shift-click selects the range from the last row clicked (File Explorer's way) |
 | 12 | Windows: what the item pane shows (build) | the Item page itself, editable (`docs/design/item.md` W1) |

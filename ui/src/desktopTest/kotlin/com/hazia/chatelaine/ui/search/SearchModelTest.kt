@@ -97,6 +97,21 @@ class SearchModelTest {
         assertEquals(SearchNotice.DeletedElsewhere, model.notice.value)
     }
 
+    /** The line ends by itself, its failed Undo's too, and the item stays in the trash. */
+    @Test
+    fun theLineAfterADeleteEndsByItself() = withApp { app, scope ->
+        val pins = app.inventory.addItem("pins")
+        app.inventory.trashItem(pins)
+        val model = SearchModel(app, scope, undoMillis = { 300 })
+        for (line in listOf(SearchNotice.Deleted(pins, "pins"), SearchNotice.UndoFailed(pins))) {
+            model.showNotice(line)
+            assertEquals<SearchNotice?>(line, model.notice.value)
+            model.notice.await { it == null }
+        }
+        model.undoDelete()
+        assertEquals(1, app.inventory.trash().size)
+    }
+
     /** The empty state names the text whose results it shows, not the text still waiting for its results. */
     @Test
     fun resultsCarryTheTextTheyBelongTo() = withApp { app, scope ->

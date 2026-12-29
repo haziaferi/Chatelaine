@@ -210,6 +210,20 @@ actual fun SearchScreen(
         }
     }
     val openIndex = results.indexOfFirst { it.id == openId }
+    // Where the open row is, and, once its item is deleted, where it was: the arrows go on from there (item.md P12)
+    // until another item opens or the results are of another search.
+    var lastOpen by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var deletedAt by remember(state.asked) { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(openId, openIndex) {
+        if (openId != null && openIndex >= 0) {
+            lastOpen = openId to openIndex
+            deletedAt = null
+        }
+    }
+    LaunchedEffect(notice) {
+        val deleted = (notice as? SearchNotice.Deleted)?.itemId
+        if (deleted != null && deleted == lastOpen?.first) deletedAt = lastOpen
+    }
     // While typing in the field: the panel covers the rows under it, so it goes when the field is left.
     val suggestions = if (!(fieldFocused || suggestFocused >= 0) || typeAheadClosed || state.text.isBlank()) {
         emptyList()
@@ -233,6 +247,23 @@ actual fun SearchScreen(
         val id = results[index].id
         model.showInPane(id)
         anchorId = id
+    }
+
+    /**
+     * The row [step] (1 or -1) from the open one. With none open, the first; after a delete, the row now in the deleted
+     * one's place or the one before it, or the item itself once it is back.
+     */
+    fun stepRow(step: Int) {
+        val spot = deletedAt
+        val there = results.indexOfFirst { it.id == spot?.first }
+        val row = when {
+            openIndex >= 0 -> openIndex + step
+            spot == null -> 0
+            // Still listed though deleted: the results have not been read again yet.
+            there >= 0 -> if ((notice as? SearchNotice.Undoable)?.itemId == spot.first) there + step else there
+            else -> if (step > 0) spot.second else spot.second - 1
+        }
+        openRow(maxOf(minOf(row, results.lastIndex), 0))
     }
 
     /** A click or Enter on a row: its item in the pane, the cursor in its Name (W3). */
@@ -418,11 +449,11 @@ actual fun SearchScreen(
             }
             !(rootFocused || fieldFocused) -> false
             e.key == Key.DirectionDown -> {
-                openRow(if (openIndex < 0) 0 else minOf(openIndex + 1, results.lastIndex))
+                stepRow(1)
                 true
             }
             e.key == Key.DirectionUp -> {
-                openRow(if (openIndex < 0) 0 else maxOf(openIndex - 1, 0))
+                stepRow(-1)
                 true
             }
             // Enter opens the row the arrows reached, from the screen or from the field (Search decision 9).

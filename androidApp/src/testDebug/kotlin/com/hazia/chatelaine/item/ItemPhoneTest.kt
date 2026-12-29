@@ -286,6 +286,28 @@ class ItemPhoneTest {
         compose.waitUntil(timeoutMillis = 5_000) { item(id) != null }
     }
 
+    /** An item that went and came back while another screen covered its page opens at the first tap, and stays open. */
+    @Test
+    fun anItemBroughtBackUnderAnotherPageOpensAgain() {
+        val (cabinet, pins) = runBlocking {
+            val inv = session.app.inventory
+            val cabinet = inv.addPlace("Cabinet")
+            cabinet to inv.addItem("Pins", cabinet)
+        }
+        compose.runOnUiThread { session.nav.open(Route.Item(pins)) }
+        waitFor("item-delete")
+        compose.runOnUiThread { session.nav.open(Route.Place(cabinet)) }
+        waitGone("item-delete")
+        runBlocking { session.app.inventory.trashItem(pins) }
+        compose.waitUntil(timeoutMillis = 5_000) { Route.Item(pins) !in session.nav.stack.value }
+        compose.waitUntil(timeoutMillis = 5_000) { session.openItemPage == null }
+        runBlocking { session.app.inventory.restoreFromTrash(pins) }
+        compose.runOnUiThread { session.nav.open(Route.Item(pins)) }
+        waitFor("item-delete")
+        compose.waitForIdle()
+        assertEquals(Route.Item(pins), session.nav.stack.value.last())
+    }
+
     /** P12: the page a deleted item was opened from has Undo on its line, beside an undo bar of its own. */
     @Test
     fun undoOnThePageADeletedItemWasOpenedFrom() {
