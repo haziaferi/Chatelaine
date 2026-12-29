@@ -21,6 +21,7 @@ import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.i18n.stringsFor
@@ -112,7 +113,7 @@ data class KindRemoval(val kindId: String, val tags: Int)
  * What the Tags screen shows (docs/design/tags.md). [groups] are the top-level tags by kind and [kinds] the kinds for
  * Edit kinds; [openId] the tag whose page is open (the phone's page, Windows' pane) and [open] that page, [openRootId]
  * the top-level tag it sits under (its list row is marked). [sheet] is the sheet or panel open, with [draft] its field's
- * text; [draftError] the taken-name message and [draftReady] whether Add or Save may act. [moveTop] and [moveTargets]
+ * text and [draftFrom] the text it opened with; [draftError] the taken-name message and [draftReady] whether Add or Save may act. [moveTop] and [moveTargets]
  * are the move picker's rows for [moveText]. [question] asks before a delete ([deleting]) or a kind's removal
  * ([removingKind]); [typed] is what is typed in a delete's field, and [word] what it asks for (decision 5, R152). [failed] while the last write failed ([failures] counts them, so each is announced anew).
  * [openParents] are the parents the open tag may have without its page closing (where it was opened, and where this
@@ -128,6 +129,7 @@ data class TagsState(
     val openParents: Set<String?> = emptySet(),
     val sheet: TagsSheet? = null,
     val draft: String = "",
+    val draftFrom: String = "",
     val draftError: String? = null,
     val draftReady: Boolean = false,
     val moveText: String = "",
@@ -248,7 +250,7 @@ class TagsModel(
         val sheet = s.sheet as? TagsSheet.RenameKind ?: return@derive s
         val kind = snap?.kinds?.firstOrNull { it.id == sheet.kindId } ?: return@derive s
         val unchanged = AppLanguage.entries.any { s.draft == shownName(kind, stringsFor(it)) }
-        if (unchanged) s.copy(draft = shownName(kind, strings())) else s
+        if (unchanged) shownName(kind, strings()).let { s.copy(draft = it, draftFrom = it) } else s
     }
 
     private fun derive(change: (TagsState) -> TagsState = { it }) = _state.update { derived(change(it), snap) }
@@ -281,12 +283,30 @@ class TagsModel(
             is TagsSheet.RenameKind -> s.kinds.firstOrNull { it.id == sheet.kindId }?.shownName ?: return@derive s
             else -> ""
         }
-        s.copy(sheet = sheet, draft = draft, moveText = "", deleting = null, removingKind = null)
+        s.copy(sheet = sheet, draft = draft, draftFrom = draft, moveText = "", deleting = null, removingKind = null)
     }
 
     fun closeSheet() = derive { it.copy(sheet = null) }
 
     fun editDraft(text: String) = derive { it.copy(draft = text) }
+
+    /**
+     * The name typed in the open sheet, which leaving it asks about: a new one, or another than the tag or kind has. The
+     * name the field opened with is nothing typed, also once the tag or kind has another from a different device.
+     */
+    val unsaved: Unsaved?
+        get() {
+            val s = _state.value
+            return when (val sheet = s.sheet) {
+                is TagsSheet.NewTag, TagsSheet.NewKind -> Unsaved.name(s.draft)
+                TagsSheet.Rename -> renamed(s, s.open?.tag?.name)
+                is TagsSheet.RenameKind -> renamed(s, s.kinds.firstOrNull { it.id == sheet.kindId }?.shownName)
+                TagsSheet.Move, TagsSheet.Kind, null -> null
+            }
+        }
+
+    private fun renamed(s: TagsState, name: String?): Unsaved? =
+        name?.takeIf { s.draft.isNotBlank() && s.draft != s.draftFrom && s.draft.trim() != it }?.let(Unsaved::Rename)
 
     /** The move picker's field: the paths that hold [text] are listed. */
     fun setMoveText(text: String) = derive { it.copy(moveText = text) }

@@ -38,6 +38,8 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 
 /**
  * The phone's Place page (docs/design/place.md): back and "Place", the sections in the record's order, and "Delete
@@ -57,6 +59,8 @@ internal actual fun PlacePageLayout(
     val p = LocalPalette.current
     val s = LocalStrings.current
     val sheet = state.sheet
+    val leaving = remember(sheet) { Leaving() }
+    val closeSheet = { leaving.leave(model.unsaved, model::closeSheet) }
 
     fun back() {
         when {
@@ -64,7 +68,7 @@ internal actual fun PlacePageLayout(
             state.deletingPhoto != null -> model.cancelDeletePhoto()
             state.viewingPhoto -> model.closePhoto()
             state.deleting != null -> model.cancelDelete()
-            sheet != null -> model.closeSheet()
+            sheet != null -> closeSheet()
             else -> onClose()
         }
     }
@@ -105,11 +109,12 @@ internal actual fun PlacePageLayout(
         if (sheet != null) {
             val focus = remember(sheet) { FocusRequester() }
             Sheet(
-                placeSheetTitle(s, sheet, state.place?.name.orEmpty()), model::closeSheet,
+                placeSheetTitle(s, sheet, state.place?.name.orEmpty()), closeSheet,
                 foot = placeSheetFoot(model, state, sheet), tall = sheet is PlaceSheet.Link,
             ) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "sheet-field")
             }
+            UnsavedQuestion(leaving, wide = false) { focus.requestFocus() }
         }
 
         PlaceDeleteQuestion(model, state, wide = false)

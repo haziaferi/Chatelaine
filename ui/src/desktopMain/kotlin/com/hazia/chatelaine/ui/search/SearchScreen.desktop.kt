@@ -99,6 +99,8 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddPane
 import com.hazia.chatelaine.ui.quickadd.QuickAddVisits
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 import androidx.compose.ui.unit.max
 import kotlin.math.roundToInt
 import com.hazia.chatelaine.ui.components.PickerFoot
@@ -256,8 +258,10 @@ actual fun SearchScreen(
         quickFocusTick++
     }
 
-    /** ✕ or Esc: the visit ends, and the keys come back to the screen. */
-    fun closeQuick() {
+    /** ✕ or Esc: the visit ends, and the keys come back to the screen; a name in its field is asked about first. */
+    val leaving = remember(quick) { Leaving() }
+    fun closeQuick() = leaving.leave(quick?.unsaved) {
+        quick?.letGo()
         quickAdd.endQuickAdd()
         rootFocus.requestFocus()
     }
@@ -288,6 +292,7 @@ actual fun SearchScreen(
      */
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
+        if (leaving.asking) return leaving.onKey(e)
         // While selecting the item's pane is closed (search.md S2), so its keys are not taken.
         val item = if (quickShown || itemHidden) null else itemModel
         val itemNow = item?.state?.value
@@ -634,6 +639,7 @@ actual fun SearchScreen(
                             visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = if (quickFocusTick == quickGiven) -1 else quickFocusTick,
                             onFieldFocus = { quickFieldFocused = it },
                             notice = if (pane.backFromGone) notice else null,
+                            asking = leaving.asking,
                         )
                     }
                 } else if (itemModel != null) {
@@ -688,6 +694,7 @@ actual fun SearchScreen(
             }
         }
 
+        UnsavedQuestion(leaving, wide = true) { quickFocusTick++ }
         // The open item's delete question, over the whole window (W4).
         if (itemModel != null && itemState != null && !quickShown) ItemDeleteQuestion(itemModel, itemState, wide = true)
         // The open item's photo full size, over the whole window (camera.md decision 4).

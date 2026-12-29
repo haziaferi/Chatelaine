@@ -342,7 +342,8 @@ internal fun NewFieldBody(
  * A field's page (decisions 5 and 6): Name; the type, which can't be changed; Where it goes, its tags and the single
  * items and places it was added to (each opens); the type's settings; for a preset "Shown" and why it is kept, else
  * Delete field… at the end when [deleteHere] (the phone; Windows has it in the pane's header). [onTextFocus] hears a
- * text field of the page take or lose the focus, not a new one that begins without it.
+ * text field of the page take or lose the focus, not a new one that begins without it. [choiceFocus] gives it to the box
+ * of a new choice.
  */
 @Composable
 internal fun FieldPageBody(
@@ -350,6 +351,7 @@ internal fun FieldPageBody(
     page: FieldPage,
     openOwner: (String, Boolean) -> Unit,
     deleteHere: Boolean,
+    choiceFocus: FocusRequester = remember { FocusRequester() },
     onTextFocus: (Boolean) -> Unit = {},
 ) {
     val p = LocalPalette.current
@@ -397,7 +399,7 @@ internal fun FieldPageBody(
                 // By its choice: one that goes or comes by sync above it does not take the cursor.
                 key(c.id) { ChoiceEditRow(model, c, page.choiceDrafts[c.id], i, removable = !page.fixedChoices, onTextFocus) }
             }
-            if (!page.fixedChoices) NewChoice(model, onTextFocus)
+            if (!page.fixedChoices) NewChoice(model, page.newChoice, choiceFocus, onTextFocus)
             CheckRow(s.severalPicks, def.multi, { model.launch { setMulti(!def.multi) } }, "field-multi")
         }
         // A preset's unit is part of what it means ("months after opening", R45): shown, not changed.
@@ -491,13 +493,12 @@ private fun ChoiceEditRow(
 
 /** "Add choice" on the page: a field for the new choice's name, added on Enter. */
 @Composable
-private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
+private fun NewChoice(model: FieldsModel, text: String, focus: FocusRequester, onTextFocus: (Boolean) -> Unit) {
     val s = LocalStrings.current
-    var text by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val add = {
-        val name = text
-        text = ""
+        val name = model.state.value.page?.newChoice.orEmpty()
+        model.setNewChoice("")
         model.launch { addChoice(name) }
     }
     WithEnd(
@@ -505,8 +506,8 @@ private fun NewChoice(model: FieldsModel, onTextFocus: (Boolean) -> Unit) {
         Modifier.fillMaxWidth().padding(top = spaceToken("xs")), space = 0.dp, least = CHOICE_MIN * LocalDensity.current.fontScale,
     ) {
         SearchField(
-            text, { text = it },
-            Modifier.onFocusChanged {
+            text, model::setNewChoice,
+            Modifier.focusRequester(focus).onFocusChanged {
                 if (focused != it.isFocused) onTextFocus(it.isFocused)
                 focused = it.isFocused
             },

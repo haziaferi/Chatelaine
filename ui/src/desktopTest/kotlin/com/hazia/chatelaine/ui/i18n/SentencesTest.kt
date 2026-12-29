@@ -86,6 +86,7 @@ class SentencesTest {
         one("shortDateYear", "8 Dec") { shortDateYear(8, 12, 2026, 18, 5) },
         one("valueFromDevice") { valueFromDevice(deviceThisPc, shortDateYear(8, 12, 2026, 18, 5)) },
         one("deleteTitle") { deleteTitle(it.item) },
+        one("nameStays") { nameStays(it.tag) },
         one("deletedItem") { deletedItem(it.item) },
         one("takenOutLine") { takenOutLine(it.inner) },
         one("photoOf") { photoOf(it.item) },

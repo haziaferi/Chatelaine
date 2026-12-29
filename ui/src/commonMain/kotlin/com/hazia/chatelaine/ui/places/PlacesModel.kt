@@ -9,6 +9,7 @@ import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.place.InsideRow
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
+import com.hazia.chatelaine.ui.components.Unsaved
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -73,6 +74,9 @@ class PlacesModel(
     // ---- New place (decision 4) ----
 
     fun openNew() = _state.update { it.copy(newOpen = true, draft = "", draftSite = false) }
+
+    /** The name typed for a new place, which leaving its form asks about; none while Add saves it. */
+    val unsaved: Unsaved? get() = _state.value.takeIf { it.newOpen && !adding.isLocked }?.let { Unsaved.name(it.draft) }
 
     fun closeNew() = _state.update { it.copy(newOpen = false, draft = "", draftSite = false) }
 

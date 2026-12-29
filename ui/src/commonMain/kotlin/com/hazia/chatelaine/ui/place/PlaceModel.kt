@@ -25,6 +25,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
@@ -788,6 +789,11 @@ class PlaceModel(
     }
 
     fun editDraft(text: String) = _state.update { it.copy(draft = text) }
+
+    /** The name typed in Place here's or Item here's sheet, which leaving it asks about; none while Add saves it. */
+    val unsaved: Unsaved?
+        get() = _state.value.takeIf { (it.sheet == PlaceSheet.NewPlace || it.sheet == PlaceSheet.NewItem) && !submitting.isLocked }
+            ?.let { Unsaved.name(it.draft) }
 
     /**
      * Add in Place here's or Item here's sheet: the new place or item; the sheet closes. A blank name does nothing, nor

@@ -63,6 +63,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `shortDateYear` (8 Dec) | 8 dic 2026, 18:05 | 8 Dec 2026, 18:05 |
 | `valueFromDevice` | Questo PC, 8 dic 2026, 18:05 | This PC, 8 Dec 2026, 18:05 |
 | `deleteTitle` | Eliminare «Forbici»? | Delete “Scissors”? |
+| `nameStays` | Il nome resta «vestiti». | The name stays “clothes”. |
 | `deletedItem` | Eliminato «Forbici» | Deleted “Scissors” |
 | `takenOutLine` | In uso · il suo posto: Casa › Bagno › Mobiletto | Taken out · its place: Home › Bathroom › Cabinet |
 | `photoOf` | Foto di Forbici | Photo of Scissors |
@@ -366,6 +367,10 @@ of wording, copy `ui/build/sentences.md` here.
 | `keepIt` | Tienilo | Keep it |
 | `keepTag` | Tienila | Keep it |
 | `delete` | Elimina | Delete |
+| `nameNotSaved` | Questo nome non è ancora salvato. | This name isn’t saved yet. |
+| `deleteNewNameTitle` | Eliminare il nuovo nome? | Delete the new name? |
+| `deleteNewFieldTitle` | Eliminare il nuovo campo? | Delete the new field? |
+| `fieldNotSaved` | Questo campo non è ancora salvato. | This field isn’t saved yet. |
 | `deletedElsewhere` | Questo oggetto è stato eliminato su un altro dispositivo. | This item was deleted on another device. |
 | `keySplit` | Ctrl+Maiusc+S | Ctrl+Shift+S |
 | `keyDelete` | Canc | Delete |

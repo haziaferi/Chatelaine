@@ -65,6 +65,8 @@ import com.hazia.chatelaine.ui.place.anchoredPanel
 import com.hazia.chatelaine.ui.place.placeKey
 import com.hazia.chatelaine.ui.place.rememberPaneFrame
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 import com.hazia.chatelaine.ui.components.keepsKeys
 import com.hazia.chatelaine.ui.item.FieldFocus
 
@@ -89,6 +91,11 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val page = remember(openId) { openId?.let(pages.open) }
     DisposableEffect(page) { onDispose { page?.let(pages.close) } }
     val pageState = page?.state?.collectAsState()?.value
+    // A name typed in New place's panel, or in one of the open place's, is asked about before the panel goes.
+    val leavingNew = remember(state.newOpen) { Leaving() }
+    val closeNew = { leavingNew.leave(model.unsaved, model::closeNew) }
+    val newFocus = remember(state.newOpen) { FocusRequester() }
+    val leaving = remember(page, pageState?.sheet) { Leaving() }
 
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     // Whatever was over the pane (a panel, a question, the photo) took the focus with it: the keys come back to the button
@@ -103,12 +110,13 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val st = model.state.value
+        if (leavingNew.asking) return leavingNew.onKey(e)
         if (st.newOpen) {
             if (e.key != Key.Escape) return false
-            model.closeNew()
+            closeNew()
             return true
         }
-        if (page != null && placeKey(e, page, paneFields.any) { model.open(null) }) return true
+        if (page != null && placeKey(e, page, paneFields.any, leaving) { model.open(null) }) return true
         if (page?.state?.value?.covered == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
@@ -188,11 +196,10 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
         }
 
         if (state.newOpen) {
-            Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeNew() } })
-            val focus = remember { FocusRequester() }
+            Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { closeNew() } })
             Panel(
                 title = s.newPlace,
-                onClose = model::closeNew,
+                onClose = closeNew,
                 modifier = Modifier
                     .anchoredPanel(frame.anchors["place-new"] ?: Rect.Zero, frame.bounds)
                     .testTag("places-panel")
@@ -202,11 +209,12 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
                 closeTip = s.keyEscape,
                 titleTag = "pop-title",
             ) {
-                NewPlaceBody(model, state, focus) { model.open(it) }
+                NewPlaceBody(model, state, newFocus) { model.open(it) }
             }
+            UnsavedQuestion(leavingNew, wide = true) { newFocus.requestFocus() }
         }
 
-        if (page != null) PlaceOverlays(page, frame, pages.photoBytes, pages.openItem)
+        if (page != null) PlaceOverlays(page, frame, leaving, pages.photoBytes, pages.openItem)
     }
 }
 
