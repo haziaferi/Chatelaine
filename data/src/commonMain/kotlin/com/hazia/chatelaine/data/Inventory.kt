@@ -101,13 +101,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Turns one item that stands for [parts] identical things into [parts] items of one each (R28): the item
-     * itself is the first, the others copy its name, notes, place, state and tags. The quantity must be
-     * [parts], not counted, or an "about" count (any number of parts then: the count was a guess).
+     * itself is the first, the others copy its name, notes, place, state, tags, and fields with their values, those
+     * stored for a field that is off it now included. The quantity must be [parts], not counted, or an "about" count
+     * (any number of parts then: the count was a guess).
      */
     suspend fun splitItem(itemId: String, parts: Int): List<String> {
         require(parts >= 2) { "splitting makes at least two items" }
         val copies = mutableListOf<String>()
         val linkCopies = mutableListOf<LinkCopy>()
+        val attachCopies = mutableListOf<Row>()
+        val valueCopies = mutableListOf<Row>()
         writes.write({
             val item = requireNotNull(items.item(itemId)) { "no item $itemId" }
             require(item.quantityCount == null || item.quantityApprox || item.quantityCount == parts.toLong()) {
@@ -115,8 +118,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             }
             repeat(parts - 1) { copies += Ids.new() }
             val own = links.linksOfItem(itemId)
-            copies.forEach { copy -> own.forEach { linkCopies += LinkCopy(copy, it.tagId, it.suggested) } }
-            mapOf(ITEM to listOf(itemId) + copies, ITEM_TAG to linkCopies.map { linkId(it.item, it.tag) })
+            val attached = fieldAttaches.attachesToItem(itemId)
+            val values = fieldValues.valuesOfOwner(itemId)
+            for (copy in copies) {
+                own.forEach { linkCopies += LinkCopy(copy, it.tagId, it.suggested) }
+                attached.forEach { attachCopies += it.copy(id = attachId(it.defId, "item:$copy"), itemId = copy).toRow() }
+                values.forEach { valueCopies += it.copy(id = valueId(copy, it.defId), ownerId = copy).toRow() }
+            }
+            mapOf(
+                ITEM to listOf(itemId) + copies, ITEM_TAG to linkCopies.map { linkId(it.item, it.tag) },
+                FIELD_ATTACH to attachCopies.map { it.id }, FIELD_VALUE to valueCopies.map { it.id },
+            )
         }) { store, _ ->
             val s = writes.clock.tick()
             val original = requireNotNull(store.row(itemId))
@@ -130,6 +142,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
                 writes.merger.created(store, Row(ITEM, copy, groups))
             }
             for (c in linkCopies) writes.createDerived(store, linkRow(s, c.item, c.tag, c.suggested))
+            for (c in attachCopies + valueCopies) {
+                writes.createDerived(store, c.copy(groups = c.groups.mapValues { (_, g) -> Group(s, g.values) }))
+            }
         }
         return listOf(itemId) + copies
     }

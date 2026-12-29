@@ -86,7 +86,7 @@ object EnStrings : Strings {
     override val splitItemWindows = "Split into items…"
     override fun splitTitle(name: String) = "Split “$name”"
     override fun splitWhy(name: String) =
-        "“$name” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards."
+        "“$name” becomes separate items of 1, each with its name, place, notes, tags and fields. Undo is offered afterwards."
     override fun splitMakesCounted(n: Int) = "Makes $n items of 1 (How many is $n)."
     override fun splitMakes(n: Int) = "$n items of 1"
     override val splitFewer = "One item fewer"

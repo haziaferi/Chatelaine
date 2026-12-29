@@ -64,6 +64,74 @@ class FieldsTest {
         }
     }
 
+    /** R28: every item of a split has the fields and their values, each its own to change; the split's Undo leaves none. */
+    @Test
+    fun everyItemOfASplitKeepsTheFieldsAndTheirValues() = run {
+        val cream = inventory.addItem("face cream")
+        val shelf = inventory.addPlace("shelf")
+        val cosmetics = inventory.addTag("cosmetics")
+        inventory.tag(listOf(cream), cosmetics)
+        inventory.setQuantity(cream, 3, approx = false)
+        val inputs = linkedMapOf(
+            fields.define("expires", FieldType.DATE, itemId = cream) to FieldInput.Date(2027, 4, 9),
+            fields.define("shade", FieldType.TEXT, tagIds = listOf(cosmetics)) to FieldInput.Text("ivory"),
+            fields.define("volume", FieldType.NUMBER, unit = "ml", itemId = cream) to FieldInput.Number(50.0, "ml"),
+            fields.define("sealed", FieldType.CHECKBOX, itemId = cream) to FieldInput.Check(true),
+            fields.define("goes with", FieldType.LINK, itemId = cream) to FieldInput.Link(listOf(shelf)),
+            fields.define("page", FieldType.WEB_LINK, itemId = cream) to FieldInput.Web("https://example.org/cream"),
+        )
+        val skin = fields.define("skin", FieldType.CHOICE, options = listOf("dry", "oily"), itemId = cream)
+        inputs[skin] = FieldInput.Choice(listOf(fields.options(skin).first().id))
+        val empty = fields.define("opened on", FieldType.DATE, itemId = cream)
+        for ((def, input) in inputs) fields.set(cream, def, input)
+        val on = fields.fieldsFor(cream)
+        val stored = db.fieldValueDao().allValues().size to db.fieldAttachDao().allAttaches().size
+
+        val parts = inventory.splitItem(cream, 3)
+
+        for (part in parts) {
+            assertEquals(on, fields.fieldsFor(part), "fields of $part")
+            assertEquals(fields.addedAlone(cream), fields.addedAlone(part))
+            for ((def, input) in inputs) assertEquals(input, fields.get(part, def))
+            assertNull(fields.get(part, empty))
+        }
+        val expires = inputs.keys.first()
+        fields.set(parts[1], expires, FieldInput.Date(2028, 1, null))
+        fields.detachFromItem(empty, parts[1])
+        for (part in listOf(cream, parts[2])) {
+            assertEquals(FieldInput.Date(2027, 4, 9), fields.get(part, expires))
+            assertTrue(fields.fieldsFor(part).any { it.id == empty })
+        }
+
+        inventory.undoSplit(cream, parts.drop(1), 3, approx = false)
+
+        assertEquals(stored, db.fieldValueDao().allValues().size to db.fieldAttachDao().allAttaches().size)
+        assertEquals(on, fields.fieldsFor(cream))
+        for ((def, input) in inputs) assertEquals(input, fields.get(cream, def))
+    }
+
+    /** R28: what the item keeps out of sight goes along: a value whose field is off it, a link to an item in the trash. */
+    @Test
+    fun aSplitCopiesWhatTheItemKeepsStored() = run {
+        val cream = inventory.addItem("face cream")
+        val box = inventory.addItem("box")
+        val expires = fields.define("expires", FieldType.DATE, itemId = cream)
+        val kept = fields.define("kept in", FieldType.LINK, itemId = cream)
+        fields.set(cream, expires, FieldInput.Date(2027, 4, 9))
+        fields.set(cream, kept, FieldInput.Link(listOf(box)))
+        fields.detachFromItem(expires, cream)
+        inventory.trashItem(box)
+
+        val copy = inventory.splitItem(cream, 2).last()
+
+        assertEquals(listOf(kept), fields.fieldsFor(copy).map { it.id })
+        assertEquals(FieldInput.Link(emptyList()), fields.get(copy, kept))
+        inventory.restoreFromTrash(box)
+        fields.attachToItem(expires, copy)
+        assertEquals(FieldInput.Link(listOf(box)), fields.get(copy, kept))
+        assertEquals(FieldInput.Date(2027, 4, 9), fields.get(copy, expires))
+    }
+
     /** R46: a field is made and put on its tags and its item or place in one write; one of them gone, none is made. */
     @Test
     fun aFieldIsMadeWhereItGoesOrNotAtAll() = run {

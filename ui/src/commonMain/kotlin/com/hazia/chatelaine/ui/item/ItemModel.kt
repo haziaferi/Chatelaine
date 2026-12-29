@@ -669,6 +669,21 @@ class ItemModel(
     // ---- Split (decision 6, R28) ----
 
     /**
+     * Opens Split's sheet once what is typed on the page is saved: the sheet says how many the count makes, and every
+     * item of the split has the name, the notes and the values as typed (on the phone a tap on Split does not leave the
+     * field). One that cannot be saved shows its bar instead.
+     */
+    suspend fun openSplit() {
+        val failures = _state.value.failures
+        commitDrafts()
+        if (_state.value.failures != failures || !job.isActive) return
+        // The page may not have read again yet what was just saved.
+        val stored = storedItem() ?: return
+        _state.update { if (it.item == null) it else it.copy(item = stored) }
+        openSheet(ItemSheet.Split)
+    }
+
+    /**
      * Splits the item into [parts] items of 1; the undo bar offers to take it back. The item's id first, then the
      * copies'; nothing when the split failed (its bar shows).
      */
@@ -1135,7 +1150,7 @@ class ItemModel(
 
     /**
      * Opens [sheet] over the page: Split only while there is something to split; the tag picker's text starts empty.
-     * Move goes through [openMove].
+     * Move goes through [openMove], and Split is asked for with [openSplit].
      */
     fun openSheet(sheet: ItemSheet) {
         if (sheet == ItemSheet.Move) return openMove()

@@ -50,7 +50,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `removeTagNamed` | Togli vestiti | Remove clothes |
 | `tagRemovedOne` | Tolta l’etichetta «vestiti» | Removed “clothes” |
 | `splitTitle` | Dividi «Forbici» | Split “Scissors” |
-| `splitWhy` | «Forbici» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse etichette. Dopo si può annullare. | “Scissors” becomes separate items of 1, each with its name, notes and tags. Undo is offered afterwards. |
+| `splitWhy` | «Forbici» si divide in oggetti separati, uno per pezzo, tutti con nome, posto, note, etichette e campi uguali. Dopo si può annullare. | “Scissors” becomes separate items of 1, each with its name, place, notes, tags and fields. Undo is offered afterwards. |
 | `splitMakesCounted` (2) | Quantità: 2 oggetti | Makes 2 items of 1 (How many is 2). |
 | `splitMakes` (2) | 2 oggetti | 2 items of 1 |
 | `splitConfirm` (2) | Crea 2 oggetti | Make 2 items |

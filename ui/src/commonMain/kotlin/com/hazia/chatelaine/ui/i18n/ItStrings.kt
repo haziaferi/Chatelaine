@@ -89,8 +89,8 @@ object ItStrings : Strings {
     override val splitItemWindows = "Dividi in oggetti…"
     override fun splitTitle(name: String) = "Dividi «$name»"
     override fun splitWhy(name: String) =
-        "«$name» si divide in oggetti separati, uno per pezzo, tutti con lo stesso nome, le stesse note e le stesse " +
-            "etichette. Dopo si può annullare."
+        "«$name» si divide in oggetti separati, uno per pezzo, tutti con nome, posto, note, etichette e " +
+            "campi uguali. Dopo si può annullare."
     override fun splitMakesCounted(n: Int) = "Quantità: $n oggetti"
     override fun splitMakes(n: Int) = "$n oggetti"
     override val splitFewer = "Un oggetto in meno"

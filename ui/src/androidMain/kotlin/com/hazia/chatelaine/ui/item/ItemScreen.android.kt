@@ -105,7 +105,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                     ItemSections(model, state, focus, onOpenPlace = { nav.open(Route.Place(it)) }, onOpenItem = { nav.open(Route.Item(it)) })
                     if (state.canSplit) {
                         ActionButton(
-                            s.splitItem, { model.openSheet(ItemSheet.Split) }, testTag = "item-split", kind = ButtonKind.Secondary,
+                            s.splitItem, { model.save { openSplit() } }, testTag = "item-split", kind = ButtonKind.Secondary,
                             modifier = Modifier.fillMaxWidth()
                                 .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("l")),
                             icon = LineIcons.split, contentStart = true,
