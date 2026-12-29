@@ -405,21 +405,25 @@ class AppSession(
 
     /**
      * The Item page's model for [itemId]: the open one when it is that item's (a rotation, back to Search's pane, or a
-     * recomposition after it was deleted, so its notice stays), the held one for it, else a new one. The page open
-     * before it is ended.
+     * recomposition after it was deleted, so its notice stays), the held one for it, else a new one. A held one whose
+     * item was deleted is not used: that page stays gone, and the item may be back (the line's Undo, item.md P12). The
+     * page open before it is ended.
      */
     override fun itemPage(itemId: String): ItemModel {
         var made: ItemModel? = null
         while (true) {
             val p = pages.value
             p.open?.let { if (it.itemId == itemId) return it.also { made?.close() } }
-            val model = p.held[itemId]?.model ?: made ?: newPage(itemId).also { made = it }
+            val kept = p.held[itemId]?.model
+            val model = kept?.takeUnless { it.state.value.gone } ?: made ?: newPage(itemId).also { made = it }
             val ending = p.open
             val token = Any()
             var held = p.held - itemId
             if (ending != null) held = held + (ending.itemId to Held(ending, token, unsaved = false))
             if (move(p, p.copy(open = model, held = held))) {
                 if (made != null && made !== model) made.close()
+                // Its own end no longer counts, so it is closed here; its saves under way go on in the session's scope.
+                if (kept !== model) kept?.close()
                 if (ending != null) finishLater(ending, token)
                 return model
             }
@@ -563,7 +567,10 @@ class AppSession(
                 search.showNotice(
                     if (gone.deletedHere) SearchNotice.Deleted(itemId, gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )
-                if (gone.deletedHere) search.selection.noticeShown()
+                if (gone.deletedHere) {
+                    search.selection.noticeShown()
+                    trash.noticeShown()
+                }
                 // The line is newer than the open visit's last add: its undo bar ends (quick-add.md decision 5).
                 quickAddVisit.value?.noticeShown()
                 // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).

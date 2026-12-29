@@ -44,7 +44,7 @@ import com.hazia.chatelaine.ui.components.UnsavedQuestion
 /**
  * The phone's Place page (docs/design/place.md): back and "Place", the sections in the record's order, and "Delete
  * place…" at the end under a rule. Back closes the delete question or a sheet first, then saves the drafts and goes
- * back. The sheets are Search's bottom sheet; the delete question is the Item page's dialog, its word field focused.
+ * back. The sheets are Search's bottom sheet; the delete question is a dialog, its word field focused.
  */
 @Composable
 internal actual fun PlacePageLayout(

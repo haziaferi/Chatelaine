@@ -397,6 +397,25 @@ class ItemModelTest {
         assertEquals(listOf("In the tin"), real.inventory.trash().map { it.item.notes })
     }
 
+    /** The Delete key right after an arrow (Windows): nothing goes before the page has read what it would delete. */
+    @Test
+    fun nothingIsDeletedBeforeThePageHasIt() = withApp { real, scope ->
+        val gated = GatedApp(real)
+        val id = real.inventory.addItem("Pins")
+        val gate = GatedApp.Gate(fail = false)
+        gated.gate = gate
+        val m = ItemModel(gated, id, scope)
+        withContext(Dispatchers.IO) { gate.awaitEntered() }
+        val pressed = scope.launch { m.delete() }
+        withTimeoutOrNull(1_000) { pressed.join() }
+        gated.gate = null
+        gate.open.countDown()
+        pressed.join()
+        m.loaded()
+        assertFalse(m.state.value.gone)
+        assertNotNull(real.inventory.getItem(id))
+    }
+
     /** Two presses in a row are one delete: the second has nothing to do, and nothing fails. */
     @Test
     fun aSecondPressIsNotASecondDelete() = withApp { real, scope ->
@@ -408,12 +427,15 @@ class ItemModelTest {
         val first = scope.launch { m.delete() }
         withContext(Dispatchers.IO) { gate.awaitEntered() }
         val second = scope.launch { m.delete() }
-        second.join()
+        withTimeoutOrNull(2_000) { second.join() }
+        val waited = second.isActive
         val underWay = first.isActive
         gated.gate = null
         gate.open.countDown()
         first.join()
-        assertTrue(underWay, "the second press waited for the first")
+        second.join()
+        assertTrue(underWay, "the first press was still under way")
+        assertFalse(waited, "the second press began a delete of its own")
         assertTrue(m.state.value.gone)
         assertEquals(0, m.state.value.failures)
     }

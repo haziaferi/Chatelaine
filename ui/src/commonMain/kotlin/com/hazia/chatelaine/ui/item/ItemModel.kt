@@ -1180,8 +1180,9 @@ class ItemModel(
      * bar. The page then closes ([ItemPageState.gone]). A failed delete keeps everything.
      */
     suspend fun delete() {
-        // A second press while the first is under way asks for nothing more.
-        if (_state.value.gone || !deletes.tryLock()) return
+        // Nothing goes before the page has shown what it is (the Delete key right after an arrow, on Windows); and a
+        // second press while the first is under way asks for nothing more.
+        if (_state.value.let { it.gone || it.item == null } || !deletes.tryLock()) return
         try {
             closeSheet()
             val failures = _state.value.failures

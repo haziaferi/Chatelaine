@@ -162,6 +162,9 @@ class TrashModel(
         return ok
     }
 
+    /** A delete's line has come (item.md P12): a "… is back" here is older, may be of the same item, and ends. */
+    fun noticeShown() = _state.update { if (it.restored == null) it else it.copy(restored = null) }
+
     private fun show(notice: Restored) {
         val mine = _state.updateAndGet { it.copy(restored = notice, notices = it.notices + 1) }.notices
         scope.launch {

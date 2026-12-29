@@ -258,6 +258,22 @@ class ItemWindowsTest {
         assertTrue(focused("search-screen"))
     }
 
+    /** Another item opened hides the line, and Ctrl+Z then takes nothing back unseen. */
+    @Test
+    fun ctrlZLeavesADeleteWhoseLineIsHidden() = withSession { f ->
+        openPins()
+        onNodeWithTag("item-delete").performClick()
+        waitText("undo-text", "Deleted “Pins”")
+        waitUntil(timeoutMillis = 5_000) { focused("search-screen") }
+        keys { pressKey(Key.DirectionDown) }
+        waitFor("item-name")
+        waitGone("undo-text")
+        ctrl(Key.Z, "search-screen")
+        Thread.sleep(300)
+        waitForIdle()
+        assertEquals(listOf("Pins"), runBlocking { f.app.inventory.trash() }.map { it.item.name })
+    }
+
     /** An Undo that fails is said, with Undo again; the item waits in the trash meanwhile. */
     @Test
     fun aFailedUndoOfADeleteIsOfferedAgain() = withSession { f ->
@@ -393,6 +409,7 @@ class ItemWindowsTest {
         waitFor("item-name")
         onNodeWithTag("item-name").requestFocus()
         keys("item-name") { pressKey(Key.Delete) }
+        Thread.sleep(300)
         waitForIdle()
         assertTrue(exists("item-name"))
         assertEquals(4, count())
