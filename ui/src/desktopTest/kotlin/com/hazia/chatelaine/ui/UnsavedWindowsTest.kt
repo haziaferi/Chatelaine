@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class UnsavedWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
 
     private fun withSession(check: suspend ComposeUiTest.(Fixture) -> Unit) {
         val dir = testDir()
@@ -54,12 +54,13 @@ class UnsavedWindowsTest {
                 app.inventory.addTag("sewing")
                 app.fields.attachToPlace(app.fields.define("Colour", FieldType.CHOICE), wardrobe)
             }
+            val failing = FailingApp(app)
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-settings")
-                check(Fixture(app, session))
+                check(Fixture(app, session, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -256,6 +257,7 @@ class UnsavedWindowsTest {
         press("field-new")
         press("unsaved-confirm")
         waitUntil(timeoutMillis = 5_000) { exists("field-name") && textIn("field-name") == "" }
+        waitFocus("field-name")
         press("field-new-close")
         waitGone("field-name")
         assertFalse(exists("unsaved-dialog"))
@@ -274,15 +276,50 @@ class UnsavedWindowsTest {
                 { ctrlN() }, { press("field-item-0") }, { press("field-close") },
             ),
         )
-        assertEquals(emptyList(), f.session.fields.state.value.page?.choices.orEmpty())
+        val colour = runBlocking { f.app.fields.allDefs() }.single { it.name == "Colour" }.id
+        assertEquals(emptyList(), runBlocking { f.app.fields.options(colour) })
 
         press("field-row-0")
+        waitFor("field-choice-new")
+        assertEquals("", textIn("field-choice-new"))
+        onNodeWithTag("field-choice-new").performScrollTo().performTextInput("Red")
+        // The page is still there under Places: deleted is deleted.
+        press("field-item-0")
+        press("unsaved-confirm")
+        press("places-back")
         waitFor("field-choice-new")
         assertEquals("", textIn("field-choice-new"))
         onNodeWithTag("field-choice-new").performScrollTo().performTextInput("Red")
         press("fields-back")
         press("unsaved-confirm")
         waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Settings }
+        assertEquals(emptyList(), runBlocking { f.app.fields.options(colour) })
+    }
+
+    /** A save that fails while it asks leaves the keys with the question: Enter keeps, and adds nothing. */
+    @Test
+    fun aFailedSaveLeavesTheQuestionItsKeys() = withSession { f ->
+        press("quick-add")
+        waitFor("quick-field")
+        f.failing.delayMillis = 1_500
+        f.failing.failing = true
+        onNodeWithTag("quick-field").performTextInput("Pins")
+        onNodeWithTag("quick-field").performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { textIn("quick-field") == "" }
+        onNodeWithTag("quick-field").performTextInput("Thimble")
+        press("quick-close")
+        waitFocus("unsaved-keep")
+        assertEquals(0, f.session.quickAdd().state.value.failures)
+        waitUntil(timeoutMillis = 5_000) { f.session.quickAdd().state.value.failures == 1 }
+        waitForIdle()
+        waitFocus("unsaved-keep")
+        f.failing.delayMillis = 0
+        f.failing.failing = false
+        onNodeWithTag("unsaved-keep").performKeyInput { pressKey(Key.Enter) }
+        waitGone("unsaved-dialog")
+        waitFocus("quick-field")
+        assertEquals("Thimble", textIn("quick-field"))
+        assertEquals(emptyList(), runBlocking { f.app.inventory.items() })
     }
 
     /** A second Esc right after the first keeps: the question has not the focus yet, and the screen's own Esc is held. */

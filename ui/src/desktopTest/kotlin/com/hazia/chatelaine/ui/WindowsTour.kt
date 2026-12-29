@@ -392,6 +392,11 @@ private class WindowsTour(
             runBlocking { model.askRemoveChoice(ChoiceRow("oak", "Rovere", count = 2)) }
         }
         end("choice-remove-dialog") { model.keepChoice() }
+        ui.runOnIdle { model.setNewChoice("Noce") }
+        click("field-close")
+        stop("A field: a choice not saved", "unsaved-dialog", "unsaved-dialog") { }
+        click("unsaved-confirm")
+        wait("unsaved-dialog", there = false)
         for (type in FieldType.entries) stop("New field, $type", "field-new-title") { model.startNew(); model.pickType(type) }
         ui.runOnIdle { model.closeNew(); model.open(null) }
     }

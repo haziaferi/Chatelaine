@@ -85,6 +85,8 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val leaving = remember(draft?.form, state.openId) { Leaving() }
     fun leave(go: () -> Unit) = leaving.leave(model.unsaved, go)
     val closeNew: () -> Unit = { leave { if (model.closeNew() && fromPage) nav.leave(Route.Fields) } }
+    // The page stays open under a place's, so its typed choice is emptied here.
+    val openOwnerAsked: (String, Boolean) -> Unit = { id, isPlace -> leave { model.setNewChoice(""); openOwner(id, isPlace) } }
     val formFocus = remember(draft?.form) { FocusRequester() }
     val choiceFocus = remember(state.openId) { FocusRequester() }
 
@@ -160,8 +162,11 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     draft != null -> FieldPane(s.newField, "field-new-title", closeNew, null, closeTag = "field-new-close") {
                         Box(Modifier.onFocusChanged { textFocused = it.hasFocus }) {
                             Column {
-                                NewFieldBody(model, state, draft, formFocus, failureHere = false) { id ->
-                                    if (fromPage) nav.leave(Route.Fields) else model.open(id)
+                                // Each new form begins afresh, the focus in its Name.
+                                key(draft.form) {
+                                    NewFieldBody(model, state, draft, formFocus, failureHere = false) { id ->
+                                        if (fromPage) nav.leave(Route.Fields) else model.open(id)
+                                    }
                                 }
                             }
                         }
@@ -174,7 +179,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                         ) {
                             // A choice's row can go while its name has the focus: then the pane has none.
                             Box(Modifier.onFocusChanged { if (!it.hasFocus) textFocused = false }) {
-                                Column { FieldPageBody(model, page, { id, isPlace -> leave { openOwner(id, isPlace) } }, deleteHere = false, choiceFocus) { textFocused = it } }
+                                Column { FieldPageBody(model, page, openOwnerAsked, deleteHere = false, choiceFocus) { textFocused = it } }
                             }
                         }
                     }

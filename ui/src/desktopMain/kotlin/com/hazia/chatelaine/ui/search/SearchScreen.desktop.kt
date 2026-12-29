@@ -640,6 +640,7 @@ actual fun SearchScreen(
                             visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = if (quickFocusTick == quickGiven) -1 else quickFocusTick,
                             onFieldFocus = { quickFieldFocused = it },
                             notice = if (pane.backFromGone) notice else null,
+                            asking = leaving.asking,
                         )
                     }
                 } else if (itemModel != null) {

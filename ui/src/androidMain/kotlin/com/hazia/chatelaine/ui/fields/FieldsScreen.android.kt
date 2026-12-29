@@ -63,6 +63,10 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val leaving = remember(draft?.form, state.openId) { Leaving() }
     val closeNew: () -> Unit = { leaving.leave(model.unsaved) { if (model.closeNew() && fromPage) nav.leave(Route.Fields) } }
     val closePage = { leaving.leave(model.unsaved) { model.open(null) } }
+    // The page stays open under the item's or the place's, so its typed choice is emptied here.
+    val openOwnerAsked: (String, Boolean) -> Unit = { id, isPlace ->
+        leaving.leave(model.unsaved) { model.setNewChoice(""); openOwner(id, isPlace) }
+    }
     val formFocus = remember(draft?.form) { FocusRequester() }
     val choiceFocus = remember(state.openId) { FocusRequester() }
     SystemBack(enabled = state.tagPicking) { model.closeTagPicker() }
@@ -88,7 +92,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                         .then(if (page != null) Modifier.padding(horizontal = spaceToken("gutter")) else Modifier)
                         .padding(bottom = spaceToken("l")),
                 ) {
-                    if (page != null) FieldPageBody(model, page, openOwner, deleteHere = true, choiceFocus)
+                    if (page != null) FieldPageBody(model, page, openOwnerAsked, deleteHere = true, choiceFocus)
                     else if (state.openId == null) FieldsList(state, model::open)
                 }
             }

@@ -117,13 +117,14 @@ fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
         LocalNewField provides newField, LocalOpenCamera provides openCamera, LocalKeysElsewhere provides elsewhere, LocalKeyboard provides keyboard,
     ) {
         SystemBack(enabled = stack.size > 1) { nav.back() }
+        val onEsc = unhandledEsc { nav.back() }
         Column(
             Modifier
                 .fillMaxSize()
                 .background(LocalPalette.current.bg)
                 .watchedBy(keyboard)
                 // Reached when the screen did not take the Esc itself (a panel to close, a selection to clear).
-                .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && nav.back() },
+                .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && onEsc() },
         ) {
             // With a bar there, it and not the screen keeps clear of the system's bar (or the keyboard) below.
             val foot = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)

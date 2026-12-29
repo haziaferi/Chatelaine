@@ -1,5 +1,6 @@
 package com.hazia.chatelaine
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertTextEquals
@@ -9,10 +10,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.ui.AppSession
@@ -31,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Leaving a form with something typed on the phone (docs/design/look.md): ✕ never adds it; ✕, back and
- * a tap outside ask first, Keep it (its button or back) goes back to the field with the text in it, Delete leaves.
+ * a tap outside, and Esc on a keyboard, ask first, Keep it (its button or back) goes back to the field with the text in it, Delete leaves.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h915dp")
@@ -54,9 +57,10 @@ class UnsavedPhoneTest {
 
     private fun node(tag: String) = compose.onNodeWithTag(tag)
 
-    private fun waitFocus(tag: String) = compose.waitUntil("$tag has the focus", 5_000) {
+    private fun focused(tag: String) =
         exists(tag) && node(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
-    }
+
+    private fun waitFocus(tag: String) = compose.waitUntil("$tag has the focus", 5_000) { focused(tag) }
 
     private fun textIn(tag: String) = node(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
 
@@ -79,9 +83,12 @@ class UnsavedPhoneTest {
      * field focused with its text; Delete, after the last, leaves.
      */
     private fun asks(field: String, typed: String, title: String, body: String, exits: List<() -> Unit> = sheet) {
-        exits.forEachIndexed { i, exit ->
+        waitFocus(field)
+        (listOf({ node(field).performKeyInput { pressKey(Key.Escape) } }) + exits).forEachIndexed { i, exit ->
             exit()
             waitFor("unsaved-dialog")
+            // Without the focus the keyboard closes, and its Add with it.
+            compose.waitUntil("$field gives the keyboard up", 5_000) { !focused(field) }
             compose.onNodeWithTag("unsaved-title", useUnmergedTree = true).assertTextEquals(title)
             compose.onNodeWithTag("unsaved-body", useUnmergedTree = true).assertTextEquals(body)
             if (i % 2 == 0) press("unsaved-keep") else back()
@@ -175,7 +182,10 @@ class UnsavedPhoneTest {
 
     @Test
     fun newFieldAndNewChoice() {
-        runBlocking { session.app.fields.define("Colour", FieldType.CHOICE) }
+        val colour = runBlocking {
+            val wardrobe = session.app.inventory.addPlace("Wardrobe", null, false)
+            session.app.fields.define("Colour", FieldType.CHOICE).also { session.app.fields.attachToPlace(it, wardrobe) }
+        }
         val before = runBlocking { session.app.fields.allDefs() }.map { it.name }
         press("nav-settings")
         waitFor("settings-fields")
@@ -189,10 +199,19 @@ class UnsavedPhoneTest {
         press("field-row-0")
         waitFor("field-choice-new")
         node("field-choice-new").performScrollTo().performTextInput("Red")
-        asks("field-choice-new", "Red", "Delete “Red”?", notSaved, listOf({ press("fields-back") }, { back() }))
+        asks("field-choice-new", "Red", "Delete “Red”?", notSaved, listOf({ press("field-item-0") }, { press("fields-back") }, { back() }))
         press("field-row-0")
         waitFor("field-choice-new")
         assertEquals("", textIn("field-choice-new"))
+        // The page is still there under the place's: deleted is deleted.
+        node("field-choice-new").performScrollTo().performTextInput("Red")
+        press("field-item-0")
+        press("unsaved-confirm")
+        waitGone("field-choice-new")
+        back()
+        waitFor("field-choice-new")
+        assertEquals("", textIn("field-choice-new"))
+        assertEquals(emptyList<Any>(), runBlocking { session.app.fields.options(colour) })
         press("fields-back")
         waitGone("field-choice-new")
         assertFalse(exists("unsaved-dialog"))

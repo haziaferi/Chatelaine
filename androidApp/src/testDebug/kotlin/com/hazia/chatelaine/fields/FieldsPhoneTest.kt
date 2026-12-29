@@ -213,7 +213,10 @@ class FieldsPhoneTest {
         node("field-add-confirm").performScrollTo().performClick()
         waitText("field-new-failed-text", "Couldn’t save this change. Try again.")
         node("field-new-failed-text").assertIsDisplayed()
+        // Not saved, so it is asked about (look.md, "Leaving with something typed").
         back()
+        waitFor("unsaved-confirm")
+        node("unsaved-confirm").performClick()
         waitGone("fields-screen")
         runBlocking { session.fields.commitPage() } // left, and its saves have ended
         compose.waitForIdle()

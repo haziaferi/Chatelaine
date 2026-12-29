@@ -11,6 +11,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 
@@ -77,6 +78,9 @@ internal fun UnsavedQuestion(leaving: Leaving, wide: Boolean, onKept: () -> Unit
     LaunchedEffect(leaving.kept) { if (leaving.kept > 0) onKept() }
     val (unsaved, _) = leaving.asked ?: return
     val s = LocalStrings.current
+    // A touched button takes no focus on the phone: left to the field, the keyboard's Add would still save the name.
+    val focus = LocalFocusManager.current
+    if (!wide) LaunchedEffect(Unit) { focus.clearFocus(force = true) }
     SystemBack(enabled = true, leaving::keep)
     val (title, body) = when (unsaved) {
         is Unsaved.Name -> s.deleteTitle(unsaved.name) to s.nameNotSaved

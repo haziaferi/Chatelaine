@@ -8,3 +8,10 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 expect fun SystemBack(enabled: Boolean, onBack: () -> Unit)
+
+/**
+ * What an Esc that no screen took does, and whether it did anything: [goBack] on Windows; on a phone with a keyboard
+ * the same as its back, so an open sheet or question comes first.
+ */
+@Composable
+expect fun unhandledEsc(goBack: () -> Boolean): () -> Boolean

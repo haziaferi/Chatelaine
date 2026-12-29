@@ -136,8 +136,8 @@ The layout questions this workshop left open went to Search's design pass, which
 
 ✕ never adds: that is not what ✕ does anywhere else (owner, 2026-12-27 and 2026-12-29). In every form where something
 new is named, leaving with something typed and not saved asks first, whichever way out is taken: ✕, back on the phone,
-Esc on Windows, a tap outside the form, and on Windows' Fields also another row, New field, Ctrl+N, the top bar's Back,
-and an item or a place opened from the field's page. With nothing typed the form closes at once, as before.
+Esc on Windows (and on a phone's keyboard, where it is back), a tap outside the form, an item or a place opened from the
+field's page, and on Windows' Fields also another row, New field, Ctrl+N and the top bar's Back. With nothing typed the form closes at once, as before.
 
 | What is typed | Title | Text |
 |---|---|---|
@@ -147,7 +147,7 @@ and an item or a place opened from the field's page. With nothing typed the form
 
 - The buttons are "Keep it" and "Delete". It is the app's one question (`item.md`, "Every question"):
   `unsaved-dialog`, `-title`, `-body`, `-keep`, `-confirm`. Keep it, Esc and back go back to the field, its text as it
-  was; Delete closes the form, and nothing is saved.
+  was; Delete closes the form, and nothing is saved. On the phone the keyboard closes while it asks.
 - Two steps come before it, as they did: on the phone the first back closes the keyboard, and in New item on Windows the
   first Esc clears the field.
 - Not asked about: the check box of New place on its own, words typed to find something, a row picked in a list, and what

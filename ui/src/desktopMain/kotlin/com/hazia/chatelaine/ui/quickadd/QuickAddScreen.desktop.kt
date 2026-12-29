@@ -74,6 +74,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
     Box {
         QuickAddPane(
             model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { leaving.leave(model.unsaved) { nav.back() } }, focusTick = focusTick,
+            asking = leaving.asking,
         )
         UnsavedQuestion(leaving, wide = true) { focusTick++ }
     }
@@ -87,7 +88,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
  * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
  * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1). [notice] is Search's line after a delete,
  * shown where the undo bar sits when there is nothing else to show: an item shown over the visit and deleted gives the
- * pane back to Quick add, which says so.
+ * pane back to Quick add, which says so. While the question about the typed name is up ([asking]), the focus is its own.
  */
 @Composable
 internal fun QuickAddPane(
@@ -97,6 +98,7 @@ internal fun QuickAddPane(
     focusTick: Int = 0,
     onFieldFocus: (Boolean) -> Unit = {},
     notice: SearchNotice? = null,
+    asking: Boolean = false,
 ) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
@@ -105,7 +107,7 @@ internal fun QuickAddPane(
     LaunchedEffect(focusTick) { if (focusTick >= 0) focus.requestFocus() }
     // A failed save (also one that comes back after Esc, which kept the visit open) puts the focus in the field, where
     // Enter tries again; the name is back in the field, and anything typed there meanwhile stays.
-    LaunchedEffect(state.failures) { if (state.failures > 0) focus.requestFocus() }
+    LaunchedEffect(state.failures) { if (state.failures > 0 && !asking) focus.requestFocus() }
 
     /** The pane's keys, wherever the focus is in it. */
     fun onPaneKey(e: KeyEvent): Boolean {

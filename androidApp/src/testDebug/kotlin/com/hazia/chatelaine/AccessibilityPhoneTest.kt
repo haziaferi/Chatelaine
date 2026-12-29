@@ -438,7 +438,14 @@ open class AccessibilityPhoneTest {
             if (exists("field-tag-add")) sheet("A field, $row: Add tag", "field-tag-add", keyboard = true)
             if (exists("field-delete")) sheet("A field, $row: Delete", "field-delete", shows = "delete-confirm")
             if (exists("field-choice-0-remove")) sheet("A field, $row: Remove choice", "field-choice-0-remove", shows = "choice-remove-confirm")
+            val choice = exists("field-choice-new")
+            if (choice) compose.onNodeWithTag("field-choice-new").performScrollTo().performTextInput("Noce")
             back()
+            if (choice) {
+                waitFor("unsaved-keep")
+                look("A field, $row: a choice not saved")
+                tap("unsaved-confirm")
+            }
             waitFor(row)
         }
     }
