@@ -93,7 +93,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) = Unit
  * split is possible, ✕), the fields, and the undo bar at the pane's foot. Split, Earlier values, Add tag, Move… and
  * Add field open Search's panel under what opened them; a part of the place's path opens that place ([onOpenPlace]), a link what it points to ([onOpenItem] an item). Keys (W2): Enter saves Name and How many; in Notes Tab moves on and saves.
  * Esc closes an open panel, then puts back the field being edited, then [onClose]s. Ctrl+Z outside a text field takes
- * the undo bar's Undo; Delete there asks to delete; Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
+ * the undo bar's Undo; Delete there deletes the item (P12); Ctrl+Shift+S opens Split. Each new [focusName] puts the cursor
  * in Name (W3); [focus] tells Search which field has the focus, and [paneFocus] gives the pane its keys.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -128,13 +128,13 @@ internal fun ItemPane(
             keyboard.opened()
             panelFocus.requestFocus()
         } else {
-            if (panelHasKeys && !state.confirmingDelete && state.viewing == null && !keyboard.back()) paneFocus.requestFocus()
+            if (panelHasKeys && state.viewing == null && !keyboard.back()) paneFocus.requestFocus()
             panelHasKeys = false
         }
     }
-    // The delete question and the photo full size are over the window, but opened from here.
-    LaunchedEffect(state.confirmingDelete || state.viewing != null) {
-        if (state.confirmingDelete || state.viewing != null) keyboard.opened() else keyboard.back()
+    // The photo full size is over the window, but opened from here.
+    LaunchedEffect(state.viewing != null) {
+        if (state.viewing != null) keyboard.opened() else keyboard.back()
     }
 
     fun closeSheet() {
@@ -173,7 +173,7 @@ internal fun ItemPane(
                 true
             }
             e.key == Key.Delete && e.plain() -> {
-                model.requestDelete()
+                model.save { delete() }
                 true
             }
             else -> false
@@ -226,7 +226,7 @@ internal fun ItemPane(
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Tip(s.keyDelete) {
-                            TextButton(s.deleteItemWindows, LineIcons.bin, model::requestDelete, testTag = "item-delete", strong = true)
+                            TextButton(s.deleteItemWindows, LineIcons.bin, { model.save { delete() } }, testTag = "item-delete", strong = true)
                         }
                         if (state.canSplit) {
                             Tip(s.keySplit) {

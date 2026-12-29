@@ -65,7 +65,7 @@ class QuestionTest {
         height: Dp,
         scale: Float = 1f,
         wide: Boolean = false,
-        body: String = ItStrings.deleteToTrashBody,
+        body: String = ItStrings.deletePlaceBody(4, 1, "Bagno"),
         buttons: Pair<String, String> = ItStrings.keepIt to ItStrings.delete,
         behind: @Composable () -> Unit = {},
         check: ComposeUiTest.() -> Unit,

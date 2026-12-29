@@ -53,7 +53,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchNotice
-import com.hazia.chatelaine.ui.search.noticeText
+import com.hazia.chatelaine.ui.search.NoticeBar
 import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -68,7 +68,7 @@ private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPresse
  * needs an actual, and trivial: the pane's content, ✕ going back (the tests drive the phone's route through it).
  */
 @Composable
-actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
+actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>, onUndoDelete: () -> Unit) {
     val leaving = remember { Leaving() }
     var focusTick by remember { mutableIntStateOf(0) }
     Box {
@@ -88,7 +88,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
  * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
  * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1). [notice] is Search's line after a delete,
  * shown where the undo bar sits when there is nothing else to show: an item shown over the visit and deleted gives the
- * pane back to Quick add, which says so. While the question about the typed name is up ([asking]), the focus is its own
+ * pane back to Quick add, which says so, and [onUndoDelete] is its Undo, for Ctrl+Z too while it shows. While the question about the typed name is up ([asking]), the focus is its own
  * and a failure's bar under it does not count as seen.
  */
 @Composable
@@ -99,6 +99,7 @@ internal fun QuickAddPane(
     focusTick: Int = 0,
     onFieldFocus: (Boolean) -> Unit = {},
     notice: SearchNotice? = null,
+    onUndoDelete: () -> Unit = {},
     asking: Boolean = false,
 ) {
     val state by model.state.collectAsState()
@@ -120,7 +121,7 @@ internal fun QuickAddPane(
             }
             // With text in the field, the field's own undo takes Ctrl+Z.
             e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && model.state.value.text.isEmpty() -> {
-                model.undo()
+                if (notice != null && model.noBar) onUndoDelete() else model.undo()
                 true
             }
             else -> false
@@ -198,7 +199,7 @@ internal fun QuickAddPane(
             // A new bar for each failed attempt, so a repeated failure is announced again.
             failed != null -> key(state.failures) { FailureBar(s.saveFailedWindows(failed), inset) }
             last != null -> UndoBar(s.addedItem(last.name), model::undo, inset, undoTip = s.keyUndo)
-            notice != null -> UndoBar(noticeText(s, notice), null, inset)
+            notice != null -> NoticeBar(notice, onUndoDelete, inset, undoTip = s.keyUndo)
         }
     }
 }

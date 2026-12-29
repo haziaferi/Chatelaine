@@ -505,7 +505,6 @@ of wording, copy `ui/build/sentences.md` here.
 | `devicePhone` | Telefono | Phone |
 | `devicePc` | PC Windows | Windows PC |
 | `deviceOther` | Un altro dispositivo | Another device |
-| `deleteToTrashBody` | Resta nel cestino per 30 giorni, sia su questo dispositivo che sugli altri con cui si sincronizza, poi viene eliminato definitivamente. Puoi ripristinarlo in qualunque momento prima della scadenza. | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. |
 | **Moving several items, from Search** | | |
 | `moveMany` | Sposta… | Move… |
 | `colPlace` | Posto | Place |

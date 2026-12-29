@@ -88,7 +88,6 @@ import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldFocus
-import com.hazia.chatelaine.ui.item.ItemDeleteQuestion
 import com.hazia.chatelaine.ui.item.ItemPhotoDialog
 import com.hazia.chatelaine.ui.item.itemPhotoKey
 import com.hazia.chatelaine.ui.item.ItemPages
@@ -296,13 +295,6 @@ actual fun SearchScreen(
         // While selecting the item's pane is closed (search.md S2), so its keys are not taken.
         val item = if (quickShown || itemHidden) null else itemModel
         val itemNow = item?.state?.value
-        // The delete question takes the keys, Ctrl+N's too: Esc keeps the item (W4); the rest are the dialog's own.
-        if (item != null && itemNow?.confirmingDelete == true) {
-            if (e.key != Key.Escape) return false
-            item.cancelDelete()
-            rootFocus.requestFocus()
-            return true
-        }
         // The photo view takes the keys while it is open (camera.md decision 4): Esc, ← →, Delete.
         if (item != null && itemNow?.viewing != null) {
             val handled = itemPhotoKey(e, item)
@@ -398,6 +390,13 @@ actual fun SearchScreen(
                 quick?.undo()
                 true
             }
+            // The line after a delete, where it shows: at the empty pane's foot, or Quick add's (P12).
+            e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && e.key == Key.Z && !fieldFocused &&
+                notice is SearchNotice.Undoable &&
+                (if (quickShown) pane.backFromGone && quick?.noBar == true else openId == null) -> {
+                model.undoDelete()
+                true
+            }
             inTypeAhead && e.key == Key.DirectionDown -> {
                 suggestFocus[minOf(suggestFocused + 1, suggestions.lastIndex)].requestFocus()
                 true
@@ -434,7 +433,7 @@ actual fun SearchScreen(
             !rootFocused -> false
             // The open item's keys, from the list (W2).
             item != null && e.key == Key.Delete && !e.isCtrlPressed && !e.isShiftPressed -> {
-                item.requestDelete()
+                item.save { delete() }
                 true
             }
             item != null && e.isCtrlPressed && e.isShiftPressed && e.key == Key.S -> {
@@ -630,15 +629,16 @@ actual fun SearchScreen(
                     MovePane(count, ::closePanel, foot = { BulkMoveFoot(selection, sel, onDone = ::closePanel) }) {
                         BulkMoveBody(selection, sel, focusModifier = Modifier.focusRequester(popFieldFocus))
                     }
-                } else if (itemHidden && !quickShown) {
+                } else if (itemHidden && !quickShown && openId != null) {
                     // The open item's pane is closed while selecting (S2); it comes back with the selection gone.
-                    EmptyPane(null)
+                    EmptyPane(null, model::undoDelete)
                 } else if (quickShown && visit != null) {
                     Box(Modifier.fillMaxHeight().onFocusChanged { quickFocused = it.hasFocus }) {
                         QuickAddPane(
                             visit, onOpenItem = ::showItem, onClose = ::closeQuick, focusTick = if (quickFocusTick == quickGiven) -1 else quickFocusTick,
                             onFieldFocus = { quickFieldFocused = it },
                             notice = if (pane.backFromGone) notice else null,
+                            onUndoDelete = model::undoDelete,
                             asking = leaving.asking,
                         )
                     }
@@ -653,7 +653,7 @@ actual fun SearchScreen(
                         }
                     }
                 } else {
-                    EmptyPane(notice)
+                    EmptyPane(notice, model::undoDelete)
                 }
             }
         }
@@ -695,8 +695,6 @@ actual fun SearchScreen(
         }
 
         UnsavedQuestion(leaving, wide = true) { quickFocusTick++ }
-        // The open item's delete question, over the whole window (W4).
-        if (itemModel != null && itemState != null && !quickShown) ItemDeleteQuestion(itemModel, itemState, wide = true)
         // The open item's photo full size, over the whole window (camera.md decision 4).
         if (itemModel != null && !quickShown && !itemHidden && itemState?.viewing != null) ItemPhotoDialog(itemModel)
 
@@ -794,10 +792,10 @@ internal fun GridHead(place: Boolean = false) {
 
 /**
  * The pane with no item in it (W1: after ✕ or Esc, or a delete): empty, with the line after a delete at its foot
- * ("Deleted “Pins”", item.md decision 7), where the item's undo bar sat.
+ * ("Deleted “Pins”" and Undo, [onUndo]; item.md decision 7 and P12), where the item's undo bar sat.
  */
 @Composable
-private fun EmptyPane(notice: SearchNotice?) {
+private fun EmptyPane(notice: SearchNotice?, onUndo: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Column(
@@ -809,7 +807,7 @@ private fun EmptyPane(notice: SearchNotice?) {
     ) {
         Spacer(Modifier.weight(1f))
         if (notice != null) {
-            UndoBar(noticeText(s, notice), null, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+            NoticeBar(notice, onUndo, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")), undoTip = s.keyUndo)
         }
     }
 }

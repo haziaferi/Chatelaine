@@ -31,7 +31,6 @@ import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
-import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
@@ -206,7 +205,7 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
                 s.removedTag(removal.tagName, removal.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
             )
             cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
-            notice != null -> UndoBar(noticeText(s, notice), null, modifier)
+            notice != null -> NoticeBar(notice, model::undoDelete, modifier, undoTip = undoTip)
             unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
             sel.writeFailed -> WriteFailedBar(sel, modifier)
             ask != null -> PlacePhotosQuestion(ask, modifier, onClose = model.selection::closePhotoQuestion) { outdated ->
@@ -290,10 +289,29 @@ internal fun PickerOpen(selection: SelectionModel, open: Boolean) {
     }
 }
 
-/** The line [notice] shows where the undo bar sits. */
-internal fun noticeText(s: Strings, notice: SearchNotice): String = when (notice) {
-    is SearchNotice.Deleted -> s.deletedItem(notice.name)
-    SearchNotice.DeletedElsewhere -> s.deletedElsewhere
+/**
+ * The bar [notice] shows where the undo bar sits: "Deleted “Pins”" with Undo ([onUndo]), that an Undo failed with Undo
+ * again, or that the item was deleted on another device, with nothing to take back.
+ */
+@Composable
+internal fun NoticeBar(
+    notice: SearchNotice,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+    undoTip: String? = null,
+    textTag: String = "undo-text",
+    actionTag: String = "undo",
+) {
+    val s = LocalStrings.current
+    when (notice) {
+        is SearchNotice.Deleted ->
+            UndoBar(s.deletedItem(notice.name), onUndo, modifier, undoTip = undoTip, textTag = textTag, actionTag = actionTag)
+        is SearchNotice.UndoFailed -> FailureBar(
+            s.itemActionFailed, modifier, textTag = textTag, iconTag = "undo-failed-icon",
+            actionLabel = s.undo, onAction = onUndo, actionTag = actionTag,
+        )
+        SearchNotice.DeletedElsewhere -> UndoBar(s.deletedElsewhere, null, modifier, textTag = textTag)
+    }
 }
 
 /** Whether [item] shows "not placed" on its row: no place and not away (as `unplacedCount` counts). */

@@ -448,7 +448,6 @@ object EnStrings : Strings {
     override fun valueFromDevice(who: String, date: String) = "$who, $date"
     override fun shortDateYear(day: Int, month: Int, year: Int, hour: Int, minute: Int) =
         "$day ${months[month - 1]} $year, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
-    override val deleteToTrashBody = "It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good."
 
     override val moveMany = "Move…"
     override fun moveManyTitle(n: Int) = if (n == 1) "Move 1 item to…" else "Move $n items to…"

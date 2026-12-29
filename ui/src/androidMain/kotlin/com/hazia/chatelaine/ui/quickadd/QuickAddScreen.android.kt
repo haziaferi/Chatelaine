@@ -54,7 +54,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.search.SearchNotice
-import com.hazia.chatelaine.ui.search.noticeText
+import com.hazia.chatelaine.ui.search.NoticeBar
 import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
@@ -69,7 +69,7 @@ import com.hazia.chatelaine.ui.SystemBack
  * keyboard first (Android's own order), then leaves, as ✕ does; with a name in the field both ask first.
  */
 @Composable
-actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
+actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>, onUndoDelete: () -> Unit) {
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
@@ -132,7 +132,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 val bar = Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))
                 val failed = state.failedName
                 val last = state.lastAdd
-                // Back from an item opened from the list and deleted there: "Deleted “Pins”", nothing to take back.
+                // Back from an item opened from the list and deleted there: "Deleted “Pins”", with its own Undo.
                 val deleted by notice.collectAsState()
                 val shownNotice = deleted
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -140,7 +140,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                         // A new bar for each failed attempt, so a repeated failure is announced again.
                         failed != null -> key(state.failures) { FailureBar(s.saveFailed(failed), bar) }
                         last != null -> UndoBar(s.addedItem(last.name), model::undo, bar)
-                        shownNotice != null -> UndoBar(noticeText(s, shownNotice), null, bar)
+                        shownNotice != null -> NoticeBar(shownNotice, onUndoDelete, bar)
                     }
                 }
             }

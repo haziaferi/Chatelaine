@@ -152,8 +152,7 @@ class ItemSecondPassTest {
     fun deleteGoesToTheTrash() = withApp { app, scope ->
         val id = app.inventory.addItem("Pins")
         val m = page(app, id, scope)
-        m.requestDelete()
-        m.confirmDelete()
+        m.delete()
         assertTrue(m.state.value.gone)
         assertNull(app.inventory.getItem(id))
         assertEquals(listOf(id), app.inventory.trash().map { it.item.id })

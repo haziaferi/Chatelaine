@@ -291,8 +291,10 @@ private class WindowsTour(
         until("the photo to be right again") { !model.state.value.item!!.photoOutdated }
         stop("An item: is the photo right", "outdated") { runBlocking { model.stepCount(1) } }
         ui.runOnIdle { model.closePhotoQuestion() }
-        stop("An item: Delete", "delete-dialog", "delete-dialog") { model.requestDelete() }
-        end("delete-dialog") { model.cancelDelete() }
+        ui.runOnIdle { model.save { delete() } }
+        until("the line after the delete") { session.search.notice.value != null }
+        stop("An item: deleted", "undo-text") { }
+        end("undo-text") { session.search.undoDelete() }
     }
 
     private fun tags() {

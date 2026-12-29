@@ -125,7 +125,6 @@ import com.hazia.chatelaine.ui.place.MoveConfirm
 import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.fields.AddFieldRows
 import com.hazia.chatelaine.ui.fields.byFieldName
-import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.rememberPicture
 import androidx.compose.ui.platform.LocalDensity
 
@@ -1053,17 +1052,5 @@ internal fun AddFieldBody(model: ItemModel, state: ItemPageState, focusModifier:
             }
         },
         first = focusModifier,
-    )
-}
-
-/** The delete question (decisions 7 and W4): what a delete takes, Keep it (focused) and Delete; nothing while it is not asked. */
-@Composable
-internal fun ItemDeleteQuestion(model: ItemModel, state: ItemPageState, wide: Boolean) {
-    val name = state.item?.name ?: return
-    if (!state.confirmingDelete) return
-    val s = LocalStrings.current
-    QuestionDialog(
-        "delete", s.deleteTitle(name), s.deleteToTrashBody, s.keepIt, s.delete,
-        model::cancelDelete, { model.save { confirmDelete() } }, wide,
     )
 }

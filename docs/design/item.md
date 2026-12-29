@@ -11,8 +11,8 @@ ahead"). On the v1 look (`docs/design/look.md`, `design/stage2/tokens.css`); no 
 `-delete` (inside Search's window).
 
 **Stage 2 functions:** edit the name and the notes; record how many, exact or "about" (R26); tag and untag; split a set
-of identical things into separate items (R28); restore a value another device's later edit replaced (R54); delete,
-asking first (R152). Not drawn (R95): place, move, away, photos (stage 3), custom fields (stage 3), expiry and wardrobe
+of identical things into separate items (R28); restore a value another device's later edit replaced (R54); delete
+(R152; at once, with Undo, since P12). Not drawn (R95): place, move, away, photos (stage 3), custom fields (stage 3), expiry and wardrobe
 dates (later). Reached from a Search result (phone: its own screen; Windows: Search's item pane).
 
 ## Decisions
@@ -25,7 +25,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | 4 | Earlier values | an "Earlier values" text button (clock icon) beside the label of a field that has any. Its sheet shows "Now: …" and each value another device's later edit replaced, with its date and Restore (outlined: there may be several). Only those values are kept (R54); this device's own earlier edits are not |
 | 5 | Tags | one row per tag (Search's tag icon, the tag's path) with ✕; removing one drops its row and shows Search's undo bar for 10 s. Add tag opens Search's tag sheet (Windows: Search's panel) for this one item; it does not offer the tags the item already has. As on Search (its "A new tag's name"), a name is refused only among siblings and the new tag is a top-level one: a name a top-level tag has offers no new tag (so a top-level tag the item carries offers nothing), while a name only a sub-tag has offers a new top-level tag (build; owner, 2026-12-02). After a pick or a new tag the sheet stays open, its field emptied, for the next one; ✕, back or a tap on the scrim closes it. The picker for several selected items in Search still closes after one pick |
 | 6 | Split | shown while there is something to split: a count of 2 or more, or no count. A counted item splits into its count ("Makes 3 items of 1 (How many is 3)."); one with no count gets a picker from 2, and so does an "about" count, the picker starting at its number, up to 999 (an "about 2000" starts at 999; build) (the copies are exact counts of 1; the data layer accepts any number of parts for an "about" count, Task 13). "Make N items" confirms; the undo bar follows ("Split “Pins” into 3 items"), and Undo deletes the copies and gives the item back its count and About as they were |
-| 7 | The delete question | "Delete “Pins”?" / "It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone." / "Keep it" and "Delete". Keep it has the focus. After a delete the page closes back to the screen it was opened from: Search, or on the phone the page it was opened from (Quick add's list, a place, a link on another item). It says "Deleted “Pins”" for 10 s where its undo bar sits, with no Undo (Windows: the pane empties and the same line shows at the pane's foot; an item shown over a Quick add visit gives the pane back to Quick add, which shows the line where its undo bar sits) |
+| 7 | After a delete | (it asked first until 2026-12-29: P12) After a delete the page closes back to the screen it was opened from: Search, or on the phone the page it was opened from (Quick add's list, a place, a link on another item). It says "Deleted “Pins”" for 10 s where its undo bar sits, with Undo (P12) (Windows: the pane empties and the same line shows at the pane's foot; an item shown over a Quick add visit gives the pane back to Quick add, which shows the line where its undo bar sits) |
 | 8 | Where delete sits | phone: at the page's end, under a rule, an underlined text button with a bin icon. Windows: in the pane's header, "Delete…" |
 | 9 | The title | "Item"; the name is the first field, edited where it is read |
 | 10 | Deleted on the other device while open | the page closes at once, and the screen it was opened from says "This item was deleted on another device." for 10 s where its undo bar sits: Search, or on the phone the page it was opened from, as in decision 7; Windows: as after a delete, the pane empties and the line shows at its foot, or Quick add comes back and shows it (not drawn; build). If another device deletes the item in the same moment as this page's own delete, the page says "Deleted": the item is gone either way |
@@ -36,9 +36,9 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | # | Decision | Answer | Settled by |
 |---|---|---|---|
 | W1 | Where the page goes | in Search's item pane (`size-pane`), replacing the read-only preview (Search's decision 12); a click on a result, or the arrow keys, show that item there. The pane's header has two rows (the Windows walk, so Italian fits at 1× and 2× text): the title and ✕; then "Delete…" and "Split into items…" (while split is possible), wrapping if needed. ✕ or Esc closes the item and leaves the pane empty; an item shown over an open Quick add visit gives the pane back to Quick add, with its list (`docs/design/quick-add.md` decision 9; owner default, 2026-12-02). Windows has no Item screen of its own: every way to an item (Enter on a result, a row of Quick add's list) shows it in this pane; the phone's Item screen is the phone's alone | Search's decision 7 (approved) |
-| W2 | Keys | Enter saves Name and How many and stays there; in Notes Enter is a new line and Tab moves on (and saves). Esc closes an open panel or dialog first, then puts back the field being edited, then closes the item. Ctrl+Z undoes typing inside a field and takes the undo bar's Undo outside one. Delete opens the delete question when no text field has the focus; Ctrl+Shift+S opens Split | Windows conventions; WCAG 2.1.1 |
-| W3 | Focus | an item opened by a click or Enter puts the cursor in Name, its text not selected; moving through the results with the arrow keys leaves the focus in the list. A panel, a question or the photo opened with the keyboard gives the focus back to the button it was opened from; opened with the mouse, a panel gives it to the pane, a question or the photo to the list. Take out and Put back are one button, which keeps it (2026-12-28) | WCAG 2.4.3; conventions |
-| W4 | The delete question | Keep it has the focus, so Enter keeps the item | conventions for irreversible actions |
+| W2 | Keys | Enter saves Name and How many and stays there; in Notes Enter is a new line and Tab moves on (and saves). Esc closes an open panel or dialog first, then puts back the field being edited, then closes the item. Ctrl+Z undoes typing inside a field and takes the undo bar's Undo outside one, that of the line after a delete too. Delete deletes the item (P12) when no text field has the focus; Ctrl+Shift+S opens Split | Windows conventions; WCAG 2.1.1 |
+| W3 | Focus | an item opened by a click or Enter puts the cursor in Name, its text not selected; moving through the results with the arrow keys leaves the focus in the list. A panel, a question or the photo opened with the keyboard gives the focus back to the button it was opened from; opened with the mouse, a panel gives it to the pane, a question or the photo to the list. After a delete the list has it. Take out and Put back are one button, which keeps it (2026-12-28) | WCAG 2.4.3; conventions |
+| W4 | The delete question | none since 2026-12-29 (P12). The app's other questions keep its rule: Keep it has the focus, so Enter keeps | conventions for irreversible actions |
 | W5 | One recorded look-alike (R96) | the open item's name shows in its result row and in its Name field; the checker counts the shared word | the checker's rule (an inherent pair) |
 | W6 | Left for the refinement pass | the open row's 2 dp marker and the 400 dp pane at 1920 wide, as Search has them | the v1 rule (owner, 2026-12-01) |
 | W7 | Anything to change | none | owner |
@@ -71,8 +71,10 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `split-less`, `split-count`, `split-more` | the picker for an item with no count | − field + as How many (the field 72 wide) | same |
 | `split-confirm` | split/confirm, the sheet's primary | Search's primary (fill `colour-accent`) | same |
 | `earlier-now`, `earlier-why`, `earlier-N`, `earlier-N-restore` | the value now; the replaced values; history/restore | type `body` / `meta`; rows with name and date; Restore outlined | same, in Search's panel |
-| `delete-dialog`, `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question: the dialog, its title and text, its buttons | dialog over a scrim, edge `size-rule-strong` `colour-ink`; Keep it outlined, Delete filled | the dialog `size-panel-wide` wide, buttons at the right |
-| `undo-text`, `undo` | Search's undo bar | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
+| `delete-dialog`, `delete-title`, `delete-body`, `delete-keep`, `delete-confirm` | the delete question, of a place, a tag and a field (an item has none, P12): the dialog, its title and text, its buttons | dialog over a scrim, edge `size-rule-strong` `colour-ink`; Keep it outlined, Delete filled | the dialog `size-panel-wide` wide, buttons at the right |
+| `undo-text`, `undo` | Search's undo bar, and the line after a delete | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
+| `gone-text`, `gone-undo` | phone: the line after a delete on a page an item was opened from (a place, another item) | the undo bar, at the app's foot | — |
+| `undo-failed-icon` | that line's Undo failed (P12) | Quick add's failure bar with Undo, in the line's place | same |
 | `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
 **Every question** (2026-12-25; `components/Question.kt`, the one frame for all of them): on the phone the two buttons are
@@ -125,10 +127,9 @@ number, and the Windows delete dialog's buttons (at least 120, `BUTTON_MIN`).
 | `restore` | Restore | Ripristina |
 | `deleteItem` (phone) | Delete item | Elimina oggetto |
 | `deleteItemWindows` | Delete… | Elimina… |
-| `deleteTitle` | Delete “%s”? | Eliminare «%s»? |
-| `deleteBody` | It goes from this device and the others it syncs with, with its tags and notes. This can’t be undone. | Sparisce da questo dispositivo e dagli altri con cui si sincronizza, con le sue etichette e le sue note. Non si può annullare. |
-| `keepIt` | Keep it | Tienilo |
-| `delete` | Delete | Elimina |
+| `deleteTitle` (since P12, only of what was typed and not saved: `look.md`) | Delete “%s”? | Eliminare «%s»? |
+| `keepIt` (the app's questions) | Keep it | Tienilo |
+| `delete` (the app's questions) | Delete | Elimina |
 | `deletedElsewhere` | This item was deleted on another device. | Questo oggetto è stato eliminato su un altro dispositivo. |
 | `deletedItem` (on Search) | Deleted “%s” | Eliminato «%s» |
 | `back` (a11y, `item-back`) | Back | Indietro |
@@ -149,8 +150,8 @@ field-neutral `earlierWhy`, so one string serves the three fields.
 ## States
 
 The page (counted, "about", not counted); a blank name refused; a tag removed (undo bar); the split sheet, counted and
-not counted, and after a split (count 1, no Split, undo bar); the earlier values sheet; the delete question, then
-"Deleted “Pins”" on Search (decision 7); deleted on the other device (decision 10).
+not counted, and after a split (count 1, no Split, undo bar); the earlier values sheet; after a delete,
+"Deleted “Pins”" on Search with Undo (P12; decision 7); deleted on the other device (decision 10).
 
 - **A sync while typing.** When another device's edit of the field being typed in arrives, the typed text stays; saving
   makes it the newest edit, and the replaced value goes to history (R54). The other fields take the synced values at
@@ -173,7 +174,7 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
 
 - **Phone:** tap a field to edit; the keyboard's action key saves Name and How many; back saves the field and leaves.
   − and + change the count by one (− stops at 0; at 0 or empty, About goes off). Sheets close with ✕, back or a tap on
-  the scrim. The delete question closes with Keep it or back.
+  the scrim. Delete item acts at once (P12).
 - **Windows:** as W2 and W3; the pane's buttons have tooltips with their keys; the panels close on Esc or ✕.
 
 ## Checks
@@ -206,7 +207,7 @@ exist; everything above stands unless a row here changes it.
 | P9 | Place | a section "Place" under Name: the path, each part a link that opens that place, the last part bold, with "Move…" and "Take out" under it. Taken out (R30): "Taken out · its place: Home › Bathroom › …" as one wrapping line, with Move… and "Put back". Unplaced: "Not placed" and "Place it…". Move uses an arrow right, Take out an arrow leaving, Put back an arrow entering. Replaces `item-state` |
 | P10 | Fields | a "Fields" section after Notes; "Add field" lists only the fields the item does not have yet: "Dates" (Expiry date, Opened on, Months after opening: R97's Inventory presets), then "Your fields" (2026-12-25, build: they stood under Ready-made), then "Ready-made" (Brand, Model, Purchase date: R45; each is made when it is first picked, and is one of your fields from then on), then "New field…" (`docs/design/fields.md` decision 3: it goes on this item). A field added to this item alone has ✕ in its row, which takes it off with Undo (10 s); a field that comes from a tag has none (2026-12-29, build: nor one added here that a tag brings too, as it would stay). Its value is kept, and shows again when the field is added back. Emptying a number, a date or a web link clears its value (2026-12-29, build: so does taking out a number's digits and leaving its unit); the value before is among its earlier values; the field just added has the cursor |
 | P11 | Photos | 64 dp thumbnails under the title, oldest first, then "Add photo". Phone: the camera opens at once, with "Gallery" beside the shutter (`docs/design/camera.md` decision 1); Windows: the system's file picker, since Windows adds photos and never takes them (R21, changed 2026-12-12); it is Windows' own window, with its thumbnails, and opens where the last photo came from (2026-12-25: it was Java's own, in Documents every time). A photo not yet arrived from the other device: a dashed tile, a cloud and "On its way". The old two-verb clash ("Take out" beside "Take a photo") is gone with it |
-| P12 | Delete, to the trash | the button keeps its words (`deleteItem`, `deleteItemWindows`); no question: the item goes to the trash, the page closes as in decision 7, and "Deleted “Bleach”" shows for 10 s, now with Undo, which brings it back whole. The Delete key on Windows does the same (W2). Replaces decision 7's question and W4; places and tags keep theirs (`docs/design/place.md` decision 9) |
+| P12 | Delete, to the trash | the button keeps its words (`deleteItem`, `deleteItemWindows`); no question: the item goes to the trash, the page closes as in decision 7, and "Deleted “Bleach”" shows for 10 s, now with Undo, which brings it back whole. The Delete key on Windows does the same (W2). Replaces decision 7's question and W4; places and tags keep theirs (`docs/design/place.md` decision 9). Build, 2026-12-29: what was typed on the page is saved first, so Undo brings that back too; what cannot be saved keeps the item, and the page says so. The line ends an older undo bar of Search's (a selection cleared, a tag taken off, a move) or of Quick add's, which would hide its Undo. Undo brings the item back to the lists; its page does not open again. An Undo that fails says "Couldn’t save this change. Try again." with Undo on it (`itemActionFailed`); an item no longer in the trash (restored, or the trash emptied) leaves nothing to undo, and the line just goes. "Deleted on another device" has no Undo |
 | P13 | Earlier values | every recorded group gets the sheet (R52: name, notes, quantity, place, away, tags, field values), with this device's own edits and the values another device's edit replaced. Each names the device it came from by its kind: "This phone, 3 Dec, 14:20", "Windows PC, 2 Dec, 18:40" (on Windows "This PC", "Phone"): the kind, then the day and the time of the edit, the year added when it is not this year; "Another device" while that device's record has not arrived. With Restore. The note: "Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere." Replaces decision 4. The kind comes from a small synced device record (id, kind; a person when households come, R108), owner 2026-12-12 |
 | P14 | The photo question | after a new count, or a split, of an item with photos (R31): a card right under the thumbnails, "Do the photos of Bleach still show it?" (one photo: "Does the photo of … still show it?") Still right / It’s outdated, and "“It’s outdated” marks them to retake." As the Place page's decision 10 (R31), with its ✕. A new count is another number than before: About on or off, or a count taken away, does not ask. Undo of a split takes the question back. After − or +, or once the count's field is left, it waits 2 s for another step, since it moves the buttons down; when it opens out of sight, as after a split, the page scrolls to it once no field has the focus; a screen reader reads it out. It scrolls there once: the page keeps its place when it comes back with the question open. A count typed and saved only by leaving the page, or changed less than 2 s before leaving it, asks nothing: the page is gone (kept as built, 2026-12-28). After a move the question about the places left and entered (`docs/design/search.md` S3) sits here too, after the item's own when both wait (2026-12-28, build) |
 | P15 | Moving | "Move…" opens the place picker (the Place page's decision 7) with up to 3 places under "Recent places", above "All places": this item's own earlier places first, then the places where items were last put on this device, newest first, each once (build: read from the items' own place stamps, so nothing new is stored) |
@@ -243,15 +244,15 @@ exist; everything above stands unless a row here changes it.
 | `devicePhone`, `devicePc` | Phone / Windows PC | Telefono / PC Windows |
 | `deviceOther` | Another device (its record has not arrived yet) | Un altro dispositivo |
 | `valueFromDevice` | %s, %s | %s, %s |
-| `deleteToTrashBody` | It goes to the trash for 30 days on this device and the others it syncs with, and comes back whole if you restore it. After that it is deleted for good. | Resta nel cestino per 30 giorni, sia su questo dispositivo che sugli altri con cui si sincronizza, poi viene eliminato definitivamente. Puoi ripristinarlo in qualunque momento prima della scadenza. |
 | `earlierTags` (build) | Earlier tags | Etichette precedenti |
 | `takenOut`, `inItsPlace` (build: an earlier away value) | Taken out / In its place | In uso / Al suo posto |
 | `shortDateYear` (build: P13's year) | 4 Mar 2020, 09:05 | 4 mar 2020, 09:05 |
 
 `addPhoto`, `addPhotoTitle`, `addFromGallery`, the photo question's strings and the picker's are the Place
 page's (`docs/design/place.md`); the picker's title is its `movePlaceTitle` ("Move “Bleach” to…"), and the Place
-section's Earlier values sheet is titled `earlierPlaces`, its away values among the places. `deleteBody` and
-`earlierWhy` give way to `deleteToTrashBody` and `earlierWhyOwn`; `notPlacedLabel` stays, now in the Place section.
+section's Earlier values sheet is titled `earlierPlaces`, its away values among the places. `earlierWhy`
+gives way to `earlierWhyOwn`, and the delete question's text goes with it (P12): the trash says the 30 days
+(`trashWhy`, `trashSummary`); `notPlacedLabel` stays, now in the Place section.
 
 Keys (W2, build): a typed field of Fields counts as a text field. Delete there deletes text and Ctrl+Z is the field's
 own; Esc puts its typed value back, then closes the item.

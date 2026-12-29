@@ -754,14 +754,42 @@ class QuickAddWindowsTest {
         onNodeWithTag("row-2").performClick()
         waitFor("item-delete")
         onNodeWithTag("item-delete").performClick()
-        waitFor("delete-confirm")
-        onNodeWithTag("delete-confirm").performClick()
         waitFor("quick-field")
         waitUntil(timeoutMillis = 5_000) {
             exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
         }
-        assertTrue(!exists("item-name") && !exists("undo"))
+        assertTrue(!exists("item-name"))
         assertNotNull(f.session.quickAddOpen.value)
+        // Undo there brings it back (item.md P12).
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitFor("row-2")
+        assertEquals(emptyList(), runBlocking { f.app.inventory.trash() })
+    }
+
+    /**
+     * Item.md P12: Ctrl+Z takes back the delete the line shows, in the empty field and from the list, and never the add
+     * before it; the row of an item of this visit comes back too.
+     */
+    @Test
+    fun ctrlZTakesBackTheDeleteQuickAddShows() = withSession { f ->
+        openQuickAdd()
+        addByEnter("Pins")
+        addByEnter("Thimble")
+        for (tag in listOf("quick-field", "search-screen")) {
+            onNodeWithTag("added-1").assertTextContains("Pins", substring = true).performClick()
+            waitFor("item-delete")
+            onNodeWithTag("item-delete").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
+            }
+            waitGone("added-1")
+            onNodeWithTag(tag).requestFocus()
+            ctrl(Key.Z, tag)
+            waitGone("undo-text")
+            waitFor("added-1")
+            assertEquals(setOf("Pins", "Thimble"), runBlocking { f.app.inventory.items() }.map { it.name }.toSet())
+        }
     }
 
     /**
@@ -778,13 +806,10 @@ class QuickAddWindowsTest {
         onNodeWithTag("added-1").performClick()
         waitFor("item-delete")
         onNodeWithTag("item-delete").performClick()
-        waitFor("delete-confirm")
-        onNodeWithTag("delete-confirm").performClick()
         waitFor("quick-field")
         waitUntil(timeoutMillis = 5_000) {
             exists("undo-text") && runCatching { onNodeWithTag("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
         }
-        assertTrue(!exists("undo"))
         assertNull(assertNotNull(f.session.quickAddOpen.value).state.value.lastAdd)
         assertEquals(listOf("Thimble"), runBlocking { f.app.inventory.items() }.map { it.name })
 
@@ -816,8 +841,6 @@ class QuickAddWindowsTest {
         onNodeWithTag("row-2").performClick()
         waitFor("item-delete")
         onNodeWithTag("item-delete").performClick()
-        waitFor("delete-confirm")
-        onNodeWithTag("delete-confirm").performClick()
         waitUntil(timeoutMillis = 5_000) { f.session.search.notice.value != null }
         onNodeWithTag("quick-add").performClick()
         waitFor("quick-field")

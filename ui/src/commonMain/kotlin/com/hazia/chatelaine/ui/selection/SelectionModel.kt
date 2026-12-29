@@ -397,6 +397,12 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         _state.update { it.copy(selected = next, writeFailed = false) }
     }
 
+    /**
+     * Search's line after a delete here has come: it is newer than any undo bar there was, which would hide its Undo
+     * (item.md P12), so that one ends, as at any next action.
+     */
+    fun noticeShown() = endUndo()
+
     private fun endUndo() {
         val ended = _state.value.lastMove
         _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }

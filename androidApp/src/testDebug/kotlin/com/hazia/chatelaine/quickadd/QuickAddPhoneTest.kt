@@ -308,13 +308,14 @@ class QuickAddPhoneTest {
         waitFor("item-delete")
         node("item-delete").performScrollTo()
         node("item-delete").performClick()
-        waitFor("delete-confirm")
-        node("delete-confirm").performClick()
         waitFor("quick-field")
         waitFor("undo-text")
         node("undo-text").assertTextEquals("Deleted “Thimble”")
-        assertTrue(!exists("undo"))
         waitGone("added-0")
+        // Its Undo brings it back, to this list too (item.md P12).
+        node("undo").performClick()
+        waitGone("undo-text")
+        waitFor("added-0")
         assertEquals(Route.QuickAdd, session.nav.stack.value.last())
     }
 
@@ -333,13 +334,10 @@ class QuickAddPhoneTest {
         waitFor("item-delete")
         node("item-delete").performScrollTo()
         node("item-delete").performClick()
-        waitFor("delete-confirm")
-        node("delete-confirm").performClick()
         waitFor("quick-field")
         compose.waitUntil(timeoutMillis = 5_000) {
             exists("undo-text") && runCatching { node("undo-text").assertTextEquals("Deleted “Pins”") }.isSuccess
         }
-        assertTrue(!exists("undo"))
         assertNull(session.quickAddOpen.value?.state?.value?.lastAdd)
 
         addByKeyboard("Chalk pencil")

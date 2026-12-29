@@ -115,7 +115,8 @@ count 0).
   pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
-  shows at a time: the undo bar after a removal, then the line after a delete (phone), then an Item page closed
+  shows at a time: the undo bar after a removal, then the line after a delete (phone; a delete here ends an older undo
+  bar, so its own Undo shows at once: 2026-12-29, `docs/design/item.md` P12), then an Item page closed
   unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
   waits for its answer however long and would hide them all.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
@@ -136,7 +137,8 @@ count 0).
 - **Back clears a selection with Undo** (owner, 2026-12-06): back (Esc on Windows) clears the selection and leaves the
   undo bar, "Selection cleared · Undo", for 10 s or until the next action; Undo brings the selection back. No question
   first: Search is daily, and a slip of back costs one tap to undo. ✕ on the toolbar clears without it (a deliberate
-  clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete.
+  clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete, which ends it
+  when it comes later.
 - **Back clears a narrowed search before leaving** (phone walk, 2026-12-06): with text, a tag filter or "Not placed"
   on and nothing selected, back drops them all, as "Clear search" does; the next back leaves the app. Tags' "Show its
   items" lands here with a filter, and back used to close the app from it.
@@ -248,7 +250,8 @@ question's Italian is in the table).
 
 The bars after a failed tag write and for an Item page closed unsaved use the Item page's keys (`itemActionFailed`,
 `itemSaveFailedNamed`, `itemSaveFailedMore`, `openItem`; `docs/design/item.md`), as does the line after a delete
-(`deletedItem`, `deletedElsewhere`).
+(`deletedItem`, `deletedElsewhere`; its Undo failed: `itemActionFailed`). On Windows that line stays at the empty
+pane's foot while selecting (2026-12-29).
 
 ## Checks
 

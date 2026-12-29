@@ -547,21 +547,23 @@ class AppSession(
     /**
      * An item with a page was deleted. Its page on screen (item.md decisions 7 and 10): Search says so where its undo
      * bar sits, and Windows' pane empties; the phone's page closes itself, and the page it was opened from says so. A held page of it, not on screen, is just
-     * released (its unsaved notice goes), with nothing said.
+     * released (its unsaved notice goes), with nothing said, unless its own delete ended only now: that one has its Undo
+     * on the line.
      */
     private fun itemGone(itemId: String, gone: ItemPageState) {
         while (true) {
             val p = pages.value
             val h = p.held[itemId]
-            if (h == null) {
+            if (h == null || !h.unsaved && gone.deletedHere) {
                 // An earlier page of it, further back, has nothing to show either.
                 if (!itemOpensInPane) {
                     nav.closeItem(itemId)
                     backFromGone = nav.stack.value.last()
                 }
                 search.showNotice(
-                    if (gone.deletedHere) SearchNotice.Deleted(gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
+                    if (gone.deletedHere) SearchNotice.Deleted(itemId, gone.item?.name.orEmpty()) else SearchNotice.DeletedElsewhere,
                 )
+                if (gone.deletedHere) search.selection.noticeShown()
                 // The line is newer than the open visit's last add: its undo bar ends (quick-add.md decision 5).
                 quickAddVisit.value?.noticeShown()
                 // Shown over a Quick add visit, the pane goes back to it, which says so (quick-add.md decision 9).
