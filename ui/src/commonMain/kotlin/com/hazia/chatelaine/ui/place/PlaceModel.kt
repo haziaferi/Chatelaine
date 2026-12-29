@@ -170,7 +170,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * the Item page's. [photo] its newest photo, if any; [askPhoto] while the question about it shows (decision 10, R31),
  * [askPlaces] the one about the photos of other places: those this one was moved out of or into, or that a mark took an
  * item from.
- * [undo] what the undo bar offers to take back, as the Item page's: a tag or a link taken off.
+ * [undo] what the undo bar offers to take back, as the Item page's: a tag, a field or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
  * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,

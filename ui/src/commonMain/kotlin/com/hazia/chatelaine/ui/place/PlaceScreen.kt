@@ -818,8 +818,8 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
 }
 
 /**
- * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag or a
- * link taken off can be put back. [undoTip] is Undo's Windows tooltip.
+ * The page's foot, as the Item page's: a write that failed shows its line, a new one for each failure; else a tag, a
+ * field or a link taken off can be put back. [undoTip] is Undo's Windows tooltip.
  */
 @Composable
 internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Modifier, undoTip: String? = null) {

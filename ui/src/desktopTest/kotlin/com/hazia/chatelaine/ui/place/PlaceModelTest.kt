@@ -310,6 +310,12 @@ class PlaceModelTest {
             assertNull(app.fields.get(id, width))
             assertEquals(emptyMap(), m.state.value.fieldDrafts)
         }
+        val manual = app.fields.define("Manual", FieldType.WEB_LINK, placeId = id)
+        app.fields.set(id, manual, FieldInput.Web("https://example.org"))
+        m.state.await { s -> s.fields.any { it.def.id == manual && it.shown(EnStrings).isNotEmpty() } }
+        m.editField(manual, "")
+        assertTrue(m.commitField(manual))
+        assertEquals(FieldInput.EMPTIED, app.fields.get(id, manual))
         m.close()
     }
 

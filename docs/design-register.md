@@ -187,7 +187,8 @@ refinement pass": `docs/design/item.md`, `quick-add.md`, `settings.md`, `tags.md
 - **What survives Android ending the app** (code review, 2026-12-07). Drafts on the Item, Place and Fields pages are
   saved when the app goes to the background (not on a rotation, where the page stays); the open page, the query and a
   selection are not kept, and Quick add's typed name is not saved. A blank name or count is left unsaved as one being
-  retyped, so a count emptied on purpose to mean "not counted" is lost if Android ends the app before the page closes. A
+  retyped, and so is a number, a date or a web link emptied (2026-12-29): a count emptied on purpose to mean "not
+  counted" is lost if Android ends the app before the page closes, a field if it does before the field is left. A
   photo, a folder or a backup picked while Android ended the app is dropped without a word, since nothing waits for the
   answer any more. No record says which of these should come back.
 - **A failed or empty undo, said the same way everywhere** (code review, 2026-12-07). Undo of a removed tag deleted
