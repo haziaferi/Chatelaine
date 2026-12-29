@@ -39,6 +39,8 @@ import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 import com.hazia.chatelaine.ui.components.TitleRow
 
 /**
@@ -55,12 +57,14 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
     val s = LocalStrings.current
     val open = state.open
     val sheet = state.sheet
+    val leaving = remember(sheet) { Leaving() }
+    val closeSheet = { leaving.leave(model.unsaved, model::closeSheet) }
     val question = state.question
 
     fun back() {
         when {
             question != null -> model.cancelQuestion()
-            sheet != null -> model.closeSheet()
+            sheet != null -> closeSheet()
             open?.parent != null -> model.up()
             open != null -> model.close()
             else -> nav.back()
@@ -129,9 +133,10 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
 
         if (sheet != null) {
             val focus = remember(sheet) { FocusRequester() }
-            Sheet(sheetTitle(s, sheet, state), model::closeSheet, titleTag = sheetTitleTag(sheet, "sheet-title")) {
+            Sheet(sheetTitle(s, sheet, state), closeSheet, titleTag = sheetTitleTag(sheet, "sheet-title")) {
                 SheetBody(model, state, sheet, focus)
             }
+            UnsavedQuestion(leaving, wide = false) { focus.requestFocus() }
         }
 
         TagsQuestionDialog(model, state, wide = false)

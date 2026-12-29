@@ -60,13 +60,16 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 
 /**
  * The Windows layout (docs/design/fields.md decision 9): the top bar (back to Settings, "Fields", New field), the list
  * on the left, and the open field or the new one in a pane beside it (`size-pane`), its row marked; "Pick a field" while
  * none is open. Keys: Ctrl+N a new field; Delete, with no text field focused, the open field's delete question (a
  * preset: none); Esc closes the tag picker or a question first, then puts back a name or choice being typed, then closes
- * the pane, then goes back to Settings.
+ * the pane, then goes back to Settings. A new field's form with something in it, or a new choice's name, is asked about
+ * before anything takes its place.
  */
 @Composable
 internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: (String, Boolean) -> Unit) {
@@ -79,7 +82,11 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     val page = state.page
     // A new field begun on an item's pane belongs to it: finished or closed, the person is back there.
     val fromPage = draft?.on != null
-    val closeNew: () -> Unit = { if (model.closeNew() && fromPage) nav.leave(Route.Fields) }
+    val leaving = remember(draft?.form, state.openId) { Leaving() }
+    fun leave(go: () -> Unit) = leaving.leave(model.unsaved, go)
+    val closeNew: () -> Unit = { leave { if (model.closeNew() && fromPage) nav.leave(Route.Fields) } }
+    val formFocus = remember(draft?.form) { FocusRequester() }
+    val choiceFocus = remember(state.openId) { FocusRequester() }
 
     // The screen holds the keys whenever the pane's own field is gone (opened, closed, or the new field added), so
     // Esc and Ctrl+N keep working after the focused field leaves.
@@ -92,20 +99,21 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val st = model.state.value
+        if (leaving.asking) return leaving.onKey(e)
         if (st.removing != null || st.deleting) return false
         return when {
             e.key == Key.Escape -> {
                 when {
                     st.tagPicking -> model.closeTagPicker()
                     st.draft != null -> closeNew()
-                    st.openId != null -> if (!model.revertPage()) model.open(null)
+                    st.openId != null -> if (!model.revertPage()) leave { model.open(null) }
                     else -> nav.back()
                 }
                 true
             }
             st.tagPicking -> false
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
-                model.startNew()
+                leave { model.startNew() }
                 true
             }
             e.key == Key.Delete && !textFocused && st.page?.preset == false && st.draft == null -> {
@@ -132,16 +140,16 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, { nav.back() }, testTag = "fields-back") }
+                Tip(s.keyEscape) { IconButton(LineIcons.back, s.back, { leave { nav.back() } }, testTag = "fields-back") }
                 BasicText(s.navFields, Modifier.testTag("fields-title").weight(1f).semantics { heading() }, style = type("title", p.ink))
                 Tip(s.keyNewTag) {
-                    ActionButton(s.newField, { model.startNew() }, testTag = "field-new", kind = ButtonKind.Secondary, icon = LineIcons.plus)
+                    ActionButton(s.newField, { leave { model.startNew() } }, testTag = "field-new", kind = ButtonKind.Secondary, icon = LineIcons.plus)
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                        FieldsList(state, model::open, state.openId)
+                        FieldsList(state, { id -> leave { model.open(id) } }, state.openId)
                     }
                     FieldsFoot(
                         model, state,
@@ -150,10 +158,9 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                 }
                 when {
                     draft != null -> FieldPane(s.newField, "field-new-title", closeNew, null, closeTag = "field-new-close") {
-                        val focus = remember { FocusRequester() }
                         Box(Modifier.onFocusChanged { textFocused = it.hasFocus }) {
                             Column {
-                                NewFieldBody(model, state, draft, focus, failureHere = false) { id ->
+                                NewFieldBody(model, state, draft, formFocus, failureHere = false) { id ->
                                     if (fromPage) nav.leave(Route.Fields) else model.open(id)
                                 }
                             }
@@ -162,12 +169,12 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
                     page != null -> key(page.def.id) {
                         FieldPane(
                             fieldName(page.def, s), "field-pane-title",
-                            { model.open(null) },
+                            { leave { model.open(null) } },
                             if (page.preset) null else model::askDelete,
                         ) {
                             // A choice's row can go while its name has the focus: then the pane has none.
                             Box(Modifier.onFocusChanged { if (!it.hasFocus) textFocused = false }) {
-                                Column { FieldPageBody(model, page, openOwner, deleteHere = false) { textFocused = it } }
+                                Column { FieldPageBody(model, page, { id, isPlace -> leave { openOwner(id, isPlace) } }, deleteHere = false, choiceFocus) { textFocused = it } }
                             }
                         }
                     }
@@ -198,6 +205,7 @@ internal actual fun FieldsLayout(model: FieldsModel, nav: Navigator, openOwner: 
             }
         }
         FieldQuestions(model, state, wide = true)
+        UnsavedQuestion(leaving, wide = true) { if (draft != null) formFocus.requestFocus() else choiceFocus.requestFocus() }
     }
 }
 

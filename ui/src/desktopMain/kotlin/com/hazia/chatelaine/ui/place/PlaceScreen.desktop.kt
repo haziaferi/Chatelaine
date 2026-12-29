@@ -67,6 +67,8 @@ import com.hazia.chatelaine.ui.item.FieldFocus
 import com.hazia.chatelaine.ui.item.PANEL_TALL_ROWS
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 import com.hazia.chatelaine.ui.photo.rememberPhotoFocus
 import kotlin.math.roundToInt
 
@@ -88,15 +90,17 @@ internal actual fun PlacePageLayout(
     val frame = rememberPaneFrame()
     val root = remember { FocusRequester() }
     val focus = remember { FieldFocus() }
-    val covered = model.state.collectAsState().value.covered
+    val state by model.state.collectAsState()
+    val covered = state.covered
+    val leaving = remember(state.sheet) { Leaving() }
     LaunchedEffect(covered) { if (!covered) root.requestFocus() }
     Box(
         Modifier.fillMaxSize().background(LocalPalette.current.bg).then(frame.origin)
-            .onPreviewKeyEvent { placeKey(it, model, focus.any, onClose) }
+            .onPreviewKeyEvent { placeKey(it, model, focus.any, leaving, onClose) }
             .focusRequester(root).focusable(),
     ) {
         PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, focus, onMarkItems = onMarkItems)
-        PlaceOverlays(model, frame, photoBytes, onOpenItem)
+        PlaceOverlays(model, frame, leaving, photoBytes, onOpenItem)
     }
 }
 
@@ -113,9 +117,10 @@ internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
 /**
  * The place's keys (decision 14): Esc closes the delete question, then a panel, then puts back the name, notes or typed
  * field being edited, then closes the pane ([onClose]); Delete asks to delete the place, and Ctrl+Z takes back what the
- * undo bar shows, when no text field of the page has the focus ([fieldFocused]).
+ * undo bar shows, when no text field of the page has the focus ([fieldFocused]). A name typed in a panel is asked about
+ * before Esc closes it ([leaving]).
  */
-internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onClose: () -> Unit): Boolean {
+internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, leaving: Leaving, onClose: () -> Unit): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val st = model.state.value
     return when {
@@ -129,7 +134,8 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, onC
             else -> false
         }
         st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
-        st.sheet != null -> if (e.key == Key.Escape) { model.closeSheet(); true } else false
+        leaving.asking -> leaving.onKey(e)
+        st.sheet != null -> if (e.key == Key.Escape) { leaving.leave(model.unsaved, model::closeSheet); true } else false
         // As the Item pane (its W2): Esc first puts back the field being edited. A field saves when it loses the focus,
         // so a dirty name, notes or field draft is the focused field's.
         e.key == Key.Escape && fieldFocused && st.nameEdit.dirty -> { model.revertName(); true }
@@ -219,6 +225,7 @@ internal fun PlacePane(
 internal fun BoxScope.PlaceOverlays(
     model: PlaceModel,
     frame: PaneFrame,
+    leaving: Leaving,
     photoBytes: (String) -> ByteArray?,
     onOpenItem: (String) -> Unit,
 ) {
@@ -226,14 +233,15 @@ internal fun BoxScope.PlaceOverlays(
     val s = LocalStrings.current
     val sheet = state.sheet
     if (sheet != null) {
+        val close = { leaving.leave(model.unsaved, model::closeSheet) }
         // A click outside the panel closes it.
-        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeSheet() } })
+        Box(Modifier.matchParentSize().pointerInput(leaving) { detectTapGestures { close() } })
         val focus = remember(sheet) { FocusRequester() }
         val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
         val tall = sheet is PlaceSheet.Link
         Panel(
             title = title,
-            onClose = model::closeSheet,
+            onClose = close,
             modifier = Modifier
                 .anchoredPanel(
                     frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds,
@@ -251,6 +259,7 @@ internal fun BoxScope.PlaceOverlays(
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")
             }
         }
+        UnsavedQuestion(leaving, wide = true) { focus.requestFocus() }
     }
     PlaceDeleteQuestion(model, state, wide = true)
     if (state.viewingPhoto && state.photo != null) {

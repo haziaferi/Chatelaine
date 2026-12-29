@@ -167,9 +167,10 @@ picker; the kind picker; New tag, and its taken-name message; the delete questio
 
 ## Interactions
 
-- **Phone:** a row opens the tag's page; back returns. Sheets close with ✕, back or a tap on the scrim. "Show its
+- **Phone:** a row opens the tag's page; back returns. Sheets close with ✕, back or a tap on the scrim; with a name typed
+  they ask first (`look.md`, "Leaving with something typed"). "Show its
   items" opens Search with only this tag as a filter and an empty field (Task 15: `SearchModel.showTag`).
-- **Windows:** as W1–W5; panels close on Esc or ✕.
+- **Windows:** as W1–W5; panels close on Esc or ✕, asking first as on the phone.
 
 ## Checks
 

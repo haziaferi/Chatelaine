@@ -19,6 +19,7 @@ import com.hazia.chatelaine.data.searchWords
 import com.hazia.chatelaine.ui.LateFailure
 import com.hazia.chatelaine.ui.LateFailures
 import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.Unseen
 import com.hazia.chatelaine.ui.i18n.EnStrings
@@ -74,7 +75,10 @@ data class FieldDraft(
     val takenShown: Boolean = false,
     val form: Int = 0,
     val failure: Int = 0,
-)
+) {
+    /** Something was typed or picked in it (a type's settings come only after the type). */
+    val begun: Boolean get() = name.isNotBlank() || type != null || tags.isNotEmpty()
+}
 
 /**
  * A page of the field [defId] left with a name that is [taken]: the field keeps its own [name], and the list says so.
@@ -94,7 +98,8 @@ data class SingleOwner(val id: String, val name: String, val place: String?, val
 /**
  * A field's page (decisions 5 and 6): the field, the name being edited ([name], refused as [nameTaken]) and the one its
  * box holds with nothing typed ([kept], a preset's in the interface's language), its choices
- * ([fixedChoices]: renamed only, R45) with the names being typed over them ([choiceDrafts], by choice), its tags, the
+ * ([fixedChoices]: renamed only, R45) with the names being typed over them ([choiceDrafts], by choice) and the one typed
+ * for a new choice ([newChoice]), its tags, the
  * single items and places it was added to, and how many hold a value ([valueCount], what a delete takes).
  */
 data class FieldPage(
@@ -104,6 +109,7 @@ data class FieldPage(
     val nameTaken: String? = null,
     val choices: List<ChoiceRow> = emptyList(),
     val choiceDrafts: Map<String, String> = emptyMap(),
+    val newChoice: String = "",
     val fixedChoices: Boolean = false,
     val tags: List<Tag> = emptyList(),
     val singles: List<SingleOwner> = emptyList(),
@@ -240,6 +246,7 @@ class FieldsModel(
                     // So with a choice's: one saved as typed goes when another name has come in since.
                     choiceDrafts = old?.choiceDrafts.orEmpty()
                         .filter { (id, text) -> id in stored && (shown[id] != text.trim() || stored[id] == text.trim()) },
+                    newChoice = old?.newChoice.orEmpty(),
                     fixedChoices = fixed,
                     tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
                     singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
@@ -262,6 +269,17 @@ class FieldsModel(
         }
         if (defId != null) scope.launch { guarded { readPage(defId) } }
     }
+
+    /**
+     * What leaving the form or the page asks about: the new field's form with anything in it, none while Add saves it, or
+     * the name typed for a new choice. What is typed over a name is saved instead (decision 5).
+     */
+    val unsaved: Unsaved?
+        get() {
+            val st = _state.value
+            val form = st.draft ?: return st.page?.let { Unsaved.name(it.newChoice) }
+            return if (form.begun && form.form !in added.value) Unsaved.Field(form.name.trim()) else null
+        }
 
     // ---- a new field (decision 3) ----
 
@@ -551,6 +569,8 @@ class FieldsModel(
             choices = if (saved) now.choices.map { if (it.id == optionId && it.name == was) it.copy(name = text.trim()) else it } else now.choices,
         )
     }
+
+    fun setNewChoice(text: String) = editPage { it.copy(newChoice = text) }
 
     /** Adds a choice; a name the field already has adds nothing (decision 7). */
     suspend fun addChoice(name: String) {

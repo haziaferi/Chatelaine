@@ -17,6 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,6 +57,9 @@ import com.hazia.chatelaine.ui.search.noticeText
 import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
+import androidx.compose.foundation.layout.Box
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
 
@@ -64,14 +69,21 @@ private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPresse
  */
 @Composable
 actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
-    QuickAddPane(model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { nav.back() })
+    val leaving = remember { Leaving() }
+    var focusTick by remember { mutableIntStateOf(0) }
+    Box {
+        QuickAddPane(
+            model, onOpenItem = { nav.open(Route.Item(it)) }, onClose = { leaving.leave(model.unsaved) { nav.back() } }, focusTick = focusTick,
+        )
+        UnsavedQuestion(leaving, wide = true) { focusTick++ }
+    }
 }
 
 /**
  * Quick add in Search's item pane (`size-pane`, decision 9): the title and ✕ (Esc), the field and Add, this visit's
  * items at the pane's width, and the undo or failure bar at the pane's foot. The field takes the focus as the pane
  * opens and whenever [focusTick] changes (Ctrl+N again). Keys in the pane: Enter adds; Esc clears the field, then
- * [onClose]s; Ctrl+Z with the field empty takes back the last add, with text in it undoes typing. [onFieldFocus]
+ * [onClose]s, which ✕ does at once (whoever closes asks about a name in the field); Ctrl+Z with the field empty takes back the last add, with text in it undoes typing. [onFieldFocus]
  * tells Search whether the field has the focus (Ctrl+A then belongs to the field). A row shows its item through
  * [onOpenItem] (in Search's pane: Windows has no Item screen, item.md W1). [notice] is Search's line after a delete,
  * shown where the undo bar sits when there is nothing else to show: an item shown over the visit and deleted gives the
@@ -142,7 +154,7 @@ internal fun QuickAddPane(
                 Modifier.testTag("quick-title").weight(1f).semantics { heading() },
                 style = type("title", p.ink),
             )
-            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { if (model.closeAsked()) onClose() }, testTag = "quick-close") }
+            Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, onClose, testTag = "quick-close") }
         }
         WithEnd(
             { AddButton(model, state.text, Modifier.widthIn(min = QUICK_ADD_MIN_WIDTH_PANE)) { focus.requestFocus() } },

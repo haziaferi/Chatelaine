@@ -6,6 +6,7 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.withSharedName
 import com.hazia.chatelaine.ui.Drawn
 import com.hazia.chatelaine.ui.Saves
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -195,17 +196,8 @@ class QuickAddModel(private val app: AppData, private val scope: CoroutineScope,
         scope.launch { undoLast() }
     }
 
-    /**
-     * Whether ✕ may [close] the visit's screen (decision 3: a typed name is not lost by one press). With a name in the
-     * field, not: it is added, as Add would, with its Undo, and the next ✕ closes. One whose add just failed is no
-     * reason to stay again.
-     */
-    fun closeAsked(): Boolean {
-        val s = _state.value
-        if (s.text.isBlank() || s.text.trim() == s.failedName) return true
-        submit()
-        return false
-    }
+    /** The name in the field, which leaving asks about (decision 3); a name [submit]ted is not in it any more. */
+    val unsaved: Unsaved? get() = Unsaved.name(_state.value.text)
 
     /** Ends the visit's reads and timers; a save or undo already asked for still ends. */
     fun close() = job.cancel()

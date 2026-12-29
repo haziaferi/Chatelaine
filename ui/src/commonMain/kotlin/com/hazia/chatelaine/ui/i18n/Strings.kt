@@ -155,6 +155,17 @@ interface Strings {
     /** Keep it, for a tag, a photo or a choice (feminine in Italian). */
     val keepTag: String
     val delete: String
+
+    /** Under "Delete “Thimble”?", before a form is left with a name typed and not saved. */
+    val nameNotSaved: String
+
+    /** The same before a new name of a tag or a kind goes: [nameStays] says the one it keeps. */
+    val deleteNewNameTitle: String
+    fun nameStays(name: String): String
+
+    /** The same before the new field's form goes: the title while it has no name. */
+    val deleteNewFieldTitle: String
+    val fieldNotSaved: String
     val deletedElsewhere: String
     /** On Search, after a delete. */
     fun deletedItem(name: String): String

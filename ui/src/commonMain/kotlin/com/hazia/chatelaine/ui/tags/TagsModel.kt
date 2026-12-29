@@ -21,6 +21,7 @@ import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
+import com.hazia.chatelaine.ui.components.Unsaved
 import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.i18n.SubTagRenamed
 import com.hazia.chatelaine.ui.i18n.stringsFor
@@ -287,6 +288,21 @@ class TagsModel(
     fun closeSheet() = derive { it.copy(sheet = null) }
 
     fun editDraft(text: String) = derive { it.copy(draft = text) }
+
+    /** The name typed in the open sheet, which leaving it asks about: a new one, or another than the tag or kind has. */
+    val unsaved: Unsaved?
+        get() {
+            val s = _state.value
+            return when (val sheet = s.sheet) {
+                is TagsSheet.NewTag, TagsSheet.NewKind -> Unsaved.name(s.draft)
+                TagsSheet.Rename -> renamed(s.draft, s.open?.tag?.name)
+                is TagsSheet.RenameKind -> renamed(s.draft, s.kinds.firstOrNull { it.id == sheet.kindId }?.shownName)
+                TagsSheet.Move, TagsSheet.Kind, null -> null
+            }
+        }
+
+    private fun renamed(draft: String, name: String?): Unsaved? =
+        name?.takeIf { draft.isNotBlank() && draft.trim() != it }?.let(Unsaved::Rename)
 
     /** The move picker's field: the paths that hold [text] are listed. */
     fun setMoveText(text: String) = derive { it.copy(moveText = text) }

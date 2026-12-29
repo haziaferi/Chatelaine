@@ -56,12 +56,15 @@ import com.hazia.chatelaine.ui.search.noticeText
 import kotlinx.coroutines.flow.StateFlow
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
+import com.hazia.chatelaine.ui.SystemBack
 
 /**
  * The phone layout (decisions 1, 3, 5, 8, 11, 12): the title and ✕ at the top, this visit's items under them (or the
  * first-visit hint), the undo or failure bar, and at the bottom, above the keyboard, the field and Add. The field has
  * the focus on open; the keyboard's action key adds, and the keyboard stays up for the next name. Back closes the
- * keyboard first (Android's own order), then leaves.
+ * keyboard first (Android's own order), then leaves, as ✕ does; with a name in the field both ask first.
  */
 @Composable
 actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlow<SearchNotice?>) {
@@ -70,6 +73,15 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val leaving = remember { Leaving() }
+    val leave = {
+        leaving.leave(model.unsaved) {
+            // Emptied, so that a save still pending finds its own place in it if it fails.
+            model.setText("")
+            nav.back()
+        }
+    }
+    SystemBack(enabled = state.text.isNotBlank(), leave)
 
     Column(
         Modifier.testTag("quick-screen").fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing),
@@ -85,7 +97,7 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
                 Modifier.testTag("quick-title").weight(1f).semantics { heading() },
                 style = type("title", p.ink),
             )
-            IconButton(LineIcons.x, s.close, { if (model.closeAsked()) nav.back() }, testTag = "quick-close")
+            IconButton(LineIcons.x, s.close, leave, testTag = "quick-close")
         }
 
         // Over the dock, and measured after it: the field and Add always have their room.
@@ -152,4 +164,5 @@ actual fun QuickAddScreen(model: QuickAddModel, nav: Navigator, notice: StateFlo
             )
         }
     }
+    UnsavedQuestion(leaving, wide = false) { focus.requestFocus() }
 }

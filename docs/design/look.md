@@ -131,3 +131,25 @@ Quick add, an item's, a place's or a field's page, the camera and the marking sc
 
 The layout questions this workshop left open went to Search's design pass, which decided them
 (`docs/design/search.md`).
+
+## Leaving with something typed (2026-12-29)
+
+✕ never adds: that is not what ✕ does anywhere else (owner, 2026-12-27 and 2026-12-29). In every form where something
+new is named, leaving with something typed and not saved asks first, whichever way out is taken: ✕, back on the phone,
+Esc on Windows, a tap outside the form, and on Windows' Fields also another row, New field, Ctrl+N, the top bar's Back,
+and an item or a place opened from the field's page. With nothing typed the form closes at once, as before.
+
+| What is typed | Title | Text |
+|---|---|---|
+| the name in New item, New place, Place here, Item here, New tag, New sub-tag or New kind, or in a field's "Add choice" | Delete “Thimble”? | This name isn’t saved yet. |
+| another name in Rename, for a tag or a kind (blank, or the name it has, is nothing typed) | Delete the new name? | The name stays “sewing”. |
+| New field, once it has a name, a type or a tag | Delete “Weight”? With no name yet: Delete the new field? | This field isn’t saved yet. |
+
+- The buttons are "Keep it" and "Delete". It is the app's one question (`item.md`, "Every question"):
+  `unsaved-dialog`, `-title`, `-body`, `-keep`, `-confirm`. Keep it, Esc and back go back to the field, its text as it
+  was; Delete closes the form, and nothing is saved.
+- Two steps come before it, as they did: on the phone the first back closes the keyboard, and in New item on Windows the
+  first Esc clears the field.
+- Not asked about: the check box of New place on its own, words typed to find something, a row picked in a list, and what
+  the pages save by themselves (an item's, a place's or a field's own name and values).
+- "Add items…" keeps its own question, "Leave without saving?" (`tags.md`, A7).

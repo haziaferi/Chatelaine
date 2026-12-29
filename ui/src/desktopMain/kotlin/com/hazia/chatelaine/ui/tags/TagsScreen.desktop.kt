@@ -69,6 +69,8 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.place.anchoredPanel
 import com.hazia.chatelaine.ui.search.SearchModel
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 
 private fun KeyEvent.plain() = !isCtrlPressed && !isAltPressed && !isShiftPressed
 
@@ -89,6 +91,8 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
     val s = LocalStrings.current
     val open = state.open
     val sheet = state.sheet
+    val leaving = remember(sheet) { Leaving() }
+    val closeSheet = { leaving.leave(model.unsaved, model::closeSheet) }
     val question = state.question
     val rootFocus = remember { FocusRequester() }
     var rootFocused by remember { mutableStateOf(false) }
@@ -115,9 +119,10 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
             model.cancelQuestion()
             return true
         }
+        if (leaving.asking) return leaving.onKey(e)
         if (st.sheet != null) {
             if (e.key != Key.Escape) return false
-            model.closeSheet()
+            closeSheet()
             return true
         }
         val tag = st.open?.tag
@@ -222,13 +227,13 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
 
         if (sheet != null) {
             // A click outside the panel closes it.
-            Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { model.closeSheet() } })
+            Box(Modifier.matchParentSize().pointerInput(leaving) { detectTapGestures { closeSheet() } })
             val under = anchors[anchorOf(sheet, state)] ?: Rect.Zero
             val focus = remember(sheet) { FocusRequester() }
             val title = sheetTitle(s, sheet, state)
             Panel(
                 title = title,
-                onClose = model::closeSheet,
+                onClose = closeSheet,
                 modifier = Modifier
                     // Over the button, where there is no room under it (a kind at the list's end).
                     .anchoredPanel(under, origin)
@@ -244,6 +249,7 @@ internal actual fun TagsLayout(model: TagsModel, nav: Navigator, search: SearchM
                     SheetBody(model, state, sheet, focus)
                 }
             }
+            UnsavedQuestion(leaving, wide = true) { focus.requestFocus() }
         }
 
         TagsQuestionDialog(model, state, wide = true)

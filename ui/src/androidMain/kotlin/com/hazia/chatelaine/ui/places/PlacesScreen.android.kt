@@ -40,6 +40,8 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
+import com.hazia.chatelaine.ui.components.Leaving
+import com.hazia.chatelaine.ui.components.UnsavedQuestion
 
 /**
  * The phone layout (docs/design/places.md): "Places" with back, the sites and places, and New place in the dock at
@@ -51,7 +53,9 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val state by model.state.collectAsState()
     val p = LocalPalette.current
     val s = LocalStrings.current
-    SystemBack(enabled = state.newOpen) { model.closeNew() }
+    val leaving = remember(state.newOpen) { Leaving() }
+    val closeNew = { leaving.leave(model.unsaved, model::closeNew) }
+    SystemBack(enabled = state.newOpen, closeNew)
 
     Box(Modifier.testTag("places-screen").fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -83,7 +87,8 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
 
         if (state.newOpen) {
             val focus = remember { FocusRequester() }
-            Sheet(s.newPlace, model::closeNew) { NewPlaceBody(model, state, focus) {} }
+            Sheet(s.newPlace, closeNew) { NewPlaceBody(model, state, focus) {} }
+            UnsavedQuestion(leaving, wide = false) { focus.requestFocus() }
         }
     }
 }
