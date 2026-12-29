@@ -9,9 +9,10 @@ import com.hazia.chatelaine.ui.nav.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -77,7 +78,7 @@ class ItemPagesPhoneTest {
             assertSame(pageA, session.itemPage(a))
             assertEquals("In the tin", pageA.state.value.draftNotes)
         } finally {
-            scope.cancel()
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
     }
 }

@@ -41,9 +41,10 @@ import androidx.activity.compose.setContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -618,7 +619,7 @@ class ItemPhoneTest {
             compose.waitUntil(timeoutMillis = 5_000) { item(id)?.notes == "In the blue tin" }
             waitGone("unsaved-text")
         } finally {
-            scope.cancel()
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
     }
 

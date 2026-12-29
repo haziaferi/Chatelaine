@@ -69,6 +69,7 @@ import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.Saves
 import com.hazia.chatelaine.ui.Unseen
+import com.hazia.chatelaine.ui.readHere
 import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.wrote
 
@@ -1078,31 +1079,35 @@ class ItemModel(
      * Both kinds of earlier value of [group], oldest first: this device's own edits and another device's replaced
      * values. The Place section's ([ItemGroup.PLACE]) holds its away values too.
      */
-    suspend fun earlier(group: ItemGroup): List<EarlierValue> {
+    suspend fun earlier(group: ItemGroup): List<EarlierValue> = own.readHere {
         val history = app.history
         val values = history.earlier(ITEM, itemId, group.key)
-        if (group != ItemGroup.PLACE) return values
-        return (values + history.earlier(ITEM, itemId, ItemGroup.AWAY.key)).sortedWith(compareBy({ it.stamp }, { it.entryId }))
+        if (group != ItemGroup.PLACE) return@readHere values
+        (values + history.earlier(ITEM, itemId, ItemGroup.AWAY.key)).sortedWith(compareBy({ it.stamp }, { it.entryId }))
     }
 
     /** The earlier values of the field [defId], oldest first. */
-    suspend fun earlierField(defId: String): List<EarlierValue> = app.history.earlierFieldValues(itemId, defId)
+    suspend fun earlierField(defId: String): List<EarlierValue> = own.readHere { app.history.earlierFieldValues(itemId, defId) }
 
     /** The names of what the links among [values] point to, by id: an item in the trash is named too. */
     suspend fun linkNames(values: List<EarlierValue>): Map<String, String> {
         val ids = values.flatMapTo(HashSet()) { (it.fieldInput as? FieldInput.Link)?.ids.orEmpty() }
         if (ids.isEmpty()) return emptyMap()
-        val inventory = app.inventory
-        return inventory.places().filter { it.id in ids }.associate { it.id to it.name } +
-            (inventory.items(ids) + inventory.trash().map { it.item }.filter { it.id in ids }).associate { it.id to it.name }
+        return own.readHere {
+            val inventory = app.inventory
+            inventory.places().filter { it.id in ids }.associate { it.id to it.name } +
+                (inventory.items(ids) + inventory.trash().map { it.item }.filter { it.id in ids }).associate { it.id to it.name }
+        }
     }
 
     /**
      * Makes [lost] current again, everywhere; the field takes the restored value. False when the data layer refuses it
      * (restored already, or the item or what it names gone): nothing changes then, and the sheet closes (no failure bar:
-     * nothing to retry).
+     * nothing to retry). A save like the page's others: a page being closed waits for it.
      */
-    suspend fun restore(lost: EarlierValue): Boolean {
+    suspend fun restore(lost: EarlierValue): Boolean = saves.result { makeCurrent(lost) }
+
+    private suspend fun makeCurrent(lost: EarlierValue): Boolean {
         _state.update {
             when (lost.group) {
                 ItemGroup.NAME.key -> it.copy(nameEdit = FieldEdit())
