@@ -454,6 +454,30 @@ class FieldsWindowsTest {
         }
     }
 
+    /** "+ Add tag" takes Enter as every Add tag does (search.md decision 10): the tag of that name, or a new one, once. */
+    @Test
+    fun enterInAddTagPutsTheFieldOnIt() = withSession { f ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitFor("field-pane")
+        val id = f.session.fields.state.value.openId!!
+        val had = runBlocking { f.app.fields.targets(id) }.tagIds.size
+        for (name in listOf("glass", "Glass")) {
+            onNodeWithTag("field-tag-add").performScrollTo().performClick()
+            waitFor("pop-field")
+            waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.allTags != null }
+            onNodeWithTag("pop-field").performTextInput(name)
+            onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }
+            if (name == "glass") waitGone("pop-field")
+            waitForIdle()
+        }
+        // On it already: the picker stays, and nothing is made twice.
+        onNodeWithTag("pop-field").assertExists()
+        assertEquals(1, runBlocking { f.app.inventory.tags() }.count { it.name.equals("glass", ignoreCase = true) })
+        assertEquals(had + 1, runBlocking { f.app.fields.targets(id) }.tagIds.size)
+        assertEquals(0, f.session.fields.state.value.failures)
+    }
+
     /** Decision 9: the question answered or the tag picker closed, the keys are the screen's again: Esc closes the pane. */
     @Test
     fun theKeysWorkAfterAQuestionAndThePicker() = withSession {

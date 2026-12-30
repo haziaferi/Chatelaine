@@ -25,6 +25,8 @@ import com.hazia.chatelaine.ui.Unseen
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.search.tagPath
+import com.hazia.chatelaine.ui.selection.tagNamed
+import kotlinx.coroutines.sync.Mutex
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.wrote
 import kotlinx.coroutines.CancellationException
@@ -122,7 +124,7 @@ data class FieldPage(
  * What the Fields screen shows (docs/design/fields.md). [yours] and [inventory] are the list's two sections. [openId]
  * is the field open (Windows' pane, the phone's page) with its [page]; [draft] while a new field is being made.
  * [tagPicking] while "+ Add tag" is open, filtered by [tagText] to [tagMatches], each labelled by its path in
- * [tagLabels]; [topTagNames] are the top-level tags' names, so a new tag is offered only under a name that is free.
+ * [tagLabels]; [allTags] are every tag, so a new tag is offered only under a name that is free.
  * [removing] while the question about a choice in use shows, [deleting] while the delete question shows. [refused] for a
  * while after a page was left with a name another field has. [forms] counts the new field's forms opened. [failed] for a
  * while after a write that failed, [failures] counting them; [unseen] those not shown yet.
@@ -138,7 +140,7 @@ data class FieldsState(
     val tagText: String = "",
     val tagMatches: List<Tag> = emptyList(),
     val tagLabels: Map<String, String> = emptyMap(),
-    val topTagNames: List<String>? = null,
+    val allTags: List<Tag>? = null,
     val removing: ChoiceRow? = null,
     val deleting: Boolean = false,
     val refused: RefusedName? = null,
@@ -154,7 +156,8 @@ data class FieldsState(
 /**
  * The Fields screen (R43–R46). The list and the open field are read while it is on screen ([reads]), again after every
  * change to fields, tags, items or places, here or on another device; a read that fails leaves the last state.
- * [late] takes what failed as the screen was [left], or a form closed. [strings] are the interface's: the presets are
+ * [late] takes what failed as the screen was [left], or a form closed. [onAdded] hears of a field made for a page that
+ * asked for it, as its form closes. [strings] are the interface's: the presets are
  * named in its language, and [refresh] reads the open page again when that changes.
  */
 class FieldsModel(
@@ -162,6 +165,7 @@ class FieldsModel(
     private val scope: CoroutineScope,
     private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val late: LateFailures = LateFailures(),
+    private val onAdded: (FieldOn, String) -> Unit = { _, _ -> },
     private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(FieldsState())
@@ -356,7 +360,9 @@ class FieldsModel(
         if (id == null) return null
         saved(newField(d))
         val was = _state.getAndUpdate { if (it.showsForm(d)) it.copy(draft = null, tagPicking = false) else it }
-        return id.takeIf { was.showsForm(d) }
+        if (!was.showsForm(d)) return null
+        d.on?.let { onAdded(it, id) }
+        return id
     }
 
     /** The forms whose field is being added, or is. */
@@ -728,7 +734,7 @@ class FieldsModel(
             it.copy(
                 tagMatches = matches,
                 tagLabels = labels,
-                topTagNames = tags.values.filter { t -> t.parentId == null }.map { t -> t.name },
+                allTags = tags.values.toList(),
             )
         }
     }
@@ -743,13 +749,24 @@ class FieldsModel(
         }
     }
 
-    /** "Add as a new tag": a top-level tag named [name], then as [pickTag]. */
+    /**
+     * "Add as a new tag": a top-level tag named [name] (or the one of that name already there), then as [pickTag]. Does
+     * nothing on a second Enter or tap while the first still saves.
+     */
     suspend fun newTag(name: String) {
-        var made: Tag? = null
-        if (!write(NEW_TAG) { made = app.inventory.getTag(app.inventory.addTag(name.trim())) }) return
-        tags = emptyMap()
-        made?.let { pickTag(it) }
+        if (!makingTag.tryLock()) return
+        try {
+            var made: Tag? = null
+            val inventory = app.inventory
+            if (!write(NEW_TAG) { made = tagNamed(inventory.tags(), name) ?: inventory.getTag(inventory.addTag(name.trim())) }) return
+            tags = emptyMap()
+            made?.let { pickTag(it) }
+        } finally {
+            makingTag.unlock()
+        }
     }
+
+    private val makingTag = Mutex()
 
     fun takeOffDraftTag(tagId: String) = editDraft { d -> d.copy(tags = d.tags.filter { it.id != tagId }) }
 

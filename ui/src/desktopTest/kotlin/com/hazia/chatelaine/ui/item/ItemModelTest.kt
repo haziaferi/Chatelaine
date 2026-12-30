@@ -3,12 +3,14 @@ package com.hazia.chatelaine.ui.item
 import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.FailingFields
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
@@ -16,12 +18,14 @@ import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -463,6 +467,47 @@ class ItemModelTest {
         m.loaded()
         assertFalse(m.state.value.gone)
         assertNotNull(real.inventory.getItem(id))
+    }
+
+    /**
+     * P10: while a field added is still being saved, the person writes on elsewhere, or opens another sheet: the cursor
+     * stays with them. Left alone, or added after it, the field gets it; one that was not saved asks for none.
+     */
+    @Test
+    fun aFieldSavedLateTakesNoCursorFromWhereOneWrites() = withApp { real, scope ->
+        val slow = SlowFields(real)
+        val broken = FailingFields(slow)
+        val id = real.inventory.addItem("Pins")
+        val brand = real.fields.define("Brand", FieldType.TEXT)
+        val size = real.fields.define("Size", FieldType.TEXT)
+        val m = page(broken, id, scope)
+        suspend fun after(add: suspend ItemModel.() -> Unit, meanwhile: () -> Unit): String? {
+            val gate = CountDownLatch(1)
+            slow.gate = gate
+            val adding = scope.launch { m.add() }
+            val asked = withTimeoutOrNull(2_000) { m.state.first { it.cursorIn != null } }
+            meanwhile()
+            slow.gate = null
+            gate.countDown()
+            adding.join()
+            assertTrue(asked != null, "asked for before the save ends, so that it can be taken back")
+            return m.state.value.cursorIn
+        }
+        assertEquals(null, after({ addField(brand) }) { m.cursorPlaced() })
+        assertEquals(null, after({ addReady(Presets.READY_MADE[0]) }) { m.cursorPlaced() })
+        assertEquals(null, after({ addReady(Presets.READY_MADE[1]) }) {
+            m.openSheet(ItemSheet.AddTag)
+            m.closeSheet()
+        })
+        val last = after({ addReady(Presets.READY_MADE[2]) }) {}
+        assertEquals(real.fields.allDefs().single { it.presetKey == Presets.READY_MADE[2].key }.id, last)
+        assertEquals(size, after({ addField(size) }) {})
+        m.state.await { it.fields.size == 5 }
+
+        broken.failing = true
+        m.addField(brand)
+        assertEquals(null, m.state.value.cursorIn)
+        broken.failing = false
     }
 
     /** Two presses in a row are one delete: the second has nothing to do, and nothing fails. */

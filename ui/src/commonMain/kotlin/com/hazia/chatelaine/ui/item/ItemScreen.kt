@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,6 +117,7 @@ import com.hazia.chatelaine.ui.nav.Navigator
 
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -172,6 +174,10 @@ internal class FieldFocus {
     /** A typed field of Fields (P10). */
     var typed by mutableStateOf(false)
     val any: Boolean get() = name || quantity || notes || typed
+
+    /** Calls [onTaken] each time the focus goes to another kind of text field: the person writes on there. */
+    suspend fun follow(onTaken: () -> Unit) =
+        snapshotFlow { listOf(name, quantity, notes, typed).indexOf(true) }.drop(1).collect { if (it >= 0) onTaken() }
 }
 
 /**
@@ -513,6 +519,7 @@ internal fun ItemSections(
     // Fields (P10, R43–R46): each edited as its type reads; Add field while there is a field the item does not have.
     Column(Modifier.testTag("fields").then(section)) {
         FieldLabel(s.fieldsLabel, "fields-label")
+        LaunchedEffect(model, focus) { focus.follow(model::cursorPlaced) }
         byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             val id = row.def.id
             // By its field: one that comes by sync above the field being typed in does not take the cursor.
@@ -531,6 +538,7 @@ internal fun ItemSections(
                     ),
                     onFocus = { focus.typed = it },
                     onRemove = if (row.alone) ({ model.save { removeField(id) } }) else null,
+                    takesCursor = state.cursorIn == id && !state.covered, onCursor = model::cursorPlaced,
                 ) {
                     if (id in state.fieldsEarlier) {
                         TextButton(
@@ -966,7 +974,8 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
         selectedCount = 1,
         // Tags the item has already are not offered again.
         tags = matches.filter { it.items == 0 },
-        tagNames = pickerState?.tagNames,
+        allTags = pickerState?.allTags,
+        on = pickerState?.tagCounts.orEmpty().mapTo(HashSet()) { it.tag.id },
         labels = pickerState?.pickLabels.orEmpty(),
         onPick = { tag ->
             onDone()

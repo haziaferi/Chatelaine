@@ -10,8 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,10 +30,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.sameItemName
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.selection.tagNamed
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 enum class TagPickerMode {
@@ -44,9 +51,10 @@ enum class TagPickerMode {
  * mode and the selected items' `tagCounts` in [Remove] mode, each with how many of the [selectedCount] selected items
  * carry it ("on 1 of 2"; nothing when none does). The new tag is a top-level one, and a name is refused only among
  * siblings, so "Add as a new tag" shows while [text] is not blank and no top-level tag has that name, listed or among
- * [tagNames] (the top-level names: the list follows the typing late, and the Item page leaves out the item's own
- * tags), names compared as Search compares them, case and outer spaces ignored; a sub-tag of that name is listed with
- * its path, beside the offer. While [tagNames] is null (not read yet), no new tag is offered. A row shows its tag's
+ * [allTags] (the list follows the typing late, and the Item page leaves out the tags [on] the item), names compared as
+ * Search compares them, case and outer spaces ignored; a sub-tag of that name is listed with
+ * its path, beside the offer. While [allTags] is null (not read yet), no new tag is offered. Enter (Done on the phone)
+ * puts on the tag of the name typed, or makes it when no tag has it ([tagEntered]). A row shows its tag's
  * path from [labels] by tag id ("sewing › buttons", as Search's rows write a sub-tag), else its name.
  * [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus
  * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode.
@@ -63,14 +71,33 @@ fun TagPicker(
     onNewTag: (String) -> Unit = {},
     fieldTestTag: String = "sheet-field",
     focusModifier: Modifier = Modifier,
-    tagNames: List<String>? = emptyList(),
+    allTags: List<Tag>? = emptyList(),
+    on: Set<String> = emptySet(),
     labels: Map<String, String> = emptyMap(),
 ) {
     val s = LocalStrings.current
     Column(modifier.fillMaxWidth()) {
         when (mode) {
             TagPickerMode.Add -> {
-                SearchField(text, onText, focusModifier, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName)
+                // What the field holds now: Enter can come before what was typed last is drawn.
+                var typed by remember(text) { mutableStateOf(text) }
+                SearchField(
+                    text,
+                    {
+                        typed = it
+                        onText(it)
+                    },
+                    focusModifier, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        when (val entered = tagEntered(allTags, on, typed)) {
+                            is TagEntered.Known -> onPick(entered.tag)
+                            is TagEntered.New -> onNewTag(entered.name)
+                            // Nothing to put on: the phone's keyboard goes, and the list shows.
+                            null -> defaultKeyboardAction(ImeAction.Done)
+                        }
+                    }),
+                )
                 if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
                 tags.forEachIndexed { i, c ->
                     PickRow(
@@ -79,7 +106,7 @@ fun TagPicker(
                     )
                 }
                 val name = text.trim()
-                val known = tagNames == null || tagNames.any { sameItemName(it, name) } ||
+                val known = allTags == null || tagNamed(allTags, name) != null ||
                     tags.any { it.tag.parentId == null && sameItemName(it.tag.name, name) }
                 if (name.isNotEmpty() && !known) {
                     PickRow(LineIcons.plus, s.addAsNewTag(name), { onNewTag(name) }, testTag = "pick-new")
@@ -97,6 +124,28 @@ fun TagPicker(
             }
         }
     }
+}
+
+/** What Enter in Add tag does with the name typed. */
+internal sealed interface TagEntered {
+    /** The tag of that name goes on. */
+    data class Known(val tag: Tag) : TagEntered
+
+    /** No tag has the name: it is made. */
+    data class New(val name: String) : TagEntered
+}
+
+/**
+ * What Enter does with [text] (search.md decision 10): the tag among [all] of exactly that name, as names are compared
+ * everywhere, a top-level one before a sub-tag; or a new tag when none has it. Null for nothing to do: no name, the tags
+ * not read yet, the tag [on] already, or several sub-tags of that name, which the list tells apart by their paths.
+ */
+internal fun tagEntered(all: List<Tag>?, on: Set<String>, text: String): TagEntered? {
+    val name = text.trim()
+    if (all == null || name.isEmpty()) return null
+    val named = all.filter { sameItemName(it.name, name) }
+    if (named.isEmpty()) return TagEntered.New(name)
+    return (tagNamed(named, name) ?: named.singleOrNull())?.takeIf { it.id !in on }?.let { TagEntered.Known(it) }
 }
 
 /** A list heading in a picker or the type-ahead ("Tags", "Items"): `meta-strong` in `colour-sub`. */

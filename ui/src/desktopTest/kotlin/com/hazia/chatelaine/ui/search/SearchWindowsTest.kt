@@ -188,7 +188,8 @@ class SearchWindowsTest {
         onNodeWithTag("pop-title").assertTextEquals("Add a tag to 2 items")
         onNodeWithTag("pop-field").performTextInput("red skirt")
         waitFor("pick-new")
-        onNodeWithTag("pick-new").performClick()
+        // Enter in the field does what a click on that row does (decision 10).
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
         waitGone("pop-field")
 
         onNodeWithTag("search-field").performTextReplacement("red skirt")

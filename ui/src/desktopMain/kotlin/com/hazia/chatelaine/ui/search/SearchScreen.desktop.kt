@@ -776,7 +776,7 @@ actual fun SearchScreen(
                             },
                             fieldTestTag = "pop-field",
                             focusModifier = Modifier.focusRequester(popFieldFocus),
-                            tagNames = sel.tagNames,
+                            allTags = sel.allTags,
                             labels = sel.pickLabels,
                         )
                     } else {

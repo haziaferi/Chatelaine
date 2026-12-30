@@ -159,6 +159,8 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  *
  * The photo view (camera.md decision 4): [viewing] the photo open full size, by its place in [photos]; [deletingPhoto]
  * while its delete question shows. [photoNotes] the photos that could not be added.
+ *
+ * [cursorIn] the field just added (P10), until its row has taken the cursor or the person writes on elsewhere.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -200,6 +202,7 @@ data class ItemPageState(
     val viewing: Int? = null,
     val deletingPhoto: PhotoDelete? = null,
     val photoNotes: PhotoNotes = PhotoNotes(),
+    val cursorIn: String? = null,
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -959,18 +962,39 @@ class ItemModel(
         true
     }
 
-    /** "Add field": [defId] goes on this item. */
+    /** "Add field": [defId] goes on this item, and the cursor in it. */
     suspend fun addField(defId: String) {
         closeSheet()
         endUndo()
-        act("add field $defId") { app.fields.attachToItem(defId, itemId) }
+        addingField(defId) { defId.takeIf { act("add field $defId") { app.fields.attachToItem(defId, itemId) } } }
     }
+
+    /**
+     * Adds a field with [add], which gives its id, or null when it was not saved. The cursor is asked for as [asked] before
+     * the save, not after it: the person can put it elsewhere meanwhile ([cursorPlaced]), and then it stays there.
+     */
+    private suspend fun addingField(asked: String, add: suspend () -> String?) {
+        cursorTo(asked)
+        val id = add()
+        _state.update { if (it.cursorIn == asked) it.copy(cursorIn = id) else it }
+    }
+
+    /** The field [defId], just added, takes the cursor once its row shows. */
+    fun cursorTo(defId: String) = _state.update { it.copy(cursorIn = defId) }
+
+    /** The cursor is in the field just added, or the person put it elsewhere meanwhile. */
+    fun cursorPlaced() = _state.update { if (it.cursorIn == null) it else it.copy(cursorIn = null) }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this item. */
     suspend fun addReady(preset: PresetDef) {
         closeSheet()
         endUndo()
-        act("add field ${preset.module} ${preset.key}") { app.fields.attachToItem(app.fields.definePreset(preset), itemId) }
+        val name = "${preset.module} ${preset.key}"
+        addingField(name) {
+            var made: String? = null
+            val ok = act("add field $name") { made = app.fields.definePreset(preset).also { app.fields.attachToItem(it, itemId) } }
+            made.takeIf { ok }
+        }
     }
 
     /**
@@ -1158,7 +1182,7 @@ class ItemModel(
         var opened = false
         _state.update {
             opened = !(it.gone || (sheet == ItemSheet.Split && !it.canSplit))
-            if (opened) it.copy(sheet = sheet) else it
+            if (opened) it.copy(sheet = sheet, cursorIn = null) else it
         }
         if (opened) {
             if (sheet == ItemSheet.AddTag) openPicker() else closePicker()

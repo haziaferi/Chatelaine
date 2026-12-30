@@ -416,6 +416,43 @@ class PlaceWindowsTest {
         assertEquals(1, f.opened.size)
     }
 
+    /** Fields decision 4 and item.md P10: "New field…" made for the place comes back to it, the cursor in the field. */
+    @Test
+    fun aFieldMadeForThePlaceHasTheCursor() = withBathroom {
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-new-more")
+        onNodeWithTag("field-new-more").performScrollTo().performClick()
+        waitText("field-on-item", "On Bathroom")
+        onNodeWithTag("field-name").performTextInput("Size")
+        onNodeWithTag("field-type-0").performScrollTo().performClick()
+        onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+        waitText("field-0-label", "Size")
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-0").assertIsFocused().assertIsDisplayed() }.isSuccess }
+    }
+
+    /** Search's decision 10, on a place: Enter in Add tag makes the tag once, however often it comes, and puts it on. */
+    @Test
+    fun enterInAddTagPutsItOn() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.single { it.name == "Bathroom" }.id
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("damp")
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }
+        waitFor("tag-0")
+        waitForIdle()
+        assertTrue(!exists("pop-field") && !exists("place-failed-text"))
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+
+        // On the place already: nothing to put on, and the panel stays.
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("Damp")
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertTrue(exists("pop-field"))
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tags() }.map { it.name })
+    }
+
     /** R45: Add field on a place offers the ready-made fields too, and an empty date says how one is typed. */
     @Test
     fun aReadyMadeFieldGoesOnAPlace() = withBathroom { f ->
@@ -423,6 +460,8 @@ class PlaceWindowsTest {
         waitFor("field-add-ready")
         onNode(hasText("Purchase date")).performScrollTo().performClick()
         waitFor("field-0")
+        // The cursor is in it, as on an item's page (item.md P10).
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-0").assertIsFocused().assertIsDisplayed() }.isSuccess }
         onNodeWithTag("field-0").assertTextContains("dd/mm/yyyy", substring = true)
         val made = runBlocking { f.app.fields.allDefs() }.single { it.presetModule == Presets.READY }
         assertEquals("purchase_date", made.presetKey)

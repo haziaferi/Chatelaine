@@ -601,7 +601,8 @@ class ItemPhoneTest {
         node("sheet-field").performTextInput("haberdashery")
         waitFor("pick-new")
         node("pick-new").assertTextContains("Add “haberdashery” as a new tag", substring = true)
-        node("pick-new").performClick()
+        // Done does what a tap on that row does (search.md decision 10).
+        node("sheet-field").performImeAction()
         waitGone("sheet-field")
         compose.waitUntil(timeoutMillis = 5_000) { runBlocking { session.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
         waitFor("tag-1")
@@ -698,6 +699,22 @@ class ItemPhoneTest {
         node("move-confirm").assertIsDisplayed().performClick()
         waitFor("item-place-path-0")
         node("item-place-path-0").assertTextEquals("Place 40")
+    }
+
+    /** P10: the field just added has the cursor, also when Notes had it as Add field was tapped. */
+    @Test
+    fun theFieldJustAddedHasTheCursor() {
+        sewingSet()
+        openPins()
+        node("item-notes").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { focused("item-notes") }
+        node("field-add").performScrollTo().performClick()
+        waitFor("field-pick-0")
+        node("field-pick-0").performScrollTo().performClick()
+        waitFor("field-0")
+        compose.waitUntil(timeoutMillis = 5_000) { focused("field-0") }
+        node("field-0").assertIsDisplayed()
+        node("field-0-label").assertIsDisplayed()
     }
 
     /** P10: Add field stays, with nothing left to add: its sheet still has "New field…". */

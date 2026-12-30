@@ -531,7 +531,8 @@ internal fun FieldTagPicker(model: FieldsModel, state: FieldsState, fieldTestTag
         onNewTag = { name -> model.launch { newTag(name) } },
         fieldTestTag = fieldTestTag,
         focusModifier = focusModifier,
-        tagNames = state.topTagNames,
+        allTags = state.allTags,
+        on = (state.draft?.tags ?: state.page?.tags).orEmpty().mapTo(HashSet()) { it.id },
         labels = state.tagLabels,
     )
 }

@@ -352,6 +352,7 @@ internal fun PlaceSections(
     // Fields (R43–R46).
     Column(Modifier.testTag("fields").then(sectionPad)) {
         FieldLabel(s.fieldsLabel, "fields-label")
+        LaunchedEffect(model, focus) { focus.follow(model::cursorPlaced) }
         byFieldName(state.fields, s) { it.def }.forEachIndexed { i, row ->
             // By its field, as on an item's page.
             key(row.def.id) {
@@ -367,6 +368,7 @@ internal fun PlaceSections(
                     ),
                     onFocus = { focus.typed = it },
                     onRemove = if (row.alone) ({ model.save { removeField(row.def.id) } }) else null,
+                    takesCursor = state.cursorIn == row.def.id && !state.covered, onCursor = model::cursorPlaced,
                 )
             }
         }
@@ -569,7 +571,8 @@ private fun PlaceNotes(model: PlaceModel, state: PlacePageState, focus: FieldFoc
  * leaving it or on Enter), an empty date saying how one is typed; a saved web address has Open beside it (`field-N-open`,
  * R44). A checkbox is ticked ([onCheck]); a choice list shows its picks as chips ([onChoice] toggles one); a link field
  * its links ([links]). Without the callback, the value reads as text. [onFocus] hears whether a typed field has the focus (the Item
- * pane's keys).
+ * pane's keys). Just added, it [takesCursor] (item.md P10), or the focus where it is not typed into, and comes into view
+ * with its name; [onCursor] hears so.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -584,13 +587,28 @@ internal fun FieldEntry(
     links: LinkActions? = null,
     onFocus: (Boolean) -> Unit = {},
     onRemove: (() -> Unit)? = null,
+    takesCursor: Boolean = false,
+    onCursor: () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val name = fieldName(row.def, s)
     val shown = row.shown(s)
-    Column(Modifier.testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
+    val first = remember { FocusRequester() }
+    val seen = remember { BringIntoViewRequester() }
+    val ui = rememberCoroutineScope()
+    LaunchedEffect(takesCursor) {
+        if (!takesCursor) return@LaunchedEffect
+        onCursor()
+        // Not in this effect, which ends as [takesCursor] does.
+        ui.launch {
+            // A choice list without choices has nothing to focus, and a phone focuses no button on a touch.
+            runCatching { first.requestFocus() }
+            seen.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(seen).testTag("field-$i-row").fillMaxWidth().padding(top = spaceToken("s"))) {
         val end: @Composable () -> Unit = if (onRemove == null) trailing else ({
             Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f, fill = false)) { trailing() }
@@ -611,7 +629,7 @@ internal fun FieldEntry(
                     SearchField(
                         draft ?: shown,
                         onEdit,
-                        Modifier.weight(1f).onFocusChanged {
+                        Modifier.weight(1f).focusRequester(first).onFocusChanged {
                             if (had && !it.isFocused) onCommit()
                             if (had != it.isFocused) onFocus(it.isFocused)
                             had = it.isFocused
@@ -633,17 +651,17 @@ internal fun FieldEntry(
                 }
             }
             row.def.type == FieldType.CHECKBOX && onCheck != null ->
-                CheckBox(checked, { onCheck(!checked) }, name, testTag = "field-$i")
+                CheckBox(checked, { onCheck(!checked) }, name, testTag = "field-$i", modifier = Modifier.focusRequester(first))
             row.def.type == FieldType.CHOICE && onChoice != null -> FlowRow(
                 Modifier.testTag("field-$i").padding(top = spaceToken("xs")),
                 horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
                 verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
             ) {
                 row.options.forEachIndexed { n, option ->
-                    ToggleChip(option.name, option.id in picked, { onChoice(option.id) }, testTag = "field-$i-option-$n", icon = null)
+                    ToggleChip(option.name, option.id in picked, { onChoice(option.id) }, if (n == 0) Modifier.focusRequester(first) else Modifier, testTag = "field-$i-option-$n", icon = null)
                 }
             }
-            row.def.type == FieldType.LINK && links != null -> LinkRows(row, i, links)
+            row.def.type == FieldType.LINK && links != null -> LinkRows(row, i, links, Modifier.focusRequester(first))
             else -> BasicText(shown, Modifier.testTag("field-$i").heightIn(min = sizeToken("target-min")), style = type("body", p.ink))
         }
     }
@@ -751,7 +769,8 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
         onNewTag = { name -> model.save { addNewTag(name) } },
         fieldTestTag = fieldTestTag,
         focusModifier = Modifier.focusRequester(focus),
-        tagNames = state.allTags.filter { it.parentId == null }.map { it.name },
+        allTags = state.allTags,
+        on = on,
         labels = matches.associate { it.first.id to it.second },
     )
 }
