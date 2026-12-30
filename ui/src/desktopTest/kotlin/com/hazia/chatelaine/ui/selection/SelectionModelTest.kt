@@ -361,6 +361,125 @@ class SelectionModelTest {
         assertNull(model.state.value.lastRemoval)
     }
 
+    /** search.md S7: the bar counts the selected items that did not have the tag, and Undo takes it off exactly those. */
+    @Test
+    fun undoAdditionTakesTheTagOffExactlyThoseItems() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (scarf, coat, hat, glove) = listOf("scarf", "coat", "hat", "glove").map { app.inventory.addItem(it) }
+        app.inventory.tag(listOf(scarf, glove), red)
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(scarf, coat, hat))
+
+        model.addTag(red)
+
+        val addition = model.state.value.lastAddition
+        assertEquals(red to "red", addition?.let { it.tagId to it.tagName })
+        assertEquals(setOf(coat, hat), addition?.itemIds?.toSet())
+        assertTrue(model.canUndo)
+
+        model.undoAddition()
+
+        assertEquals(setOf(scarf, glove), app.inventory.itemsWith(red).map { it.id }.toSet())
+        assertNull(model.state.value.lastAddition)
+        assertEquals(setOf(scarf, coat, hat), model.state.value.selected, "the selection stays, as after a removal")
+    }
+
+    /** What another device or page changed meanwhile stays: Undo touches only the items this action gave the tag. */
+    @Test
+    fun undoAdditionLeavesWhatChangedMeanwhile() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (scarf, coat, hat, glove) = listOf("scarf", "coat", "hat", "glove").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(scarf, coat, hat))
+        model.addTag(red)
+        assertEquals(setOf(scarf, coat, hat), model.state.value.lastAddition?.itemIds?.toSet())
+
+        app.inventory.untag(listOf(scarf), red)
+        app.inventory.tag(listOf(glove), red)
+        app.inventory.trashItem(hat)
+        model.undoAddition()
+
+        assertEquals(listOf(glove), app.inventory.itemsWith(red).map { it.id })
+        app.inventory.restoreFromTrash(hat)
+        assertTrue(app.inventory.tagsOf(hat).isEmpty(), "taken off in the trash too")
+    }
+
+    /** The tag deleted meanwhile: Undo ends quietly. */
+    @Test
+    fun undoAdditionOfADeletedTagEndsQuietly() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val coat = app.inventory.addItem("coat")
+        val model = SelectionModel(app, scope)
+        model.toggle(coat)
+        model.addTag(red)
+        assertEquals(listOf(coat), model.state.value.lastAddition?.itemIds)
+
+        app.inventory.deleteTag(red)
+        model.undoAddition()
+
+        assertNull(model.state.value.lastAddition)
+        assertTrue(app.inventory.tagsOf(coat).isEmpty())
+    }
+
+    /** A tag made in the picker has the same Undo: it comes off the items, and stays a tag. */
+    @Test
+    fun aNewTagsAdditionIsUndone() = withApp { app, scope ->
+        val ids = listOf("scarf", "coat").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        model.selectAll(ids)
+
+        val red = model.addNewTag(" red")
+
+        val addition = model.state.value.lastAddition
+        assertEquals("red", addition?.tagName)
+        assertEquals(ids.toSet(), addition?.itemIds?.toSet())
+        model.undoAddition()
+        assertTrue(app.inventory.itemsWith(red).isEmpty())
+        assertEquals(listOf(red), app.inventory.tags().map { it.id })
+    }
+
+    /** Every selected item had the tag: nothing changed, so no bar, and an older one ends, as after a removal of none. */
+    @Test
+    fun addTagThatAllHaveLeavesNoUndo() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val wool = app.inventory.addTag("wool")
+        val coat = app.inventory.addItem("coat")
+        app.inventory.tag(listOf(coat), red)
+        val model = SelectionModel(app, scope)
+        model.toggle(coat)
+        model.addTag(wool)
+        assertEquals(wool, model.state.value.lastAddition?.tagId)
+
+        model.addTag(red)
+
+        assertNull(model.state.value.lastAddition)
+        assertFalse(model.canUndo)
+    }
+
+    /** The bar ends on time, at the next action, and for a removal, whose Undo is then the one offered. */
+    @Test
+    fun anAdditionsUndoEndsAsARemovals() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (coat, hat) = listOf("coat", "hat").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope, undoMillis = { 2_000 })
+        model.toggle(coat)
+        model.addTag(red)
+        assertEquals(red, model.state.value.lastAddition?.tagId)
+        model.toggle(hat)
+        assertNull(model.state.value.lastAddition)
+
+        model.addTag(red)
+        assertEquals(listOf(hat), model.state.value.lastAddition?.itemIds)
+        model.removeTag(red)
+        assertNull(model.state.value.lastAddition)
+        assertEquals(red, model.state.value.lastRemoval?.tagId)
+
+        model.addTag(red)
+        assertNull(model.state.value.lastRemoval)
+        assertEquals(red, model.state.value.lastAddition?.tagId)
+        model.state.await { it.lastAddition == null }
+    }
+
     /** An item deleted a moment before "Add tag" does not stop the others being tagged. */
     @Test
     fun addTagSkipsAnItemDeletedMomentsEarlier() = withApp { app, scope ->

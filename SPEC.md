@@ -304,7 +304,7 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Search the tag "sewing" and get the items with that tag; select the ones needed for a new project and add the tag "red skirt" to them in one action. Later, find them quickly by "red skirt".
 
-**Evidence:** Stage 2 gate, 2026-12-06: passed on the owner's phone (four items tagged "sewing" at once, two given "red skirt" in one action, both searches as expected) and on the Windows PC, where a bulk removal reached the phone by sync (`docs/evidence/stage2-walk.md`); `SearchPhoneTest` and `SearchWindowsTest` run the same steps.
+**Evidence:** Stage 2 gate, 2026-12-06: passed on the owner's phone (four items tagged "sewing" at once, two given "red skirt" in one action, both searches as expected) and on the Windows PC, where a bulk removal reached the phone by sync (`docs/evidence/stage2-walk.md`); `SearchPhoneTest` and `SearchWindowsTest` run the same steps. A tag put on several items has Undo, which takes it off exactly those that did not have it: `ItemTagTest.taggingSaysWhichItemsGotTheTag`, `SelectionModelTest.undoAdditionTakesTheTagOffExactlyThoseItems` and `undoAdditionLeavesWhatChangedMeanwhile`, `SearchWindowsTest.undoBarAfterAddingATagAndItsUndo`, `SearchPhoneTest.addingATagShowsTheUndoBar`, 2026-12-30.
 
 **Acceptance:** The steps succeed end to end, as stage 2's gate requires (R100).
 

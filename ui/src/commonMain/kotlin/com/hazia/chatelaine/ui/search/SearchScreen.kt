@@ -183,7 +183,7 @@ private fun Modifier.atMostHalfHeight() = layout { measurable, constraints ->
 
 /**
  * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move (search.md S2); the undo bar
- * after a removal; after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
+ * after a tag is taken off or put on (S7); after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
  * instead, and passes none); an Item page closed unsaved, with Open; the bar after a failed tag write; else the photo
  * question after a move (S3). The unsaved page and the delete line come before the failed write, which would otherwise
  * hide them for its time. The photo question waits for its answer, however long, so everything else shows over it.
@@ -194,6 +194,7 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
     val unsaved by items.unsavedItems.collectAsState()
     val s = LocalStrings.current
     val removal = sel.lastRemoval
+    val addition = sel.lastAddition
     val cleared = sel.lastCleared
     val move = sel.lastMove
     val ask = sel.photoAsk
@@ -203,6 +204,9 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
             move != null -> UndoBar(s.movedMany(move.from.size, move.placeName), model.selection::undoShown, modifier, undoTip = undoTip)
             removal != null -> UndoBar(
                 s.removedTag(removal.tagName, removal.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
+            )
+            addition != null -> UndoBar(
+                s.addedTag(addition.tagName, addition.itemIds.size), model.selection::undoShown, modifier, undoTip = undoTip,
             )
             cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
             notice != null -> NoticeBar(notice, model::undoDelete, modifier, undoTip = undoTip)

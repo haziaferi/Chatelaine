@@ -176,6 +176,18 @@ class ItemTagTest {
         assertEquals(0, db.itemTagDao().allLinks().size)
     }
 
+    /** What an Undo takes back: the items that did not have the tag as it was put on; a suggestion of it is not having it. */
+    @Test
+    fun taggingSaysWhichItemsGotTheTag() = run {
+        val (had, offered, none) = listOf("skirt", "scarf", "coat").map { inventory.addItem(it) }
+        val red = inventory.addTag("red")
+        assertEquals(listOf(had), inventory.tag(listOf(had), red))
+        inventory.suggestTag(offered, "red")
+
+        assertEquals(setOf(offered, none), inventory.tag(listOf(had, offered, none, none), red).toSet())
+        assertEquals(emptyList(), inventory.tag(listOf(had, offered, none), red))
+    }
+
     /**
      * A tag page's "Add items…" saves its picks in one write (owner, 2026-12-06): the tag goes on some items and off
      * others; the parent an item also carries stays, since only this tag's links change.
