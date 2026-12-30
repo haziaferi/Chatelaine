@@ -671,7 +671,17 @@ class PlaceModel(
     suspend fun addField(defId: String) {
         closeSheet()
         endUndo()
-        if (write("add field $defId") { app.fields.attachToPlace(defId, placeId) }) cursorTo(defId)
+        addingField(defId) { defId.takeIf { write("add field $defId") { app.fields.attachToPlace(defId, placeId) } } }
+    }
+
+    /**
+     * Adds a field with [add], which gives its id, or null when it was not saved. The cursor is asked for as [asked] before
+     * the save, not after it: the person can put it elsewhere meanwhile ([cursorPlaced]), and then it stays there.
+     */
+    private suspend fun addingField(asked: String, add: suspend () -> String?) {
+        cursorTo(asked)
+        val id = add()
+        _state.update { if (it.cursorIn == asked) it.copy(cursorIn = id) else it }
     }
 
     /** The field [defId], just added, takes the cursor once its row shows. */
@@ -684,11 +694,12 @@ class PlaceModel(
     suspend fun addReady(preset: PresetDef) {
         closeSheet()
         endUndo()
-        var made: String? = null
-        val ok = write("add field ${preset.module} ${preset.key}") {
-            made = app.fields.definePreset(preset).also { app.fields.attachToPlace(it, placeId) }
+        val name = "${preset.module} ${preset.key}"
+        addingField(name) {
+            var made: String? = null
+            val ok = write("add field $name") { made = app.fields.definePreset(preset).also { app.fields.attachToPlace(it, placeId) } }
+            made.takeIf { ok }
         }
-        if (ok) made?.let(::cursorTo)
     }
 
     /** ✕ on a field added to this place alone, as on an item's page. */

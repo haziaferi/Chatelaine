@@ -442,6 +442,15 @@ class PlaceWindowsTest {
         waitForIdle()
         assertTrue(!exists("pop-field") && !exists("place-failed-text"))
         assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+
+        // On the place already: nothing to put on, and the panel stays.
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("Damp")
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertTrue(exists("pop-field"))
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tags() }.map { it.name })
     }
 
     /** R45: Add field on a place offers the ready-made fields too, and an empty date says how one is typed. */

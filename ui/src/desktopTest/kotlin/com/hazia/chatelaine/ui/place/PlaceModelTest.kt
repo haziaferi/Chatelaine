@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.place
 
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
+import com.hazia.chatelaine.data.Presets
 import com.hazia.chatelaine.data.PlaceDeleteChanged
 import com.hazia.chatelaine.data.PlaceDeleteShape
 import com.hazia.chatelaine.data.io.ByteSource
@@ -11,6 +12,7 @@ import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingFields
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.item.ItemUndo
 import com.hazia.chatelaine.ui.await
 import com.hazia.chatelaine.ui.components.Unsaved
@@ -21,6 +23,7 @@ import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -268,6 +272,48 @@ class PlaceModelTest {
         assertFalse(m.commitField(volume))
         assertTrue(volume !in m.state.value.fieldDrafts)
         m.close()
+    }
+
+    /**
+     * P10: while a field added is still being saved, the person writes on elsewhere, or opens another sheet: the cursor
+     * stays with them. Left alone, or added after it, the field gets it; one that was not saved asks for none.
+     */
+    @Test
+    fun aFieldSavedLateTakesNoCursorFromWhereOneWrites() = withApp { real, scope ->
+        val slow = SlowFields(real)
+        val broken = FailingFields(slow)
+        val id = real.inventory.addPlace("Pantry")
+        val brand = real.fields.define("Brand", FieldType.TEXT)
+        val size = real.fields.define("Size", FieldType.TEXT)
+        val m = PlaceModel(broken, id, scope)
+        m.state.await { !it.loading }
+        suspend fun after(add: suspend PlaceModel.() -> Unit, meanwhile: () -> Unit): String? {
+            val gate = CountDownLatch(1)
+            slow.gate = gate
+            val adding = scope.launch { m.add() }
+            val asked = withTimeoutOrNull(2_000) { m.state.first { it.cursorIn != null } }
+            meanwhile()
+            slow.gate = null
+            gate.countDown()
+            adding.join()
+            assertTrue(asked != null, "asked for before the save ends, so that it can be taken back")
+            return m.state.value.cursorIn
+        }
+        assertEquals(null, after({ addField(brand) }) { m.cursorPlaced() })
+        assertEquals(null, after({ addReady(Presets.READY_MADE[0]) }) { m.cursorPlaced() })
+        assertEquals(null, after({ addReady(Presets.READY_MADE[1]) }) {
+            m.openSheet(PlaceSheet.AddTag)
+            m.closeSheet()
+        })
+        val last = after({ addReady(Presets.READY_MADE[2]) }) {}
+        assertEquals(real.fields.allDefs().single { it.presetKey == Presets.READY_MADE[2].key }.id, last)
+        assertEquals(size, after({ addField(size) }) {})
+        m.state.await { it.fields.size == 5 }
+
+        broken.failing = true
+        m.addField(brand)
+        assertEquals(null, m.state.value.cursorIn)
+        broken.failing = false
     }
 
     /** R44: a date, or a number, emptied and left is empty; half-way through, or never filled in, nothing is written. */

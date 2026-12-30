@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -417,6 +420,34 @@ class ComponentsTest {
             waitForIdle()
             assertEquals(Tokens.light.accent, at(tag, 0.5f), "$tag: the ring's outer half")
             assertEquals(Tokens.light.accent, at(tag, 1.5f), "$tag: the ring's inner half")
+        }
+    }
+
+    /** search.md decision 10: with the tag on already, Done puts nothing on and hides the phone's keyboard. */
+    @Test
+    fun doneWithNothingToPutOnHidesTheKeyboard() {
+        val sewing = tag("t1", "sewing")
+        var hidden = 0
+        val asked = mutableListOf<String>()
+        val keyboard = object : SoftwareKeyboardController {
+            override fun show() = Unit
+            override fun hide() {
+                hidden++
+            }
+        }
+        show({
+            CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+                TagPicker(
+                    mode = TagPickerMode.Add, selectedCount = 1, tags = emptyList(), onPick = { asked += it.name },
+                    text = "Sewing", onNewTag = { asked += "new $it" }, fieldTestTag = "sheet-field",
+                    allTags = listOf(sewing), on = setOf(sewing.id),
+                )
+            }
+        }) {
+            onNodeWithTag("sheet-field").performImeAction()
+            waitForIdle()
+            assertEquals(1, hidden)
+            assertEquals(emptyList(), asked)
         }
     }
 
