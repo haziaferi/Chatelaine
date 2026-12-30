@@ -29,3 +29,5 @@ jobs:
           test "$code" -eq 2
       # The files taken from the owner's earlier app keep their row when they move (R23)
       - run: python3 tools/third_party_check.py .
+      # No Material component, in any module (R03)
+      - run: python3 tools/material_check.py .

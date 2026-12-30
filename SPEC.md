@@ -270,7 +270,7 @@ The name: a chatelaine was the mistress of a château, in charge of the househol
 | Any model guess that cannot be corrected, or that overrides a user correction |
 | Data loss from sync, backup or a corrupted database |
 
-**Evidence:** Stage 2 gate, 2026-12-05: every English and Italian string read; "yet" appears only in factual empty states, with no counts of days, no exclamation marks and no reminders (`docs/evidence/stage2-walk.md`). Stage 3 gate, 2026-12-19: every string read again, none found (`docs/evidence/stage3-walk.md`).
+**Evidence:** Stage 2 gate, 2026-12-05: every English and Italian string read; "yet" appears only in factual empty states, with no counts of days, no exclamation marks and no reminders (`docs/evidence/stage2-walk.md`). Stage 3 gate, 2026-12-19: every string read again, none found (`docs/evidence/stage3-walk.md`). No Material component in any module's Kotlin, Gradle or version catalogue file: `tools/material_check.py`, in CI beside the publish check, 2026-12-30.
 
 **Acceptance:** Reading every screen's text and every notification finds no streak, guilt or nagging wording. A fresh install sends no reminder the user did not turn on. A later model run never overwrites a correction. Stage 1's round-trip tests pass. No source file uses a Material component, and CI checks it. On each stage's walk the owner says of every new or changed screen whether it feels busy; a yes keeps the stage open until the screen is changed.
 
