@@ -791,7 +791,7 @@ Six older faults found on 2026-12-26, while the failure in CI was looked into, a
 
 - **Tags, the Places list and the trash.** A change that fails there just as you leave shows only when you open that screen again, and in the Places list and the trash only within ten seconds.
 - **A place's page** does not come back as an item's does: the line at the foot names the place, but what was typed is lost.
-- **An open sheet or photo.** When Add in a place's sheet, Move here or Delete photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed. The marking screen's picker and the new field's form do say it.
+- **An open sheet or photo.** When Move here or Delete photo fails, the sheet or the photo stays open and says nothing: the line is behind it, and shows once it is closed. The marking screen's picker, the new field's form and, since 2026-12-30, Add in a place's sheet do say it.
 - **Not tried on a real phone:** the line at the foot, and its place above the phone's own bar.
 
 - **Default:** leave the first three until after stage 3's walks: each needs a save that fails.

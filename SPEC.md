@@ -368,6 +368,8 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Type "scale" in Search and read on the result's row that the scale remover is in "Bathroom › Cabinet under the sink", without opening it.
 
+**Evidence:** The same steps on the screens: `SearchPhoneTest.findByName`, `SearchWindowsTest.findByName`, 2026-12-30. Not done yet: the walks (`docs/evidence/stage3-walk.md`).
+
 **Acceptance:** The steps succeed end to end, as stage 3's gate requires (R100).
 
 **Since:** 2026-12-27 · owner · approved default
@@ -2230,7 +2232,7 @@ Example, with made-up data: three packs of cookies Q 600 g under "3 x 2" (R135),
 | 10b Refinement and release | both apps as installed builds (R155); everything still open in `docs/design-register.md`: the lists "After v1", "Sync (design pass)", "Refinement pass (after v1)" and "Before release", and what earlier stages left there; a second folder-sync tool (R57); a run on an Android 13 device (R13, R102); the full palettes (R94) | every entry in the register is done, or dropped by the owner; R155 passes; the release builds of both apps are walked on the phone and on the Windows PC | — |
 | 11 Later | lending; app lock; NFC; lock-screen surface; rediscover prompt; free-drawing map editor; F-Droid build | each gets its own decision first | — |
 
-**Evidence:** Stage 0 closed 2026-11-25, when the owner approved the purpose map's Inventory screens; the small language model was not timed on the target phones, which moves to stage 9. Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`). Stage 3 is open: R09 and the move part of R11 pass in tests, R44 does not yet (a number, a date or a web link cannot be cleared, see there), and its walks are not done (`docs/evidence/stage3-walk.md`).
+**Evidence:** Stage 0 closed 2026-11-25, when the owner approved the purpose map's Inventory screens; the small language model was not timed on the target phones, which moves to stage 9. Stage 1 closed 2026-11-26: `StageGateTest` passes its three round trips (export → import, two-device sync with conflicts, a corrupted database kept), and the two-device run on real devices converged (`docs/evidence/stage1-sync.md`). Open design questions from it are in `docs/design-register.md`. Stage 2 closed 2026-12-07: R05 passes, the phone and Windows walks are done, a restore was run through the phone's own picker, and every built screen is approved for v1 (`docs/evidence/stage2-walk.md`). Stage 3 is open: R09, R156, the move part of R11, and R44 for items and places pass in tests, and its walks and the approval of its screens are not done (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Each stage closes only when all of these hold. Its done-when holds. Every rule its Holds cell names passes its Acceptance for the part built, or the owner accepts, one by one, what its Evidence says is not met or not checked. Every screen the stage built or changed is approved by the owner in its phone layout and its Windows layout (R93). From stage 2 on, a walk on a real device is done: the phone, and the Windows PC when the stage changes a Windows screen.
 
