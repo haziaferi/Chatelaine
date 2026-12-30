@@ -179,14 +179,17 @@ private val MONTHS = listOf(
 
 private val DATE_GAPS = Regex("""[\s\u00A0\u202F/.,\-–°º]+""")
 
-/** The first year a date takes: a year is written with its four digits. */
+/** The first year a date takes: a year is written with its four digits, or with two after a day and a month. */
 private const val FIRST_YEAR = 1000
+
+/** The century a year of two digits is of (fields.md decision 11). */
+private const val CENTURY = 2000
 
 /** The first year read from digits alone: "20101203", with the year first, would else be the 20th of October 1203. */
 private const val FIRST_YEAR_DIGITS = 1900
 
 /**
- * A date as people write it: day first ("31/3/2027", "31.03.2027", "31 mar 2027"), a month and year ("3/2027",
+ * A date as people write it: day first ("31/3/2027", "31.03.27", "31 mar 2027"), a month and year ("3/2027",
  * "Mar 2027"), year first ("2027-03-31"), or digits alone, as a keyboard without a / gives ("31032027", "032027").
  */
 private fun readDate(text: String): FieldInput.Date? {
@@ -208,7 +211,12 @@ private fun dateOf(parts: List<String>, firstYear: Int): FieldInput.Date? {
         monthNamed(parts[0]) != null -> Triple(parts[2], parts[0], parts[1])
         else -> Triple(parts[2], parts[1], parts[0])
     }
-    val y = year.takeIf { it.length == 4 }?.toIntOrNull()?.takeIf { it >= firstYear } ?: return null
+    val written = year.takeIf { y -> y.all { it in '0'..'9' } }?.toIntOrNull() ?: return null
+    val y = when {
+        year.length == 4 && written >= firstYear -> written
+        year.length == 2 && day != null -> CENTURY + written
+        else -> return null
+    }
     val m = monthNamed(month) ?: month.toIntOrNull() ?: return null
     val d = if (day == null) null else day.toIntOrNull() ?: return null
     return runCatching { FieldInput.Date(y, m, d) }.getOrNull()
