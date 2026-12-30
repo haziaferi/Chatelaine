@@ -172,7 +172,8 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
 - **Add tag for the next one** (decision 5; build, 2026-12-30). The tag put on leaves the list and shows on the page behind;
   the cursor is back in the empty field. The second press of a double one on a tag does nothing: by then another tag is
   under it. A tag that was not saved is said in the sheet (`itemActionFailed`), and at the page's foot only once the
-  sheet is closed. On Windows the panel stays where it opened, though the tags move its button down.
+  sheet is closed. On Windows the panel stays where it opened, though the tags move its button down (a place's: on the side of its
+  button where it opened).
 - **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 
 ## Interactions

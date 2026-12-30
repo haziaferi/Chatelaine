@@ -245,6 +245,7 @@ internal fun BoxScope.PlaceOverlays(
         val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
         val tall = sheet is PlaceSheet.Link
         val under = rememberAnchor(sheet, frame.bounds) { frame.anchors[anchorOf(sheet)] }
+        val side = remember(sheet, frame.bounds) { PanelSide() }
         Panel(
             title = title,
             onClose = close,
@@ -252,6 +253,7 @@ internal fun BoxScope.PlaceOverlays(
                 .anchoredPanel(
                     under, frame.bounds,
                     tall = if (tall) sizeToken("target") * PANEL_TALL_ROWS else null,
+                    side = side,
                 )
                 .testTag("place-panel")
                 .semantics { paneTitle = title }
@@ -292,9 +294,11 @@ internal fun BoxScope.PlaceOverlays(
  * edge on the control's, below it when it fits, else above it (a control near the window's foot), never past the
  * window's gutters; taller than the window, its content scrolls. One [tall] goes from below the control, or as far
  * above it as that height takes, down to the window's gutter, whatever it holds: it stays put as its list changes.
+ * With a [side] it stays on the side of the control it opened on, however tall it gets: below, it then moves up only by
+ * what does not fit.
  */
 @Composable
-internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null): Modifier {
+internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null, side: PanelSide? = null): Modifier {
     val density = LocalDensity.current
     val widthPx = with(density) { sizeToken("panel").toPx() }
     val gutter = with(density) { spaceToken("gutter").toPx() }
@@ -307,14 +311,22 @@ internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null)
         val placeable = measurable.measure(constraints.copy(minHeight = if (top == null) 0 else most, maxHeight = most))
         val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
         val above = under.top - origin.top - gap - placeable.height
+        val fits = below + placeable.height <= origin.height - gutter
+        val opensAbove = side?.above ?: (!fits && above >= gutter)
+        if (under != Rect.Zero) side?.above = opensAbove
         val y = when {
             top != null -> top
-            below + placeable.height <= origin.height - gutter -> below
-            above >= gutter -> above
+            opensAbove && above >= gutter -> above
+            fits -> below
             else -> (origin.height - gutter - placeable.height).coerceAtLeast(gutter)
         }
         layout(placeable.width, placeable.height) { placeable.place(x.roundToInt(), y.roundToInt()) }
     }
+}
+
+/** The side of its control an open panel is on, once it is laid out. */
+internal class PanelSide {
+    var above: Boolean? = null
 }
 
 /**

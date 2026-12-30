@@ -1,5 +1,6 @@
 package com.hazia.chatelaine
 
+import android.view.View
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsActions
@@ -9,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -16,8 +18,14 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
@@ -270,6 +278,29 @@ class SizesPhoneTest {
         compose.wholeInView("undo-text")
         compose.wholeInView("undo")
         for (name in listOf("search-field", "tag-remove")) node(name).assertIsDisplayed()
+    }
+
+    /** A phone held sideways, the keyboard up: what Item here just added leaves the field for the next name in view. */
+    @Test
+    @Config(sdk = [36], qualifiers = "w900dp-h411dp-land")
+    fun theNextNameShowsBesideWhatWasAdded() {
+        val seeded = seed()
+        open(Route.Place(seeded.cabinet))
+        press("place-item-add", shows = "new-here-field")
+        compose.runOnUiThread {
+            val high = with(compose.density) { 200.dp.roundToPx() }
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, high))
+                .setVisible(WindowInsetsCompat.Type.ime(), true).build()
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.findViewById<View>(android.R.id.content), insets)
+        }
+        compose.waitForIdle()
+        node("new-here-field").performTextInput("Soap")
+        node("new-here-field").performImeAction()
+        waitFor("added-undo")
+        compose.waitForIdle()
+        for (name in listOf("new-here-field", "added-text", "added-undo", "sheet-close")) compose.wholeInView(name)
+        val field = node("new-here-field").getUnclippedBoundsInRoot()
+        assertTrue("the field is at $field, the keyboard from 211 dp", field.bottom <= 211.dp)
     }
 
     @Test

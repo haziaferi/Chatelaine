@@ -1,6 +1,7 @@
 package com.hazia.chatelaine.ui.place
 
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -19,6 +20,10 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -32,6 +37,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
@@ -43,6 +49,7 @@ import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.FailingApp
+import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -291,6 +298,55 @@ class PlaceWindowsTest {
             exists("place-item-1") && runCatching { onNodeWithTag("place-item-1").assertTextContains("Soap", substring = true) }.isSuccess ||
                 exists("place-item-0") && runCatching { onNodeWithTag("place-item-0").assertTextContains("Soap", substring = true) }.isSuccess
         }
+    }
+
+    /** The panel just fits under its button until "Added …" makes it taller: it stays there, under the pointer on Add. */
+    @Test
+    fun thePanelStaysOnItsSideOfTheButton() = withBathroom {
+        val item = onNodeWithTag("place-item-add")
+        item.performScrollTo().performClick()
+        waitFor("place-panel")
+        val high = with(onNodeWithTag("place-panel").getUnclippedBoundsInRoot()) { bottom - top }
+        press(Key.Escape)
+        waitGone("place-panel")
+        val foot = onNodeWithTag("places-screen").getUnclippedBoundsInRoot().bottom - spaceToken("gutter")
+        val wanted = foot - high - spaceToken("xs") - 20.dp
+        val by = with(density) { (item.getUnclippedBoundsInRoot().bottom - wanted).toPx() }
+        onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("place-item-add")) and hasAnyAncestor(hasTestTag("place-pane")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        waitForIdle()
+        val button = item.getUnclippedBoundsInRoot()
+        assertEquals(wanted.value, button.bottom.value, 1f)
+        item.performClick()
+        waitFor("new-here-field")
+        val opened = onNodeWithTag("place-panel").getUnclippedBoundsInRoot()
+        assertTrue(opened.top >= button.bottom)
+        val add = onNodeWithTag("new-here-add").getUnclippedBoundsInRoot()
+        onNodeWithTag("new-here-field").performTextInput("Soap")
+        onNodeWithTag("new-here-add").performClick()
+        waitText("added-text", "Added “Soap”")
+        val now = onNodeWithTag("place-panel").getUnclippedBoundsInRoot()
+        assertTrue(now.top <= add.top && now.bottom >= add.bottom, "Add was at $add, the panel is at $now")
+        assertTrue(now.bottom <= foot + 1.dp)
+        assertTrue(now.top > button.top)
+    }
+
+    /** Decision 6: an Undo that failed says so in the panel, with Undo to try again. */
+    @Test
+    fun anUndoThatFailedCanBeTriedAgain() = withBathroom { f ->
+        onNodeWithTag("place-item-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        onNodeWithTag("new-here-field").performTextInput("Soap")
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+        waitText("added-text", "Added “Soap”")
+        f.failing.failing = true
+        onNodeWithTag("added-undo").performClick()
+        waitFor("sheet-failed-text")
+        f.failing.failing = false
+        onNodeWithTag("added-undo").performClick()
+        waitGone("sheet-failed-text")
+        waitGone("added-undo")
+        assertTrue(runBlocking { f.app.inventory.items() }.none { it.name == "Soap" })
     }
 
     /** Decision 6: a name not saved is said in the panel and is back in its field; the page's foot says nothing twice. */

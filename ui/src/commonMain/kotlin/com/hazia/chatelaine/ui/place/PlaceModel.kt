@@ -248,6 +248,9 @@ data class PlacePageState(
     /** The open sheet itself says that its change was not saved; the page's foot, under it, does not. */
     val saidInSheet: Boolean get() = failed && sheet != null && failedHere != null
 
+    /** The open sheet has a line of its own to show: that failure, or what was just added. */
+    val sheetSays: Boolean get() = saidInSheet || added != null
+
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
 

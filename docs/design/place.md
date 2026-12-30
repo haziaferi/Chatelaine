@@ -51,7 +51,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-child-<name>`, `place-child-add` | place/open; place/new-place | Places' row; outlined button with plus | same |
 | `place-item-N`, `place-item-add` | item/open; place/new-item | Search's result row; outlined button with plus | same |
 | `new-here-field`, `new-here-add` | the name in Place here or Item here; its Add | as `quick-field`, the keyboard's action key Go too; the primary, disabled while the field is empty | same, in Search's panel; Enter adds |
-| `added-text`, `added-undo` | what Add just made, in that sheet (decision 6) | Search's undo bar under the sheet's title | same, tooltip Ctrl+Z |
+| `added-text`, `added-undo` | what Add just made, in that sheet (decision 6) | Search's undo bar under the sheet's title, or in its place where the sheet has little height | same, tooltip Ctrl+Z |
 | `sheet-failed-text`, `sheet-failed-icon` | a name or a tag not saved while its sheet is open | Quick add's failure bar, in the same place | same |
 | `place-children-none`, `place-items-none` | "None yet." | type `meta`, `colour-sub` | same |
 | `tag-N`, `tag-add`, `place-notes` | as the Item page's | as the Item page | same |
@@ -115,8 +115,11 @@ the next can be typed while the first is saved. What was added shows under the s
 Undo would come up where Add just was, under the second press of a double one. Undo deletes a new item or place for
 good, as Quick add's does, and the photo is not asked about for it; it ends as the sheet closes. A name that could not be
 saved goes back into the field, if nothing was typed there since, and the sheet says so in Quick add's words; the
-page's foot says it only once the sheet is closed. On Windows the panel stays where it opened, though what is added
-moves its button down.
+page's foot says it only once the sheet is closed. An Undo
+that failed is said there too, with Undo to try again. On Windows the panel stays on the side of its button where it
+opened, though what is added moves the button down and that line makes the panel taller. On a phone held sideways, with
+less than 240 dp for the sheet at the usual text size, the line takes the title's place beside ✕, so the field stays in
+view.
 
 A field added to this place alone has the Item page's ✕, with Undo, and a value is emptied as there (`item.md` P10; 2026-12-29).
 The value before is kept, but this page has no "Earlier values" to show it (`docs/design-register.md`, "Earlier values of a

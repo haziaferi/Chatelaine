@@ -61,7 +61,8 @@ enum class TagPickerMode {
  * puts on the tag of the name typed, or makes it when no tag has it ([tagEntered]). A row shows its tag's
  * path from [labels] by tag id ("sewing › buttons", as Search's rows write a sub-tag), else its name.
  * [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus
- * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode. The second press of a double one on a
+ * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode. One that [staysOpen] is given an empty
+ * [text] by its caller for each tag taken; any other keeps the name, for Enter to try again if it was not saved. The second press of a double one on a
  * row picks nothing and is only told ([onSpent]).
  */
 @Composable
@@ -74,6 +75,7 @@ fun TagPicker(
     text: String = "",
     onText: (String) -> Unit = {},
     onNewTag: (String) -> Unit = {},
+    staysOpen: Boolean = false,
     onSpent: () -> Unit = {},
     fieldTestTag: String = "sheet-field",
     focusModifier: Modifier = Modifier,
@@ -98,8 +100,8 @@ fun TagPicker(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         val entered = tagEntered(allTags, on, typed)
-                        // Taken: the picker may stay open, and Enter pressed again is not for this name.
-                        if (entered != null) typed = ""
+                        // Taken: Enter pressed again is not for this name.
+                        if (entered != null && staysOpen) typed = ""
                         when (entered) {
                             is TagEntered.Known -> onPick(entered.tag)
                             is TagEntered.New -> onNewTag(entered.name)

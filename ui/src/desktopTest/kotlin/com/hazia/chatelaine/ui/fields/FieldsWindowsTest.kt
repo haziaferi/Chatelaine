@@ -37,6 +37,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
@@ -451,6 +452,28 @@ class FieldsWindowsTest {
             onNodeWithTag("field-add-confirm").performScrollTo().performClick()
             waitUntil(timeoutMillis = 5_000) { f.session.nav.stack.value.last() == Route.Places }
             assertTrue(runBlocking { f.app.fields.allDefs() }.any { it.name == "Colour" })
+        }
+    }
+
+    /** A new tag that was not saved: the picker keeps its name, and Enter tries again. */
+    @Test
+    fun enterTriesAgainForATagNotSaved() {
+        lateinit var failing: FailingApp
+        withSession(wrap = { real -> FailingApp(real).also { failing = it } }) { f ->
+            openFields()
+            onNodeWithTag("field-row-0").performClick()
+            waitFor("field-pane")
+            onNodeWithTag("field-tag-add").performScrollTo().performClick()
+            waitFor("pop-field")
+            waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.allTags != null }
+            onNodeWithTag("pop-field").performTextInput("glass")
+            failing.failing = true
+            onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+            waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.failures == 1 }
+            failing.failing = false
+            waitForIdle()
+            onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+            waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tags() }.any { it.name == "glass" } }
         }
     }
 

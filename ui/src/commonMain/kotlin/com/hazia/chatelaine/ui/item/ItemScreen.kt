@@ -998,6 +998,7 @@ internal fun TagAddBody(model: ItemModel, fieldTestTag: String, focus: FocusRequ
             next()
             model.save { addNewTag(name) }
         },
+        staysOpen = true,
         onSpent = { focus.requestFocus() },
         fieldTestTag = fieldTestTag,
         focusModifier = Modifier.focusRequester(focus),

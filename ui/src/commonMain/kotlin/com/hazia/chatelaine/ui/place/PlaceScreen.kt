@@ -782,6 +782,7 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
             next()
             model.save { addNewTag(name) }
         },
+        staysOpen = true,
         onSpent = { focus.requestFocus() },
         fieldTestTag = fieldTestTag,
         focusModifier = Modifier.focusRequester(focus),
@@ -845,6 +846,10 @@ private fun NameBody(model: PlaceModel, state: PlacePageState, focus: FocusReque
 internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: FocusRequester, asking: Boolean, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val added = state.added
+    val undo: () -> Unit = {
+        model.save { undoAdded() }
+        focus.requestFocus()
+    }
     when {
         state.saidInSheet -> {
             if (!asking) SideEffect { model.drawn(state, inSheet = true) }
@@ -854,16 +859,16 @@ internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: Focu
                 itemOpensInPane -> s.saveFailedWindows(name)
                 else -> s.saveFailed(name)
             }
-            androidx.compose.runtime.key(state.failures) { FailureBar(text, modifier, SHEET_FAILED_TEXT, SHEET_FAILED_ICON) }
+            // An Undo that failed is offered again; the last one added has nothing to do with a new name that failed.
+            val again = undo.takeIf { name == null && added != null }
+            androidx.compose.runtime.key(state.failures) {
+                FailureBar(text, modifier, SHEET_FAILED_TEXT, SHEET_FAILED_ICON, actionLabel = s.undo, onAction = again, actionTag = "added-undo")
+            }
         }
         added != null -> androidx.compose.runtime.key(added.id) {
             UndoBar(
-                s.addedItem(added.name),
-                {
-                    model.save { undoAdded() }
-                    focus.requestFocus()
-                },
-                modifier, undoTip = if (itemOpensInPane) s.keyUndo else null, textTag = "added-text", actionTag = "added-undo",
+                s.addedItem(added.name), undo, modifier,
+                undoTip = if (itemOpensInPane) s.keyUndo else null, textTag = "added-text", actionTag = "added-undo",
             )
         }
     }

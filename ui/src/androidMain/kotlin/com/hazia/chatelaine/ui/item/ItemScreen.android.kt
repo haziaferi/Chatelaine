@@ -131,7 +131,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
             Sheet(
                 sheetTitle(s, sheet, name), model::closeSheet,
                 foot = itemSheetFoot(model, state, sheet), tall = sheet is ItemSheet.Link,
-                bar = { ItemSheetBar(model, state, it) },
+                bar = if (state.saidInSheet) ({ ItemSheetBar(model, state, it) }) else null,
             ) {
                 when (sheet) {
                     ItemSheet.Split -> SplitBody(model, state, onDone = model::closeSheet)
