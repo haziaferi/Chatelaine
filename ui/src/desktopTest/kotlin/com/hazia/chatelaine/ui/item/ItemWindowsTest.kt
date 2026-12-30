@@ -542,9 +542,48 @@ class ItemWindowsTest {
         onNodeWithTag("pop-field").performTextInput("haberdashery")
         waitFor("pick-new")
         onNodeWithTag("pick-new").performClick()
-        waitGone("pop-field")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
         waitFor("tag-1")
+        // It stays open for the next one, the field empty and with the cursor.
+        waitFocused("pop-field")
+        onNodeWithTag("pop-field").assertTextContains("")
+        onNodeWithTag("pop-close").performClick()
+        waitGone("pop-field")
+    }
+
+    /**
+     * Decision 5: a pick puts its tag on and leaves the list, the panel staying where it is; the second press of a double
+     * one does not reach the tag that has moved up under the pointer.
+     */
+    @Test
+    fun aDoublePressInAddTagPutsOneTagOn() = withSession(seed = { app ->
+        sewingSet(app)
+        for (name in listOf("cotton", "linen", "wool")) app.inventory.addTag(name)
+    }) { f ->
+        openPins()
+        val id = pinsId(f)
+        fun tags() = runBlocking { f.app.inventory.tagsOf(id) }.map { it.name }.toSet()
+        onNodeWithTag("item-tag-add").performScrollTo().performClick()
+        waitFor("pick-2")
+        val top = onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top
+        mainClock.autoAdvance = false
+        onNodeWithTag("pick-0").performClick()
+        val until = System.currentTimeMillis() + 5_000
+        while (runCatching { onNodeWithTag("pick-0").assertTextContains("linen", substring = true) }.isFailure) {
+            check(System.currentTimeMillis() < until) { "cotton is still listed" }
+            Thread.sleep(20)
+            mainClock.advanceTimeByFrame()
+        }
+        onNodeWithTag("pick-0").performClick()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(setOf("sewing", "cotton"), tags())
+        waitFocused("pop-field")
+        assertEquals(top, onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top)
+        // Later, a press is a press like any other.
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag("pick-1").performClick()
+        waitUntil(timeoutMillis = 5_000) { tags() == setOf("sewing", "cotton", "wool") }
     }
 
     /**
@@ -570,13 +609,10 @@ class ItemWindowsTest {
             keys("pop-field") { pressKey(Key.Enter) }
         }
         enter(" Fabric ")
-        waitGone("pop-field")
         waitUntil(timeoutMillis = 5_000) { tags() == setOf("sewing", "fabric") }
         enter("haberdashery")
-        waitGone("pop-field")
         waitUntil(timeoutMillis = 5_000) { "haberdashery" in tags() }
         enter("wool")
-        waitGone("pop-field")
         waitUntil(timeoutMillis = 5_000) { "wool" in tags() }
         val before = tags()
         for (name in listOf("sewing", "red", " ")) {
@@ -588,9 +624,9 @@ class ItemWindowsTest {
         assertEquals(7, runBlocking { f.app.inventory.tags() }.size)
     }
 
-    /** Enter held down after a tag's name puts it on once: its repeats do not press Add tag, which has the focus again. */
+    /** Enter held down after a tag's name puts it on once: its repeats find the field empty. */
     @Test
-    fun enterHeldInAddTagLeavesThePanelClosed() = withSession { f ->
+    fun enterHeldInAddTagPutsItOnOnce() = withSession { f ->
         openPins()
         val id = pinsId(f)
         onNodeWithTag("item-tag-add").performScrollTo().requestFocus()
@@ -598,19 +634,19 @@ class ItemWindowsTest {
         waitFocused("pop-field")
         waitUntil(timeoutMillis = 5_000) { f.session.openItemPage?.tagPicker?.value?.state?.value?.allTags != null }
         onNodeWithTag("pop-field").performTextInput("haberdashery")
-        keys("pop-field") { keyDown(Key.Enter) }
-        waitGone("pop-field")
-        waitFocused("item-tag-add")
-        keys("item-tag-add") {
+        keys("pop-field") {
+            keyDown(Key.Enter)
             advanceEventTime(1_000)
             keyUp(Key.Enter)
         }
+        waitFor("tag-1")
         waitForIdle()
-        assertTrue(!exists("pop-field"))
+        assertTrue(focused("pop-field"))
         assertEquals(setOf("sewing", "haberdashery"), runBlocking { f.app.inventory.tagsOf(id) }.map { it.name }.toSet())
-        // Let go and pressed again, it is a press like any other.
-        keys("item-tag-add") { pressKey(Key.Enter) }
-        waitFor("pop-field")
+        // Opened with the keyboard, it gives the keys back to its button.
+        keys("pop-field") { pressKey(Key.Escape) }
+        waitGone("pop-field")
+        waitFocused("item-tag-add")
     }
 
     /** Decision 5: a name the item carries already offers nothing: not its tag, and no second tag of that name. */

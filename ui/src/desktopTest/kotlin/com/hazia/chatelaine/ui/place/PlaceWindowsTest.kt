@@ -18,6 +18,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -239,26 +241,73 @@ class PlaceWindowsTest {
         assertEquals(listOf<Route>(Route.Search, Route.Places), f.session.nav.stack.value)
     }
 
-    /** Place here adds a place inside this one; Item here an item; each sheet's Add waits for a name. */
+    /**
+     * Decision 6: Place here adds places inside this one, Item here items; each panel's Add waits for a name, and stays
+     * open for the next one, the cursor in the empty field and Add where it was.
+     */
     @Test
     fun placeHereAndItemHere() = withBathroom {
         onNodeWithTag("place-child-add").performScrollTo().performClick()
         waitFor("new-here-field")
         onNodeWithTag("new-here-add").assertIsNotEnabled()
         onNodeWithTag("new-here-field").performTextInput("Shelf")
+        val add = onNodeWithTag("new-here-add").getUnclippedBoundsInRoot()
         onNodeWithTag("new-here-add").performClick()
-        waitGone("place-panel")
+        waitText("added-text", "Added “Shelf”")
         waitFor("place-child-shelf")
+        onNodeWithTag("new-here-field").assertIsFocused().assertTextContains("")
+        onNodeWithTag("new-here-add").assertIsNotEnabled()
+        assertEquals(add, onNodeWithTag("new-here-add").getUnclippedBoundsInRoot())
+        // A double press on Add does not reach Undo.
+        assertTrue(onNodeWithTag("added-undo").getUnclippedBoundsInRoot().bottom <= add.top)
+        onNodeWithTag("new-here-field").performTextInput("Hook")
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+        waitText("added-text", "Added “Hook”")
+        onNodeWithTag("added-undo").performClick()
+        waitGone("added-text")
+        waitGone("place-child-hook")
+        onNodeWithTag("new-here-field").assertIsFocused()
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Escape) }
+        waitGone("place-panel")
 
         onNodeWithTag("place-item-add").performScrollTo().performClick()
         waitFor("new-here-field")
         onNodeWithTag("new-here-field").performTextInput("Soap")
         onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
-        waitGone("place-panel")
+        waitText("added-text", "Added “Soap”")
+        onNodeWithTag("new-here-field").performTextInput("Sope")
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+        waitText("added-text", "Added “Sope”")
+        // As in Quick add, Ctrl+Z in the empty field takes the last one back; with a name typed it is the field's own.
+        fun undoKey() = onNodeWithTag("new-here-field").performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.Z); keyUp(Key.CtrlLeft) }
+        onNodeWithTag("new-here-field").performTextInput("x")
+        undoKey()
+        waitForIdle()
+        assertTrue(exists("added-text"))
+        onNodeWithTag("new-here-field").performTextClearance()
+        undoKey()
+        waitGone("added-text")
         waitUntil(timeoutMillis = 5_000) {
             exists("place-item-1") && runCatching { onNodeWithTag("place-item-1").assertTextContains("Soap", substring = true) }.isSuccess ||
                 exists("place-item-0") && runCatching { onNodeWithTag("place-item-0").assertTextContains("Soap", substring = true) }.isSuccess
         }
+    }
+
+    /** Decision 6: a name not saved is said in the panel and is back in its field; the page's foot says nothing twice. */
+    @Test
+    fun aNameNotSavedIsSaidInThePanel() = withBathroom { f ->
+        onNodeWithTag("place-item-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        f.failing.failing = true
+        onNodeWithTag("new-here-field").performTextInput("Soap")
+        onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+        waitText("sheet-failed-text", "Couldn’t save “Soap”. Press Enter to try again.")
+        f.failing.failing = false
+        assertTrue(!exists("place-failed-text"))
+        onNodeWithTag("new-here-field").assertTextContains("Soap").performKeyInput { pressKey(Key.Enter) }
+        waitText("added-text", "Added “Soap”")
+        assertTrue(!exists("sheet-failed-text"))
+        assertEquals(1, runBlocking { f.app.inventory.items() }.count { it.name == "Soap" })
     }
 
     /** Decision 14, as the Item pane's W2: Esc first puts back the name being edited, then a second Esc closes the pane. */
@@ -440,12 +489,12 @@ class PlaceWindowsTest {
         onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }
         waitFor("tag-0")
         waitForIdle()
-        assertTrue(!exists("pop-field") && !exists("place-failed-text"))
+        assertTrue(!exists("sheet-failed-text"))
         assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+        // The panel stays for the next one, its field empty and with the cursor.
+        onNodeWithTag("pop-field").assertIsFocused().assertTextContains("")
 
-        // On the place already: nothing to put on, and the panel stays.
-        onNodeWithTag("tag-add").performScrollTo().performClick()
-        waitFor("pop-field")
+        // On the place already: nothing to put on.
         onNodeWithTag("pop-field").performTextInput("Damp")
         onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
         waitForIdle()

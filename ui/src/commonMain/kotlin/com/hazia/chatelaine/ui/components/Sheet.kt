@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.heading
 /**
  * The phone's bottom sheet: over a `colour-scrim` layer that keeps what it covers dimmed and inert (a tap on it
  * closes the sheet), a page-coloured sheet under a `size-rule-strong` ink rule, its [title] (`sheet-title`) and a
- * close ✕ (`sheet-close`), then [content]. The scrim covers the whole window, system bars included; the sheet sits
+ * close ✕ (`sheet-close`), then [bar] (what just happened in it, in view however far the rest scrolls) and [content]. The scrim covers the whole window, system bars included; the sheet sits
  * above the keyboard and the navigation bar, below the status bar, and leaves at least `size-target` of the
  * screen above it; a [content] taller than the room left scrolls under the title, over a [foot] that stays in view.
  * One [tall] always takes all that room, so what is typed in it does not move it as its list changes. [titleTag] names the title for a sheet whose record gives it a tag of its own (Tags' `rename-title`).
@@ -44,6 +44,7 @@ fun Sheet(
     titleTag: String = "sheet-title",
     foot: (@Composable () -> Unit)? = null,
     tall: Boolean = false,
+    bar: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -74,6 +75,7 @@ fun Sheet(
             ) {
                 BasicText(title, Modifier.testTag(titleTag).semantics { heading() }, style = type("title", p.ink))
             }
+            bar?.invoke(Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("xs")))
             Column(
                 Modifier
                     .weight(1f, fill = tall)

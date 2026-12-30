@@ -135,6 +135,11 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, lea
         }
         st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
         leaving.asking -> leaving.onKey(e)
+        // As Quick add's (its decision 5): with a name typed, the field's own undo takes it.
+        st.sheet.addsHere && st.draft.isEmpty() && e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed -> {
+            model.save { undoAdded() }
+            true
+        }
         st.sheet != null -> if (e.key == Key.Escape) { leaving.leave(model.unsaved, model::closeSheet); true } else false
         // As the Item pane (its W2): Esc first puts back the field being edited. A field saves when it loses the focus,
         // so a dirty name, notes or field draft is the focused field's.
@@ -239,12 +244,13 @@ internal fun BoxScope.PlaceOverlays(
         val focus = remember(sheet) { FocusRequester() }
         val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
         val tall = sheet is PlaceSheet.Link
+        val under = rememberAnchor(sheet, frame.bounds) { frame.anchors[anchorOf(sheet)] }
         Panel(
             title = title,
             onClose = close,
             modifier = Modifier
                 .anchoredPanel(
-                    frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds,
+                    under, frame.bounds,
                     tall = if (tall) sizeToken("target") * PANEL_TALL_ROWS else null,
                 )
                 .testTag("place-panel")
@@ -255,6 +261,7 @@ internal fun BoxScope.PlaceOverlays(
             titleTag = "pop-title",
             foot = placeSheetFoot(model, state, sheet),
         ) {
+            PlaceSheetBar(model, state, focus, leaving.asking)
             Column(Modifier.weight(1f, fill = tall).verticalScroll(rememberScrollState())) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")
             }
@@ -308,6 +315,16 @@ internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null)
         }
         layout(placeable.width, placeable.height) { placeable.place(x.roundToInt(), y.roundToInt()) }
     }
+}
+
+/**
+ * Where the control [at] was as the panel [sheet] opened, in a window of [origin]: what is added while it is open can
+ * move the control, and the panel stays under the pointer.
+ */
+@Composable
+internal fun rememberAnchor(sheet: Any, origin: Rect, at: () -> Rect?): Rect {
+    val opened = remember(sheet, origin) { arrayOfNulls<Rect>(1) }
+    return opened[0] ?: at()?.also { opened[0] = it } ?: Rect.Zero
 }
 
 /** The control a panel opens under: the button that opened it. */

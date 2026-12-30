@@ -112,7 +112,7 @@ removal; no items yet (with the recovery pointer while backups wait for a recove
 count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
-  pick, nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
+  pick (an item's or a place's own Add tag stays open and says it itself: `docs/design/item.md`, "States"), nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
   shows at a time: the undo bar after a removal, then the line after a delete (phone; a delete here ends an older undo

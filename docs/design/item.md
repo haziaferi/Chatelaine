@@ -75,6 +75,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `undo-text`, `undo` | Search's undo bar, and the line after a delete | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
 | `gone-text`, `gone-undo` | phone: the line after a delete on a page an item was opened from (a place, another item) | the undo bar, at the app's foot | — |
 | `undo-failed-icon` | that line's Undo failed (P12) | Quick add's failure bar with Undo, in the line's place | same |
+| `sheet-failed-text`, `sheet-failed-icon` | a tag not saved while Add tag is open (decision 5) | Quick add's failure bar under the sheet's title | same, in the panel |
 | `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
 **Every question** (2026-12-25; `components/Question.kt`, the one frame for all of them): on the phone the two buttons are
@@ -168,6 +169,10 @@ not counted, and after a split (count 1, no Split, undo bar); the earlier values
   A one-off action that failed a moment before the page was left, its bar not yet seen, brings the page back too; one
   whose bar was seen does not. A photo that could not be added after the page was left is said at the foot of the
   screen showing then (`look.md`, "A failure after its screen has gone"; 2026-12-26).
+- **Add tag for the next one** (decision 5; build, 2026-12-30). The tag put on leaves the list and shows on the page behind;
+  the cursor is back in the empty field. The second press of a double one on a tag does nothing: by then another tag is
+  under it. A tag that was not saved is said in the sheet (`itemActionFailed`), and at the page's foot only once the
+  sheet is closed. On Windows the panel stays where it opened, though the tags move its button down.
 - **How many while typing.** − and + step from the number in the field (typed 7, + saves 8).
 
 ## Interactions

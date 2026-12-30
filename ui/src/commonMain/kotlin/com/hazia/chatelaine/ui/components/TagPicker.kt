@@ -16,6 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalViewConfiguration
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +61,8 @@ enum class TagPickerMode {
  * puts on the tag of the name typed, or makes it when no tag has it ([tagEntered]). A row shows its tag's
  * path from [labels] by tag id ("sewing › buttons", as Search's rows write a sub-tag), else its name.
  * [fieldTestTag] is `sheet-field` on the phone, `pop-field` on Windows; [focusModifier] goes on what takes the focus
- * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode.
+ * when the picker opens: the field in [Add] mode, the first tag in [Remove] mode. The second press of a double one on a
+ * row picks nothing and is only told ([onSpent]).
  */
 @Composable
 fun TagPicker(
@@ -69,6 +74,7 @@ fun TagPicker(
     text: String = "",
     onText: (String) -> Unit = {},
     onNewTag: (String) -> Unit = {},
+    onSpent: () -> Unit = {},
     fieldTestTag: String = "sheet-field",
     focusModifier: Modifier = Modifier,
     allTags: List<Tag>? = emptyList(),
@@ -81,6 +87,7 @@ fun TagPicker(
             TagPickerMode.Add -> {
                 // What the field holds now: Enter can come before what was typed last is drawn.
                 var typed by remember(text) { mutableStateOf(text) }
+                val once = rememberSinglePress(onSpent)
                 SearchField(
                     text,
                     {
@@ -90,7 +97,10 @@ fun TagPicker(
                     focusModifier, testTag = fieldTestTag, placeholder = "", icon = LineIcons.tag, label = s.tagName,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
-                        when (val entered = tagEntered(allTags, on, typed)) {
+                        val entered = tagEntered(allTags, on, typed)
+                        // Taken: the picker may stay open, and Enter pressed again is not for this name.
+                        if (entered != null) typed = ""
+                        when (entered) {
                             is TagEntered.Known -> onPick(entered.tag)
                             is TagEntered.New -> onNewTag(entered.name)
                             // Nothing to put on: the phone's keyboard goes, and the list shows.
@@ -101,7 +111,7 @@ fun TagPicker(
                 if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
                 tags.forEachIndexed { i, c ->
                     PickRow(
-                        LineIcons.tag, labels[c.tag.id] ?: c.tag.name, { onPick(c.tag) }, testTag = "pick-$i",
+                        LineIcons.tag, labels[c.tag.id] ?: c.tag.name, { once { onPick(c.tag) } }, testTag = "pick-$i",
                         count = if (c.items > 0) s.onCount(c.items, selectedCount) else null,
                     )
                 }
@@ -109,7 +119,7 @@ fun TagPicker(
                 val known = allTags == null || tagNamed(allTags, name) != null ||
                     tags.any { it.tag.parentId == null && sameItemName(it.tag.name, name) }
                 if (name.isNotEmpty() && !known) {
-                    PickRow(LineIcons.plus, s.addAsNewTag(name), { onNewTag(name) }, testTag = "pick-new")
+                    PickRow(LineIcons.plus, s.addAsNewTag(name), { once { onNewTag(name) } }, testTag = "pick-new")
                 }
             }
             TagPickerMode.Remove -> {
@@ -122,6 +132,29 @@ fun TagPicker(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Runs what a row does, but not for the second press of a double one: the list has changed by then, and another row is
+ * where the first one was. That one is [spent].
+ */
+@Composable
+private fun rememberSinglePress(spent: () -> Unit): (() -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    val pause = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var resting by remember { mutableStateOf(false) }
+    return { act ->
+        if (resting) {
+            spent()
+        } else {
+            resting = true
+            scope.launch {
+                delay(pause)
+                resting = false
+            }
+            act()
         }
     }
 }

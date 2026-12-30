@@ -379,6 +379,9 @@ open class AccessibilityPhoneTest {
         waitFor("new-here-field")
         compose.onNodeWithTag("new-here-field").performTextInput("Asciugacapelli")
         tap("new-here-add")
+        waitFor("added-undo")
+        look("Item here: one added")
+        back()
         waitFor("outdated-close")
         look("A place: is the photo right")
     }

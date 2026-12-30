@@ -161,6 +161,7 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * while its delete question shows. [photoNotes] the photos that could not be added.
  *
  * [cursorIn] the field just added (P10), until its row has taken the cursor or the person writes on elsewhere.
+ * [tagFailed] while Add tag is open and its last tag was not saved.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -203,6 +204,7 @@ data class ItemPageState(
     val deletingPhoto: PhotoDelete? = null,
     val photoNotes: PhotoNotes = PhotoNotes(),
     val cursorIn: String? = null,
+    val tagFailed: Boolean = false,
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -220,6 +222,9 @@ data class ItemPageState(
 
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
+
+    /** Add tag, open, itself says that its tag was not saved; the page's foot, under it, does not. */
+    val saidInSheet: Boolean get() = failure != null && tagFailed && sheet == ItemSheet.AddTag
 
     /** Something shows over the page: a panel or sheet, or the photo full size. */
     val covered: Boolean get() = sheet != null || viewing != null
@@ -708,8 +713,11 @@ class ItemModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) }
+        tagWrote(act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) })
     }
+
+    /** Add tag stays open (decision 5), and says itself that its tag was not saved. */
+    private fun tagWrote(ok: Boolean) = _state.update { if (ok && it.failure != null) it else it.copy(tagFailed = !ok && it.sheet == ItemSheet.AddTag) }
 
     /**
      * Makes a top-level tag named [name] and puts it on the item: one action for the person. A top-level tag of that name
@@ -717,11 +725,12 @@ class ItemModel(
      */
     suspend fun addNewTag(name: String) {
         endUndo()
-        act("new tag ${name.trim().lowercase()}") {
+        val done = act("new tag ${name.trim().lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
+        tagWrote(done)
     }
 
     /** Takes [tagId] off the item; the undo bar offers to put it back. */
@@ -1182,7 +1191,7 @@ class ItemModel(
         var opened = false
         _state.update {
             opened = !(it.gone || (sheet == ItemSheet.Split && !it.canSplit))
-            if (opened) it.copy(sheet = sheet, cursorIn = null) else it
+            if (opened) it.copy(sheet = sheet, cursorIn = null, tagFailed = false) else it
         }
         if (opened) {
             if (sheet == ItemSheet.AddTag) openPicker() else closePicker()
@@ -1191,7 +1200,7 @@ class ItemModel(
     }
 
     fun closeSheet() {
-        _state.update { it.copy(sheet = null, moveText = "", movePick = null) }
+        _state.update { it.copy(sheet = null, moveText = "", movePick = null, tagFailed = false) }
         closePicker()
         linking.show(null)
     }
@@ -1257,8 +1266,8 @@ class ItemModel(
     fun save(block: suspend ItemModel.() -> Unit) = saves.start { block() }
 
     /** The page has drawn [state]: with the bar of a one-off action, and nothing over it, that one has been seen. */
-    internal fun drawn(state: ItemPageState) {
-        if (state.failure != ItemFailure.Action || state.covered) return
+    internal fun drawn(state: ItemPageState, inSheet: Boolean = false) {
+        if (state.failure != ItemFailure.Action || if (inSheet) !state.saidInSheet else state.covered) return
         _state.update { s -> s.unseen.shown(state.failures).let { if (it === s.unseen) s else s.copy(unseen = it) } }
     }
 

@@ -111,6 +111,7 @@ internal actual fun PlacePageLayout(
             Sheet(
                 placeSheetTitle(s, sheet, state.place?.name.orEmpty()), closeSheet,
                 foot = placeSheetFoot(model, state, sheet), tall = sheet is PlaceSheet.Link,
+                bar = { PlaceSheetBar(model, state, focus, leaving.asking, it) },
             ) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "sheet-field")
             }
