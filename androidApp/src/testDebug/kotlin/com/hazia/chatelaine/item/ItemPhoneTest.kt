@@ -711,6 +711,7 @@ class ItemPhoneTest {
         node("field-add").performScrollTo().performClick()
         waitFor("field-pick-0")
         node("field-pick-0").performScrollTo().performClick()
+        waitFor("field-0")
         compose.waitUntil(timeoutMillis = 5_000) { focused("field-0") }
         node("field-0").assertIsDisplayed()
         node("field-0-label").assertIsDisplayed()
