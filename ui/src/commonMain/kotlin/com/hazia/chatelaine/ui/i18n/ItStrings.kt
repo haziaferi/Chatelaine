@@ -604,6 +604,10 @@ object ItStrings : Strings {
         "Per scattare foto qui, consenti l’uso della fotocamera nelle impostazioni del telefono. Puoi comunque aggiungere una foto dalla galleria."
     override val openSettings = "Apri le impostazioni"
     override fun photoCount(name: String, n: Int, of: Int) = "$name · $n di $of"
+    override val previousPhoto = "Foto precedente"
+    override val nextPhoto = "Foto successiva"
+    override val keyLeft = "←"
+    override val keyRight = "→"
     override val deletePhotoAction = "Elimina foto…"
     override val deletePhotoTitle = "Eliminare questa foto?"
     override fun deletePhotoBody(owner: String, marks: Int) = when (marks) {

@@ -587,6 +587,10 @@ object EnStrings : Strings {
         "To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery."
     override val openSettings = "Open settings"
     override fun photoCount(name: String, n: Int, of: Int) = "$name · $n of $of"
+    override val previousPhoto = "Previous photo"
+    override val nextPhoto = "Next photo"
+    override val keyLeft = "←"
+    override val keyRight = "→"
     override val deletePhotoAction = "Delete photo…"
     override val deletePhotoTitle = "Delete this photo?"
     override fun deletePhotoBody(owner: String, marks: Int) = when (marks) {

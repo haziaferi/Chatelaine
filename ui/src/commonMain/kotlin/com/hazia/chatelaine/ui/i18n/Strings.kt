@@ -583,6 +583,11 @@ interface Strings {
     val openSettings: String
     /** The photo view's title: "Bleach · 1 of 2". */
     fun photoCount(name: String, n: Int, of: Int): String
+    /** Windows: the arrow buttons beside that title, read out; their tooltips are the keys that do the same. */
+    val previousPhoto: String
+    val nextPhoto: String
+    val keyLeft: String
+    val keyRight: String
     val deletePhotoAction: String
     val deletePhotoTitle: String
     /** What deleting the photo does: from [owner], with its [marks] (none: the clause and the items' line left out). */

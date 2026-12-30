@@ -212,7 +212,7 @@ internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequest
 
 /**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
- * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
+ * ✕ (`photo-close`, Esc) and the [title] (`photo-title`) with what turns the photos ([turn]) beside it; the outdated line ([flag]) when the photo is marked; the
  * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the
  * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question, and [close] gives
  * ✕ the focus.
@@ -228,6 +228,7 @@ internal fun PhotoViewFrame(
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
     close: FocusRequester = remember { FocusRequester() },
+    turn: (@Composable () -> Unit)? = null,
     flag: (@Composable () -> Unit)? = null,
     view: @Composable BoxScope.() -> Unit,
 ) = Dark {
@@ -256,7 +257,13 @@ internal fun PhotoViewFrame(
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken(if (wide) "gutter" else "s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
             ) {
-                BasicText(title, Modifier.testTag("photo-title").semantics { heading() }, style = type("title", p.ink))
+                Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        title, Modifier.testTag("photo-title").weight(1f, fill = turn == null).semantics { heading() },
+                        style = type("title", p.ink),
+                    )
+                    if (turn != null) turn()
+                }
             }
             if (flag != null) Box(Modifier.padding(start = spaceToken("gutter"), end = spaceToken("gutter"), bottom = spaceToken("s"))) { flag() }
             Box(Modifier.testTag("photo-view").weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, content = view)
