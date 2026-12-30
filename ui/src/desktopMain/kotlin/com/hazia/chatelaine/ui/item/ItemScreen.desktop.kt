@@ -69,6 +69,8 @@ import com.hazia.chatelaine.ui.components.takesKeys
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.place.rememberAnchor
+import com.hazia.chatelaine.ui.place.wholeInRoot
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoPicture
@@ -187,7 +189,7 @@ internal fun ItemPane(
         return true
     }
 
-    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
+    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.wholeInRoot() }
 
     Box(
         Modifier
@@ -260,7 +262,7 @@ internal fun ItemPane(
         if (sheet != null && loaded) {
             // A click outside the panel closes it.
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { closeSheet() } })
-            val under = when (sheet) {
+            val button = when (sheet) {
                 ItemSheet.Split -> anchors["header"]
                 ItemSheet.AddTag -> anchors["item-tag-add"]
                 is ItemSheet.Earlier -> anchors["earlier-${sheet.group.key}"]
@@ -270,7 +272,8 @@ internal fun ItemPane(
                 is ItemSheet.Link -> anchors["link-${sheet.defId}"]
                 // Windows has no Add a photo sheet (R21): Add photo opens the file picker at once.
                 is ItemSheet.AddPhoto -> anchors["item-photo-add"]
-            } ?: Rect.Zero
+            }
+            val under = rememberAnchor(sheet, origin) { button }
             val panelWidth = sizeToken("panel")
             val gutter = with(density) { spaceToken("gutter").toPx() }
             val x = (origin.width - gutter - with(density) { panelWidth.toPx() }).coerceAtLeast(0f)
@@ -300,10 +303,11 @@ internal fun ItemPane(
                 closeTip = s.keyEscape,
                 foot = itemSheetFoot(model, state, sheet),
             ) {
+                ItemSheetBar(model, state)
                 Column(Modifier.weight(1f, fill = tall).verticalScroll(rememberScrollState())) {
                     when (sheet) {
                         ItemSheet.Split -> SplitBody(model, state, onDone = ::closeSheet, confirmModifier = Modifier.focusRequester(panelFocus))
-                        ItemSheet.AddTag -> TagAddBody(model, ::closeSheet, "pop-field", Modifier.focusRequester(panelFocus))
+                        ItemSheet.AddTag -> TagAddBody(model, "pop-field", panelFocus)
                         is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, ::closeSheet, focus = panelFocus)
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
                         is ItemSheet.Link -> ItemLinkBody(model, Modifier.focusRequester(panelFocus))

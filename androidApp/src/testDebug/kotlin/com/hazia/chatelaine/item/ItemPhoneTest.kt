@@ -603,9 +603,13 @@ class ItemPhoneTest {
         node("pick-new").assertTextContains("Add “haberdashery” as a new tag", substring = true)
         // Done does what a tap on that row does (search.md decision 10).
         node("sheet-field").performImeAction()
-        waitGone("sheet-field")
         compose.waitUntil(timeoutMillis = 5_000) { runBlocking { session.app.inventory.tagsOf(id) }.any { it.name == "haberdashery" } }
         waitFor("tag-1")
+        // The sheet stays open for the next one, its field empty and with the cursor; back closes it.
+        assertTrue(focused("sheet-field"))
+        node("sheet-field").assertTextContains("")
+        back()
+        waitGone("sheet-field")
     }
 
     /** Decision 5: a name the item carries offers nothing, not even before the matches catch up with the typing. */

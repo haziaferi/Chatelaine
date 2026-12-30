@@ -31,7 +31,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | 11 | Deleted on the other device while open | the page closes and Places says "This place was deleted on another device." for 10 s (the Item page's decision 10; build) |
 | 12 | Add photo (owner, 2026-12-12) | phone: the camera opens at once, with "Gallery" beside the shutter (`docs/design/camera.md` decision 1); Windows: the system's file picker (Windows adds photos, never takes them, R21). Both go through the same shrink (upright, at most 2048 px, no EXIF) |
 | 13 | Windows | the pane beside Places' list; header: the title and ✕, then "Delete…" (the Item pane's W1). Move place… sits in Where it is, as on the phone. Mark items sits in the command row (decision 5) |
-| 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2); Ctrl+Z takes back what the undo bar shows when no text field has the focus (2026-12-25); in Notes Tab moves on and Enter makes a new line, as on the Item page; a panel, a question or the photo opened with the keyboard gives the focus back to its button (2026-12-28); a field just added takes the cursor instead (`docs/design/item.md` P10) |
+| 14 | Keys (Windows) | Delete opens the delete question when no text field has the focus; Esc closes a panel or dialog first, then the pane (the Item page's W2); Ctrl+Z takes back what the undo bar shows when no text field has the focus (2026-12-25), and in Place here and Item here the last one added while the field is empty, as in Quick add (2026-12-30); in Notes Tab moves on and Enter makes a new line, as on the Item page; a panel, a question or the photo opened with the keyboard gives the focus back to its button (2026-12-28); a field just added takes the cursor instead (`docs/design/item.md` P10) |
 | 15 | Bringing in an existing item | not in v1: select items in Search and move them together (bulk move, `docs/design/search.md` S2). "Add items" and "Move items here" on this page are for after v1 (design register) |
 
 ## Elements
@@ -50,6 +50,9 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-photo-add` | place/photo-add | outlined button with the add-image icon | same; opens the file picker |
 | `place-child-<name>`, `place-child-add` | place/open; place/new-place | Places' row; outlined button with plus | same |
 | `place-item-N`, `place-item-add` | item/open; place/new-item | Search's result row; outlined button with plus | same |
+| `new-here-field`, `new-here-add` | the name in Place here or Item here; its Add | as `quick-field`, the keyboard's action key Go too; the primary, disabled while the field is empty | same, in Search's panel; Enter adds |
+| `added-text`, `added-undo` | what Add just made, in that sheet (decision 6) | Search's undo bar under the sheet's title, or in its place where the sheet has little height | same, tooltip Ctrl+Z |
+| `sheet-failed-text`, `sheet-failed-icon` | a name or a tag not saved while its sheet is open | Quick add's failure bar, in the same place | same |
 | `place-children-none`, `place-items-none` | "None yet." | type `meta`, `colour-sub` | same |
 | `tag-N`, `tag-add`, `place-notes` | as the Item page's | as the Item page | same |
 | `fields`, `field-N`, `field-N-label`, `field-N-remove`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
@@ -107,6 +110,17 @@ Singular and plural parts of the delete bodies follow `placeCount` (`docs/design
 A tag taken off has the Item page's undo bar ("Removed “damp” · Undo", 10 s or until the next tag or field is added; 2026-12-25,
 build): the same button does the same on both pages (R96). "Add field" stays when every field is on the place already,
 since its sheet offers "New field…" too; so on the Item page.
+Place here and Item here for the next one (decision 6; 2026-12-30, build): Add takes the name out of the field at once, so
+the next can be typed while the first is saved. What was added shows under the sheet's title, not at its foot: there
+Undo would come up where Add just was, under the second press of a double one. Undo deletes a new item or place for
+good, as Quick add's does, and the photo is not asked about for it; it ends as the sheet closes. A name that could not be
+saved goes back into the field, if nothing was typed there since, and the sheet says so in Quick add's words; the
+page's foot says it only once the sheet is closed. An Undo
+that failed is said there too, with Undo to try again. On Windows the panel stays on the side of its button where it
+opened, though what is added moves the button down and that line makes the panel taller. On a phone held sideways, with
+less than 240 dp for the sheet at the usual text size, the line takes the title's place beside ✕, so the field stays in
+view.
+
 A field added to this place alone has the Item page's ✕, with Undo, and a value is emptied as there (`item.md` P10; 2026-12-29).
 The value before is kept, but this page has no "Earlier values" to show it (`docs/design-register.md`, "Earlier values of a
 place").

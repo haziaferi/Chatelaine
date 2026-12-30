@@ -75,6 +75,8 @@ import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
+import com.hazia.chatelaine.ui.components.SHEET_FAILED_ICON
+import com.hazia.chatelaine.ui.components.SHEET_FAILED_TEXT
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.ItemRow
@@ -747,11 +749,18 @@ internal fun placeSheetFoot(model: PlaceModel, state: PlacePageState, sheet: Pla
     else -> null
 }
 
-/** Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. */
+/**
+ * Add tag: the field, the matching tags not on the place yet, and a new top-level tag of the name typed. It stays open
+ * for the next tag, as the Item page's.
+ */
 @Composable
 private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester, fieldTestTag: String) {
     var text by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    fun next() {
+        text = ""
+        focus.requestFocus()
+    }
     val on = state.tags.mapTo(HashSet()) { it.id }
     val tree = state.allTags.associateBy { it.id }
     val words = searchWords(text)
@@ -763,10 +772,18 @@ private fun TagBody(model: PlaceModel, state: PlacePageState, focus: FocusReques
         mode = TagPickerMode.Add,
         selectedCount = 1,
         tags = matches.map { TagCount(it.first, 0) },
-        onPick = { tag -> model.save { addTag(tag.id) } },
+        onPick = { tag ->
+            next()
+            model.save { addTag(tag.id) }
+        },
         text = text,
         onText = { text = it },
-        onNewTag = { name -> model.save { addNewTag(name) } },
+        onNewTag = { name ->
+            next()
+            model.save { addNewTag(name) }
+        },
+        staysOpen = true,
+        onSpent = { focus.requestFocus() },
         fieldTestTag = fieldTestTag,
         focusModifier = Modifier.focusRequester(focus),
         allTags = state.allTags,
@@ -794,23 +811,67 @@ private fun FieldBody(model: PlaceModel, state: PlacePageState, focus: FocusRequ
     )
 }
 
-/** Place here and Item here: the name, and Add, which does nothing while the name is blank. */
+/**
+ * Place here and Item here: the name, and Add, which does nothing while the name is blank. After Add the field is empty
+ * and has the cursor, for the next name; what was added shows over it ([PlaceSheetBar]).
+ */
 @Composable
 private fun NameBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val add: () -> Unit = { if (model.state.value.draft.isNotBlank()) model.save { submitDraft() } }
+    val add: () -> Unit = {
+        model.submit()
+        focus.requestFocus()
+    }
     FieldLabel(s.newPlaceName, "new-here-label")
     SearchField(
         state.draft, model::editDraft, Modifier.focusRequester(focus), testTag = "new-here-field", placeholder = "", icon = null,
         label = s.newPlaceName,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { add() }),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
+        // Not Done, as in Quick add: an action that adds and leaves the keyboard up.
+        keyboardActions = KeyboardActions(onGo = { add() }),
     )
     ActionButton(
         s.add, add, testTag = "new-here-add", kind = ButtonKind.Primary, enabled = state.draft.isNotBlank(),
         modifier = Modifier.fillMaxWidth().padding(top = spaceToken("l"), bottom = spaceToken("s")),
     )
+}
+
+/**
+ * Over what the sheet or panel holds, in view however far that is scrolled: its change was not saved, or what Add just
+ * made, with Undo. Under the question about the name typed ([asking]) a failure has not been seen. Over the field, not
+ * under Add: there Undo would come up where Add just was.
+ */
+@Composable
+internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: FocusRequester, asking: Boolean, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    val added = state.added
+    val undo: () -> Unit = {
+        model.save { undoAdded() }
+        focus.requestFocus()
+    }
+    when {
+        state.saidInSheet -> {
+            if (!asking) SideEffect { model.drawn(state, inSheet = true) }
+            val name = state.failedHere?.name
+            val text = when {
+                name == null -> s.itemActionFailed
+                itemOpensInPane -> s.saveFailedWindows(name)
+                else -> s.saveFailed(name)
+            }
+            // An Undo that failed is offered again; the last one added has nothing to do with a new name that failed.
+            val again = undo.takeIf { name == null && added != null }
+            androidx.compose.runtime.key(state.failures) {
+                FailureBar(text, modifier, SHEET_FAILED_TEXT, SHEET_FAILED_ICON, actionLabel = s.undo, onAction = again, actionTag = "added-undo")
+            }
+        }
+        added != null -> androidx.compose.runtime.key(added.id) {
+            UndoBar(
+                s.addedItem(added.name), undo, modifier,
+                undoTip = if (itemOpensInPane) s.keyUndo else null, textTag = "added-text", actionTag = "added-undo",
+            )
+        }
+    }
 }
 
 /**
@@ -845,7 +906,7 @@ internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Mo
     val undo = state.undo
     SideEffect { model.drawn(state) }
     when {
-        state.failed -> androidx.compose.runtime.key(state.failures) {
+        state.failed && !state.saidInSheet -> androidx.compose.runtime.key(state.failures) {
             FailureBar(LocalStrings.current.itemActionFailed, modifier, textTag = "place-failed-text", iconTag = "place-failed-icon")
         }
         undo != null -> UndoBar(undoText(LocalStrings.current, undo), { model.save { undo() } }, modifier, undoTip = undoTip)

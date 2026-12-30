@@ -131,6 +131,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
             Sheet(
                 sheetTitle(s, sheet, name), model::closeSheet,
                 foot = itemSheetFoot(model, state, sheet), tall = sheet is ItemSheet.Link,
+                bar = if (state.saidInSheet) ({ ItemSheetBar(model, state, it) }) else null,
             ) {
                 when (sheet) {
                     ItemSheet.Split -> SplitBody(model, state, onDone = model::closeSheet)
@@ -138,7 +139,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                         val field = remember { FocusRequester() }
                         // The field takes the focus, so the keyboard comes up with the sheet.
                         LaunchedEffect(Unit) { field.requestFocus() }
-                        TagAddBody(model, model::closeSheet, "sheet-field", Modifier.focusRequester(field))
+                        TagAddBody(model, "sheet-field", field)
                     }
                     is ItemSheet.Earlier, is ItemSheet.FieldEarlier -> EarlierBody(model, state, sheet, model::closeSheet)
                     ItemSheet.Move -> MoveBody(model, state, Modifier)

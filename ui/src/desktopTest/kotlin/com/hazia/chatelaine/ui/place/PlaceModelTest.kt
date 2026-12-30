@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
+import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
@@ -644,8 +645,8 @@ class PlaceModelTest {
     }
 
     /**
-     * Two quick taps on Add in Item here make one item, not asked about while it saves; a failed one gives the name back,
-     * the sheet open.
+     * Two quick taps on Add in Item here make one item, not asked about while it saves; what is typed meanwhile is the next
+     * one's name and stays; a failed one gives the name back, unless something is typed there by then. The sheet stays open.
      */
     @Test
     fun aSecondAddDoesNothingAndAFailedOneKeepsTheName() = withApp { real, scope ->
@@ -663,20 +664,212 @@ class PlaceModelTest {
         val whileSaving = m.unsaved
         val second = scope.async { m.submitDraft() }
         while (!second.isCompleted && gate.entries.get() < 2) delay(5)
+        m.editDraft("Scarf")
         app.gate = null
         gate.open.countDown()
         assertNotNull(first.await())
         assertNull(second.await())
         assertNull(whileSaving)
         assertEquals(listOf("Coat"), real.inventory.items().map { it.name })
+        assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
+        assertEquals("Scarf", m.state.value.draft)
 
-        m.openSheet(PlaceSheet.NewItem)
         m.editDraft("Hat")
         app.failing = true
         assertNull(m.submitDraft())
         app.failing = false
         assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
         assertEquals("Hat", m.state.value.draft)
+        assertEquals("Hat", m.state.value.failedHere?.name)
+        assertTrue(m.state.value.saidInSheet)
+
+        val slow = GatedApp.Gate(fail = true)
+        app.gate = slow
+        m.submit()
+        slow.awaitEntered()
+        m.editDraft("Belt")
+        app.gate = null
+        slow.open.countDown()
+        assertFalse(m.finish(), "not saved, and not shown yet")
+        assertEquals("Belt", m.state.value.draft)
+        assertEquals("Hat", m.state.value.failedHere?.name)
+        m.drawn(m.state.value, inSheet = true)
+        assertNotNull(m.submitDraft())
+        assertNull(m.state.value.failedHere, "the next one saved, once the failure has been shown")
+        m.close()
+    }
+
+    /** Decision 6: the sheet stays open for the next name, and offers to take back the last one, a place or an item. */
+    @Test
+    fun theSheetsStayOpenWithUndoForTheLastOne() = withApp { real, scope ->
+        val inv = real.inventory
+        val app = GatedApp(real)
+        val hall = inv.addPlace("Hall")
+        val m = PlaceModel(app, hall, scope)
+        m.state.await { !it.loading }
+        suspend fun add(name: String): String? {
+            m.editDraft(name)
+            return m.submitDraft()
+        }
+        m.openSheet(PlaceSheet.NewItem)
+        val coat = assertNotNull(add(" Coat "))
+        assertEquals(HereAdded(coat, "Coat", place = false), m.state.value.added)
+        assertEquals("", m.state.value.draft)
+        val hat = assertNotNull(add("Hat"))
+        assertEquals(hat, m.state.value.added?.id)
+        m.undoAdded()
+        assertNull(m.state.value.added)
+        m.undoAdded() // nothing more to take back
+        assertEquals(listOf("Coat"), inv.items().map { it.name })
+        assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
+        add("Gloves")
+        m.closeSheet()
+        assertNull(m.state.value.added)
+        m.undoAdded()
+        assertEquals(setOf("Coat", "Gloves"), inv.items().map { it.name }.toSet())
+
+        m.openSheet(PlaceSheet.NewPlace)
+        add("Shelf")
+        val hook = assertNotNull(add("Hook"))
+        assertEquals(HereAdded(hook, "Hook", place = true), m.state.value.added)
+        app.failing = true
+        m.undoAdded()
+        app.failing = false
+        assertTrue(m.state.value.saidInSheet)
+        assertEquals(hook, m.state.value.added?.id, "a failed Undo is offered again")
+        m.undoAdded()
+        assertFalse(m.state.value.failed)
+        assertEquals(setOf("Hall", "Shelf"), inv.places().map { it.name }.toSet())
+        m.close()
+    }
+
+    /** Decision 6: Undo is there for as long as every other. */
+    @Test
+    fun theSheetsUndoEndsByItself() = withApp { app, scope ->
+        val m = PlaceModel(app, app.inventory.addPlace("Hall"), scope, undoMillis = { 60 })
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        assertNotNull(m.submitDraft())
+        m.state.await { it.added == null }
+        assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
+        m.close()
+    }
+
+    /** Decision 6: the end of the first one's time does not take the second one's Undo away. */
+    @Test
+    fun theNextAddBringsItsOwnTime() = withApp { app, scope ->
+        val offers = java.util.concurrent.atomic.AtomicInteger()
+        val m = PlaceModel(
+            app, app.inventory.addPlace("Hall"), scope, undoMillis = { if (offers.getAndIncrement() == 0) 300 else 60_000 },
+        )
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        assertNotNull(m.submitDraft())
+        m.editDraft("Gloves")
+        val gloves = assertNotNull(m.submitDraft())
+        delay(600)
+        assertEquals(gloves, m.state.value.added?.id)
+        m.close()
+    }
+
+    /** Decision 14: Ctrl+Z while the last name is still being saved waits for it, and leaves the one before alone. */
+    @Test
+    fun ctrlZTakesBackTheNameStillBeingSaved() = withApp { real, scope ->
+        val hall = real.inventory.addPlace("Hall")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, hall, scope)
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        assertNotNull(m.submitDraft())
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        m.editDraft("Gloves")
+        val saving = scope.launch { m.submitDraft() }
+        withContext(Dispatchers.IO) { gate.awaitEntered() }
+        // The add has the turn already, or the gate holds a read of the list: then it comes next.
+        m.state.await { it.draft.isEmpty() }
+        delay(100)
+        val undo = scope.launch { m.undoLast() }
+        delay(100)
+        app.gate = null
+        gate.open.countDown()
+        saving.join()
+        undo.join()
+        assertEquals(listOf("Coat"), real.inventory.items().map { it.name })
+        m.close()
+    }
+
+    /** Decisions 6 and 10: the photo question waits for the sheet to close, and does not come for what was taken back. */
+    @Test
+    fun thePhotoQuestionWaitsForTheSheet() = withApp { real, scope ->
+        val app = GatedApp(real)
+        val cabinet = real.inventory.addPlace("Cabinet")
+        real.photos.add(null, cabinet, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) })
+        val m = PlaceModel(app, cabinet, scope)
+        m.state.await { it.photo != null }
+        suspend fun add(name: String) {
+            m.editDraft(name)
+            assertNotNull(m.submitDraft())
+        }
+        m.openSheet(PlaceSheet.NewItem)
+        add("Sponges")
+        m.undoAdded()
+        m.closeSheet()
+        assertFalse(m.state.value.askPhoto, "nothing was added in the end")
+
+        // Closed while the add is still saved: the question comes with it, and there is no sheet to offer Undo in.
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Bleach")
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        m.submit()
+        gate.awaitEntered()
+        m.closeSheet()
+        val early = m.state.value.askPhoto
+        app.gate = null
+        gate.open.countDown()
+        assertTrue(m.finish())
+        assertTrue(real.inventory.items().any { it.name == "Bleach" })
+        assertFalse(early)
+        assertTrue(m.state.value.askPhoto)
+        assertNull(m.state.value.added)
+        m.close()
+
+        val again = PlaceModel(app, cabinet, scope)
+        again.state.await { it.photo != null }
+        again.openSheet(PlaceSheet.NewPlace)
+        for (name in listOf("Shelf", "Basket")) {
+            again.editDraft(name)
+            assertNotNull(again.submitDraft())
+            assertFalse(again.state.value.askPhoto, "after $name, the sheet open")
+        }
+        again.undoAdded()
+        again.closeSheet()
+        assertTrue(again.state.value.askPhoto)
+        again.close()
+    }
+
+    /** item.md decision 5, on a place: Add tag stays open after a tag, and says itself that one was not saved. */
+    @Test
+    fun addTagStaysOpen() = withApp { real, scope ->
+        val app = GatedApp(real)
+        val warm = real.inventory.addTag("warm")
+        val m = PlaceModel(app, real.inventory.addPlace("Hall"), scope)
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.AddTag)
+        m.addTag(warm)
+        m.addNewTag("damp")
+        m.state.await { it.tags.size == 2 }
+        assertEquals(PlaceSheet.AddTag, m.state.value.sheet)
+        app.failing = true
+        m.addNewTag("dark")
+        app.failing = false
+        assertTrue(m.state.value.saidInSheet)
+        m.closeSheet()
+        assertTrue(m.state.value.failed && !m.state.value.saidInSheet, "the page's foot says it once the sheet is closed")
         m.close()
     }
 

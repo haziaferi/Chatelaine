@@ -44,7 +44,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -104,11 +106,14 @@ internal actual fun PlacePageLayout(
     }
 }
 
+/** Where a control is, also while it is scrolled out of view: a panel it opened may still be open. */
+internal fun LayoutCoordinates.wholeInRoot(): Rect = findRootCoordinates().localBoundingBoxOf(this, clipBounds = false)
+
 /** Where the pane's panels open: the screen's bounds and each control's, by name. */
 internal class PaneFrame(val anchors: SnapshotStateMap<String, Rect>) {
     var bounds by mutableStateOf(Rect.Zero)
     val origin: Modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
-    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
+    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.wholeInRoot() }
 }
 
 @Composable
@@ -135,6 +140,11 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, lea
         }
         st.deleting != null -> if (e.key == Key.Escape) { model.cancelDelete(); true } else false
         leaving.asking -> leaving.onKey(e)
+        // As Quick add's (its decision 5): with a name typed, the field's own undo takes it.
+        st.sheet.addsHere && st.draft.isEmpty() && e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed -> {
+            model.save { undoLast() }
+            true
+        }
         st.sheet != null -> if (e.key == Key.Escape) { leaving.leave(model.unsaved, model::closeSheet); true } else false
         // As the Item pane (its W2): Esc first puts back the field being edited. A field saves when it loses the focus,
         // so a dirty name, notes or field draft is the focused field's.
@@ -239,13 +249,16 @@ internal fun BoxScope.PlaceOverlays(
         val focus = remember(sheet) { FocusRequester() }
         val title = placeSheetTitle(s, sheet, state.place?.name.orEmpty())
         val tall = sheet is PlaceSheet.Link
+        val under = rememberAnchor(sheet, frame.bounds) { frame.anchors[anchorOf(sheet)] }
+        val side = remember(sheet, frame.bounds) { PanelSide() }
         Panel(
             title = title,
             onClose = close,
             modifier = Modifier
                 .anchoredPanel(
-                    frame.anchors[anchorOf(sheet)] ?: Rect.Zero, frame.bounds,
+                    under, frame.bounds,
                     tall = if (tall) sizeToken("target") * PANEL_TALL_ROWS else null,
+                    side = side,
                 )
                 .testTag("place-panel")
                 .semantics { paneTitle = title }
@@ -255,6 +268,7 @@ internal fun BoxScope.PlaceOverlays(
             titleTag = "pop-title",
             foot = placeSheetFoot(model, state, sheet),
         ) {
+            PlaceSheetBar(model, state, focus, leaving.asking)
             Column(Modifier.weight(1f, fill = tall).verticalScroll(rememberScrollState())) {
                 PlaceSheetBody(model, state, sheet, focus, fieldTestTag = "pop-field")
             }
@@ -285,9 +299,11 @@ internal fun BoxScope.PlaceOverlays(
  * edge on the control's, below it when it fits, else above it (a control near the window's foot), never past the
  * window's gutters; taller than the window, its content scrolls. One [tall] goes from below the control, or as far
  * above it as that height takes, down to the window's gutter, whatever it holds: it stays put as its list changes.
+ * With a [side] it stays on the side of the control it opened on, however tall it gets: below, it then moves up only by
+ * what does not fit.
  */
 @Composable
-internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null): Modifier {
+internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null, side: PanelSide? = null): Modifier {
     val density = LocalDensity.current
     val widthPx = with(density) { sizeToken("panel").toPx() }
     val gutter = with(density) { spaceToken("gutter").toPx() }
@@ -300,14 +316,33 @@ internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null)
         val placeable = measurable.measure(constraints.copy(minHeight = if (top == null) 0 else most, maxHeight = most))
         val x = (under.right - origin.left - widthPx).coerceIn(0f, (origin.width - widthPx - gutter).coerceAtLeast(0f))
         val above = under.top - origin.top - gap - placeable.height
+        val fits = below + placeable.height <= origin.height - gutter
+        val opensAbove = side?.above ?: (!fits && above >= gutter)
+        if (under != Rect.Zero) side?.above = opensAbove
         val y = when {
             top != null -> top
-            below + placeable.height <= origin.height - gutter -> below
-            above >= gutter -> above
+            // Its control can be out of view, below the window.
+            opensAbove && above >= gutter -> minOf(above, origin.height - gutter - placeable.height)
+            fits -> below.coerceAtLeast(gutter)
             else -> (origin.height - gutter - placeable.height).coerceAtLeast(gutter)
         }
         layout(placeable.width, placeable.height) { placeable.place(x.roundToInt(), y.roundToInt()) }
     }
+}
+
+/** The side of its control an open panel is on, once it is laid out. */
+internal class PanelSide {
+    var above: Boolean? = null
+}
+
+/**
+ * Where the control [at] was as the panel [sheet] opened, in a window of [origin]: what is added while it is open can
+ * move the control, and the panel stays under the pointer.
+ */
+@Composable
+internal fun rememberAnchor(sheet: Any, origin: Rect, at: () -> Rect?): Rect {
+    val opened = remember(sheet, origin) { arrayOfNulls<Rect>(1) }
+    return opened[0] ?: at()?.also { opened[0] = it } ?: Rect.Zero
 }
 
 /** The control a panel opens under: the button that opened it. */

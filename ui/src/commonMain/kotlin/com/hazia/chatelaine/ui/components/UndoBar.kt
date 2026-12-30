@@ -81,6 +81,10 @@ private fun BarAction(label: String, onClick: () -> Unit, testTag: String) {
     }
 }
 
+/** The tags of a failure said in the sheet whose change it was. */
+internal const val SHEET_FAILED_TEXT = "sheet-failed-text"
+internal const val SHEET_FAILED_ICON = "sheet-failed-icon"
+
 /**
  * The bar after a failed save, where the undo bar sits (Quick add's decision 12): the warning icon and [text]
  * (`save-failed-text`) in `meta`, on `colour-selected` inside an edge; edge and icon in `colour-error` (look.md,

@@ -90,6 +90,8 @@ import com.hazia.chatelaine.ui.thisDeviceKind
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
+import com.hazia.chatelaine.ui.components.SHEET_FAILED_ICON
+import com.hazia.chatelaine.ui.components.SHEET_FAILED_TEXT
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcon
@@ -191,7 +193,7 @@ internal fun ItemFootBar(model: ItemModel, state: ItemPageState, modifier: Modif
     val undo = state.undo
     SideEffect { model.drawn(state) }
     when {
-        state.failure != null -> key(state.failures) {
+        state.failure != null && !state.saidInSheet -> key(state.failures) {
             FailureBar(if (state.failure == ItemFailure.Change) s.itemSaveFailed else s.itemActionFailed, modifier)
         }
         undo != null -> UndoBar(undoText(s, undo), { model.save { undo() } }, modifier, undoTip = undoTip)
@@ -959,16 +961,25 @@ internal fun shortDate(s: Strings, millis: Long, now: Long = kotlin.time.Clock.S
 }
 
 /**
- * Search's tag picker for this one item (decision 5): the type-ahead, a pick, or a new tag; [onDone] after either. A
- * name a tag has already offers no new tag, so a name the item carries offers nothing.
+ * Search's tag picker for this one item (decision 5): the type-ahead, a pick, or a new tag. After either it stays open
+ * for the next tag, the field emptied and the cursor in it ([focus]). A name a tag has already offers no new tag, so a
+ * name the item carries offers nothing.
  */
 @Composable
-internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: String, focusModifier: Modifier) {
+internal fun TagAddBody(model: ItemModel, fieldTestTag: String, focus: FocusRequester) {
     val picker by model.tagPicker.collectAsState()
     val pickerState = picker?.state?.collectAsState()?.value
     val matches = pickerState?.pickMatches.orEmpty()
     // Kept through a rotation, as the picker's filter is: the field and the list it filters stay in step.
     var text by rememberSaveable { mutableStateOf("") }
+    fun type(typed: String) {
+        text = typed
+        picker?.setPickText(typed)
+    }
+    fun next() {
+        type("")
+        focus.requestFocus()
+    }
     TagPicker(
         mode = TagPickerMode.Add,
         selectedCount = 1,
@@ -978,21 +989,28 @@ internal fun TagAddBody(model: ItemModel, onDone: () -> Unit, fieldTestTag: Stri
         on = pickerState?.tagCounts.orEmpty().mapTo(HashSet()) { it.tag.id },
         labels = pickerState?.pickLabels.orEmpty(),
         onPick = { tag ->
-            onDone()
+            next()
             model.save { addTag(tag.id) }
         },
         text = text,
-        onText = {
-            text = it
-            picker?.setPickText(it)
-        },
+        onText = ::type,
         onNewTag = { name ->
-            onDone()
+            next()
             model.save { addNewTag(name) }
         },
+        staysOpen = true,
+        onSpent = { focus.requestFocus() },
         fieldTestTag = fieldTestTag,
-        focusModifier = focusModifier,
+        focusModifier = Modifier.focusRequester(focus),
     )
+}
+
+/** Over what the Add tag sheet or panel holds, in view however far that is scrolled: its tag was not saved. */
+@Composable
+internal fun ItemSheetBar(model: ItemModel, state: ItemPageState, modifier: Modifier = Modifier) {
+    if (!state.saidInSheet) return
+    SideEffect { model.drawn(state, inSheet = true) }
+    key(state.failures) { FailureBar(LocalStrings.current.itemActionFailed, modifier, SHEET_FAILED_TEXT, SHEET_FAILED_ICON) }
 }
 
 /**

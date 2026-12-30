@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -158,6 +159,15 @@ sealed interface PlaceSheet {
     data object AddPhoto : PlaceSheet
 }
 
+/** Place here's or Item here's sheet, where a name is typed and added, one after another. */
+val PlaceSheet?.addsHere: Boolean get() = this == PlaceSheet.NewPlace || this == PlaceSheet.NewItem
+
+/** What Add in the open sheet just made: a [place], or else an item, by its [id] and the [name] typed. */
+data class HereAdded(val id: String, val name: String, val place: Boolean)
+
+/** A change of the open sheet's own that was not saved: the [name] typed for something new, or null for a tag or an Undo. */
+data class SheetFailure(val name: String?)
+
 /** How a new photo of the place comes: the phone's Add a photo sheet, or the platform's picker (Windows' file). */
 enum class NewPhotoVia { Sheet, Picker }
 
@@ -185,6 +195,9 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * photo with marks shows.
  *
  * [cursorIn] the field just added, as the Item page's.
+ *
+ * Place here, Item here and Add tag stay open for the next one (decision 6; item.md decision 5): [added] what Add just
+ * made, which the sheet offers to take back, and [failedHere] the sheet's own change that was not saved.
  */
 data class PlacePageState(
     val loading: Boolean = true,
@@ -229,7 +242,15 @@ data class PlacePageState(
     val marks: List<Mark> = emptyList(),
     val replacing: PhotoReplace? = null,
     val cursorIn: String? = null,
+    val added: HereAdded? = null,
+    val failedHere: SheetFailure? = null,
 ) {
+    /** The open sheet itself says that its change was not saved; the page's foot, under it, does not. */
+    val saidInSheet: Boolean get() = failed && sheet != null && failedHere != null
+
+    /** The open sheet has a line of its own to show: that failure, or what was just added. */
+    val sheetSays: Boolean get() = saidInSheet || added != null
+
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
 
@@ -487,9 +508,8 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         var id: String? = null
-        if (!write("new place") { id = app.inventory.addPlace(trimmed, placeId) }) return null
-        askPhoto()
-        return id
+        if (!write("new place ${trimmed.lowercase()}") { id = app.inventory.addPlace(trimmed, placeId) }) return null
+        return id?.also(::addedHere)
     }
 
     /** "Item here": a new item placed here; its id, or null when the name is blank or the write failed. */
@@ -497,31 +517,28 @@ class PlaceModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
         var id: String? = null
-        if (!write("new item") { id = app.inventory.addItem(trimmed, placeId) }) return null
-        askPhoto()
-        return id
+        if (!write("new item ${trimmed.lowercase()}") { id = app.inventory.addItem(trimmed, placeId) }) return null
+        return id?.also(::addedHere)
     }
 
     // ---- Tags (R43) ----
 
     suspend fun addTag(tagId: String) {
-        closeSheet()
         endUndo()
-        write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) }
+        sheetWrote(write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) })
     }
 
     /** A top-level tag named [name] (or the one of that name already there) put on the place. */
     suspend fun addNewTag(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        // At once, so that a second Enter finds no sheet to make the tag from again.
-        closeSheet()
         endUndo()
-        write("new tag ${trimmed.lowercase()}") {
+        val done = write("new tag ${trimmed.lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
             inventory.tagPlace(placeId, id)
         }
+        sheetWrote(done)
     }
 
     /** Takes [tagId] off the place; the undo bar offers to put it back, as the Item page's. */
@@ -824,51 +841,108 @@ class PlaceModel(
 
     fun openSheet(sheet: PlaceSheet) {
         if (sheet == PlaceSheet.Move) return openMove()
-        _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "", cursorIn = null) }
+        _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "", cursorIn = null, added = null, failedHere = null) }
         linking.show((_state.value.sheet as? PlaceSheet.Link)?.defId)
     }
 
     fun closeSheet() {
-        _state.update { it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, draft = "") }
+        _state.update {
+            it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, draft = "", added = null, failedHere = null)
+        }
         linking.show(null)
+        if (toAskAbout.isNotEmpty()) askPhoto()
+        toAskAbout.clear()
     }
 
     fun editDraft(text: String) = _state.update { it.copy(draft = text) }
 
-    /** The name typed in Place here's or Item here's sheet, which leaving it asks about; none while Add saves it. */
-    val unsaved: Unsaved?
-        get() = _state.value.takeIf { (it.sheet == PlaceSheet.NewPlace || it.sheet == PlaceSheet.NewItem) && !submitting.isLocked }
-            ?.let { Unsaved.name(it.draft) }
+    /** The name typed in Place here's or Item here's sheet, which leaving it asks about; one Add took is not in it any more. */
+    val unsaved: Unsaved? get() = _state.value.takeIf { it.sheet.addsHere }?.let { Unsaved.name(it.draft) }
+
+    /** Add in Place here's or Item here's sheet, in the session's scope: takes the name at once ([takeDraft]) and saves it. */
+    fun submit() {
+        val (sheet, name) = takeDraft() ?: return
+        save { add(sheet, name) }
+    }
+
+    /** [submit], waited for: the new place's or item's id, or null when there was no name or its save failed. */
+    suspend fun submitDraft(): String? = takeDraft()?.let { (sheet, name) -> add(sheet, name) }
 
     /**
-     * Add in Place here's or Item here's sheet: the new place or item; the sheet closes. A blank name does nothing, nor
-     * does a second quick tap while the first still saves.
+     * The sheet and the name typed in it, the field emptied: a second quick press finds nothing to add, and the next name
+     * can be typed while this one is saved (as Quick add).
      */
-    suspend fun submitDraft(): String? {
-        if (!submitting.tryLock()) return null
-        try {
-            return addDraft()
-        } finally {
-            submitting.unlock()
+    private fun takeDraft(): Pair<PlaceSheet, String>? {
+        val before = _state.getAndUpdate { if (it.sheet.addsHere && it.draft.isNotBlank()) it.copy(draft = "") else it }
+        val sheet = before.sheet?.takeIf { it.addsHere && before.draft.isNotBlank() } ?: return null
+        return sheet to before.draft
+    }
+
+    /** One add at a time, in the order they were asked for. */
+    private val adding = Mutex()
+
+    /** Adds [name]. The sheet stays open and offers to take it back; a name not saved goes back into the field, if nothing was typed there since. */
+    private suspend fun add(sheet: PlaceSheet, name: String): String? = adding.withLock {
+        val place = sheet == PlaceSheet.NewPlace
+        val id = if (place) addPlaceHere(name) else addItemHere(name)
+        sheetWrote(id != null, name.trim())
+        if (id != null) offerAdded(HereAdded(id, name.trim(), place))
+        else _state.update { if (it.sheet == sheet && it.draft.isEmpty()) it.copy(draft = name) else it }
+        id
+    }
+
+    /** What a write of the open sheet's leaves in it: its failure, with the [name] not saved, or none any more. */
+    private fun sheetWrote(ok: Boolean, name: String? = null) = _state.update {
+        when {
+            it.sheet == null -> it
+            !ok -> it.copy(failedHere = SheetFailure(name), added = null)
+            it.failed -> it
+            else -> it.copy(failedHere = null)
         }
     }
 
-    /** Held while [submitDraft] saves. */
-    private val submitting = Mutex()
+    /** Offers to take back [last], for as long as every undo or until the next add; the sheet closed since, nothing is offered. */
+    private fun offerAdded(last: HereAdded) {
+        val offer = ++addedOffers
+        _state.update { if (it.sheet.addsHere) it.copy(added = last) else it }
+        own.launch {
+            delay(undoMillis())
+            if (addedOffers == offer) _state.update { it.copy(added = null) }
+        }
+    }
 
-    private suspend fun addDraft(): String? {
-        val s = _state.value
-        if (s.draft.isBlank()) return null
-        val id = when (s.sheet) {
-            PlaceSheet.NewPlace -> addPlaceHere(s.draft)
-            PlaceSheet.NewItem -> addItemHere(s.draft)
-            else -> return null
-        } ?: return null
-        closeSheet()
-        return id
+    private var addedOffers = 0
+
+    /** Ctrl+Z in the empty field: takes back the name entered last, once it is saved, and not the one before it. */
+    suspend fun undoLast() = adding.withLock { undoAdded() }
+
+    /** Undo in the sheet: what Add just made is deleted, as Quick add's; the photo is not asked about for it. */
+    suspend fun undoAdded() {
+        val last = _state.getAndUpdate { it.copy(added = null) }.added ?: return
+        toAskAbout -= last.id
+        val done = write("undo add ${last.id}") {
+            val inventory = app.inventory
+            if (last.place) {
+                if (inventory.getPlace(last.id) != null) inventory.deletePlace(last.id)
+            } else if (inventory.getItem(last.id) != null) {
+                inventory.deleteItem(last.id)
+            }
+        }
+        sheetWrote(done)
+        if (done) return
+        addedHere(last.id)
+        offerAdded(last)
     }
 
     // ---- The photo question (decision 10, R31) ----
+
+    /** What the open sheet has added and not taken back: the photo is asked about once the sheet is closed. */
+    private val toAskAbout = mutableSetOf<String>()
+
+    /** [id] was added here: the photo question comes now, or as the sheet closes. */
+    private fun addedHere(id: String) {
+        if (_state.value.sheet.addsHere) toAskAbout += id else askPhoto()
+    }
 
     /**
      * After an item or a place was added here: a place with a photo asks whether the photo still shows it, once in a
@@ -1087,9 +1161,12 @@ class PlaceModel(
 
     // ---- The page's life ----
 
-    /** The page has drawn [state]: with the failure line, and nothing over it, its failures have been seen. */
-    internal fun drawn(state: PlacePageState) {
-        if (!state.failed || state.covered) return
+    /**
+     * The page has drawn [state]: with the failure line, and nothing over it, its failures have been seen; so they have
+     * when the open sheet says it ([inSheet]).
+     */
+    internal fun drawn(state: PlacePageState, inSheet: Boolean = false) {
+        if (!state.failed || if (inSheet) !state.saidInSheet else state.covered) return
         _state.update { s -> s.unseen.shown(state.failures).let { if (it === s.unseen) s else s.copy(unseen = it) } }
     }
 

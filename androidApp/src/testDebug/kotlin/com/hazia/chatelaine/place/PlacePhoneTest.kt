@@ -7,6 +7,9 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import com.hazia.chatelaine.data.io.ByteSource
+import com.hazia.chatelaine.data.io.bytesInput
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -298,10 +301,45 @@ class PlacePhoneTest {
         node("sheet-field").performTextInput("Warm")
         node("sheet-field").performImeAction()
         waitFor("tag-0-remove")
-        assertFalse(exists("sheet-field"))
+        node("sheet-field").assertIsFocused().assertTextContains("")
+        back()
+        waitGone("sheet-field")
         val home = runBlocking { session.app.inventory.places() }.single { it.name == "Home" }.id
         assertEquals(listOf("warm"), runBlocking { session.app.inventory.tagsOfPlace(home) }.map { it.name })
         assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
+    }
+
+    /**
+     * Decision 6: Item here stays open for the next name, the cursor in the empty field, and offers to take back the last
+     * one over the field, not where Add was; back closes it, and only then the photo is asked about.
+     */
+    @Test
+    fun itemHereStaysOpenForTheNextOne() {
+        homeSet()
+        val home = runBlocking { session.app.inventory.places() }.single { it.name == "Home" }.id
+        runBlocking { session.app.photos.add(null, home, ByteSource { bytesInput(ByteArray(3000) { (it * 7).toByte() }) }) }
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-photo")
+        node("place-item-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        node("new-here-field").performTextInput("Soap")
+        val add = node("new-here-add").getUnclippedBoundsInRoot()
+        node("new-here-field").performImeAction()
+        waitText("added-text", "Added “Soap”")
+        assertTrue(node("added-undo").getUnclippedBoundsInRoot().bottom <= add.top)
+        node("new-here-field").assertIsFocused().performTextInput("Sope")
+        node("new-here-add").performClick()
+        waitText("added-text", "Added “Sope”")
+        node("added-undo").performClick()
+        waitGone("added-text")
+        compose.waitUntil(timeoutMillis = 5_000) { runBlocking { session.app.inventory.items() }.map { it.name }.toSet() == setOf("Towel", "Soap") }
+        node("new-here-field").assertIsFocused()
+        assertFalse(exists("outdated-close"))
+        back()
+        waitGone("new-here-field")
+        waitFor("outdated-close")
     }
 
     /** Fields decision 4 and item.md P10: "New field…" made for the place comes back to it, the cursor in the field. */

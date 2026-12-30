@@ -757,8 +757,11 @@ class FieldsModel(
         if (!makingTag.tryLock()) return
         try {
             var made: Tag? = null
-            val inventory = app.inventory
-            if (!write(NEW_TAG) { made = tagNamed(inventory.tags(), name) ?: inventory.getTag(inventory.addTag(name.trim())) }) return
+            val saved = write(NEW_TAG) {
+                val inventory = app.inventory
+                made = tagNamed(inventory.tags(), name) ?: inventory.getTag(inventory.addTag(name.trim()))
+            }
+            if (!saved) return
             tags = emptyMap()
             made?.let { pickTag(it) }
         } finally {
