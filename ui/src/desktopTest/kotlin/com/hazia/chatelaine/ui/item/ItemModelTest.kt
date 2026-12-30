@@ -118,6 +118,55 @@ class ItemModelTest {
         assertEquals("Pins", undo.name)
     }
 
+    /** R28: what is typed and not left yet is saved before the sheet opens, so every item has it; not saved, it stays shut. */
+    @Test
+    fun aSplitSavesWhatIsTypedFirst() = withApp { real, scope ->
+        val app = FailingFields(real)
+        val id = real.inventory.addItem("Pins")
+        val length = real.fields.define("Length", FieldType.NUMBER, itemId = id)
+        real.inventory.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        m.editCount("4")
+        m.editName("Glass head pins")
+        m.editNotes("In the tin")
+        m.editField(length, "30")
+
+        app.failing = true
+        m.openSplit()
+        assertNull(m.state.value.sheet)
+        assertTrue(m.state.value.saveFailed)
+        assertEquals("30", m.state.value.fieldDrafts[length])
+
+        app.failing = false
+        m.openSplit()
+        assertEquals(ItemSheet.Split, m.state.value.sheet)
+        // The sheet offers the count just typed.
+        assertEquals(4L, m.state.value.item?.count)
+        val ids = m.split(4)
+        assertEquals(4, ids.size)
+        for (part in ids) {
+            val item = assertNotNull(real.inventory.getItem(part))
+            assertEquals("Glass head pins", item.name)
+            assertEquals("In the tin", item.notes)
+            assertEquals(FieldInput.Number(30.0, null), real.fields.get(part, length))
+        }
+        // The line names the item as it was just saved.
+        assertEquals("Glass head pins", (m.state.value.undo as ItemUndo.Split).name)
+    }
+
+    /** A typed count of 1 leaves nothing to split: the sheet stays shut. */
+    @Test
+    fun aTypedCountOfOneOpensNoSplit() = withApp { app, scope ->
+        val id = app.inventory.addItem("Pins")
+        app.inventory.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.editCount("1")
+        m.openSplit()
+        assertNull(m.state.value.sheet)
+        assertEquals(1L, app.inventory.getItem(id)?.count)
+    }
+
     /** Task 13: an "about" count splits into a picked number, and Undo takes the split back in one write. */
     @Test
     fun anAboutCountSplitsIntoAPickedNumberAndUndoTakesItBack() = withApp { app, scope ->

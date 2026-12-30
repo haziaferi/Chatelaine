@@ -172,7 +172,8 @@ class ItemPagesTest {
         pageB.editNotes("On the shelf")
         app.failing = true
         session.closeItemPage(b)
-        waitUntil("B back") { session.openItemPage === pageB }
+        // The page is taken up first, shown in the pane next.
+        waitUntil("B back") { session.openItemPage === pageB && session.search.pane.value.openId != null }
         assertEquals(b, session.search.pane.value.openId)
         assertEquals(listOf(a), unsaved())
         assertEquals("On the shelf", pageB.state.value.draftNotes)
@@ -212,7 +213,9 @@ class ItemPagesTest {
         first.open.countDown() // #1 saves "one"; it no longer decides
         waitUntil("#1 saved") { notes(a) == "one" }
         second.open.countDown() // #2's write fails (as does any read after #1's save)
-        waitUntil("the page back with its bar") { session.openItemPage === page && page.state.value.saveFailed }
+        waitUntil("the page back with its bar") {
+            session.openItemPage === page && page.state.value.saveFailed && session.search.pane.value.openId != null
+        }
         app.gate = null
         assertEquals("one", notes(a))
         assertEquals("two", page.state.value.draftNotes)

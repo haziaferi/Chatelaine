@@ -92,7 +92,6 @@ import com.hazia.chatelaine.ui.item.ItemPhotoDialog
 import com.hazia.chatelaine.ui.item.itemPhotoKey
 import com.hazia.chatelaine.ui.item.ItemPages
 import com.hazia.chatelaine.ui.item.ItemPane
-import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.quickadd.QuickAddPane
@@ -468,7 +467,7 @@ actual fun SearchScreen(
                 true
             }
             item != null && e.isCtrlPressed && e.isShiftPressed && e.key == Key.S -> {
-                item.openSheet(ItemSheet.Split)
+                item.save { openSplit() }
                 true
             }
             item != null && e.isCtrlPressed && !e.isShiftPressed && e.key == Key.Z && itemNow?.undo != null -> {

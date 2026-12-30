@@ -86,7 +86,9 @@ class ItemTagTest {
     /** R28: three identical headphones become three items of one. */
     @Test
     fun splitThreeHeadphonesIntoThree() = run {
-        val id = inventory.addItem("headphones")
+        val drawer = inventory.addPlace("drawer")
+        val id = inventory.addItem("headphones", drawer)
+        inventory.setNotes(id, "wired")
         inventory.setQuantity(id, 3, approx = false)
         val tag = inventory.addTag("audio")
         inventory.tag(listOf(id), tag)
@@ -98,6 +100,8 @@ class ItemTagTest {
         for (part in parts) {
             val item = assertNotNull(inventory.getItem(part))
             assertEquals("headphones", item.name)
+            assertEquals("wired", item.notes)
+            assertEquals(drawer, item.placeId)
             assertEquals(1L, item.count)
             assertEquals(listOf(tag), inventory.tagsOf(part).map { it.id })
         }

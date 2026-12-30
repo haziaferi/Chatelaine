@@ -163,7 +163,7 @@ internal fun ItemPane(
                 true
             }
             e.key == Key.S && e.isCtrlPressed && e.isShiftPressed && !e.isAltPressed -> {
-                model.openSheet(ItemSheet.Split)
+                model.save { openSplit() }
                 true
             }
             // Inside a text field, the field's own undo takes Ctrl+Z, and Delete deletes text.
@@ -231,7 +231,7 @@ internal fun ItemPane(
                         if (state.canSplit) {
                             Tip(s.keySplit) {
                                 ActionButton(
-                                    s.splitItemWindows, { model.openSheet(ItemSheet.Split) }, testTag = "item-split",
+                                    s.splitItemWindows, { model.save { openSplit() } }, testTag = "item-split",
                                     kind = ButtonKind.Ghost, icon = LineIcons.split,
                                 )
                             }

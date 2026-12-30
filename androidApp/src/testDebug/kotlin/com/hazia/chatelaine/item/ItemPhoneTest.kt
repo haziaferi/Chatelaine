@@ -250,6 +250,30 @@ class ItemPhoneTest {
         waitFor("field-0-earlier")
     }
 
+    /** R28: a count, a date and notes typed right before Split, the last field not left, are what the split uses. */
+    @Test
+    fun whatIsTypedBeforeASplitIsOnEveryItem() {
+        val id = sewingSet()
+        val field = runBlocking { session.app.fields.define("Best before", FieldType.DATE, itemId = id) }
+        openPins()
+        node("item-notes").performScrollTo().performTextReplacement("In the blue tin")
+        node("item-quantity").performScrollTo().performTextReplacement("4")
+        waitFor("field-0")
+        node("field-0").performScrollTo().performClick()
+        node("field-0").performTextReplacement("31 Mar 2027")
+        node("item-split").performScrollTo().performClick()
+        waitFor("split-confirm")
+        node("split-makes").assertTextEquals("Makes 4 items of 1 (How many is 4).")
+        node("split-confirm").performClick()
+        waitFor("undo-text")
+        val pins = runBlocking { session.app.inventory.items() }.filter { it.name == "Pins" }
+        assertEquals(4, pins.size)
+        for (pin in pins) {
+            assertEquals("In the blue tin", pin.notes)
+            assertEquals(FieldInput.Date(2027, 3, 31), runBlocking { session.app.fields.get(pin.id, field) })
+        }
+    }
+
     /** Two items linked to each other: the one deleted on its second page has no first page to go back to. */
     @Test
     fun deletingAnItemReachedThroughLinks() {
