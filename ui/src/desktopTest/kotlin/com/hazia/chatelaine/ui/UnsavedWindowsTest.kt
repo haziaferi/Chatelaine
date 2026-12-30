@@ -8,8 +8,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
@@ -72,6 +73,9 @@ class UnsavedWindowsTest {
         }
     }
 
+    /** The window itself, not onRoot(): a tooltip open over it is a root of its own. */
+    private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
+
     private fun ComposeUiTest.exists(tag: String) =
         onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
@@ -100,7 +104,7 @@ class UnsavedWindowsTest {
     }
 
     /** A click at the window's foot, outside every panel. */
-    private fun ComposeUiTest.outside() = onRoot().performMouseInput { click(bottomCenter.copy(y = bottomCenter.y - 4f)) }
+    private fun ComposeUiTest.outside() = window().performMouseInput { click(bottomCenter.copy(y = bottomCenter.y - 4f)) }
 
     /**
      * [field] holds [typed] (already there) and each of [exits] asks [title] and [body]: Keep it and Esc keep, the

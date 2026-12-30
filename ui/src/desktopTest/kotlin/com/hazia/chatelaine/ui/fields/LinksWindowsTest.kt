@@ -11,8 +11,9 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -80,6 +81,9 @@ class LinksWindowsTest {
             dir.deleteRecursively()
         }
     }
+
+    /** The window itself, not onRoot(): a tooltip open over it is a root of its own. */
+    private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
 
     private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun ComposeUiTest.waitFor(tag: String) = waitUntil(timeoutMillis = 5_000) { exists(tag) }
@@ -182,7 +186,7 @@ class LinksWindowsTest {
         assertTrue(exists("field-0-label"))
         // The pane has the keys again: Ctrl+Z is Undo.
         waitForIdle()
-        onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
         waitFor("link-1-0")
         onNodeWithTag("link-1-0").assertTextContains("Window cloths")
 
@@ -199,7 +203,7 @@ class LinksWindowsTest {
         onNodeWithTag("field-1-remove").performKeyInput { pressKey(Key.Enter) }
         waitGone("field-1-label")
         waitForIdle()
-        onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
         waitFor("field-1-label")
     }
 
