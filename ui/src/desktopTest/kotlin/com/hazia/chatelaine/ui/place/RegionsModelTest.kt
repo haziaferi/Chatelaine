@@ -188,6 +188,70 @@ class RegionsModelTest {
         m.close()
     }
 
+    /** Decision 9: with no item matching what is typed, the new item is picked by itself, and dropped once one matches. */
+    @Test
+    fun theNewItemIsPickedByItselfWhileNothingMatches() = withApp { app, scope ->
+        val c = cabinet(app)
+        val m = model(app, scope, c.place)
+        m.drawFrame(FrameBox(0.5, 0.5, 0.2, 0.2))
+        assertNull(m.state.value.picked, "nothing typed")
+
+        m.setFind("Drain")
+        assertEquals(RegionPick.New, m.state.value.picked)
+        m.setFind("Ble")
+        assertEquals("Ble", m.state.value.newName)
+        assertNull(m.state.value.picked, "Bleach matches")
+        m.setFind("Blex")
+        assertEquals(RegionPick.New, m.state.value.picked)
+        m.setFind(" ")
+        assertNull(m.state.value.picked)
+
+        // An item that comes meanwhile, as from the other device.
+        m.setFind("Drain")
+        app.inventory.addItem("Drain cleaner", app.inventory.addPlace("Hall"))
+        assertNull(m.state.await { it.others.isNotEmpty() }.picked)
+
+        // The next frame starts with nothing picked.
+        m.setFind("Blex")
+        assertTrue(m.dropFrame())
+        m.drawFrame(FrameBox(0.1, 0.1, 0.2, 0.2))
+        assertNull(m.state.value.picked)
+        m.close()
+    }
+
+    /** Decision 9: what was picked by hand stays picked while it can be, whatever is typed after it. */
+    @Test
+    fun aPickMadeByHandIsKept() = withApp { app, scope ->
+        val c = cabinet(app)
+        val m = model(app, scope, c.place)
+        m.drawFrame(FrameBox(0.5, 0.5, 0.2, 0.2))
+
+        m.setFind("Ble")
+        m.pickNew()
+        m.setFind("Bl")
+        assertEquals(RegionPick.New, m.state.value.picked, "though Bleach matches")
+        m.setFind("Blex")
+        m.setFind("Blea")
+        assertEquals(RegionPick.New, m.state.value.picked, "still by hand")
+
+        m.pick(c.bleach)
+        m.setFind("Bleac")
+        assertEquals(RegionPick.Existing(c.bleach), m.state.value.picked)
+        m.setFind("Bleacx")
+        assertEquals(RegionPick.New, m.state.value.picked, "Bleach is no longer listed")
+        m.setFind("Bleac")
+        assertNull(m.state.value.picked, "that one was not picked by hand")
+
+        // Tapped while it was picked already: now it is a pick by hand.
+        m.setFind("Blex")
+        m.pickNew()
+        m.setFind("Ble")
+        assertEquals(RegionPick.New, m.state.value.picked)
+        m.setFind("bleach")
+        assertNull(m.state.value.picked, "an item has that name")
+        m.close()
+    }
+
     /** Decision 8: a tap selects the smallest mark under it (as itemAt), elsewhere it drops the selection. */
     @Test
     fun aTapSelectsTheSmallestMark() = withApp { app, scope ->
