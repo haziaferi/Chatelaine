@@ -416,6 +416,20 @@ class PlaceWindowsTest {
         assertEquals(1, f.opened.size)
     }
 
+    /** Search's decision 10, on a place: Enter in Add tag makes the tag once, however often it comes, and puts it on. */
+    @Test
+    fun enterInAddTagPutsItOn() = withBathroom { f ->
+        val bathroom = runBlocking { f.app.inventory.places() }.single { it.name == "Bathroom" }.id
+        onNodeWithTag("tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("damp")
+        onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }
+        waitFor("tag-0")
+        waitForIdle()
+        assertTrue(!exists("pop-field") && !exists("place-failed-text"))
+        assertEquals(listOf("damp"), runBlocking { f.app.inventory.tagsOfPlace(bathroom) }.map { it.name })
+    }
+
     /** R45: Add field on a place offers the ready-made fields too, and an empty date says how one is typed. */
     @Test
     fun aReadyMadeFieldGoesOnAPlace() = withBathroom { f ->
@@ -423,6 +437,8 @@ class PlaceWindowsTest {
         waitFor("field-add-ready")
         onNode(hasText("Purchase date")).performScrollTo().performClick()
         waitFor("field-0")
+        // The cursor is in it, as on an item's page (item.md P10).
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-0").assertIsFocused().assertIsDisplayed() }.isSuccess }
         onNodeWithTag("field-0").assertTextContains("dd/mm/yyyy", substring = true)
         val made = runBlocking { f.app.fields.allDefs() }.single { it.presetModule == Presets.READY }
         assertEquals("purchase_date", made.presetKey)

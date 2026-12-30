@@ -260,6 +260,9 @@ class FieldsPhoneTest {
         val size = runBlocking { session.app.fields.allDefs() }.single { it.name == "Size" }.id
         assertEquals(listOf(shirt), runBlocking { session.app.fields.targets(size) }.itemIds)
         waitGone("fields-screen")
+        // The cursor is in it (item.md P10).
+        val row = "field-" + listOf("Brand", "Size").indexOf("Size")
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node(row).assertIsFocused().assertIsDisplayed() }.isSuccess }
     }
 
     /** "Add tag" on a field's page opens with its field ready to type in, as every other sheet's. */

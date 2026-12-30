@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import com.hazia.chatelaine.data.FieldType
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -545,6 +547,47 @@ class ItemWindowsTest {
         waitFor("tag-1")
     }
 
+    /**
+     * Search's decision 10: Enter puts on the tag of exactly the name typed, without waiting for the list, or makes it; a
+     * sub-tag counts too. With the tag on the item already, or two sub-tags of the name, it does nothing.
+     */
+    @Test
+    fun enterInAddTagPutsItOn() = withSession(seed = { app ->
+        sewingSet(app)
+        val fabric = app.inventory.addTag("fabric")
+        val paint = app.inventory.addTag("paint")
+        for (parent in listOf(fabric, paint)) app.inventory.addTag("red", parent)
+        app.inventory.addTag("wool", fabric)
+    }) { f ->
+        openPins()
+        val id = pinsId(f)
+        fun tags() = runBlocking { f.app.inventory.tagsOf(id) }.map { it.name }.toSet()
+        fun enter(name: String) {
+            if (!exists("pop-field")) onNodeWithTag("item-tag-add").performScrollTo().performClick()
+            waitFocused("pop-field")
+            waitUntil(timeoutMillis = 5_000) { f.session.openItemPage?.tagPicker?.value?.state?.value?.allTags != null }
+            onNodeWithTag("pop-field").performTextReplacement(name)
+            keys("pop-field") { pressKey(Key.Enter) }
+        }
+        enter(" Fabric ")
+        waitGone("pop-field")
+        waitUntil(timeoutMillis = 5_000) { tags() == setOf("sewing", "fabric") }
+        enter("haberdashery")
+        waitGone("pop-field")
+        waitUntil(timeoutMillis = 5_000) { "haberdashery" in tags() }
+        enter("wool")
+        waitGone("pop-field")
+        waitUntil(timeoutMillis = 5_000) { "wool" in tags() }
+        val before = tags()
+        for (name in listOf("sewing", "red", " ")) {
+            enter(name)
+            waitForIdle()
+            assertTrue(exists("pop-field"), "still open after “$name”")
+        }
+        assertEquals(before, tags())
+        assertEquals(7, runBlocking { f.app.inventory.tags() }.size)
+    }
+
     /** Decision 5: a name the item carries already offers nothing: not its tag, and no second tag of that name. */
     @Test
     fun aTagTheItemCarriesOffersNothing() = withSession { f ->
@@ -784,7 +827,9 @@ class ItemWindowsTest {
         assertTrue(exists("field-add-dates") && exists("field-add-own"))
         onNode(hasText("Brand") and hasTestTag("field-pick-3")).performScrollTo().performClick()
         waitText("field-0-label", "Brand")
-        onNodeWithTag("field-0").performScrollTo().performTextInput("Acme")
+        waitFocused("field-0")
+        onNodeWithTag("field-0").assertIsDisplayed()
+        onNodeWithTag("field-0").performTextInput("Acme")
         keys("field-0") { pressKey(Key.Enter) }
         val brand = runBlocking { f.app.fields.allDefs() }.single { it.name == "Brand" }.id
         waitUntil(timeoutMillis = 5_000) {
@@ -803,6 +848,65 @@ class ItemWindowsTest {
         keys("field-0") { pressKey(Key.Escape) }
         waitGone("item-name")
         assertEquals(com.hazia.chatelaine.data.FieldInput.Text("Acme"), runBlocking { f.app.fields.get(pinsId(f), brand) })
+    }
+
+    /** P10: the field just added has the cursor; one that is not typed into has the focus, so its keys work at once. */
+    @Test
+    fun theFieldJustAddedHasTheCursor() = withSession(seed = { app ->
+        sewingSet(app)
+        app.fields.define("Fragile", FieldType.CHECKBOX)
+        app.fields.define("Season", FieldType.CHOICE, options = listOf("Winter", "Summer"))
+        app.fields.define("Spare part", FieldType.LINK)
+        app.fields.define("Zipper", FieldType.TEXT)
+    }) { f ->
+        openPins()
+        for ((name, first) in listOf("Zipper" to "field-0", "Spare part" to "link-add-0", "Season" to "field-0-option-0", "Fragile" to "field-0")) {
+            onNodeWithTag("field-add").performScrollTo().requestFocus()
+            keys("field-add") { pressKey(Key.Enter) }
+            waitFor("field-pick-0")
+            val row = onNode(hasText(name) and SemanticsMatcher("a field to add") { it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("field-pick-") })
+            row.performScrollTo().requestFocus()
+            row.performKeyInput { pressKey(Key.Enter) }
+            waitText("field-0-label", name)
+            waitFocused(first)
+            onNodeWithTag("field-0-label").assertIsDisplayed()
+        }
+        assertEquals(null, f.session.openItemPage!!.state.value.cursorIn)
+    }
+
+    /** P10: the cursor stays where the person writes on while the field just added is still on its way to the page. */
+    @Test
+    fun aFieldAddedLateLeavesTheCursorWhereOneWrites() = withSession(seed = ::withPlaces) { f ->
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-pick-0")
+        f.failing.changesHeld = true
+        onNodeWithTag("field-pick-0").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { f.session.openItemPage!!.state.value.cursorIn != null }
+        onNodeWithTag("item-notes").performScrollTo().performClick()
+        waitFocused("item-notes")
+        waitUntil(timeoutMillis = 5_000) { f.session.openItemPage!!.state.value.cursorIn == null }
+        f.failing.changesHeld = false
+        runBlocking { f.app.inventory.addTag("another change") }
+        waitFor("field-0-label")
+        waitForIdle()
+        assertTrue(focused("item-notes"))
+    }
+
+    /** Fields decision 4 and P10: "New field…" made for the item comes back to it, the cursor in the field. */
+    @Test
+    fun aFieldMadeForTheItemHasTheCursor() = withSession {
+        openPins()
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-new-more")
+        onNodeWithTag("field-new-more").performScrollTo().performClick()
+        waitText("field-on-item", "On Pins")
+        onNodeWithTag("field-name").performTextInput("Size")
+        onNodeWithTag("field-type-0").performScrollTo().performClick()
+        onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+        waitText("field-0-label", "Size")
+        waitFocused("field-0")
+        onNodeWithTag("field-0").assertIsDisplayed()
     }
 
     /** Add field is the pane's last button: its panel moves up until its first heading and three rows show. */
@@ -863,9 +967,8 @@ class ItemWindowsTest {
         onNodeWithTag("field-add").performScrollTo().performClick()
         waitFor("field-pick-0")
         onNodeWithTag("field-pick-0").performScrollTo().performClick()
-        waitFor("field-0-label")
-        waitForIdle()
-        assertTrue(focused("item-pane"))
+        // A field just added takes them itself (P10).
+        waitFocused("field-0")
 
         onNodeWithTag("item-move").performScrollTo().performClick()
         waitFor("move-0")

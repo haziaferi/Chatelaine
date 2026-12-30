@@ -264,7 +264,7 @@ actual fun SearchScreen(
                     },
                     fieldTestTag = "sheet-field",
                     focusModifier = Modifier.focusRequester(fieldFocus),
-                    tagNames = sel.tagNames,
+                    allTags = sel.allTags,
                     labels = sel.pickLabels,
                 )
             }

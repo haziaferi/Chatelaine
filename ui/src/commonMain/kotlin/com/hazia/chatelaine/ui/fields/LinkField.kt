@@ -60,10 +60,11 @@ internal class LinkActions(
 
 /**
  * A link field's links (fields.md decision 10), the page's field [i]: a row each (`link-I-N`), which opens it, with ✕
- * (`-remove`) to take it off; then Add link… (`link-add-I`), or Change… (`link-change-I`) when the one it takes is there.
+ * (`-remove`) to take it off; then Add link… (`link-add-I`), or Change… (`link-change-I`) when the one it takes is there;
+ * [pickFocus] goes on that button.
  */
 @Composable
-internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions) {
+internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions, pickFocus: Modifier = Modifier) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     row.links.forEachIndexed { n, target ->
@@ -107,7 +108,7 @@ internal fun LinkRows(row: FieldRow, i: Int, actions: LinkActions) {
     val change = !row.def.multi && row.links.isNotEmpty()
     ActionButton(
         if (change) s.changeLink else s.addLink, actions.onPick, testTag = if (change) "link-change-$i" else "link-add-$i",
-        kind = ButtonKind.Secondary, modifier = Modifier.padding(top = spaceToken("s"), bottom = spaceToken("m")).then(actions.pickModifier),
+        kind = ButtonKind.Secondary, modifier = Modifier.padding(top = spaceToken("s"), bottom = spaceToken("m")).then(actions.pickModifier).then(pickFocus),
         icon = if (change) null else LineIcons.plus, keysName = "link-pick-button-$i",
     )
 }

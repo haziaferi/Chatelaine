@@ -55,7 +55,7 @@ const val UNDO_MILLIS = 10_000L
  * "Remove tag", until the next action or for [UNDO_MILLIS] at most (kept here, so leaving Search or a rotation does not
  * restart it). [pickMatches] are the tag
  * picker's type-ahead ([SelectionModel.setPickText]): the matching tags, each with how many selected items carry it.
- * While a picker is open ([SelectionModel.setPickerOpen]), [tagNames] are the top-level tags' names, read with each
+ * While a picker is open ([SelectionModel.setPickerOpen]), [allTags] are every tag, and [tagNames] the top-level ones' names, read with each
  * change, not with the typing: the add picker makes a top-level tag, so it offers a new tag only for a name none of
  * them has (a name is refused only among siblings; the matches follow the typing 150 ms late), and none at all while
  * they are null (not read yet, or no picker open); [pickLabels] are the paths, by tag id, of the matches and of the
@@ -69,7 +69,7 @@ data class SelectionState(
     val tagCounts: List<TagCount> = emptyList(),
     val lastRemoval: Removal? = null,
     val pickMatches: List<TagCount> = emptyList(),
-    val tagNames: List<String>? = null,
+    val allTags: List<Tag>? = null,
     val writeFailed: Boolean = false,
     val failures: Int = 0,
     val pickLabels: Map<String, String> = emptyMap(),
@@ -79,7 +79,9 @@ data class SelectionState(
     val moveText: String = "",
     val moveRows: List<MoveRow> = emptyList(),
     val movePick: String? = null,
-)
+) {
+    val tagNames: List<String>? get() = allTags?.filter { it.parentId == null }?.map { it.name }
+}
 
 /**
  * The top-level tag a new (top-level) tag named [name] would duplicate, among [tags] (case and outer spaces ignored);
@@ -441,19 +443,19 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val counts = if (s.isEmpty()) emptyList() else inventory.tagCounts(s.toList())
         // Every tag, only while a picker is open: for the new-tag check (top-level names) and the rows' paths.
         val tree = if (open) inventory.tags().associateBy { it.id } else emptyMap()
+        val all = if (open) tree.values.toList() else null
         // Nothing typed in an open picker: every tag, by path, so there is something to pick before typing (walk).
         val matches = if (open && text.isBlank()) {
             tree.values.map { it to tagPath(it, tree) }.sortedWith { a, b -> compareNames(a.second, b.second) }.map { it.first }
         } else {
-            inventory.matchingTags(text, knownTags = if (open) tree.values.toList() else null)
+            inventory.matchingTags(text, knownTags = all)
         }
-        val names = if (open) tree.values.filter { it.parentId == null }.map { it.name } else null
         val labels = if (open) (matches + counts.map { it.tag }).associate { it.id to tagPath(it, tree) } else emptyMap()
         val carried = counts.associate { it.tag.id to it.items }
         val picks = matches.map { TagCount(it, carried[it.id] ?: 0) }
         // A selection changed meanwhile has its own pass coming; these counts are not for it.
         _state.update {
-            if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, tagNames = names, pickLabels = labels) else it
+            if (it.selected == s) it.copy(tagCounts = counts, pickMatches = picks, allTags = all, pickLabels = labels) else it
         }
         // A place that came or went while the move picker shows.
         if (moveOpen) readMovePlaces()

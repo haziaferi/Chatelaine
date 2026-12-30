@@ -618,3 +618,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-29 · spec · changed · Evidence on R44 and R46 (a value emptied, a field taken off); no rule's text changed · builder
 - 2026-12-29 · spec · changed · Evidence on R152 (an item's delete at once, with Undo); no rule's text changed · builder
 - 2026-12-29 · spec · changed · Evidence on R28 (every item of a split has the fields and their values); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R46 (the cursor in the field just added, Enter in Add tag); no rule's text changed · builder

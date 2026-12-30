@@ -132,6 +132,12 @@ count 0).
 - **Paths in the pickers.** A sub-tag shows its path, as on a row ("sewing › buttons"), in the Add and Remove pickers,
   in the type-ahead's matching tags and on a filter chip, so two sub-tags of the same name ("fabric › red", "paint › red")
   tell apart. A top-level tag shows its name alone.
+- **Enter in Add tag** (decision 10; build, 2026-12-30): the name typed is compared as everywhere, case and outer spaces
+  ignored, with every tag, not only those listed so far. A top-level tag of that name goes before a sub-tag, and a
+  sub-tag counts when it is the only one of that name. Enter does nothing, and Done only hides the phone's keyboard,
+  when several sub-tags have the name and no top-level tag does (the list tells them apart by their paths), when the
+  item, the place or the field has the tag already, and with nothing typed. The same on an item's, a place's and a
+  field's Add tag.
 - **The Add picker before typing** (phone walk, 2026-12-06): every tag, by path, each with how many of the selected
   items carry it; typing narrows the list.
 - **Back clears a selection with Undo** (owner, 2026-12-06): back (Esc on Windows) clears the selection and leaves the

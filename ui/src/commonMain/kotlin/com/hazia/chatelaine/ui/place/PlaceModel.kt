@@ -183,6 +183,8 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  *
  * Marks (camera.md decision 6): [marks] the photo's, drawn over it; [replacing] while the question before replacing a
  * photo with marks shows.
+ *
+ * [cursorIn] the field just added, as the Item page's.
  */
 data class PlacePageState(
     val loading: Boolean = true,
@@ -226,6 +228,7 @@ data class PlacePageState(
     val photoNotes: PhotoNotes = PhotoNotes(),
     val marks: List<Mark> = emptyList(),
     val replacing: PhotoReplace? = null,
+    val cursorIn: String? = null,
 ) {
     /** The delete question's confirm acts: its word is typed. */
     val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
@@ -502,22 +505,23 @@ class PlaceModel(
     // ---- Tags (R43) ----
 
     suspend fun addTag(tagId: String) {
+        closeSheet()
         endUndo()
         write("tag $tagId") { app.inventory.tagPlace(placeId, tagId) }
-        closeSheet()
     }
 
     /** A top-level tag named [name] (or the one of that name already there) put on the place. */
     suspend fun addNewTag(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        // At once, so that a second Enter finds no sheet to make the tag from again.
+        closeSheet()
         endUndo()
         write("new tag ${trimmed.lowercase()}") {
             val inventory = app.inventory
             val id = tagNamed(inventory.tags(), trimmed)?.id ?: inventory.addTag(trimmed)
             inventory.tagPlace(placeId, id)
         }
-        closeSheet()
     }
 
     /** Takes [tagId] off the place; the undo bar offers to put it back, as the Item page's. */
@@ -665,16 +669,26 @@ class PlaceModel(
 
     /** "Add field": [defId] goes on this place, still empty: nothing a photo shows changed, so none is asked about. */
     suspend fun addField(defId: String) {
-        endUndo()
-        write("add field $defId") { app.fields.attachToPlace(defId, placeId) }
         closeSheet()
+        endUndo()
+        if (write("add field $defId") { app.fields.attachToPlace(defId, placeId) }) cursorTo(defId)
     }
+
+    /** The field [defId], just added, takes the cursor once its row shows. */
+    fun cursorTo(defId: String) = _state.update { it.copy(cursorIn = defId) }
+
+    /** The cursor is in the field just added, or the person put it elsewhere meanwhile. */
+    fun cursorPlaced() = _state.update { if (it.cursorIn == null) it else it.copy(cursorIn = null) }
 
     /** "Add field" on a ready-made field (R45): it is made, as the person's own, and goes on this place. */
     suspend fun addReady(preset: PresetDef) {
-        endUndo()
-        write("add field ${preset.module} ${preset.key}") { app.fields.attachToPlace(app.fields.definePreset(preset), placeId) }
         closeSheet()
+        endUndo()
+        var made: String? = null
+        val ok = write("add field ${preset.module} ${preset.key}") {
+            made = app.fields.definePreset(preset).also { app.fields.attachToPlace(it, placeId) }
+        }
+        if (ok) made?.let(::cursorTo)
     }
 
     /** ✕ on a field added to this place alone, as on an item's page. */
@@ -799,7 +813,7 @@ class PlaceModel(
 
     fun openSheet(sheet: PlaceSheet) {
         if (sheet == PlaceSheet.Move) return openMove()
-        _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "") }
+        _state.update { if (it.gone) it else it.copy(sheet = sheet, draft = "", cursorIn = null) }
         linking.show((_state.value.sheet as? PlaceSheet.Link)?.defId)
     }
 

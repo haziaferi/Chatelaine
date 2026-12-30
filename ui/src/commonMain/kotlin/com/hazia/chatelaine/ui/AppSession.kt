@@ -20,6 +20,7 @@ import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.place.RegionsModel
 import com.hazia.chatelaine.ui.places.PlacesModel
 import com.hazia.chatelaine.ui.photo.PhotoIntake
+import com.hazia.chatelaine.ui.fields.FieldOn
 import com.hazia.chatelaine.ui.fields.FieldsModel
 import com.hazia.chatelaine.ui.photo.PhotoNotes
 import com.hazia.chatelaine.ui.trash.TrashModel
@@ -122,8 +123,14 @@ class AppSession(
     val trash = TrashModel(app, scope, undoMillis = undoMillis, purges = { settings.settings.value.syncFolder == null })
 
     /** The Fields screen's model (docs/design/fields.md): the presets' names in the app's language, read again when it changes. */
-    val fields = FieldsModel(app, scope, undoMillis = undoMillis, late = late) { stringsFor(language.value) }.also { model ->
+    val fields = FieldsModel(app, scope, undoMillis = undoMillis, late = late, onAdded = ::fieldAdded) { stringsFor(language.value) }.also { model ->
         scope.launch { language.collect { model.refresh() } }
+    }
+
+    /** "New field…" made the field [defId] for the page [on], which the person is back on: the cursor goes in it (item.md P10). */
+    private fun fieldAdded(on: FieldOn, defId: String) = when (on) {
+        is FieldOn.Item -> pages.value.open?.takeIf { it.itemId == on.id }?.cursorTo(defId)
+        is FieldOn.Place -> placePageModel.value?.takeIf { it.placeId == on.id }?.cursorTo(defId)
     }
 
     /** Every new photo's way in (R41): the platform's picker or a camera shot, through the platform's shrink. */
