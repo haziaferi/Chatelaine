@@ -416,6 +416,20 @@ class PlaceWindowsTest {
         assertEquals(1, f.opened.size)
     }
 
+    /** Fields decision 4 and item.md P10: "New field…" made for the place comes back to it, the cursor in the field. */
+    @Test
+    fun aFieldMadeForThePlaceHasTheCursor() = withBathroom {
+        onNodeWithTag("field-add").performScrollTo().performClick()
+        waitFor("field-new-more")
+        onNodeWithTag("field-new-more").performScrollTo().performClick()
+        waitText("field-on-item", "On Bathroom")
+        onNodeWithTag("field-name").performTextInput("Size")
+        onNodeWithTag("field-type-0").performScrollTo().performClick()
+        onNodeWithTag("field-add-confirm").performScrollTo().performClick()
+        waitText("field-0-label", "Size")
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("field-0").assertIsFocused().assertIsDisplayed() }.isSuccess }
+    }
+
     /** Search's decision 10, on a place: Enter in Add tag makes the tag once, however often it comes, and puts it on. */
     @Test
     fun enterInAddTagPutsItOn() = withBathroom { f ->

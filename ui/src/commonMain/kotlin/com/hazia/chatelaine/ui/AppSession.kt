@@ -130,8 +130,14 @@ class AppSession(
     /** "New field…" made the field [defId] for the page [on], which the person is back on: the cursor goes in it (item.md P10). */
     private fun fieldAdded(on: FieldOn, defId: String) = when (on) {
         is FieldOn.Item -> pages.value.open?.takeIf { it.itemId == on.id }?.cursorTo(defId)
-        is FieldOn.Place -> placePageModel.value?.takeIf { it.placeId == on.id }?.cursorTo(defId)
+        is FieldOn.Place -> {
+            val open = placePageModel.value?.takeIf { it.placeId == on.id }
+            if (open != null) open.cursorTo(defId) else cursorInPlace.value = on.id to defId
+        }
     }
+
+    /** The field made for a place in Places' pane, whose model ended as the form opened: the next one's, if of that place. */
+    private val cursorInPlace = MutableStateFlow<Pair<String, String>?>(null)
 
     /** Every new photo's way in (R41): the platform's picker or a camera shot, through the platform's shrink. */
     val photoIntake: PhotoIntake by lazy { PhotoIntake(app.photos, files) }
@@ -188,6 +194,7 @@ class AppSession(
                 nav.closePlace(placeId)
             }
         }
+        cursorInPlace.getAndUpdate { null }?.let { (place, defId) -> if (place == placeId) made.cursorTo(defId) }
         placePageModel.getAndUpdate { made }?.let(::endPlacePage)
         return made
     }

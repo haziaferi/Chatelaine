@@ -279,6 +279,31 @@ class PlacePhoneTest {
         assertFalse(exists("field-pick-0"))
     }
 
+    /** Item.md P10 and search.md decision 10 on a place: the field just added has the cursor; Done puts the tag typed on. */
+    @Test
+    fun theAddedFieldHasTheCursorAndDoneAddsTheTag() {
+        homeSet()
+        runBlocking { session.app.inventory.addTag("warm") }
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("field-add")
+        node("field-add").performScrollTo().performClick()
+        waitFor("field-pick-0")
+        node("field-pick-0").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("field-0").assertIsFocused().assertIsDisplayed() }.isSuccess }
+
+        node("tag-add").performScrollTo().performClick()
+        waitFor("sheet-field")
+        node("sheet-field").performTextInput("Warm")
+        node("sheet-field").performImeAction()
+        waitFor("tag-0-remove")
+        assertFalse(exists("sheet-field"))
+        val home = runBlocking { session.app.inventory.places() }.single { it.name == "Home" }.id
+        assertEquals(listOf("warm"), runBlocking { session.app.inventory.tagsOfPlace(home) }.map { it.name })
+        assertEquals(1, runBlocking { session.app.inventory.tags() }.size)
+    }
+
     /** The place picker opens on its places, as the Item page's and Search's do: the field takes no focus, so no keyboard. */
     @Test
     fun theMovePickerOpensWithoutTheKeyboard() {

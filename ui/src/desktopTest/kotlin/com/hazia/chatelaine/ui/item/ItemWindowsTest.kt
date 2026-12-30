@@ -588,6 +588,31 @@ class ItemWindowsTest {
         assertEquals(7, runBlocking { f.app.inventory.tags() }.size)
     }
 
+    /** Enter held down after a tag's name puts it on once: its repeats do not press Add tag, which has the focus again. */
+    @Test
+    fun enterHeldInAddTagLeavesThePanelClosed() = withSession { f ->
+        openPins()
+        val id = pinsId(f)
+        onNodeWithTag("item-tag-add").performScrollTo().requestFocus()
+        keys("item-tag-add") { pressKey(Key.Enter) }
+        waitFocused("pop-field")
+        waitUntil(timeoutMillis = 5_000) { f.session.openItemPage?.tagPicker?.value?.state?.value?.allTags != null }
+        onNodeWithTag("pop-field").performTextInput("haberdashery")
+        keys("pop-field") { keyDown(Key.Enter) }
+        waitGone("pop-field")
+        waitFocused("item-tag-add")
+        keys("item-tag-add") {
+            advanceEventTime(1_000)
+            keyUp(Key.Enter)
+        }
+        waitForIdle()
+        assertTrue(!exists("pop-field"))
+        assertEquals(setOf("sewing", "haberdashery"), runBlocking { f.app.inventory.tagsOf(id) }.map { it.name }.toSet())
+        // Let go and pressed again, it is a press like any other.
+        keys("item-tag-add") { pressKey(Key.Enter) }
+        waitFor("pop-field")
+    }
+
     /** Decision 5: a name the item carries already offers nothing: not its tag, and no second tag of that name. */
     @Test
     fun aTagTheItemCarriesOffersNothing() = withSession { f ->

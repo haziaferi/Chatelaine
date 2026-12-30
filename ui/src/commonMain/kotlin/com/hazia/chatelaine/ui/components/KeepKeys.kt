@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -39,12 +40,15 @@ internal val LocalKeysElsewhere = staticCompositionLocalOf<MutableState<Boolean>
  * Windows' keyboard: whether a key was pressed last, not the pointer ([last]), and which button has the focus ([remembers]),
  * so that a panel, a question or the photo gives the keys back to the button it was opened from: [opened] as it opens,
  * [back] as it closes. Only when it was opened with the keyboard: after a click the screen has the keys, as it always had.
+ * An Enter still held as it closes does nothing more until it is let go: its repeats would press that button.
  */
 internal class Keyboard {
     var last by mutableStateOf(false)
     private val buttons = mutableMapOf<String, FocusRequester>()
     private var at: String? = null
     private var from: Pair<String, Any?>? = null
+    private var enterDown = false
+    private var enterSpent = false
 
     fun remembers(name: String): Modifier = Modifier.focusRequester(buttons.getOrPut(name) { FocusRequester() }).onFocusChanged {
         if (it.isFocused) at = name else if (at == name) at = null
@@ -55,8 +59,19 @@ internal class Keyboard {
         from = at?.takeIf { last }?.let { it to on }
     }
 
+    /** Hears every key first; true for one that is spent. */
+    fun heard(e: KeyEvent): Boolean {
+        val down = e.type == KeyEventType.KeyDown
+        if (down) last = true
+        if (e.key != Key.Enter && e.key != Key.NumPadEnter) return false
+        enterDown = down
+        if (!down) enterSpent = false
+        return enterSpent
+    }
+
     /** False when there is no such button (any more), or the screen shows something else than it did. */
     fun back(on: Any? = null): Boolean {
+        enterSpent = enterDown
         val (name, shown) = from ?: return false
         from = null
         return shown == on && buttons.getValue(name).requestFocus()
@@ -66,10 +81,7 @@ internal class Keyboard {
 internal val LocalKeyboard = staticCompositionLocalOf { Keyboard() }
 
 /** Tells [keyboard] what the person uses, from every key and every press of the pointer in the window. */
-internal fun Modifier.watchedBy(keyboard: Keyboard): Modifier = onPreviewKeyEvent {
-    if (it.type == KeyEventType.KeyDown) keyboard.last = true
-    false
-}.pointerInput(keyboard) {
+internal fun Modifier.watchedBy(keyboard: Keyboard): Modifier = onPreviewKeyEvent(keyboard::heard).pointerInput(keyboard) {
     awaitPointerEventScope {
         while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) keyboard.last = false
     }
