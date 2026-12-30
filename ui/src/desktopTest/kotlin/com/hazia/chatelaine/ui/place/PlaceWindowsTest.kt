@@ -1,5 +1,12 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -71,7 +78,7 @@ import kotlin.test.assertTrue
 class PlaceWindowsTest {
 
     /** [opened] the web addresses sent to the browser. */
-    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>, val failing: FailingApp)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val opened: MutableList<String>, val failing: FailingApp, val height: MutableState<Dp>)
 
     /** Home (a site) › Bathroom › Cabinet; Plasters in the Cabinet, Towel in the Bathroom; Bathroom is opened. */
     private fun withBathroom(check: suspend ComposeUiTest.(Fixture) -> Unit) {
@@ -95,7 +102,10 @@ class PlaceWindowsTest {
                 val browser = object : UriHandler {
                     override fun openUri(uri: String) { opened += uri }
                 }
-                setContent { CompositionLocalProvider(LocalUriHandler provides browser) { ChatelaineApp(session) } }
+                val height = mutableStateOf(768.dp)
+                setContent {
+                    CompositionLocalProvider(LocalUriHandler provides browser) { Box(Modifier.height(height.value)) { ChatelaineApp(session) } }
+                }
                 waitFor("nav-places")
                 onNodeWithTag("nav-places").performClick()
                 waitFor("place-row-home")
@@ -103,7 +113,7 @@ class PlaceWindowsTest {
                 waitFor("place-child-bathroom")
                 onNodeWithTag("place-child-bathroom").performClick()
                 waitText("place-path-0", "Home")
-                check(Fixture(app, session, opened, failing))
+                check(Fixture(app, session, opened, failing, height))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -329,6 +339,26 @@ class PlaceWindowsTest {
         assertTrue(now.top <= add.top && now.bottom >= add.bottom, "Add was at $add, the panel is at $now")
         assertTrue(now.bottom <= foot + 1.dp)
         assertTrue(now.top > button.top)
+    }
+
+    /** Names added push the button out of view; the window made lower then keeps the panel over the pane. */
+    @Test
+    fun aLowerWindowKeepsThePanelOverThePane() = withBathroom { f ->
+        onNodeWithTag("place-item-add").performScrollTo().performClick()
+        waitFor("new-here-field")
+        for (n in 1..12) {
+            onNodeWithTag("new-here-field").performTextInput("Soap $n")
+            onNodeWithTag("new-here-field").performKeyInput { pressKey(Key.Enter) }
+            waitText("added-text", "Added “Soap $n”")
+        }
+        waitFor("place-item-12")
+        onNodeWithTag("place-item-add").assertIsNotDisplayed()
+        f.height.value = 700.dp
+        waitForIdle()
+        val panel = onNodeWithTag("place-panel").getUnclippedBoundsInRoot()
+        val pane = onNodeWithTag("place-pane").getUnclippedBoundsInRoot()
+        assertTrue(panel.right > pane.left && panel.bottom <= 700.dp && panel.top > pane.top, "the panel is at $panel, the pane at $pane")
+        assertTrue(panel.bottom >= 600.dp, "the button is below the window, the panel at $panel")
     }
 
     /** Decision 6: an Undo that failed says so in the panel, with Undo to try again. */

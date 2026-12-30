@@ -551,6 +551,26 @@ class ItemWindowsTest {
         waitGone("pop-field")
     }
 
+    /** Decision 5: a tag not saved is said in the open panel, and at the pane's foot only once the panel is closed. */
+    @Test
+    fun aTagNotSavedIsSaidInThePanel() = withSession { f ->
+        runBlocking { f.app.inventory.addTag("linen") }
+        openPins()
+        onNodeWithTag("item-tag-add").performScrollTo().performClick()
+        waitFor("pop-field")
+        onNodeWithTag("pop-field").performTextInput("linen")
+        waitFor("pick-0")
+        f.failing.failing = true
+        onNodeWithTag("pick-0").performClick()
+        waitFor("sheet-failed-text")
+        f.failing.failing = false
+        assertFalse(exists("save-failed-text"))
+        assertTrue(exists("pop-field"))
+        onNodeWithTag("pop-close").performClick()
+        waitFor("save-failed-text")
+        assertFalse(exists("sheet-failed-text"))
+    }
+
     /**
      * Decision 5: a pick puts its tag on and leaves the list, the panel staying where it is; the second press of a double
      * one does not reach the tag that has moved up under the pointer.
@@ -566,6 +586,7 @@ class ItemWindowsTest {
         onNodeWithTag("item-tag-add").performScrollTo().performClick()
         waitFor("pick-2")
         val top = onNodeWithTag("item-panel").getUnclippedBoundsInRoot().top
+        val linen = onNodeWithTag("pick-1").fetchSemanticsNode().id
         mainClock.autoAdvance = false
         onNodeWithTag("pick-0").performClick()
         val until = System.currentTimeMillis() + 5_000
@@ -574,6 +595,8 @@ class ItemWindowsTest {
             Thread.sleep(20)
             mainClock.advanceTimeByFrame()
         }
+        // Linen has its own row still, not the one cotton had: a screen reader on cotton is not on linen now.
+        assertEquals(linen, onNodeWithTag("pick-0").fetchSemanticsNode().id)
         onNodeWithTag("pick-0").performClick()
         mainClock.autoAdvance = true
         waitForIdle()

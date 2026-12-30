@@ -70,6 +70,7 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.place.rememberAnchor
+import com.hazia.chatelaine.ui.place.wholeInRoot
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoPicture
@@ -188,7 +189,7 @@ internal fun ItemPane(
         return true
     }
 
-    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
+    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.wholeInRoot() }
 
     Box(
         Modifier

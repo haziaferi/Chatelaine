@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -112,10 +113,13 @@ fun TagPicker(
                 )
                 if (tags.isNotEmpty()) PickerHeading(s.tagsHeading)
                 tags.forEachIndexed { i, c ->
-                    PickRow(
-                        LineIcons.tag, labels[c.tag.id] ?: c.tag.name, { once { onPick(c.tag) } }, testTag = "pick-$i",
-                        count = if (c.items > 0) s.onCount(c.items, selectedCount) else null,
-                    )
+                    // Each tag's own row: a tag that leaves the list does not hand its row, a screen reader's focus on it, to the next.
+                    key(c.tag.id) {
+                        PickRow(
+                            LineIcons.tag, labels[c.tag.id] ?: c.tag.name, { once { onPick(c.tag) } }, testTag = "pick-$i",
+                            count = if (c.items > 0) s.onCount(c.items, selectedCount) else null,
+                        )
+                    }
                 }
                 val name = text.trim()
                 val known = allTags == null || tagNamed(allTags, name) != null ||

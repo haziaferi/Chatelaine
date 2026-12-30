@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.place
 
+import kotlinx.coroutines.withContext
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
@@ -742,7 +743,7 @@ class PlaceModelTest {
         m.close()
     }
 
-    /** Decision 6: Undo is there for as long as every other, and the next add brings its own time. */
+    /** Decision 6: Undo is there for as long as every other. */
     @Test
     fun theSheetsUndoEndsByItself() = withApp { app, scope ->
         val m = PlaceModel(app, app.inventory.addPlace("Hall"), scope, undoMillis = { 60 })
@@ -752,6 +753,52 @@ class PlaceModelTest {
         assertNotNull(m.submitDraft())
         m.state.await { it.added == null }
         assertEquals(PlaceSheet.NewItem, m.state.value.sheet)
+        m.close()
+    }
+
+    /** Decision 6: the end of the first one's time does not take the second one's Undo away. */
+    @Test
+    fun theNextAddBringsItsOwnTime() = withApp { app, scope ->
+        val offers = java.util.concurrent.atomic.AtomicInteger()
+        val m = PlaceModel(
+            app, app.inventory.addPlace("Hall"), scope, undoMillis = { if (offers.getAndIncrement() == 0) 300 else 60_000 },
+        )
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        assertNotNull(m.submitDraft())
+        m.editDraft("Gloves")
+        val gloves = assertNotNull(m.submitDraft())
+        delay(600)
+        assertEquals(gloves, m.state.value.added?.id)
+        m.close()
+    }
+
+    /** Decision 14: Ctrl+Z while the last name is still being saved waits for it, and leaves the one before alone. */
+    @Test
+    fun ctrlZTakesBackTheNameStillBeingSaved() = withApp { real, scope ->
+        val hall = real.inventory.addPlace("Hall")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, hall, scope)
+        m.state.await { !it.loading }
+        m.openSheet(PlaceSheet.NewItem)
+        m.editDraft("Coat")
+        assertNotNull(m.submitDraft())
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        m.editDraft("Gloves")
+        val saving = scope.launch { m.submitDraft() }
+        withContext(Dispatchers.IO) { gate.awaitEntered() }
+        // The add has the turn already, or the gate holds a read of the list: then it comes next.
+        m.state.await { it.draft.isEmpty() }
+        delay(100)
+        val undo = scope.launch { m.undoLast() }
+        delay(100)
+        app.gate = null
+        gate.open.countDown()
+        saving.join()
+        undo.join()
+        assertEquals(listOf("Coat"), real.inventory.items().map { it.name })
         m.close()
     }
 

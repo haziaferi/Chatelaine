@@ -44,7 +44,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -104,11 +106,14 @@ internal actual fun PlacePageLayout(
     }
 }
 
+/** Where a control is, also while it is scrolled out of view: a panel it opened may still be open. */
+internal fun LayoutCoordinates.wholeInRoot(): Rect = findRootCoordinates().localBoundingBoxOf(this, clipBounds = false)
+
 /** Where the pane's panels open: the screen's bounds and each control's, by name. */
 internal class PaneFrame(val anchors: SnapshotStateMap<String, Rect>) {
     var bounds by mutableStateOf(Rect.Zero)
     val origin: Modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
-    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.boundsInRoot() }
+    fun anchored(name: String) = Modifier.onGloballyPositioned { anchors[name] = it.wholeInRoot() }
 }
 
 @Composable
@@ -137,7 +142,7 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, lea
         leaving.asking -> leaving.onKey(e)
         // As Quick add's (its decision 5): with a name typed, the field's own undo takes it.
         st.sheet.addsHere && st.draft.isEmpty() && e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed -> {
-            model.save { undoAdded() }
+            model.save { undoLast() }
             true
         }
         st.sheet != null -> if (e.key == Key.Escape) { leaving.leave(model.unsaved, model::closeSheet); true } else false
@@ -316,8 +321,9 @@ internal fun Modifier.anchoredPanel(under: Rect, origin: Rect, tall: Dp? = null,
         if (under != Rect.Zero) side?.above = opensAbove
         val y = when {
             top != null -> top
-            opensAbove && above >= gutter -> above
-            fits -> below
+            // Its control can be out of view, below the window.
+            opensAbove && above >= gutter -> minOf(above, origin.height - gutter - placeable.height)
+            fits -> below.coerceAtLeast(gutter)
             else -> (origin.height - gutter - placeable.height).coerceAtLeast(gutter)
         }
         layout(placeable.width, placeable.height) { placeable.place(x.roundToInt(), y.roundToInt()) }

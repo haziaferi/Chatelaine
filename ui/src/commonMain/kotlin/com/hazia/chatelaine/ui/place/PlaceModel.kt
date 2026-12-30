@@ -913,6 +913,9 @@ class PlaceModel(
 
     private var addedOffers = 0
 
+    /** Ctrl+Z in the empty field: takes back the name entered last, once it is saved, and not the one before it. */
+    suspend fun undoLast() = adding.withLock { undoAdded() }
+
     /** Undo in the sheet: what Add just made is deleted, as Quick add's; the photo is not asked about for it. */
     suspend fun undoAdded() {
         val last = _state.getAndUpdate { it.copy(added = null) }.added ?: return
