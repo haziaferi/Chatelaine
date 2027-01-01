@@ -106,7 +106,6 @@ class PhotoWindowsTest {
         onNodeWithTag("item-photo-add").performScrollTo().assertTextContains("Add photo", substring = true)
         onNodeWithTag("item-photo-add").performClick()
         waitUntil(timeoutMillis = 5_000) { f.files.picks == 1 }
-        assertFalse(exists("photo-add-camera"))
         assertFalse(exists("camera-screen"))
         assertTrue(f.session.nav.stack.value.none { it is Route.Camera })
     }

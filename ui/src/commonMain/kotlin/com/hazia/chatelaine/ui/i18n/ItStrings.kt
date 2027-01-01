@@ -383,7 +383,6 @@ object ItStrings : Strings {
     override val movePlace = "Sposta posto…"
     override val addPhoto = "Aggiungi foto"
     override val addPhotoTitle = "Aggiungi una foto"
-    override val openCamera = "Apri la fotocamera"
     override val addFromGallery = "Aggiungi dalla galleria"
     override val markItems = "Evidenzia oggetti"
     override val placesInside = "Posti che contiene"

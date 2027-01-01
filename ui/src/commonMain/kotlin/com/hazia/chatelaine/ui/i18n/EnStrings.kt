@@ -359,7 +359,6 @@ object EnStrings : Strings {
     override val movePlace = "Move place…"
     override val addPhoto = "Add photo"
     override val addPhotoTitle = "Add a photo"
-    override val openCamera = "Open camera"
     override val addFromGallery = "Add from gallery"
     override val markItems = "Mark items"
     override val placesInside = "Places inside"

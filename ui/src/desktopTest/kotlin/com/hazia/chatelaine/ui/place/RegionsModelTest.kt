@@ -5,6 +5,7 @@ import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.withApp
 import kotlinx.coroutines.CoroutineScope
 import kotlin.test.Test
@@ -287,25 +288,31 @@ class RegionsModelTest {
         val page = PlaceModel(app, c.place, scope)
         page.state.await { it.photo != null }
 
-        page.newPhoto(NewPhotoVia.Sheet)
+        val opened = mutableListOf<Route.Camera>()
+        val openCamera: (Route.Camera) -> Unit = { opened += it }
+        val camera = Route.Camera(null, c.place, replacing = c.photo)
+
+        page.newPhoto(openCamera)
         assertNull(page.state.value.replacing)
-        assertEquals(PlaceSheet.AddPhoto, page.state.value.sheet)
-        page.closeSheet()
+        assertEquals(listOf(camera), opened)
+        opened.clear()
 
         app.inventory.addRegion(c.photo, 0.1, 0.1, 0.2, 0.2, c.bleach)
         app.inventory.addRegion(c.photo, 0.5, 0.1, 0.2, 0.2, c.gloves)
         page.state.await { it.marks.size == 2 }
-        page.newPhoto(NewPhotoVia.Sheet)
-        assertEquals(PhotoReplace(2, NewPhotoVia.Sheet), page.state.value.replacing)
-        assertNull(page.state.value.sheet)
+        page.openPhoto()
+        page.newPhoto(openCamera)
+        assertEquals(PhotoReplace(2), page.state.value.replacing)
         page.keepPhoto()
         assertNull(page.state.value.replacing)
-        assertNull(page.state.value.sheet)
+        page.confirmReplace(openCamera)
+        assertEquals(emptyList(), opened, "nothing was asked any more")
 
-        page.newPhoto(NewPhotoVia.Sheet)
-        page.confirmReplace()
+        page.newPhoto(openCamera)
+        page.confirmReplace(openCamera)
         assertNull(page.state.value.replacing)
-        assertEquals(PlaceSheet.AddPhoto, page.state.value.sheet)
+        assertEquals(listOf(camera), opened)
+        assertFalse(page.state.value.viewingPhoto, "back from the camera is the page")
         page.close()
     }
 

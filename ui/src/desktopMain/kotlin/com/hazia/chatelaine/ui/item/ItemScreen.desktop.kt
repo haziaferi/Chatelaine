@@ -2,7 +2,6 @@ package com.hazia.chatelaine.ui.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -270,8 +269,6 @@ internal fun ItemPane(
                 ItemSheet.Move -> anchors["item-move"]
                 ItemSheet.AddField -> anchors["field-add"]
                 is ItemSheet.Link -> anchors["link-${sheet.defId}"]
-                // Windows has no Add a photo sheet (R21): Add photo opens the file picker at once.
-                is ItemSheet.AddPhoto -> anchors["item-photo-add"]
             }
             val under = rememberAnchor(sheet, origin) { button }
             val panelWidth = sizeToken("panel")
@@ -312,7 +309,6 @@ internal fun ItemPane(
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
                         is ItemSheet.Link -> ItemLinkBody(model, Modifier.focusRequester(panelFocus))
                         ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
-                        is ItemSheet.AddPhoto -> Box(Modifier.focusRequester(panelFocus).focusable())
                     }
                 }
             }
@@ -351,8 +347,8 @@ internal fun itemPhotoKey(e: KeyEvent, model: ItemModel): Boolean {
 
 /**
  * An item's photo full size on Windows (camera.md decision 4): over the window, inset `space-gutter` × 2, as large as
- * fits; "Bleach · 1 of 2" with ← → and their buttons (one photo: its name). The outdated line's "Replace…" replaces the photo shown
- * from a file (decision 5). A click on the backdrop closes it.
+ * fits; "Bleach · 1 of 2" with ← → and their buttons (one photo: its name). The outdated line's "Replace…" replaces
+ * the photo shown from a file (decision 5). A click on the backdrop closes it.
  */
 @Composable
 internal fun ItemPhotoDialog(model: ItemModel) {

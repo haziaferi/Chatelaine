@@ -466,7 +466,6 @@ of wording, copy `ui/build/sentences.md` here.
 | `movePlace` | Sposta posto… | Move place… |
 | `addPhoto` | Aggiungi foto | Add photo |
 | `addPhotoTitle` | Aggiungi una foto | Add a photo |
-| `openCamera` | Apri la fotocamera | Open camera |
 | `addFromGallery` | Aggiungi dalla galleria | Add from gallery |
 | `markItems` | Evidenzia oggetti | Mark items |
 | `placesInside` | Posti che contiene | Places inside |

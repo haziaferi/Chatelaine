@@ -353,5 +353,4 @@ private fun anchorOf(sheet: PlaceSheet): String = when (sheet) {
     is PlaceSheet.Link -> "link-${sheet.defId}"
     PlaceSheet.NewPlace -> "place-child-add"
     PlaceSheet.NewItem -> "place-item-add"
-    PlaceSheet.AddPhoto -> "place-photo-add"
 }

@@ -45,6 +45,12 @@ class Navigator(start: Route = Route.Search) {
         _stack.update { if (it.last() == route) it else it + route }
     }
 
+    /** Shows [camera] over its owner's page, only while that is on top: a read before it may end once the page was left. */
+    fun openCamera(camera: Route.Camera) {
+        val page = camera.ownerItemId?.let(Route::Item) ?: camera.ownerPlaceId?.let(Route::Place)
+        _stack.update { if (it.last() == page) it + camera else it }
+    }
+
     /** Takes the pages of [placeId], and its marking screen, out of the stack (the place was deleted); the root stays. */
     fun closePlace(placeId: String) = close { it == Route.Place(placeId) || it == Route.Regions(placeId) }
 

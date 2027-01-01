@@ -37,7 +37,6 @@ import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
 import com.hazia.chatelaine.ui.i18n.ItStrings
 import com.hazia.chatelaine.ui.nav.Route
-import com.hazia.chatelaine.ui.place.NewPhotoVia
 import com.hazia.chatelaine.ui.theme.Tokens
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
@@ -325,7 +324,6 @@ open class AccessibilityPhoneTest {
         sheet("A field's earlier values", "field-2-earlier")
         sheet("Split an item", "item-split", shows = "split-confirm", keyboard = true)
         sheet("Add a field", "field-add")
-        sheet("Add a photo", "item-photo-add", shows = "photo-add-gallery")
         aPhoto("An item's photo", "item-photo-0")
         tap("qty-more")
         waitFor("outdated-close")
@@ -368,7 +366,7 @@ open class AccessibilityPhoneTest {
         // Beside the mark, which would open its item.
         aPhoto("A place's photo", "place-photo", at = 0.05f)
         val page = session.placePage(wardrobe)
-        compose.runOnIdle { runBlocking { page.newPhoto(NewPhotoVia.Sheet) } }
+        compose.runOnIdle { runBlocking { page.newPhoto { } } }
         waitFor("replace-confirm")
         look("Replace a photo")
         back()

@@ -388,7 +388,6 @@ interface Strings {
     val movePlace: String
     val addPhoto: String
     val addPhotoTitle: String
-    val openCamera: String
     val addFromGallery: String
     val markItems: String
     val placesInside: String
