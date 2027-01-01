@@ -203,6 +203,10 @@ private fun readDate(text: String): FieldInput.Date? {
     return dateOf(t.split(DATE_GAPS).filter { it.isNotEmpty() }, FIRST_YEAR)
 }
 
+/** Whether [text] is a date whose year has two digits so far: while typing goes on it may be half of one of four. */
+internal fun yearMayGoOn(text: String): Boolean =
+    text.trim().split(DATE_GAPS).filter { it.isNotEmpty() }.let { it.size == 3 && it[0].length != 4 && it[2].length == 2 }
+
 private fun dateOf(parts: List<String>, firstYear: Int): FieldInput.Date? {
     if (parts.size !in 2..3) return null
     val (year, month, day) = when {
