@@ -259,6 +259,47 @@ class PlaceWindowsTest {
     }
 
     /**
+     * Decision 9: an empty place gets the plain question, Keep it focused, so Enter keeps. Something put in it meanwhile,
+     * Delete place brings the question back asking for the word.
+     */
+    @Test
+    fun anEmptyPlaceIsDeletedWithoutTheWord() = withBathroom { f ->
+        val inv = f.app.inventory
+        val box = runBlocking { inv.addPlace("Box", inv.sites().single().id) }
+        f.session.places.open(box)
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("place-name").assertTextContains("Box") }.isSuccess }
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-title").assertTextEquals("Delete “Box”?")
+        onNodeWithTag("delete-body").assertTextEquals("This can’t be undone.")
+        assertFalse(exists("delete-type"))
+        assertFalse(exists("delete-type-label"))
+        onNodeWithTag("delete-confirm").assertIsEnabled()
+        onNodeWithTag("delete-keep").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        assertTrue(runBlocking { inv.getPlace(box) } != null)
+
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        val lid = runBlocking { inv.addItem("Lid", box) }
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("delete-type")
+        onNodeWithTag("delete-type").assertIsFocused()
+        onNodeWithTag("delete-body").assertTextContains("Its 1 item", substring = true)
+        onNodeWithTag("delete-confirm").assertIsNotEnabled()
+        press(Key.Escape)
+        waitGone("delete-dialog")
+
+        runBlocking { inv.trashItem(lid) }
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-body").assertTextEquals("This can’t be undone.")
+        onNodeWithTag("delete-confirm").performClick()
+        waitGone("place-pane")
+        assertNull(runBlocking { inv.getPlace(box) })
+    }
+
+    /**
      * Decision 6: Place here adds places inside this one, Item here items; each panel's Add waits for a name, and stays
      * open for the next one, the cursor in the empty field and Add where it was.
      */

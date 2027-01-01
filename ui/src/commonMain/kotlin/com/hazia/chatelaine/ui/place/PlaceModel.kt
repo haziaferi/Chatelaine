@@ -130,6 +130,7 @@ data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind, val lab
  * What deleting the place would do (decision 8, R152): its own [items] and [places] (what they hold goes with them).
  * [parent] is the place they move up to ([parentId] its id); null for a site ([site]) or a top-level place, whose items
  * become unplaced and whose places stay, with nothing above them (a site's) or at the top level (a top-level place's).
+ * [empty] when the place holds nothing, nor what is typed on its page: the question then asks for no word (decision 9).
  */
 data class PlaceDeletePreview(
     val name: String,
@@ -138,6 +139,7 @@ data class PlaceDeletePreview(
     val parent: String?,
     val parentId: String? = null,
     val site: Boolean = false,
+    val empty: Boolean = false,
 )
 
 /** The sheet (phone) or panel (Windows) open over the page. */
@@ -251,8 +253,12 @@ data class PlacePageState(
     /** The open sheet has a line of its own to show: that failure, or what was just added. */
     val sheetSays: Boolean get() = saidInSheet || added != null
 
-    /** The delete question's confirm acts: its word is typed. */
-    val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
+    /** The delete question's confirm acts: its word is typed, or the place is empty. */
+    val deleteReady: Boolean get() = deleting != null && (deleting.empty || wordTyped(typed, word))
+
+    /** Notes or a field's value typed and not saved yet: something the place holds, too. */
+    internal val holdsDraft: Boolean
+        get() = notesEdit.dirty && draftNotes.isNotBlank() || fieldDrafts.values.any { it.isNotBlank() }
 
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
@@ -1107,14 +1113,15 @@ class PlaceModel(
     fun cancelDelete() = _state.update { it.copy(deleting = null, typed = "") }
 
     /**
-     * Delete place, only once the word is typed. The question goes in the same step as it is read, so a second quick
-     * confirm does nothing. When the delete would no longer do what the question said (a sync came in between), nothing
-     * is deleted and the question shows again with what it would do now, its field empty. True once deleted.
+     * Delete place, only once the word is typed, unless the place is empty. The question goes in the same step as it is
+     * read, so a second quick confirm does nothing. When the delete would no longer do what the question said (a sync
+     * came in between), nothing is deleted and the question shows again with what it would do now, asking for the word if
+     * the place holds something, its field empty. True once deleted.
      */
     suspend fun confirmDelete(): Boolean {
         var shown: PlaceDeletePreview? = null
         _state.update { s ->
-            shown = s.deleting?.takeIf { wordTyped(s.typed, s.word) }
+            shown = s.deleting?.takeIf { s.deleteReady }
             if (shown == null) s else s.copy(deleting = null, typed = "")
         }
         val asked = shown ?: return false
@@ -1127,7 +1134,7 @@ class PlaceModel(
         var refused = false
         val ok = write("delete") {
             try {
-                app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId))
+                app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId, asked.empty))
             } catch (_: PlaceDeleteChanged) {
                 // A sync landed between the check above and the write: nothing was deleted.
                 refused = true
@@ -1148,9 +1155,12 @@ class PlaceModel(
         withContext(NonCancellable) {
             val inventory = app.inventory
             val place = inventory.getPlace(placeId) ?: return@withContext null
-            val contents = inventory.contents(placeId)
-            val parent = place.parentId?.takeIf { !place.isSite }?.let { inventory.getPlace(it) }
-            PlaceDeletePreview(place.name, contents.items.size, contents.places.size, parent?.name, parent?.id, place.isSite)
+            val shape = inventory.placeDeleteShape(placeId)
+            val parent = shape.parentId?.let { inventory.getPlace(it) }
+            PlaceDeletePreview(
+                place.name, shape.items, shape.places, parent?.name, parent?.id, place.isSite,
+                empty = shape.empty && !_state.value.holdsDraft,
+            )
         }
     } catch (e: CancellationException) {
         throw e

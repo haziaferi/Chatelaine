@@ -362,6 +362,27 @@ class TagsWindowsTest {
         assertNull(f.session.tags.state.value.openId)
     }
 
+    /** Decision 5 on Windows: a tag on nothing gets the plain question, Keep it focused; Delete tag deletes it. */
+    @Test
+    fun aTagOnNothingIsDeletedWithoutTheWord() = withSession(::sewingSet) { f ->
+        onNodeWithTag(rowOf("gifts")).performClick()
+        waitText("tag-title", "gifts")
+        onNodeWithTag("tag-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-body").assertTextEquals("This can’t be undone.")
+        assertTrue(!exists("delete-type"))
+        onNodeWithTag("delete-keep").assertIsFocused()
+        keys("delete-keep") { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        assertEquals(3, runBlocking { f.app.inventory.tags() }.size)
+
+        onNodeWithTag("tag-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-confirm").assertIsEnabled().performClick()
+        waitGone("tag-pane")
+        assertEquals(setOf("sewing", "red skirt"), runBlocking { f.app.inventory.tags() }.map { it.name }.toSet())
+    }
+
     /** The back arrow closes the open tag as Esc does, so the next visit to Tags shows the list with no pane. */
     @Test
     fun backArrowClosesTheOpenTag() = withSession(::sewingSet) { f ->

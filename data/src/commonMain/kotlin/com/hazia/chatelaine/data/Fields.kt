@@ -8,6 +8,19 @@ import com.hazia.chatelaine.data.sync.StagedStore
 import com.hazia.chatelaine.data.sync.readChunked
 
 /**
+ * Those of [rows] with something in them: not one emptied, nor one whose links all point to what is gone for good; a
+ * link to an item in the trash comes back with it.
+ */
+internal suspend fun ChatelaineDatabase.holding(rows: List<FieldValueEntity>): List<FieldValueEntity> {
+    // One this version cannot read is a value all the same.
+    val held = rows.map { it to runCatching { decodeInput(it.json) }.getOrNull() }.filter { (_, input) -> input?.holdsNothing != true }
+    val linked = held.mapNotNull { (_, input) -> input as? FieldInput.Link }.flatMap { it.ids }.distinct()
+    val there = readChunked(linked) { itemDao().items(it) }.mapTo(HashSet()) { it.id } +
+        readChunked(linked) { placeDao().places(it) }.map { it.id }
+    return held.filter { (_, input) -> input !is FieldInput.Link || input.ids.any(there::contains) }.map { it.first }
+}
+
+/**
  * What the app calls to define custom fields (R43, R44), attach them (R46) and fill them in. Every change is one
  * local write, as for [Inventory].
  */
@@ -333,13 +346,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). Not one
      * emptied, nor one whose links all point to what is gone for good; a link to an item in the trash comes back with it.
      */
-    suspend fun valueCount(defId: String): Int {
-        // One this version cannot read is a value all the same.
-        val held = shownValues(defId).map { runCatching { decodeInput(it.json) }.getOrNull() }.filter { it?.holdsNothing != true }
-        val linked = held.filterIsInstance<FieldInput.Link>().flatMap { it.ids }.distinct()
-        val there = readChunked(linked) { items.items(it) }.mapTo(HashSet()) { it.id } + readChunked(linked) { places.places(it) }.map { it.id }
-        return held.count { it !is FieldInput.Link || it.ids.any(there::contains) }
-    }
+    suspend fun valueCount(defId: String): Int = db.holding(shownValues(defId)).size
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
