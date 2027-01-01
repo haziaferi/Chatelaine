@@ -309,14 +309,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Deletes for good the items that went to the trash [TRASH_DAYS] days or more before [now] (wall-clock
-     * milliseconds); the number deleted. Each device runs it after each sync, never before one (a restore made on
-     * another device may wait in the folder), or with no sync folder as the trash is read: whichever purges first, the
-     * purge registry keeps the item from coming back (R59).
+     * milliseconds); the number deleted. With no sync folder it runs as the trash is read. [withFolder], each device
+     * runs it after each sync, never before one, and only [SYNC_GRACE_DAYS] days later: a restore made in time on
+     * another device may still be on its way. Whichever purges first, the purge registry keeps the item from coming
+     * back (R59).
      */
-    suspend fun purgeExpiredTrash(now: Long): Int {
+    suspend fun purgeExpiredTrash(now: Long, withFolder: Boolean = false): Int {
+        val days = if (withFolder) TRASH_DAYS + SYNC_GRACE_DAYS else TRASH_DAYS
         val doomed = ItemPurge()
         writes.write({
-            val due = items.trashed().filter { trashIsOver(requireNotNull(it.trashedAt), now) }
+            val due = items.trashed().filter { trashIsOver(requireNotNull(it.trashedAt), now, days) }
             doomed.collect(due.map { it.id })
         }) { store, _ -> doomed.purge(store) }
         return doomed.itemIds.size

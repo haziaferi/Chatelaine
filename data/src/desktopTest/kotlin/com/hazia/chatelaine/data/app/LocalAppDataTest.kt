@@ -3,6 +3,7 @@ package com.hazia.chatelaine.data.app
 import com.hazia.chatelaine.data.DATABASE_NAME
 import com.hazia.chatelaine.data.ITEM
 import com.hazia.chatelaine.data.PHOTO
+import com.hazia.chatelaine.data.TrashExpired
 import com.hazia.chatelaine.data.UNOPENABLE_SUFFIX
 import com.hazia.chatelaine.data.backup.restore
 import com.hazia.chatelaine.data.io.ByteSource
@@ -425,7 +426,7 @@ class LocalAppDataTest {
 
     /**
      * R152, R54: an item trashed on both devices and restored on one is not purged by the other, opened for the first
-     * time after day 30: it reads the restore from the folder before it deletes anything for good.
+     * time after day 37: it reads the restore from the folder before it deletes anything for good.
      */
     @Test
     fun aRestoreInTheFolderIsReadBeforeTheTrashIsPurged() = runBlocking {
@@ -445,7 +446,7 @@ class LocalAppDataTest {
         phone.inventory.restoreFromTrash(pins)
         phone.sync(folder)
 
-        at += 30 * day
+        at += 35 * day
         openAt(pcDir).use { pc ->
             pc.sync(folder)
             assertEquals(listOf("pins"), names(pc))
@@ -453,6 +454,83 @@ class LocalAppDataTest {
         phone.sync(folder)
         assertEquals(listOf("pins"), names(phone))
         phone.close()
+    }
+
+    /** Two devices on one folder, both at the time [wall]. */
+    private inner class TwoDevices(name: String) : AutoCloseable {
+        val day = 86_400_000L
+        var wall = System.currentTimeMillis()
+        val folder = DirectorySyncFolder(tmp.newFolder("sync-$name").toPath())
+        val phone = openAt(tmp.newFolder("phone-$name"))
+        val pc = openAt(tmp.newFolder("pc-$name"))
+
+        private fun openAt(dir: File) = File(dir, DATABASE_NAME).let { f ->
+            LocalAppData.open(f, dir, open = { openChatelaineDatabase(f) }, wallMillis = { wall })
+        }
+
+        override fun close() {
+            phone.close()
+            pc.close()
+        }
+    }
+
+    /**
+     * R152: restored on the phone on day 29, and the PC first syncs on day 31, before that change is in the folder: the
+     * item is hidden there, not gone, and comes back on both once the phone has synced.
+     */
+    @Test
+    fun aRestoreOfDay29ReachesADeviceThatSyncsOnDay31() = runBlocking {
+        TwoDevices("restored").use { d ->
+            val pins = d.phone.inventory.addItem("pins")
+            d.phone.inventory.trashItem(pins)
+            val trashed = d.phone.inventory.trash().single().trashedAt
+            d.phone.sync(d.folder)
+            d.pc.sync(d.folder)
+
+            d.wall = trashed + 29 * d.day
+            d.phone.inventory.restoreFromTrash(pins)
+            d.wall = trashed + 31 * d.day
+            d.pc.sync(d.folder)
+            assertEquals(emptyList(), names(d.pc))
+            assertEquals(0, d.pc.inventory.trashCount(d.wall), "past its days it is not offered")
+
+            d.phone.sync(d.folder)
+            d.pc.sync(d.folder)
+            assertEquals(listOf("pins"), names(d.phone))
+            assertEquals(listOf("pins"), names(d.pc))
+        }
+    }
+
+    /** R152: with a sync folder an item nobody restored shows nowhere from day 30, and is gone for good from day 37. */
+    @Test
+    fun anItemNobodyRestoredIsGoneFromDay37() = runBlocking {
+        TwoDevices("forgotten").use { d ->
+            val pins = d.phone.inventory.addItem("pins")
+            d.phone.inventory.addPhoto(pins, null, "a".repeat(64))
+            d.phone.inventory.trashItem(pins)
+            val trashed = d.phone.inventory.trash().single().trashedAt
+            d.phone.sync(d.folder)
+            d.pc.sync(d.folder)
+
+            for (at in listOf(30 * d.day, 37 * d.day - 1)) {
+                d.wall = trashed + at
+                for (one in listOf(d.phone, d.pc)) {
+                    one.sync(d.folder)
+                    assertEquals(0, one.inventory.trashCount(d.wall))
+                    assertTrue(one.inventory.trash().single().isOver(d.wall), "listed nowhere, still kept")
+                    assertFailsWith<TrashExpired> { one.inventory.restoreFromTrash(pins) }
+                    one.inventory.emptyTrash(emptySet(), d.wall)
+                    assertEquals(1, one.photos.of(pins).size, "Empty trash leaves it to the purge")
+                }
+            }
+
+            d.wall = trashed + 37 * d.day
+            for (one in listOf(d.pc, d.phone)) {
+                one.sync(d.folder)
+                assertEquals(emptyList(), one.inventory.trash())
+                assertEquals(emptyList(), one.photos.of(pins))
+            }
+        }
     }
 
     /** Every emission of [changes] in, and none more on its way. */
