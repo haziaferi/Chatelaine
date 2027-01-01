@@ -151,11 +151,11 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
                     .focusRing(source, RectangleShape)
                     .clickable(interactionSource = source, indication = null, role = Role.Button) { onOpenItem(mark.itemId) }
                     .semantics { selected = lit }
-                    .padding(start = spaceToken("xs")),
+                    .padding(start = spaceToken("xs"), top = spaceToken("s"), bottom = spaceToken("s")),
                 space = spaceToken("s"),
                 under = Alignment.End,
             ) {
-                BasicText(mark.name, style = type("body", p.ink))
+                BasicText(mark.name, style = type("name", p.ink))
             }
         }
         if (state.unmarked.isNotEmpty()) {
@@ -186,10 +186,10 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
     ) {
         BasicText(
             mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
-            style = type("body", p.ink),
+            style = type("name", p.ink),
         )
         ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
-        TextButton(s.removeMark, LineIcons.bin, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
+        TextButton(s.removeMark, LineIcons.x, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
     }
 }
 

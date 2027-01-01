@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.app.FileSettingsStore
@@ -187,6 +188,8 @@ class SizesWindowsTest {
         waitFor("marked-0")
         onNodeWithTag("regions-back").isSquare()
         onNodeWithTag("marked-0-remove").isSquare()
+        // space-s above and below the ✕; the rule is drawn inside.
+        onNodeWithTag("marked-0").assertHeightIsEqualTo(64.dp)
         assertSizes("Mark items")
     }
 

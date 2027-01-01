@@ -620,3 +620,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-29 · spec · changed · Evidence on R28 (every item of a split has the fields and their values); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R46 (the cursor in the field just added, Enter in Add tag); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R31 (the photo question waits for a sheet that stays open); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R29 (the new item picked by itself, made and marked with the keyboard) and R41 (Add photo and New photo open the camera at once, a mark with Enter, a frame without handles, the arrows beside the photo view's title) and R96 (the marking screen's list and bar as drawn); no rule's text changed · builder
