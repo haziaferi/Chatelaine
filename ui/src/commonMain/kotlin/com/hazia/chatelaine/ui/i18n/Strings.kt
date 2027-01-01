@@ -561,6 +561,7 @@ interface Strings {
     val deleteFieldAction: String
     fun deleteFieldTitle(name: String): String
     fun deleteFieldBody(n: Int): String
+    val deleteFieldBodyTrash: String
     val deleteField: String
     val pickField: String
 

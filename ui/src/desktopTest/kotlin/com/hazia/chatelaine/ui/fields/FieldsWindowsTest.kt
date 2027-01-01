@@ -155,6 +155,21 @@ class FieldsWindowsTest {
         assertNull(runBlocking { f.app.fields.allDefs() }.firstOrNull { it.name == "Brand" })
     }
 
+    /** Decision 8: the question says so when only an item in the trash holds a value, and does not say it holds none. */
+    @Test
+    fun deleteSaysWhenOnlyTheTrashHoldsAValue() = withSession { f ->
+        openFields()
+        onNodeWithTag("field-row-0").performClick()
+        waitText("field-pane-title", "Brand")
+        runBlocking { f.app.inventory.items().forEach { f.app.inventory.trashItem(it.id) } }
+        waitGone("field-item-0")
+        onNodeWithTag("field-delete").performClick()
+        waitText("delete-body", "Only items in the trash have a value. This can’t be undone.")
+        // Out of the trash while the question shows, it is counted again.
+        runBlocking { f.app.inventory.trash().forEach { f.app.inventory.restoreFromTrash(it.item.id) } }
+        waitText("delete-body", "Its one value is deleted. This can’t be undone.")
+    }
+
     /** Decision 9: Delete asks while a chip has the focus, as only a text field keeps the key to itself. */
     @Test
     fun deleteAsksAfterAChip() = withSession(seed = { it.fields.define("Size", FieldType.NUMBER) }) { _ ->

@@ -355,9 +355,28 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             .flatMap { it.optionIds }
             .groupingBy { it }.eachCount()
 
-    /** The choices of [defId] any value names, those of items in the trash included: a restored item has its own back. */
-    suspend fun choicesInUse(defId: String): Set<String> =
-        values.valuesOfDef(defId).mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
+    /**
+     * Whether an item in the trash holds a value in [defId], which [valueCount] leaves out: restored, it would come back
+     * without it. Not one whose days are over at [now], which no restore brings back.
+     */
+    suspend fun trashHoldsValues(defId: String, now: Long): Boolean {
+        val waiting = trashedIds { !trashIsOver(it, now) }
+        return db.holding(values.valuesOfDef(defId).filter { it.ownerId in waiting }).isNotEmpty()
+    }
+
+    /** The items in the trash whose time of going there is as [wanted]. */
+    private suspend fun trashedIds(wanted: (Long) -> Boolean): Set<String> =
+        items.trashed().filter { wanted(requireNotNull(it.trashedAt)) }.mapTo(HashSet()) { it.id }
+
+    /**
+     * The choices of [defId] any value names, those of items in the trash included: a restored item has its own back.
+     * Not those of one whose days are over at [now].
+     */
+    suspend fun choicesInUse(defId: String, now: Long): Set<String> {
+        val over = trashedIds { trashIsOver(it, now) }
+        return values.valuesOfDef(defId).filter { it.ownerId !in over }
+            .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
+    }
 
     private suspend fun attach(defId: String, aim: Aim) {
         writes.write({

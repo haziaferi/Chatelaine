@@ -126,6 +126,19 @@ class FieldsPhoneTest {
         assertNull(runBlocking { session.app.fields.get(shirt, brand) })
     }
 
+    /** Decision 8: the question says so when only an item in the trash holds a value. */
+    @Test
+    fun deleteSaysWhenOnlyTheTrashHoldsAValue() {
+        val (shirt, _) = brandOnShirt()
+        runBlocking { session.app.inventory.trashItem(shirt) }
+        openFields()
+        waitFor("field-row-0")
+        node("field-row-0").performClick()
+        waitFor("field-delete")
+        node("field-delete").performScrollTo().performClick()
+        waitText("delete-body", "Only items in the trash have a value. This can’t be undone.")
+    }
+
     /** Decision 6: a preset's page has no Delete, says why, and can be hidden. */
     @Test
     fun aPresetIsKept() {

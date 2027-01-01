@@ -570,6 +570,7 @@ object EnStrings : Strings {
             1 -> "Its one value is deleted."
             else -> "Its $n values are deleted."
         } + " This can’t be undone."
+    override val deleteFieldBodyTrash = "Only items in the trash have a value. This can’t be undone."
     override val deleteField = "Delete field"
     override val pickField = "Pick a field to see it here."
 

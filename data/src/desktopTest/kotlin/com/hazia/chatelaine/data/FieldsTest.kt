@@ -385,6 +385,36 @@ class FieldsTest {
         assertEquals(0, fields.valueCount(links))
     }
 
+    /**
+     * fields.md `deleteFieldBodyTrash`: a value only an item in the trash holds is known, though not counted; not one
+     * emptied, nor that of an item no restore can bring back any more.
+     */
+    @Test
+    fun aValueOfAnItemInTheTrashIsKnown() = run {
+        val note = fields.define("note", FieldType.TEXT)
+        val shelf = fields.define("shelf", FieldType.CHOICE, options = listOf("top"))
+        val top = fields.options(shelf).single().id
+        val jar = inventory.addItem("jar")
+        listOf(note, shelf).forEach { fields.attachToItem(it, jar) }
+        fields.set(jar, note, FieldInput.Text("brass"))
+        fields.set(jar, shelf, FieldInput.Choice(listOf(top)))
+        assertFalse(fields.trashHoldsValues(note, now), "not in the trash")
+
+        inventory.trashItem(jar)
+        val at = inventory.trash().single().trashedAt
+        assertEquals(0, fields.valueCount(note))
+        assertTrue(fields.trashHoldsValues(note, at))
+        assertTrue(fields.trashHoldsValues(note, at + 30 * DAY_MILLIS - 1))
+        assertFalse(fields.trashHoldsValues(note, at + 30 * DAY_MILLIS), "its days are over")
+        assertEquals(setOf(top), fields.choicesInUse(shelf, at))
+        assertEquals(emptySet(), fields.choicesInUse(shelf, at + 30 * DAY_MILLIS))
+
+        inventory.restoreFromTrash(jar)
+        fields.set(jar, note, FieldInput.Text(""))
+        inventory.trashItem(jar)
+        assertFalse(fields.trashHoldsValues(note, inventory.trash().single().trashedAt), "emptied")
+    }
+
     /** R44: a number, a date and a web link can be emptied; the other types take no empty text. */
     @Test
     fun aValueIsEmptied() = run {
