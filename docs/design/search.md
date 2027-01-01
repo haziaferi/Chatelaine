@@ -118,7 +118,9 @@ count 0).
   shows at a time: the undo bar after a removal, then the line after a delete (phone; a delete here ends an older undo
   bar, so its own Undo shows at once: 2026-12-29, `docs/design/item.md` P12), then an Item page closed
   unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
-  waits for its answer however long and would hide them all.
+  waits for its answer however long and would hide them all. A new place not saved from Move's picker ("New place “…”",
+  build) leaves the picker open, to be tried again: on the phone this bar shows in the sheet, under its title, and not at
+  the foot; on Windows at the foot, as the picker is a panel beside it.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
 - **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,

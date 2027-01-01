@@ -431,6 +431,31 @@ class FolderSyncTest {
         for (d in listOf(a, b)) assertEquals(listOf("allotment"), runBlocking { d.inventory.topLevelPlaces() }.map { it.name }, d.name)
     }
 
+    /** Made a site here and moved into a place there, whichever came last: it stays a site, at the top, on both. */
+    @Test
+    fun aSiteTheOtherDeviceMovedStaysAtTheTop() {
+        for (siteLast in listOf(true, false)) {
+            val w = world()
+            val a = w.Device("A")
+            val b = w.Device("B")
+            val garden = runBlocking { a.inventory.addPlace("garden") }
+            val house = runBlocking { a.inventory.addPlace("house") }
+            w.settle(listOf(a, b))
+
+            w.syncthing.now = if (siteLast) 2_000 else 1_000
+            runBlocking { a.inventory.setPlaceSite(garden, true) }
+            w.syncthing.now = if (siteLast) 1_000 else 2_000
+            runBlocking { b.inventory.movePlace(garden, house) }
+            w.syncthing.now = 3_000
+            w.settle(listOf(a, b))
+            for (d in listOf(a, b)) {
+                val place = runBlocking { d.inventory.getPlace(garden) }!!
+                assertTrue(place.isSite, "${d.name}, site last = $siteLast")
+                assertNull(place.parentId, "${d.name}, site last = $siteLast")
+            }
+        }
+    }
+
     /** a. The same for places. */
     @Test
     fun aPlaceCycleTwoDevicesMadeTogetherIsBrokenTheSameOnBoth() {

@@ -98,7 +98,7 @@ internal actual fun PlacePageLayout(
     LaunchedEffect(covered) { if (!covered) root.requestFocus() }
     Box(
         Modifier.fillMaxSize().background(LocalPalette.current.bg).then(frame.origin)
-            .onPreviewKeyEvent { placeKey(it, model, focus.any, leaving, onClose) }
+            .onPreviewKeyEvent { placeKey(it, model, focus.any, leaving, onClose = onClose) }
             .focusRequester(root).focusable(),
     ) {
         PlacePane(model, photoBytes, onOpenPlace, onOpenItem, onClose, frame, focus, onMarkItems = onMarkItems)
@@ -122,10 +122,13 @@ internal fun rememberPaneFrame() = remember { PaneFrame(mutableStateMapOf()) }
 /**
  * The place's keys (decision 14): Esc closes the delete question, then a panel, then puts back the name, notes or typed
  * field being edited, then closes the pane ([onClose]); Delete asks to delete the place, and Ctrl+Z takes back what the
- * undo bar shows, when no text field of the page has the focus ([fieldFocused]). A name typed in a panel is asked about
- * before Esc closes it ([leaving]).
+ * undo bar shows, when no text field of the page has the focus ([fieldFocused]), nor one beside it ([besideFocused]),
+ * from which Esc puts nothing back: what the page holds unsaved there is a save that failed, tried again as it closes. A
+ * name typed in a panel is asked about before Esc closes it ([leaving]).
  */
-internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, leaving: Leaving, onClose: () -> Unit): Boolean {
+internal fun placeKey(
+    e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, leaving: Leaving, besideFocused: Boolean = false, onClose: () -> Unit,
+): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val st = model.state.value
     return when {
@@ -153,11 +156,11 @@ internal fun placeKey(e: KeyEvent, model: PlaceModel, fieldFocused: Boolean, lea
         e.key == Key.Escape && fieldFocused && model.revertFields() -> true
         e.key == Key.Escape -> { onClose(); true }
         // Inside a text field, the field's own undo takes Ctrl+Z.
-        e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && !fieldFocused && st.undo != null -> {
+        e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && !fieldFocused && !besideFocused && st.undo != null -> {
             model.save { undo() }
             true
         }
-        e.key == Key.Delete && e.plain() && !fieldFocused && st.place != null -> {
+        e.key == Key.Delete && e.plain() && !fieldFocused && !besideFocused && st.place != null -> {
             model.launch { requestDelete() }
             true
         }

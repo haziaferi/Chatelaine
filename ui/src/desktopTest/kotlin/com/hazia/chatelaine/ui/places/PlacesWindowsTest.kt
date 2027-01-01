@@ -27,6 +27,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -46,7 +47,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlacesWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
 
     private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
         val dir = testDir()
@@ -55,13 +56,14 @@ class PlacesWindowsTest {
         try {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val failing = FailingApp(app)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-places")
                 onNodeWithTag("nav-places").performClick()
                 waitFor("places-screen")
-                check(Fixture(app, session))
+                check(Fixture(app, session, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -266,6 +268,24 @@ class PlacesWindowsTest {
         assertEquals(Route.Places, f.session.nav.stack.value.last())
         key(Key.Escape)
         waitFor("search-field")
+    }
+
+    /** A name whose save failed is not thrown away by Esc in the field: Esc closes the pane, which saves it again. */
+    @Test
+    fun escInTheFieldKeepsAnUnsavedName() = withSession(::homeSet) { f ->
+        waitFor("place-row-cellar")
+        onNodeWithTag("place-row-cellar").performClick()
+        waitFor("place-name")
+        onNodeWithTag("place-name").performTextClearance()
+        onNodeWithTag("place-name").performTextInput("Wine cellar")
+        f.failing.failing = true
+        onNodeWithTag("places-find").performClick()
+        f.failing.awaitFailure()
+        waitUntil(timeoutMillis = 5_000) { focused("places-find") }
+        f.failing.failing = false
+        onNodeWithTag("places-find").performKeyInput { pressKey(Key.Escape) }
+        waitGone("place-pane")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.places() }.any { it.name == "Wine cellar" } }
     }
 
     /** A place just added is in view, whatever was typed to find another; Places opened again shows them all. */

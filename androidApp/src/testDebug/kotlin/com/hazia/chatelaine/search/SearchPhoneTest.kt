@@ -608,4 +608,38 @@ class SearchPhoneTest {
         waitFor("undo-text")
         node("undo-text").assertTextContains("Moved 1 item to Attic", substring = true)
     }
+
+    /** search.md "States": a new place not saved says so in the sheet, which stays open to try again, and not at the foot too. */
+    @Test
+    fun aNewPlaceNotSavedSaysSoInTheSheet() {
+        sewingSet()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            val mine = AppSession(app, session.settings, scope, deviceTag = "en-GB")
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            waitRows(6)
+            node("row-0").performTouchInput { longClick() }
+            waitFor("search-move")
+            node("search-move").performClick()
+            waitFor("move-field")
+            node("move-field").performTextInput("Attic")
+            waitFor("move-new")
+            app.failing = true
+            node("move-new").performClick()
+            waitFor("search-failed-text")
+            val bars = compose.onAllNodes(hasTestTag("search-failed-text")).fetchSemanticsNodes()
+            assertEquals(1, bars.size)
+            val sheetTop = node("sheet-title").fetchSemanticsNode().boundsInRoot.bottom
+            val field = node("move-field").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("between the title and the field", bars.single().boundsInRoot.let { it.top >= sheetTop && it.bottom <= field })
+            app.failing = false
+            node("move-new").performClick()
+            waitGone("move-new")
+            node("move-confirm").assertIsEnabled()
+            assertFalse(exists("search-failed-text"))
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        }
+    }
 }

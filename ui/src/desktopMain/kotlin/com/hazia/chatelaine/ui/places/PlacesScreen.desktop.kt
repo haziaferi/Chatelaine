@@ -129,7 +129,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             closeNew()
             return true
         }
-        if (page != null && placeKey(e, page, paneFields.any || findFocused, leaving) { model.open(null) }) return true
+        if (page != null && placeKey(e, page, paneFields.any, leaving, besideFocused = findFocused) { model.open(null) }) return true
         if (page?.state?.value?.covered == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {

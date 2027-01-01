@@ -623,3 +623,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-30 · spec · changed · Evidence on R09 (a place found by typing in Places); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R29 (recent places and a new place in the move pickers); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R32 (a top-level place made a site and back; a new place opens once added); no rule's text changed · builder
+- 2027-01-01 · spec · changed · Evidence on R32 (a site the other device moved into a place stays a site); no rule's text changed · builder
