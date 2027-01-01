@@ -810,4 +810,53 @@ class SelectionModelTest {
         delay(300)
         assertTrue(m.state.value.moveRows.none { it.place.name == "Attic" }, "the places were read for a closed picker")
     }
+
+    /** search.md S2: the last places used on this device, while nothing is typed; with no place at all, that is known once read. */
+    @Test
+    fun theMovePickerOffersTheLastPlacesUsed() = withApp { app, scope ->
+        val inv = app.inventory
+        val pins = inv.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        assertFalse(m.state.value.moveNone)
+        m.openMove()
+        m.state.await { it.moveNone }
+        m.closeMove()
+
+        val home = inv.addPlace("Home", isSite = true)
+        val used = listOf("Attic", "Box", "Cellar", "Drawer").map { inv.addPlace(it, home) }
+        for (place in used) inv.placeItem(inv.addItem("thing"), place)
+        m.openMove()
+        val s = m.state.await { it.moveRecent.size == 3 && it.moveRows.size == 5 }
+        assertFalse(s.moveNone)
+        assertEquals(listOf("Home › Drawer", "Home › Cellar", "Home › Box"), s.moveRecent.map { it.label })
+        m.setMoveText("att")
+        assertTrue(m.state.await { it.moveRows.size == 1 }.moveRecent.isEmpty())
+    }
+
+    /** place.md decision 7: a new place from the picker is made once and picked; one not saved says so, and can be tried again. */
+    @Test
+    fun aNewPlaceFromTheMovePicker() = withApp { real, scope ->
+        val pins = real.inventory.addItem("Pins")
+        val app = FailingApp(real)
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveNone }
+        m.setMoveText(" Attic ")
+        assertEquals("Attic", m.state.value.moveNew)
+        app.failing = true
+        m.write { newMovePlace() }
+        assertTrue(m.state.await { it.writeFailed }.moveFailed)
+        app.failing = false
+        m.write { newMovePlace() }
+        m.write { newMovePlace() }
+        val s = m.state.await { it.movePick != null }
+        val attic = real.inventory.places().single()
+        assertEquals(attic.id, s.movePick)
+        assertNull(s.moveNew)
+        assertFalse(s.writeFailed)
+        m.confirmMove()
+        assertEquals(attic.id, real.inventory.getItem(pins)?.placeId)
+    }
 }

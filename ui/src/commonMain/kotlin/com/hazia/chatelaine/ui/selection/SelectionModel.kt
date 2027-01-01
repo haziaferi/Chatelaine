@@ -17,6 +17,9 @@ import com.hazia.chatelaine.ui.photo.PlacePhotoAsks
 import com.hazia.chatelaine.ui.photo.photosNow
 import com.hazia.chatelaine.ui.place.MoveKind
 import com.hazia.chatelaine.ui.place.MoveRow
+import com.hazia.chatelaine.ui.place.RECENT_PLACES
+import com.hazia.chatelaine.ui.place.placeToMake
+import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.search.tagPath
 import kotlinx.coroutines.CancellationException
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
@@ -62,7 +66,9 @@ const val UNDO_MILLIS = 10_000L
  * selected items' tags ("sewing › buttons"), as the pickers' rows show them. [writeFailed] while the last tag write failed, for [UNDO_MILLIS] at most, until the next write or a change of
  * the selection; [failures] counts the failed writes, so each one is read out anew. [lastMove] is the last bulk move
  * while its Undo lasts, [photoAsk] the photo question after it; the move picker ([SelectionModel.openMove]) shows
- * [moveRows] for [moveText], with [movePick] the row picked.
+ * [moveRows] for [moveText], under up to 3 [moveRecent] places while nothing is typed, with [movePick] the row picked and
+ * [moveMade] the name of the place just made in it; [moveNone] once read with no place at all, [moveFailed] while the
+ * write that failed is that of a new place.
  */
 data class SelectionState(
     val selected: Set<String> = emptySet(),
@@ -79,7 +85,14 @@ data class SelectionState(
     val moveText: String = "",
     val moveRows: List<MoveRow> = emptyList(),
     val movePick: String? = null,
+    val moveRecent: List<MoveRow> = emptyList(),
+    val moveNone: Boolean = false,
+    val moveMade: String? = null,
+    val moveFailed: Boolean = false,
 ) {
+    /** The place the move picker offers to make, by the name typed (place.md decision 7). */
+    val moveNew: String? get() = placeToMake(moveText, moveMade)
+
     val tagNames: List<String>? get() = allTags?.filter { it.parentId == null }?.map { it.name }
 }
 
@@ -296,10 +309,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     @Volatile
     private var movePlaces: Map<String, Place>? = null
 
+    /** The places items were last put in on this device, newest first: read with [movePlaces]. */
+    @Volatile
+    private var lastUsed: List<String> = emptyList()
+
     /** The move picker opens: every place as a tree, nothing picked (search.md S2, the Item page's picker). */
     fun openMove() {
         moveOpen = true
-        _state.update { it.copy(moveText = "", movePick = null) }
+        _state.update { it.copy(moveText = "", movePick = null, moveMade = null, moveFailed = false) }
         scope.launch { readMovePlaces() }
     }
 
@@ -320,6 +337,31 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     fun pickMove(placeId: String) = _state.update { it.copy(movePick = placeId) }
 
+    private val making = Mutex()
+
+    /**
+     * "New place “…”" (place.md decision 7): makes a top-level place of the name typed and picks it. One at a time: a
+     * second quick tap makes no other.
+     */
+    suspend fun newMovePlace() {
+        if (!making.tryLock()) return
+        try {
+            val name = _state.value.moveNew ?: return
+            _state.update { it.copy(moveFailed = false) }
+            val made = try {
+                app.inventory.addPlace(name)
+            } catch (e: Exception) {
+                _state.update { it.copy(moveFailed = true) }
+                throw e
+            }
+            readMovePlaces()
+            // Typed on meanwhile, the list may not have it: then it is not picked.
+            _state.update { it.copy(moveMade = name, movePick = made.takeIf { id -> it.moveRows.any { row -> row.place.id == id } } ?: it.movePick) }
+        } finally {
+            making.unlock()
+        }
+    }
+
     /** The move picker left the screen: its places are not followed any more. */
     fun closeMove() {
         moveOpen = false
@@ -335,6 +377,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     private suspend fun readMovePlaces() {
         val all = try {
+            lastUsed = app.inventory.recentPlaces(RECENT_PLACES).map { it.id }
             app.inventory.places().associateBy { it.id }
         } catch (e: CancellationException) {
             throw e
@@ -349,8 +392,14 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     private fun showMoveRows(all: Map<String, Place>) = _state.update {
         val rows = placeTree(all, it.moveText) { MoveKind.Target }
-        // As the Item page's picker: a pick no longer listed is no pick.
-        it.copy(moveRows = rows, movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } })
+        val recent = if (it.moveText.isBlank()) lastUsed.mapNotNull { id -> all[id] } else emptyList()
+        it.copy(
+            moveRows = rows,
+            moveRecent = recent.map { p -> MoveRow(p, 0, MoveKind.Target, placePath(p.id, all)) },
+            moveNone = all.isEmpty(),
+            // As the Item page's picker: a pick no longer listed is no pick.
+            movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } },
+        )
     }
 
     /**

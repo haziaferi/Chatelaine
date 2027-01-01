@@ -2,6 +2,7 @@ package com.hazia.chatelaine.search
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -583,5 +584,28 @@ class SearchPhoneTest {
         assertTrue(compose.reachedByTalkBack("sheet-title"))
         assertTrue(compose.reachedByTalkBack("sheet-close"))
         for (tag in listOf("search-field", "row-1", "tag-remove")) assertFalse(tag, compose.reachedByTalkBack(tag))
+    }
+
+    /** search.md S2: the last places used on this device, and a new one made of the name typed. */
+    @Test
+    fun recentAndNewPlacesInTheBulkMove() {
+        sewingSet()
+        runBlocking {
+            val inv = session.app.inventory
+            inv.placeItem(inv.addItem("Lamp"), inv.addPlace("Sewing box"))
+        }
+        waitRows(7)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("search-move")
+        node("search-move").performClick()
+        waitFor("move-earlier-0")
+        node("move-earlier-heading").assertTextEquals("Recent places")
+        node("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        node("move-new").performClick()
+        waitGone("move-new")
+        node("move-confirm").assertIsEnabled().performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextContains("Moved 1 item to Attic", substring = true)
     }
 }

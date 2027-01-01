@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.ui.item
 
+import com.hazia.chatelaine.ui.FailingApp
 import kotlinx.coroutines.delay
 import com.hazia.chatelaine.core.sync.Stamp
 import com.hazia.chatelaine.data.DeviceKind
@@ -49,7 +50,7 @@ class ItemSecondPassTest {
         val open = m.state.await { it.moveRows.size == 3 }
         assertEquals(listOf("Home", "Bathroom", "Cabinet"), open.moveRows.map { it.place.name })
         assertEquals(listOf(0, 1, 2), open.moveRows.map { it.depth })
-        assertTrue(open.moveEarlier.isEmpty())
+        assertTrue(open.moveRecent.isEmpty())
         m.pickMove(cabinet)
         assertTrue(m.confirmMove())
         val placed = m.state.await { it.placeState == PlaceState.Placed }
@@ -65,15 +66,15 @@ class ItemSecondPassTest {
         assertTrue(m.moveTo(bathroom))
         m.state.await { it.item?.placeId == bathroom }
         m.openMove()
-        val again = m.state.await { it.moveRows.isNotEmpty() && it.moveEarlier.isNotEmpty() }
+        val again = m.state.await { it.moveRows.isNotEmpty() && it.moveRecent.isNotEmpty() }
         // The current place reads "now"; the place it was in before is offered first.
-        assertEquals(listOf(cabinet), again.moveEarlier.map { it.id })
+        assertEquals(listOf(cabinet), again.moveRecent.map { it.place.id })
         assertEquals(MoveKind.Now, again.moveRows.single { it.place.id == bathroom }.kind)
-        // Typing filters the tree flat, and hides the earlier places.
+        // Typing filters the tree flat, and hides the recent places.
         m.setMoveText("cab")
         val found = m.state.await { it.moveRows.size == 1 }
         assertEquals("Cabinet", found.moveRows.single().place.name)
-        assertTrue(found.moveEarlier.isEmpty())
+        assertTrue(found.moveRecent.isEmpty())
         m.closeSheet()
 
         // Moving an item taken out puts it back (R30).
@@ -546,5 +547,47 @@ class ItemSecondPassTest {
         val s = m.state.await { shelf in it.fieldsEarlier }
         val was = m.earlierField(shelf).last { it.fieldInput == FieldInput.Choice(listOf(top)) }
         assertEquals("Top", lostText(EnStrings, s, was))
+    }
+
+    /** P15: three recent places: this item's own earlier ones first, then the last used on this device, each once. */
+    @Test
+    fun recentPlacesAreTheItemsOwnThenTheDevices() = withApp { app, scope ->
+        val inv = app.inventory
+        val (attic, box, cellar, drawer) = listOf("Attic", "Box", "Cellar", "Drawer").map { inv.addPlace(it) }
+        val id = inv.addItem("Drill", attic)
+        inv.placeItem(id, box) // its own earlier place: Attic
+        for ((name, place) in listOf("Saw" to attic, "Tape" to cellar, "Pins" to drawer, "Glue" to box)) inv.placeItem(inv.addItem(name), place)
+        val m = page(app, id, scope)
+        m.openMove()
+        val s = m.state.await { it.moveRecent.size == 3 }
+        assertEquals(listOf(attic, drawer, cellar), s.moveRecent.map { it.place.id })
+
+        // Picked there, it is lit in the tree too, and Move here takes it.
+        m.pickMove(drawer)
+        assertTrue(m.confirmMove())
+        assertEquals(drawer, app.inventory.getItem(id)?.placeId)
+    }
+
+    /** place.md decision 7: a new place from the picker is picked; one not saved is said in the picker, its name kept. */
+    @Test
+    fun aNewPlaceFromThePicker() = withApp { real, scope ->
+        val id = real.inventory.addItem("Drill")
+        val app = FailingApp(real)
+        val m = page(app, id, scope)
+        m.openMove()
+        m.setMoveText("Attic")
+        app.failing = true
+        assertFalse(m.newMovePlace())
+        assertTrue(m.state.value.saidInSheet)
+        assertEquals("Attic", m.state.value.moveNew)
+        assertNull(m.state.value.movePick)
+        app.failing = false
+        assertTrue(m.newMovePlace())
+        assertFalse(m.state.value.saidInSheet)
+        val attic = real.inventory.places().single()
+        assertEquals(attic.id, m.state.await { it.moveRows.size == 1 }.movePick)
+        assertNull(m.state.value.moveNew)
+        assertTrue(m.confirmMove())
+        assertEquals(attic.id, real.inventory.getItem(id)?.placeId)
     }
 }

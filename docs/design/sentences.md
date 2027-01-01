@@ -32,6 +32,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `emptyResultsTitle` | Nessun risultato per «Forbici» | Nothing matches “Scissors” |
 | `addedCount` (1) | Aggiunti ora · 1 | Added just now · 1 |
 | `addedCount` (2) | Aggiunti ora · 2 | Added just now · 2 |
+| `newPlaceNamed` | Nuovo posto «Bagno» | New place “Bathroom” |
 | `addedItem` | Aggiunto «Forbici» | Added “Scissors” |
 | `saveFailed` | Non è stato possibile salvare «Forbici». Tocca Aggiungi per riprovare. | Couldn’t save “Scissors”. Tap Add to try again. |
 | `saveFailedWindows` | Non è stato possibile salvare «Forbici». Premi Invio per riprovare. | Couldn’t save “Scissors”. Press Enter to try again. |
@@ -497,6 +498,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `takenOut` | In uso | Taken out |
 | `inItsPlace` | Al suo posto | In its place |
 | `earlierPlaces` | Posti precedenti | Earlier places |
+| `recentPlaces` | Posti recenti | Recent places |
 | `allPlaces` | Tutti i posti | All places |
 | `earlierWhyOwn` | I tuoi valori precedenti e quelli sostituiti da una modifica successiva su un altro dispositivo. Se ne ripristini uno, torna a essere quello attuale su tutti i dispositivi. | Your own earlier values, and those another device’s later edit replaced. Restoring one makes it current again, everywhere. |
 | `earlierTags` | Etichette precedenti | Earlier tags |

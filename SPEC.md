@@ -674,7 +674,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 | Photo first | photographed first, then named; it comes with stage 4's logging from a photo (R79) |
 | Settled area | placed in a settled area that was photographed as a whole (R41) |
 
-**Evidence:** Name only: `ItemTagTest.itemExistsWithNameOnlyAndIsUnplaced`, `QuickAddModelTest.addByNameOnlyIsUnplaced`. Settled area: `RegionTest.makeAndMarkSavesTheItemHereWithItsMark`, and on the screens `RegionsPhoneTest.makeAndMarkIt` and `RegionsWindowsTest.makeAndMarkIt`, 2026-12-15. Not built: photo first; the camera opens only from an item or place already saved. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+**Evidence:** Name only: `ItemTagTest.itemExistsWithNameOnlyAndIsUnplaced`, `QuickAddModelTest.addByNameOnlyIsUnplaced`. Settled area: `RegionTest.makeAndMarkSavesTheItemHereWithItsMark`, and on the screens `RegionsPhoneTest.makeAndMarkIt` and `RegionsWindowsTest.makeAndMarkIt`, 2026-12-15. A place given later, from the recent ones or made in the picker: `PlaceTest.recentPlacesAreThisDevicesNewestFirst`, `ItemSecondPassTest.recentPlacesAreTheItemsOwnThenTheDevices` and `aNewPlaceFromThePicker`, `ItemPhoneTest.recentAndNewPlacesInThePicker`, `ItemWindowsTest.recentPlacesHeadThePicker` and `theFirstPlaceIsMadeInThePicker`, for several items `recentAndNewPlacesInTheBulkMove` in `SearchPhoneTest` and `SearchWindowsTest`, 2026-12-30. Not built: photo first; the camera opens only from an item or place already saved. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** Each of the three paths (name only; photo first, then name; placed in a settled area) ends in a saved item: name only from stage 2, a settled area from stage 3, photo first from stage 4 (R100).
 
@@ -714,6 +714,8 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 ### D-R32 · Place tree
 
 **Rule:** Places nest freely in a tree of any depth, such as house › floor › bedroom › chest of drawers › drawer › partition, and the user can skip or add levels. Several sites are allowed.
+
+**Evidence:** Any depth, and no place inside itself or what it holds: `PlaceTest.placesNestToAnyDepth`, `placeCannotMoveIntoItsDescendant`, `placeCannotMoveIntoItsOwnTree`; sites: `PlaceTest.sitesStayTopLevel`, `sitesAndTopLevelAreApart`; a top-level place made a site and back at any time, what it holds staying: `PlaceTest.aTopLevelPlaceIsMadeASiteAndBack`, `FolderSyncTest.aPlaceMadeASiteReachesTheOtherDevice`, `PlaceModelTest.theBoxMakesASiteAndBack`, and `aSiteIsMadeATopLevelPlaceAndBack` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30; a new place made in the move picker: `PlaceModelTest.aNewPlaceInThePickerIsMadeOnceAndPicked`, `aNewPlaceFromThePickerIsPicked` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30. Not built: the map (stage 6). Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** The tree house › floor › bedroom › chest of drawers › drawer › partition can be made, a drawer can sit directly in a room, two sites can exist, and a place cannot be moved inside itself or inside a place it holds. At stage 6, R10 passes with its map running from drawer partitions up to several houses.
 

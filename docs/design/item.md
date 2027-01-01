@@ -228,6 +228,7 @@ exist; everything above stands unless a row here changes it.
 | `earlier-N-who` | where an earlier value came from | type `meta`, `colour-sub` | same |
 | `outdated`, … | the photo question | the Place page's | same |
 | `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's recent places (P15) and the heading "All places" | as the picker's rows | same |
+| `move-new`, `move-none` | a new place of the name typed; no place yet | the Place page's picker (`docs/design/place.md`) | same |
 
 | Key | English | Italian |
 |---|---|---|

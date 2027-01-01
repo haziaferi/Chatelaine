@@ -25,7 +25,6 @@ import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.NavButton
 import com.hazia.chatelaine.ui.components.PickRow
-import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.place.PlacePhotosQuestion
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
@@ -46,7 +45,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.ui.components.PickerHeading
-import com.hazia.chatelaine.ui.place.PlaceRows
+import com.hazia.chatelaine.ui.place.MovePicker
 import com.hazia.chatelaine.ui.place.MoveConfirm
 
 /**
@@ -185,11 +184,11 @@ private fun Modifier.atMostHalfHeight() = layout { measurable, constraints ->
  * What sits where Search's undo bar sits, one at a time: the undo bar after a bulk move (search.md S2); the undo bar
  * after a removal; after a cleared selection; the line after a delete ([notice]; Windows shows it in the empty pane
  * instead, and passes none); an Item page closed unsaved, with Open; the bar after a failed tag write; else the photo
- * question after a move (S3). The unsaved page and the delete line come before the failed write, which would otherwise
+ * question after a move (S3). With [saidInSheet] the open sheet has that failure. The unsaved page and the delete line come before the failed write, which would otherwise
  * hide them for its time. The photo question waits for its answer, however long, so everything else shows over it.
  */
 @Composable
-internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier, undoTip: String? = null) {
+internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchNotice?, modifier: Modifier, undoTip: String? = null, saidInSheet: Boolean = false) {
     val sel by model.selection.state.collectAsState()
     val unsaved by items.unsavedItems.collectAsState()
     val s = LocalStrings.current
@@ -207,7 +206,7 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
             cleared != null -> UndoBar(s.selectionCleared, model.selection::undoShown, modifier, undoTip = undoTip)
             notice != null -> NoticeBar(notice, model::undoDelete, modifier, undoTip = undoTip)
             unsaved.isNotEmpty() -> UnsavedBar(items, modifier)
-            sel.writeFailed -> WriteFailedBar(sel, modifier)
+            sel.writeFailed -> if (!saidInSheet) WriteFailedBar(sel, modifier)
             ask != null -> PlacePhotosQuestion(ask, modifier, onClose = model.selection::closePhotoQuestion) { outdated ->
                 model.selection.write { answerPhotos(outdated) }
             }
@@ -216,29 +215,21 @@ internal fun SearchFootBar(model: SearchModel, items: ItemPages, notice: SearchN
 }
 
 /**
- * The bulk move's picker (search.md S2), the Item page's place picker for several items: "Find a place", every place
- * as a tree, sites first, indented `space-l` a level; a row picks; "Move here", in the picker's foot ([BulkMoveFoot]),
- * moves the selection there.
+ * The bulk move's picker (search.md S2), the Item page's place picker for several items ([MovePicker]): "Find a place", the
+ * places used last on this device, every place as a tree, sites first, and a new place of the name typed; a row picks;
+ * "Move here", in the picker's foot ([BulkMoveFoot]), moves the selection there.
  */
 @Composable
 internal fun BulkMoveBody(selection: SelectionModel, state: SelectionState, focusModifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    val p = LocalPalette.current
     DisposableEffect(selection) {
         selection.followMove()
         onDispose { selection.closeMove() }
     }
-    SearchField(
-        state.moveText, selection::setMoveText, focusModifier, testTag = "move-field", placeholder = s.findPlace,
-        icon = LineIcons.find, label = s.findPlace,
+    MovePicker(
+        state.moveText, selection::setMoveText, state.moveRows, state.movePick, selection::pickMove, state.moveNew,
+        { selection.write { newMovePlace() } }, focusModifier,
+        recent = state.moveRecent, allHeading = state.moveText.isBlank(), none = state.moveNone,
     )
-    if (state.moveText.isBlank()) {
-        BasicText(
-            s.allPlaces, Modifier.testTag("move-all-heading").padding(top = spaceToken("l"), bottom = spaceToken("xs")).semantics { heading() },
-            style = type("meta-strong", p.sub),
-        )
-    }
-    PlaceRows(state.moveRows, state.movePick, selection::pickMove)
 }
 
 /** The bulk move picker's foot: Move here, once a row is picked. */

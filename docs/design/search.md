@@ -236,7 +236,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 |---|---|---|---|
 | `search-move` | item/move-many, "Move…" | the toolbar's outlined button, height `size-target`, type `action` | same |
 | `result-N-place` | the place on a row | type `meta`, `colour-sub`, under the tags line | the Place column, type `meta` |
-| `move-title`, `move-close`, `move-field`, `move-all-heading`, `move-N`, `move-confirm` | the picker: title, close, find a place, "All places", place rows, item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
+| `move-title`, `move-close`, `move-field`, `move-earlier-heading`, `move-earlier-N`, `move-all-heading`, `move-N`, `move-new`, `move-none`, `move-confirm` | the picker: title, close, find a place, "Recent places" and their rows, "All places", place rows, a new place of the name typed, "No places yet", item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
 | `undo-text`, `undo` | "Moved 3 items to …", edit/undo | stage 2's undo bar | same |
 | `outdated-text`, `outdated-close`, `outdated-keep`, `outdated-raise` | the photo question; its ✕; photo/keep, photo/outdated | the Item page's photo question (outlined buttons) | same |
 

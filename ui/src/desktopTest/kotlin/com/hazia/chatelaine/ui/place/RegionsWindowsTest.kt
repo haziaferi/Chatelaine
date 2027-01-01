@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
@@ -299,7 +300,7 @@ class RegionsWindowsTest {
     fun replacingAMarkedPhotoAsksFirst() = withSession(cabinet(marked = true, outdated = true)) { f ->
         openCabinet()
         waitFor("place-flag-new")
-        onNodeWithTag("place-flag-new").performClick()
+        onNodeWithTag("place-flag-new").performScrollTo().performClick()
         waitFor("replace-dialog")
         onNodeWithTag("replace-title").assertTextEquals("Replace this photo?")
         onNodeWithTag("replace-body").assertTextEquals("Its mark goes with it; mark the item again on the new one.")

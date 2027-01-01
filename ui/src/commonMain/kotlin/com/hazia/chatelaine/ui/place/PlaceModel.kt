@@ -183,7 +183,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * item from.
  * [undo] what the undo bar offers to take back, as the Item page's: a tag, a field or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
- * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
+ * ([movePicked]: [movePick], null for the top level), [moveMade] the name of the place just made in it; [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
  * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them;
  * [unseen] those among them that no draft keeps and the page has not shown yet.
@@ -228,6 +228,7 @@ data class PlacePageState(
     val movePicked: Boolean = false,
     val draft: String = "",
     val movePick: String? = null,
+    val moveMade: String? = null,
     val deleting: PlaceDeletePreview? = null,
     val typed: String = "",
     val word: String = "",
@@ -247,6 +248,9 @@ data class PlacePageState(
 ) {
     /** The open sheet itself says that its change was not saved; the page's foot, under it, does not. */
     val saidInSheet: Boolean get() = failed && sheet != null && failedHere != null
+
+    /** The place the move picker offers to make, by the name typed (decision 7). */
+    val moveNew: String? get() = placeToMake(moveText, moveMade)
 
     /** The open sheet has a line of its own to show: that failure, or what was just added. */
     val sheetSays: Boolean get() = saidInSheet || added != null
@@ -396,7 +400,14 @@ class PlaceModel(
                 viewingPhoto = s.viewingPhoto && photo != null,
                 deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
                 moveTop = if (place.parentId == null) MoveKind.Now else MoveKind.Target,
-            ).let { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, all, it.moveText)) else it }
+            ).let {
+                when {
+                    it.sheet != PlaceSheet.Move -> it
+                    // Made a site on another device meanwhile: it does not move.
+                    place.isSite -> it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, failedHere = null)
+                    else -> it.withMoveRows(moveRows(place, all, it.moveText))
+                }
+            }
         }
     }
 
@@ -729,12 +740,17 @@ class PlaceModel(
         return true
     }
 
+    // ---- Where it is (decision 3, R32) ----
+
+    /** The box "A separate site": a top-level place becomes a site, or a site a top-level place; what is inside stays. */
+    suspend fun setSite(on: Boolean): Boolean = write("site") { app.inventory.setPlaceSite(placeId, on) }
+
     // ---- Moving (decision 7, R29) ----
 
     fun openMove() {
         val place = _state.value.place ?: return
         if (place.isSite) return
-        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null) }
+        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null, moveMade = null, failedHere = null) }
         own.launch { showMove() }
     }
 
@@ -785,6 +801,29 @@ class PlaceModel(
 
     /** A row of the picker picked ([parentId] null: the top level); Move here then moves there. */
     fun pickMove(parentId: String?) = _state.update { it.copy(movePicked = true, movePick = parentId) }
+
+    private val making = Mutex()
+
+    /**
+     * "New place “…”" (`move-new`): makes a top-level place of the name typed and picks it. One at a time: a second quick
+     * tap makes no other.
+     */
+    suspend fun newMovePlace(): Boolean {
+        if (!making.tryLock()) return false
+        try {
+            val name = _state.value.moveNew ?: return false
+            var id: String? = null
+            sheetWrote(write("new place") { id = app.inventory.addPlace(name) })
+            val made = id ?: return false
+            refreshMove()
+            _state.update {
+                if (it.sheet == PlaceSheet.Move) it.copy(moveMade = name, movePicked = true, movePick = made).withMoveRows(it.moveRows) else it
+            }
+            return true
+        } finally {
+            making.unlock()
+        }
+    }
 
     /** Move here (`move-confirm`): to the row picked; nothing while none is. */
     suspend fun confirmMove(): Boolean {
