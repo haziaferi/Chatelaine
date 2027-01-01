@@ -379,6 +379,10 @@ class FieldsTest {
         fields.addLink(jar, links, lid)
         inventory.trashItem(lid)
         assertEquals(1, fields.valueCount(links), "it comes back with the item")
+        assertEquals(mapOf(lid to "lid", jar to "jar"), inventory.itemNames(listOf(lid, jar)))
+        now = inventory.trash().single().trashedAt + 30 * DAY_MILLIS
+        assertEquals(0, fields.valueCount(links), "its days are over, though a sync folder keeps it a week more")
+        assertEquals(mapOf(jar to "jar"), inventory.itemNames(listOf(lid, jar)))
         fields.removeLink(jar, links, lid)
         fields.addLink(jar, links, shelf)
         inventory.deletePlace(shelf)

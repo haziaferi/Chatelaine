@@ -285,6 +285,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
     }
 
+    /** The names of those of [itemIds] still kept, by id: one in the trash is named too, until its days there are over. */
+    suspend fun itemNames(itemIds: Collection<String>): Map<String, String> {
+        val now = writes.clock.now()
+        return readChunked(itemIds.distinct()) { items.items(it) }
+            .filter { item -> item.trashedAt?.let { trashIsOver(it, now) } != true }.associate { it.id to it.name }
+    }
+
     /**
      * How many items the trash lists at [now], without reading them: one past its [TRASH_DAYS] days
      * ([TrashedItem.isOver]) only waits to be purged and is not counted.
@@ -1122,7 +1129,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             placeCount,
             parentId = place.parentId?.takeIf { !place.isSite && it != id && places.place(it) != null },
             empty = itemCount + placeCount == 0 && place.notes.isBlank() && photos.photosOfPlace(id).isEmpty() &&
-                placeLinks.linksOfPlace(id).isEmpty() && db.holding(fieldValues.valuesOfOwner(id)).isEmpty(),
+                placeLinks.linksOfPlace(id).isEmpty() && db.holding(fieldValues.valuesOfOwner(id), writes.clock.now()).isEmpty(),
         )
     }
 

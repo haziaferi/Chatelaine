@@ -204,6 +204,23 @@ class PlaceModelTest {
         m.close()
     }
 
+    /** A place whose notes are emptied as the question opens (the cursor left them) goes with the word once typed. */
+    @Test
+    fun aPlaceEmptiedUnderItsQuestionGoes() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Shed")
+        inv.setPlaceNotes(id, "the left key")
+        val m = PlaceModel(app, id, scope)
+        m.state.await { !it.loading }
+        m.requestDelete()
+        assertFalse(m.state.await { it.deleting != null }.deleting!!.empty)
+        inv.setPlaceNotes(id, "")
+        m.setTyped("delete")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getPlace(id))
+        m.close()
+    }
+
     /** Decision 9, R152: an empty place, or an empty site, is deleted without a word typed. */
     @Test
     fun anEmptyPlaceNeedsNoWord() = withApp { app, scope ->

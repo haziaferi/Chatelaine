@@ -1126,7 +1126,8 @@ class PlaceModel(
         }
         val asked = shown ?: return false
         val now = preview("delete") ?: return false
-        if (now != asked) {
+        // Asked with the word and emptied since, it goes: the word is typed.
+        if (now.copy(empty = asked.empty) != asked || asked.empty && !now.empty) {
             _state.update { if (it.gone) it else it.copy(deleting = now, typed = "") }
             return false
         }

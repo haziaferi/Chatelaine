@@ -9,13 +9,14 @@ import com.hazia.chatelaine.data.sync.readChunked
 
 /**
  * Those of [rows] with something in them: not one emptied, nor one whose links all point to what is gone for good; a
- * link to an item in the trash comes back with it.
+ * link to an item in the trash comes back with it, unless its days there are over at [now].
  */
-internal suspend fun ChatelaineDatabase.holding(rows: List<FieldValueEntity>): List<FieldValueEntity> {
+internal suspend fun ChatelaineDatabase.holding(rows: List<FieldValueEntity>, now: Long): List<FieldValueEntity> {
     // One this version cannot read is a value all the same.
     val held = rows.map { it to runCatching { decodeInput(it.json) }.getOrNull() }.filter { (_, input) -> input?.holdsNothing != true }
     val linked = held.mapNotNull { (_, input) -> input as? FieldInput.Link }.flatMap { it.ids }.distinct()
-    val there = readChunked(linked) { itemDao().items(it) }.mapTo(HashSet()) { it.id } +
+    val there = readChunked(linked) { itemDao().items(it) }
+        .filter { item -> item.trashedAt?.let { trashIsOver(it, now) } != true }.mapTo(HashSet()) { it.id } +
         readChunked(linked) { placeDao().places(it) }.map { it.id }
     return held.filter { (_, input) -> input !is FieldInput.Link || input.ids.any(there::contains) }.map { it.first }
 }
@@ -346,7 +347,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). Not one
      * emptied, nor one whose links all point to what is gone for good; a link to an item in the trash comes back with it.
      */
-    suspend fun valueCount(defId: String): Int = db.holding(shownValues(defId)).size
+    suspend fun valueCount(defId: String): Int = db.holding(shownValues(defId), writes.clock.now()).size
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
@@ -361,7 +362,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      */
     suspend fun trashHoldsValues(defId: String, now: Long): Boolean {
         val waiting = trashedIds { !trashIsOver(it, now) }
-        return db.holding(values.valuesOfDef(defId).filter { it.ownerId in waiting }).isNotEmpty()
+        return db.holding(values.valuesOfDef(defId).filter { it.ownerId in waiting }, now).isNotEmpty()
     }
 
     /** The items in the trash whose time of going there is as [wanted]. */
