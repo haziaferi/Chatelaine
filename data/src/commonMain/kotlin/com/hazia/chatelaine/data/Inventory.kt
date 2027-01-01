@@ -881,6 +881,12 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }
     }
 
+    /**
+     * The places items were last put in on this device, newest first, each once, at most [limit]: read from the items'
+     * own place stamps (item.md P15). A place that is gone is left out.
+     */
+    suspend fun recentPlaces(limit: Int): List<Place> = places.recentlyUsed(writes.clock.device, limit).toPlaces()
+
     /** The sites (decision 5), by name. */
     suspend fun sites(): List<Place> =
         places.allPlaces().filter { it.isSite }.toPlaces().sortedWith(byName { it.name to it.id })
@@ -1118,9 +1124,17 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
     suspend fun setPlaceNotes(placeId: String, notes: String, seen: String? = null) =
         editPlace(placeId, NOTES, mapOf("notes" to notes), seen?.let { mapOf("notes" to it) })
 
-    private suspend fun editPlace(placeId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>?) {
+    /** Makes a top-level place a site, or a site a top-level place (place.md decision 3); what it holds stays as it is. */
+    suspend fun setPlaceSite(placeId: String, isSite: Boolean) =
+        editPlace(placeId, SITE, mapOf("isSite" to isSite), null) {
+            require(!isSite || it.parentId == null || places.place(it.parentId) == null) { "a site is at the top of a place tree" }
+        }
+
+    private suspend fun editPlace(
+        placeId: String, group: String, changes: Map<String, Any?>, seen: Map<String, Any?>?, check: suspend (PlaceEntity) -> Unit = {},
+    ) {
         writes.write({
-            requireNotNull(places.place(placeId)) { "no place $placeId" }
+            check(requireNotNull(places.place(placeId)) { "no place $placeId" })
             mapOf(PLACE_TABLE to listOf(placeId))
         }) { store, _ ->
             val row = requireNotNull(store.row(placeId)) { "no $PLACE_TABLE row $placeId" }

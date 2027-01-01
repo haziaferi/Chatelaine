@@ -410,6 +410,27 @@ class FolderSyncTest {
         }
     }
 
+    /** place.md decision 3: the box "A separate site" is an edit like any other, beside a new name from the other device. */
+    @Test
+    fun aPlaceMadeASiteReachesTheOtherDevice() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val garden = runBlocking { a.inventory.addPlace("garden") }
+        w.settle(listOf(a, b))
+
+        w.syncthing.now = 1_000
+        runBlocking { a.inventory.setPlaceSite(garden, true) }
+        runBlocking { b.inventory.renamePlace(garden, "allotment") }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) assertEquals(listOf("allotment"), runBlocking { d.inventory.sites() }.map { it.name }, d.name)
+
+        w.syncthing.now = 2_000
+        runBlocking { b.inventory.setPlaceSite(garden, false) }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) assertEquals(listOf("allotment"), runBlocking { d.inventory.topLevelPlaces() }.map { it.name }, d.name)
+    }
+
     /** a. The same for places. */
     @Test
     fun aPlaceCycleTwoDevicesMadeTogetherIsBrokenTheSameOnBoth() {
