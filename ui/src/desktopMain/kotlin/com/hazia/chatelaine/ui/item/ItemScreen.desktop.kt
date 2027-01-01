@@ -358,7 +358,7 @@ internal fun ItemPhotoDialog(model: ItemModel) {
     val photo = state.photos.getOrNull(viewing) ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val focus = rememberPhotoFocus(asking = state.deletingPhoto != null, flagged = item.photoOutdated)
+    val focus = rememberPhotoFocus(asking = state.deletingPhoto != null, flagged = item.photoOutdated, turns = state.photos.size > 1)
     val title = if (state.photos.size > 1) s.photoCount(item.name, viewing + 1, state.photos.size) else item.name
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })

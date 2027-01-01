@@ -234,6 +234,24 @@ class PhotoWindowsTest {
         onNodeWithTag("photo-next").assertIsFocused()
     }
 
+    /** The other device deletes a photo while an arrow has the focus: the arrows go, and the focus stays in the view. */
+    @Test
+    fun theArrowsGoingLeaveTheFocusInThePhoto() = withSession(pins(photos = 2)) { f ->
+        openPins()
+        waitFor("item-photo-1")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins · 1 of 2")
+        waitForIdle()
+        onNodeWithTag("photo-next").requestFocus()
+        onNodeWithTag("photo-next").assertIsFocused()
+        runBlocking { f.app.photos.remove(f.app.photos.of(pinsId(f)).last().id) }
+        waitText("photo-title", "Pins")
+        waitGone("photo-next")
+        waitForIdle()
+        onNodeWithTag("photo-close").assertIsFocused()
+        tabStaysInThePhoto()
+    }
+
     /** One photo has nothing to turn to: no arrows. */
     @Test
     fun onePhotoHasNoArrows() = withSession(pins(photos = 1)) {
