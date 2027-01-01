@@ -6,8 +6,11 @@ import com.hazia.chatelaine.data.Place
 import com.hazia.chatelaine.data.PlaceCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.data.searchWords
 import com.hazia.chatelaine.ui.ScreenReads
 import com.hazia.chatelaine.ui.place.InsideRow
+import com.hazia.chatelaine.ui.place.MoveKind
+import com.hazia.chatelaine.ui.place.placeTree
 import com.hazia.chatelaine.ui.selection.UNDO_MILLIS
 import com.hazia.chatelaine.ui.components.Unsaved
 import kotlinx.coroutines.CancellationException
@@ -25,7 +28,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * What the Places screen shows (docs/design/places.md). [sites] and [places] are the sites and the top-level places
- * outside a site, each with what it holds through its tree. [newOpen] while the New place sheet (phone) or panel
+ * outside a site, each with what it holds through its tree. [find] what is typed in "Find a place", and [found] the places
+ * it finds, which then show in their stead (decision 7). [newOpen] while the New place sheet (phone) or panel
  * (Windows) shows, with [draft] its name and [draftSite] its check. [openId] is the place open in Windows' pane.
  * [deletedElsewhere] while the notice of a place deleted on another device shows. [failed] while the last write
  * failed, [failures] counting them.
@@ -34,6 +38,8 @@ data class PlacesState(
     val loading: Boolean = true,
     val sites: List<InsideRow> = emptyList(),
     val places: List<InsideRow> = emptyList(),
+    val find: String = "",
+    val found: List<FoundPlace> = emptyList(),
     val newOpen: Boolean = false,
     val draft: String = "",
     val draftSite: Boolean = false,
@@ -44,7 +50,16 @@ data class PlacesState(
     val failures: Int = 0,
 ) {
     val empty: Boolean get() = !loading && sites.isEmpty() && places.isEmpty()
+
+    /** Something is typed to find places by. */
+    val finding: Boolean get() = searchWords(find).isNotEmpty()
+
+    /** The ids of the places listed now, in order. */
+    val listed: List<String> get() = (if (finding) found.map { it.row } else sites + places).map { it.place.id }
 }
+
+/** A place found by what is typed, at its [path] ("Home › Bathroom"). */
+data class FoundPlace(val row: InsideRow, val path: String)
 
 /**
  * The Places screen (R09, R29, R30). Its lists are read while it is on screen ([reads]), again after every change to
@@ -61,15 +76,31 @@ class PlacesModel(
     /** The lists, read while the screen is on screen. */
     internal val reads = ScreenReads(scope, { app.changes(PLACE_TABLE, ITEM) }) { read() }
 
+    /** Every place, and what each holds, as last read: what is typed finds among these, no keystroke reading them again. */
+    private class Known(val places: Map<String, Place> = emptyMap(), val counts: Map<String, PlaceCount> = emptyMap()) {
+        fun row(place: Place) = InsideRow(place, counts[place.id] ?: PlaceCount(0, 0))
+
+        fun found(text: String): List<FoundPlace> =
+            if (searchWords(text).isEmpty()) emptyList()
+            else placeTree(places, text) { MoveKind.Target }.map { FoundPlace(row(it.place), it.label) }
+    }
+
+    @Volatile
+    private var known = Known()
+
     private suspend fun read() {
         val inventory = app.inventory
         val sites = inventory.sites()
         val tops = inventory.topLevelPlaces().filter { !it.isSite }
-        val counts = inventory.placeCounts((sites + tops).map { it.id })
-        fun rows(list: List<Place>) = list.sortedWith { a, b -> compareNames(a.name, b.name) }
-            .map { InsideRow(it, counts[it.id] ?: PlaceCount(0, 0)) }
-        _state.update { it.copy(loading = false, sites = rows(sites), places = rows(tops)) }
+        val all = inventory.places().associateBy { it.id }
+        val now = Known(all, inventory.placeCounts(all.keys.toList()))
+        known = now
+        fun rows(list: List<Place>) = list.sortedWith { a, b -> compareNames(a.name, b.name) }.map(now::row)
+        _state.update { it.copy(loading = false, sites = rows(sites), places = rows(tops), found = now.found(it.find)) }
     }
+
+    /** "Find a place" (decision 7): the places [text] finds, by path; empty, the whole list is back. */
+    fun setFind(text: String) = _state.update { it.copy(find = text, found = known.found(text)) }
 
     // ---- New place (decision 4) ----
 
@@ -112,7 +143,8 @@ class PlacesModel(
             failed()
             return null
         }
-        _state.update { it.copy(newOpen = false, draft = "", draftSite = false, failed = false) }
+        // The new place is in the list, whatever was typed to find another.
+        _state.update { it.copy(newOpen = false, draft = "", draftSite = false, failed = false, find = "", found = emptyList()) }
         return id
     }
 

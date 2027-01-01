@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -203,5 +205,87 @@ class PlacesWindowsTest {
         onNodeWithTag("new-place-site").assertIsOn()
         val toggles = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
         assertEquals(1, toggles.fetchSemanticsNodes().size)
+    }
+
+    private fun ComposeUiTest.focused(tag: String) = runCatching { onNodeWithTag(tag).assertIsFocused() }.isSuccess
+
+    /** Decision 7: the field at the top finds a place anywhere in the tree, by its path; a click opens it, the field empty again shows all. */
+    @Test
+    fun aPlaceIsFoundByItsPath() = withSession(::homeSet) {
+        waitFor("place-row-home")
+        onNodeWithTag("places-find").performTextInput("home hall")
+        waitFor("place-row-hallway")
+        onNodeWithTag("place-row-hallway").assertTextContains("Home › Hallway", substring = true).assertTextContains("2 items", substring = true)
+        for (tag in listOf("place-row-home", "place-row-cellar", "sites-heading", "places-heading")) assertTrue(!exists(tag), tag)
+
+        onNodeWithTag("place-row-hallway").performClick()
+        waitText("place-path-0", "Home")
+        assertTrue(exists("place-row-hallway"), "the places found stay as one opens")
+        onNodeWithTag("places-find").performTextClearance()
+        waitFor("place-row-cellar")
+        waitFor("sites-heading")
+
+        onNodeWithTag("places-find").performTextInput("attic")
+        waitText("empty-title", "Nothing matches “attic”")
+        assertTrue(!exists("place-row-home"))
+    }
+
+    /** Decision 7, the field's keys as Search's: Ctrl+F, the arrows and Enter from the field, Delete its own, Esc step by step. */
+    @Test
+    fun theFindFieldsKeys() = withSession(::homeSet) { f ->
+        waitFor("place-row-home")
+        onNodeWithTag("places-screen").performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.F); keyUp(Key.CtrlLeft) }
+        waitUntil(timeoutMillis = 5_000) { focused("places-find") }
+        fun key(key: Key) = onNodeWithTag("places-find").performKeyInput { pressKey(key) }
+
+        onNodeWithTag("places-find").performTextInput("ho")
+        waitFor("place-row-home")
+        waitGone("place-row-cellar")
+        key(Key.Enter)
+        waitText("place-path", "A site")
+        waitForIdle()
+        assertTrue(focused("places-find"), "opening from the field leaves the cursor in it")
+        key(Key.Delete)
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"), "Delete in the field is the field's")
+
+        onNodeWithTag("places-find").performTextClearance()
+        waitFor("place-row-cellar")
+        key(Key.DirectionDown)
+        waitText("place-path", "Top level")
+        waitForIdle()
+        assertTrue(focused("places-find"))
+
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        key(Key.Escape)
+        waitGone("place-pane")
+        assertTrue(!exists("place-row-cellar"))
+        key(Key.Escape)
+        waitFor("place-row-cellar")
+        assertEquals(Route.Places, f.session.nav.stack.value.last())
+        key(Key.Escape)
+        waitFor("search-field")
+    }
+
+    /** A place just added is in view, whatever was typed to find another; Places opened again shows them all. */
+    @Test
+    fun theFieldIsEmptyAfterANewPlaceAndAfterLeaving() = withSession(::homeSet) {
+        waitFor("place-row-home")
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        onNodeWithTag("place-new").performClick()
+        waitFor("new-place-field")
+        onNodeWithTag("new-place-field").performTextInput("Garage")
+        onNodeWithTag("new-place-add").performClick()
+        waitFor("place-row-garage")
+        waitFor("place-row-cellar")
+
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        onNodeWithTag("places-back").performClick()
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cellar")
     }
 }

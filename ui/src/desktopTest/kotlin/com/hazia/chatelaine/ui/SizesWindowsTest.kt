@@ -146,7 +146,7 @@ class SizesWindowsTest {
         open(session, Route.Places)
         waitFor("place-row-home")
         onNodeWithTag("places-back").isSquare()
-        assertSizes("Places", "place-new")
+        assertSizes("Places", "place-new", "places-find")
         press("place-new", shows = "new-place-add")
         onNodeWithTag("places-panel").assertWidthIsEqualTo(Tokens.size.getValue("panel"))
         onNodeWithTag("pop-close").isSquare()

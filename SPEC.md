@@ -338,7 +338,7 @@ The app is working when all the scenarios below succeed. The stage plan (R100) n
 
 **Rule:** Open the bathroom cabinet under the sink in the app and see which cleaning supplies were logged there, so the scale remover is not bought twice. It is an Inventory scenario: it relies only on what was logged, never on a new photo.
 
-**Evidence:** `PlaceTest.beforeBuyingListsTheCabinet`, and the same steps on the screens in `PlacePhoneTest` and `PlacesWindowsTest`, 2026-12-19. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+**Evidence:** `PlaceTest.beforeBuyingListsTheCabinet`, and the same steps on the screens in `PlacePhoneTest` and `PlacesWindowsTest`, 2026-12-19; the cabinet found by typing in Places: `PlacesModelTest.whatIsTypedFindsPlacesByTheirPath`, and `aPlaceIsFoundByItsPath` in `PlacePhoneTest` and `PlacesWindowsTest`, 2026-12-30. Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** The steps succeed end to end, as stage 3's gate requires (R100).
 
@@ -715,7 +715,7 @@ checks the manifest, the cloud-backup rules and `dependenciesInfo`.
 
 **Rule:** Places nest freely in a tree of any depth, such as house › floor › bedroom › chest of drawers › drawer › partition, and the user can skip or add levels. Several sites are allowed.
 
-**Evidence:** Any depth, and no place inside itself or what it holds: `PlaceTest.placesNestToAnyDepth`, `placeCannotMoveIntoItsDescendant`, `placeCannotMoveIntoItsOwnTree`; sites: `PlaceTest.sitesStayTopLevel`, `sitesAndTopLevelAreApart`; a top-level place made a site and back at any time, what it holds staying: `PlaceTest.aTopLevelPlaceIsMadeASiteAndBack`, `FolderSyncTest.aPlaceMadeASiteReachesTheOtherDevice`, `PlaceModelTest.theBoxMakesASiteAndBack`, and `aSiteIsMadeATopLevelPlaceAndBack` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30; a new place made in the move picker: `PlaceModelTest.aNewPlaceInThePickerIsMadeOnceAndPicked`, `aNewPlaceFromThePickerIsPicked` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30. Not built: the map (stage 6). Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
+**Evidence:** Any depth, and no place inside itself or what it holds: `PlaceTest.placesNestToAnyDepth`, `placeCannotMoveIntoItsDescendant`, `placeCannotMoveIntoItsOwnTree`; sites: `PlaceTest.sitesStayTopLevel`, `sitesAndTopLevelAreApart`; a top-level place made a site and back at any time, what it holds staying: `PlaceTest.aTopLevelPlaceIsMadeASiteAndBack`, `FolderSyncTest.aPlaceMadeASiteReachesTheOtherDevice`, `PlaceModelTest.theBoxMakesASiteAndBack`, and `aSiteIsMadeATopLevelPlaceAndBack` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30; a new place made in the move picker: `PlaceModelTest.aNewPlaceInThePickerIsMadeOnceAndPicked`, `aNewPlaceFromThePickerIsPicked` in `PlacePhoneTest` and `PlaceWindowsTest`, 2026-12-30; a new place opens once added, on both platforms: `PlacePhoneTest.listNewPlaceAndItsPage`, `PlacesWindowsTest.newPlaceOpensInThePane`, 2026-12-30. Not built: the map (stage 6). Not checked yet: the walks of stage 3's gate (`docs/evidence/stage3-walk.md`).
 
 **Acceptance:** The tree house › floor › bedroom › chest of drawers › drawer › partition can be made, a drawer can sit directly in a room, two sites can exist, and a place cannot be moved inside itself or inside a place it holds. At stage 6, R10 passes with its map running from drawer partitions up to several houses.
 
