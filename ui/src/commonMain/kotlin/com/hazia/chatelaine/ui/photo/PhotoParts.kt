@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,6 +50,8 @@ import com.hazia.chatelaine.ui.components.LineIcon
 import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.TitleRow
+import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
@@ -60,8 +62,6 @@ import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
-import com.hazia.chatelaine.ui.components.rememberPicture
-import com.hazia.chatelaine.ui.components.TitleRow
 
 /*
  * What the Item and Place pages share for their photos (item.md P11, place.md decision 12, camera.md decisions 4
@@ -191,19 +191,21 @@ internal expect fun LightSystemIcons()
 
 /**
  * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
- * photo ([asking]), the outdated line ([flagged]) or the arrows ([turns]: a sync can leave one photo; the arrows
- * coming take it from nothing). Else the screen
- * behind would take it, and Tab with it. Its ✕ has it, where it shows.
+ * photo ([asking]), the outdated line ([flagged]) or an arrow ([onArrows]; they show while the photo [turns], and a
+ * sync can leave one photo). Else the screen behind would take it, and Tab with it. Its ✕ has it, where it shows.
  */
 @Composable
-internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean, turns: Boolean = false): FocusRequester {
+internal fun rememberPhotoFocus(
+    asking: Boolean,
+    flagged: Boolean,
+    turns: Boolean = false,
+    onArrows: () -> Boolean = { false },
+): FocusRequester {
     val focus = remember { FocusRequester() }
-    var turned by remember { mutableStateOf(turns) }
+    // Read as the arrows go, before they lose it.
+    val held = remember(turns) { !turns && onArrows() }
     LaunchedEffect(asking, flagged) { if (!asking) runCatching { focus.requestFocus() } }
-    LaunchedEffect(turns) {
-        if (turned && !turns && !asking) runCatching { focus.requestFocus() }
-        turned = turns
-    }
+    LaunchedEffect(held) { if (held && !asking) runCatching { focus.requestFocus() } }
     return focus
 }
 
