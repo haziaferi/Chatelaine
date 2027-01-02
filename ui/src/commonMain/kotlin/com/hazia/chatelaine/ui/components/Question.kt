@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -48,6 +49,8 @@ private const val DOWN = 0.3f
  * Every question of the app, over a scrim: [title], [body], the typed word's [field] where a delete asks for one, then
  * [keepLabel] (outlined) and [confirmLabel] (filled; not enabled until [ready]). Without a field Keep has the focus, so
  * Enter keeps; Esc keeps too. [wide] (Windows) holds it to `panel-wide`, its buttons at the right and Keep's key shown.
+ * A touched button takes no focus on the phone, so there the question itself holds it: a field of the page behind it
+ * would keep the cursor and the keyboard.
  *
  * It sits 30 % down, or higher where it would not fit (a phone with its keyboard up); what is still too tall scrolls
  * over the buttons, which stay in view. While it is open the keyboard's focus goes round its own controls, and a
@@ -72,6 +75,10 @@ fun QuestionDialog(
     val first = remember { FocusRequester() }
     val keep = remember { FocusRequester() }
     val confirm = remember { FocusRequester() }
+    val hold = remember { FocusRequester() }
+    // Held and not only cleared, or Esc on a keyboard would reach nothing.
+    val holds = !wide && field == null
+    if (holds) LaunchedEffect(Unit) { hold.requestFocus() }
     BoxWithConstraints(
         Modifier.fillMaxSize()
             // On the whole window, not on the card: a screen reader leaves out what a named pane covers.
@@ -83,7 +90,8 @@ fun QuestionDialog(
                 } else {
                     false
                 }
-            },
+            }
+            .then(if (holds) Modifier.focusRequester(hold).focusTarget() else Modifier),
     ) {
         Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { } })
         val shape = shapeToken("control")

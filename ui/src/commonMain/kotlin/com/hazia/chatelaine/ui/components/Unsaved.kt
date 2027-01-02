@@ -1,17 +1,11 @@
 package com.hazia.chatelaine.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -87,17 +81,11 @@ internal fun UnsavedQuestion(leaving: Leaving, wide: Boolean, now: Unsaved? = nu
     val (asked, _) = leaving.asked ?: return
     val unsaved = now as? Unsaved.Rename ?: asked
     val s = LocalStrings.current
-    // A touched button takes no focus on the phone: left to the field, the keyboard's Add would still save the name.
-    // Held here and not only cleared, or Esc on a keyboard would reach nothing.
-    val hold = remember { FocusRequester() }
-    if (!wide) LaunchedEffect(Unit) { hold.requestFocus() }
     SystemBack(enabled = true, leaving::keep)
     val (title, body) = when (unsaved) {
         is Unsaved.Name -> s.deleteTitle(unsaved.name) to s.nameNotSaved
         is Unsaved.Rename -> s.deleteNewNameTitle to s.nameStays(unsaved.kept)
         is Unsaved.Field -> (if (unsaved.name.isBlank()) s.deleteNewFieldTitle else s.deleteTitle(unsaved.name)) to s.fieldNotSaved
     }
-    Box(if (wide) Modifier else Modifier.focusRequester(hold).focusTarget()) {
-        QuestionDialog("unsaved", title, body, s.keepIt, s.delete, leaving::keep, leaving::delete, wide)
-    }
+    QuestionDialog("unsaved", title, body, s.keepIt, s.delete, leaving::keep, leaving::delete, wide)
 }
