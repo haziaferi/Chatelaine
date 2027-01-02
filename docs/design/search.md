@@ -22,7 +22,7 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | 2 | How selecting starts on the phone | a long press on a row; the check boxes appear then. A box on every row was the round's default, but it breaks R95 (search is daily, bulk tagging monthly) |
 | 3 | The selection when the search changes | kept; the toolbar and the sheet titles count every selected item, shown or not |
 | 4 | Where Quick add starts | "New item" beside the search field |
-| 5 | The word for unplaced | "Not placed" on the filter (the SPEC's state stays "unplaced"; the Item page uses the same words); a row in a list shows "–" and reads out "Not placed": a result (S5), and since 2027-01-02 (owner) Quick add's rows, a tag's picking screen, links and the trash |
+| 5 | The word for unplaced | "Not placed" on the filter (the SPEC's state stays "unplaced"; the Item page uses the same words); a row in a list shows "–" and reads out "Not placed": a result (S5), and since 2027-01-02 (owner) a tag's picking screen, with its places as here, Quick add's rows, links and the trash |
 | 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s (longer when Android's "Time to take action" setting asks for it; the same holds for every undo bar and notice) or until the next action |
 | 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |

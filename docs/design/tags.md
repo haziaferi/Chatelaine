@@ -217,7 +217,7 @@ from the tag.
 | # | Decision | Chosen |
 |---|---|---|
 | A1 | The way in | "Add items…" (outlined, + icon) on every tag page and pane: under "Show its items" when items carry the tag, alone where it would be when none does. "No items carry it yet." stays a line, not a button: a button says what tapping does |
-| A2 | The picking screen | Search with selection on from the start: every item, the search field, the matching tags and the filter chips as on Search; the title "Add items to “red skirt”"; a tap anywhere on a row ticks or unticks it, and rows have no › (nothing opens from here) |
+| A2 | The picking screen | Search with selection on from the start: every item, the search field, the matching tags and the filter chips as on Search; the title "Add items to “red skirt”"; a tap anywhere on a row ticks or unticks it, and rows have no › (nothing opens from here). Each row shows its place as in Search (search.md S5; owner, 2027-01-02): under the tags on the phone, in a Place column on Windows |
 | A3 | Items that carry the tag | shown ticked; unticking one takes the tag off it on save, and only this tag: a parent the item carries itself stays |
 | A4 | Items that carry it only through a sub-tag (a parent's page) | ticked, the box in `colour-sub`, "through “red skirt”" on the row; not changeable here (it would mean removing the sub-tag) |
 | A5 | Picks and searches | the picks stay whatever the search shows, so items can be gathered from several searches; the save bar counts all of them: "6 picked, 1 unticked · 3 not shown" |
@@ -227,7 +227,7 @@ from the tag.
 | A9 | Windows | the same screen in the window, as Search's layout (field at the top, grid rows, the content width); Ctrl+F finds, Ctrl+S saves, Esc as A7; the tag's pane has "Add items…" under "Show its items" |
 | A10 | One recorded look-alike (R96) | "Add items…" in the tag's pane and "Add a kind" at the list's foot, both on the wide Windows page: the same + and the verb "Add", by the rule of one glyph per meaning (Checks, kept warnings); an outlined button against a ghost one |
 
-Elements: `tag-add-items` (tag/add-items); `tag-items-title`, `tag-items-close`; rows `row-N` with `row-N-select`;
+Elements: `tag-add-items` (tag/add-items); `tag-items-title`, `tag-items-close`; rows `row-N` with `row-N-select` and `result-N-place`;
 `suggest-tag-N`; `picked-count`, `tag-items-save` (tag/save-items, the screen's one primary); `leave-dialog`,
 `leave-title`, `leave-body`, `leave-keep`, `leave-confirm`; `tag-items-failed-text` after a failed save (the Item
 page's `itemActionFailed`).

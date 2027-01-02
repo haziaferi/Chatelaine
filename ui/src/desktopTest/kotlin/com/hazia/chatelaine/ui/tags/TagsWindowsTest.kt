@@ -16,8 +16,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -475,6 +477,27 @@ class TagsWindowsTest {
         onNodeWithTag("kind-remove-confirm").performClick()
         waitGone("kind-remove-dialog")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.kinds() }.size == 4 }
+    }
+
+    /** tags.md A2: each row has its place under "Place", as in Search, and stands under the heads though it has no ›. */
+    @Test
+    fun pickingShowsEachItemsPlace() = withSession(::sewingSet) { f ->
+        runBlocking {
+            val inv = f.app.inventory
+            inv.addItem("Zip", inv.addPlace("Drawer", inv.addPlace("Chest")))
+        }
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitText("tag-title", "sewing")
+        onNodeWithTag("tag-add-items").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("row-3") }
+        onNodeWithTag("result-3-place", useUnmergedTree = true).assertTextEquals("Chest › Drawer")
+        onNodeWithTag("result-0-place", useUnmergedTree = true).assertTextEquals("Not placed")
+        for ((head, cell) in listOf("Tags" to "sewing", "Place" to "Chest › Drawer")) {
+            fun left(text: String) = onAllNodes(hasText(text), useUnmergedTree = true).let { all ->
+                all.fetchSemanticsNodes().indices.map { all[it].getUnclippedBoundsInRoot() }.maxBy { it.top }.left
+            }
+            assertEquals(left(head), left(cell), "$cell stands under $head")
+        }
     }
 
     /**

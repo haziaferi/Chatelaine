@@ -604,7 +604,7 @@ actual fun SearchScreen(
                         results.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) { SearchEmpty(state, model) }
                         else -> Column(Modifier.weight(1f)) {
                             ResultCount(results.size)
-                            GridHead(place = true)
+                            GridHead()
                             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
                                 itemsIndexed(results, key = { _, item -> item.id }) { i, item ->
                                     val id = item.id
@@ -801,9 +801,9 @@ actual fun SearchScreen(
 /** As many tags as `matchingTags` gives the type-ahead. */
 private const val MAX_SUGGESTIONS = 8
 
-/** The grid's column heads (Name, Tags, and Place with [place]) over the rows, in `meta` `colour-sub`. */
+/** The grid's column heads (Name, Tags, Place) over the rows, in `meta` `colour-sub`. */
 @Composable
-internal fun GridHead(place: Boolean = false) {
+internal fun GridHead() {
     val p = LocalPalette.current
     val s = LocalStrings.current
     Row(
@@ -815,7 +815,7 @@ internal fun GridHead(place: Boolean = false) {
         Spacer(Modifier.width(sizeToken("target")))
         BasicText(s.colName, Modifier.weight(1f), style = type("meta", p.sub))
         BasicText(s.colTags, Modifier.weight(1f), style = type("meta", p.sub))
-        if (place) BasicText(s.colPlace, Modifier.weight(1f), style = type("meta", p.sub))
+        BasicText(s.colPlace, Modifier.weight(1f), style = type("meta", p.sub))
         Spacer(Modifier.size(sizeToken("icon")))
     }
 }

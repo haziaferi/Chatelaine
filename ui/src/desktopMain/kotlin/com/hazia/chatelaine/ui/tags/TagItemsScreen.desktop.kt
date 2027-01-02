@@ -149,6 +149,9 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                                     notes = listOfNotNull(through?.let(s::throughSubTag)),
                                     locked = through != null,
                                     opens = false,
+                                    place = search.rowPlaces[id],
+                                    words = search.resultWords,
+                                    placeTag = "result-$i-place",
                                 )
                             }
                         }

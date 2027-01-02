@@ -127,7 +127,8 @@ fun ItemRow(
             if (placeText != null) {
                 BasicText(marked(placeText, words, FontWeight.SemiBold), Modifier.weight(1f).then(placeSemantics), style = type("meta", p.sub))
             }
-            if (opens) Icon(LineIcons.chevron, color = p.sub)
+            // A row that opens nothing keeps the ›'s room: its columns stand under their heads.
+            if (opens) Icon(LineIcons.chevron, color = p.sub) else Spacer(Modifier.size(sizeToken("icon")))
         }
     } else {
         Row(

@@ -247,6 +247,25 @@ class TagsPhoneTest {
         waitGone("delete-dialog")
     }
 
+    /** tags.md A2: each row has its place under the tags, as in Search. */
+    @Test
+    fun pickingShowsEachItemsPlace() {
+        runBlocking {
+            val inv = session.app.inventory
+            inv.addTag("gifts")
+            inv.addItem("Candles", inv.addPlace("Drawer", inv.addPlace("Chest")))
+            inv.addItem("Ribbon")
+        }
+        openTags()
+        waitFor("tag-row-0")
+        node("tag-row-0").performClick()
+        waitFor("tag-add-items")
+        node("tag-add-items").performScrollTo().performClick()
+        waitFor("row-1")
+        compose.onNodeWithTag("result-0-place", useUnmergedTree = true).assertTextEquals("Chest › Drawer")
+        compose.onNodeWithTag("result-1-place", useUnmergedTree = true).assertTextEquals("Not placed")
+    }
+
     /** Decision 5: a tag on nothing gets the plain question: no word, Keep it focused. */
     @Test
     fun aTagOnNothingIsDeletedWithoutTheWord() {

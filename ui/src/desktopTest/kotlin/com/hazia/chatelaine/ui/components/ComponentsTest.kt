@@ -249,7 +249,7 @@ class ComponentsTest {
         assertEquals("×12", countShown(12, approx = false))
     }
 
-    /** A row without a place line (Quick add, a tag's picking screen) shows "–" for no place and reads out "not placed". */
+    /** A row without a place line (Quick add) shows "–" for no place and reads out "not placed". */
     @Test
     fun aRowWithoutAPlaceLineShowsADash() = show({
         Column {
