@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -353,12 +354,15 @@ class RegionsWindowsTest {
         assertBare("region-1")
     }
 
-    /** As drawn (`regions-*`): the names of the Marked list and of the bar in type `name`, and Remove mark with a ✕. */
+    /**
+     * As drawn (`regions-*`): the names of the Marked list and of the bar in type `name`, its two buttons
+     * `size-target` high with their words in `action`, and Remove mark with a ✕.
+     */
     @Test
     fun theListAndTheBarAreAsDrawn() = withSession(cabinet(marked = true)) { _ ->
-        fun weightIn(tag: String): FontWeight? {
+        fun weightIn(tag: String, words: String = "Bleach"): FontWeight? {
             val results = mutableListOf<TextLayoutResult>()
-            onNode(hasText("Bleach") and (hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag))), useUnmergedTree = true)
+            onNode(hasText(words) and (hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag))), useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
             return results.single().layoutInput.style.fontWeight
         }
@@ -368,9 +372,13 @@ class RegionsWindowsTest {
         onNodeWithTag("region-0").performClick()
         waitFor("region-selected")
         assertEquals(Tokens.type.getValue("name").weight, weightIn("region-selected-name"))
+        for ((tag, words) in listOf("region-open" to "Open", "region-remove" to "Remove mark")) {
+            assertEquals(Tokens.size.getValue("target"), onNodeWithTag(tag).getUnclippedBoundsInRoot().height, tag)
+            assertEquals(Tokens.type.getValue("action").weight, weightIn(tag, words))
+        }
         // A ✕ crosses in the middle, where a bin is empty.
         val button = onNodeWithTag("region-remove").captureToImage().toPixelMap()
-        val middle = with(density) { (Tokens.space.getValue("s") + Tokens.size.getValue("icon-small") / 2).roundToPx() }
+        val middle = with(density) { (Tokens.space.getValue("m") + Tokens.size.getValue("icon") / 2).roundToPx() }
         assertNotEquals(button[button.width / 2, 2], button[middle, button.height / 2])
     }
 
