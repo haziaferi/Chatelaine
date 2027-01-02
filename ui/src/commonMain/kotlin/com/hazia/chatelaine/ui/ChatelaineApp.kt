@@ -102,6 +102,9 @@ fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
         known.clear()
         known += pages
     }
+    // Places left for good, also from a screen over it: what was typed to find a place goes.
+    val inPlaces = Route.Places in stack
+    LaunchedEffect(inPlaces) { if (!inPlaces) session.places.setFind("") }
     // "New field…" on an item's or a place's Add field: the Fields screen's new field for it (fields.md decision 4).
     val newField: (FieldOn) -> Unit = { on ->
         session.fields.startNew(on)

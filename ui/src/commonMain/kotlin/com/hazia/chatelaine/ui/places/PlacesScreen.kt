@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,8 +66,6 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 @Composable
 fun PlacesScreen(model: PlacesModel, nav: Navigator, pages: PlacePages) {
     ReadWhileShown(model.reads)
-    // Left for good, not for a place's page over it: what was typed to find a place goes.
-    DisposableEffect(model) { onDispose { if (Route.Places !in nav.stack.value) model.setFind("") } }
     PlacesLayout(model, nav, pages)
 }
 

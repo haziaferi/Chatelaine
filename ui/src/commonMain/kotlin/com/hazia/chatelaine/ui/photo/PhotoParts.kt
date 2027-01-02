@@ -191,13 +191,19 @@ internal expect fun LightSystemIcons()
 
 /**
  * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
- * photo ([asking]), the outdated line ([flagged]) or the arrows ([turns]: a sync can leave one photo). Else the screen
+ * photo ([asking]), the outdated line ([flagged]) or the arrows ([turns]: a sync can leave one photo; the arrows
+ * coming take it from nothing). Else the screen
  * behind would take it, and Tab with it. Its ✕ has it, where it shows.
  */
 @Composable
 internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean, turns: Boolean = false): FocusRequester {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(asking, flagged, turns) { if (!asking) runCatching { focus.requestFocus() } }
+    var turned by remember { mutableStateOf(turns) }
+    LaunchedEffect(asking, flagged) { if (!asking) runCatching { focus.requestFocus() } }
+    LaunchedEffect(turns) {
+        if (turned && !turns && !asking) runCatching { focus.requestFocus() }
+        turned = turns
+    }
     return focus
 }
 

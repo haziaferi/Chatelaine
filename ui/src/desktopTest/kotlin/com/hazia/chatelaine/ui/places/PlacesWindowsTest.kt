@@ -41,6 +41,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The Places screen on Windows (docs/design/places.md), in the app over a real database. */
@@ -290,7 +291,7 @@ class PlacesWindowsTest {
 
     /** A place just added is in view, whatever was typed to find another; Places opened again shows them all. */
     @Test
-    fun theFieldIsEmptyAfterANewPlaceAndAfterLeaving() = withSession(::homeSet) {
+    fun theFieldIsEmptyAfterANewPlaceAndAfterLeaving() = withSession(::homeSet) { f ->
         waitFor("place-row-home")
         onNodeWithTag("places-find").performTextInput("home")
         waitGone("place-row-cellar")
@@ -304,6 +305,23 @@ class PlacesWindowsTest {
         onNodeWithTag("places-find").performTextInput("home")
         waitGone("place-row-cellar")
         onNodeWithTag("places-back").performClick()
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cellar")
+
+        // Left from a screen over it, as an item opened from Mark items or Fields does: both go in one step. Back on
+        // Places from there, the text is still in the field.
+        val nav = f.session.nav
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        runOnIdle { nav.open(Route.Fields) }
+        waitGone("places-screen")
+        runOnIdle { nav.back() }
+        waitFor("place-row-home")
+        assertFalse(exists("place-row-cellar"))
+        runOnIdle { nav.open(Route.Fields) }
+        waitGone("places-screen")
+        runOnIdle { while (nav.stack.value.last() != Route.Search) nav.back() }
         waitFor("nav-places")
         onNodeWithTag("nav-places").performClick()
         waitFor("place-row-cellar")

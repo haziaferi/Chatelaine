@@ -1,6 +1,6 @@
 # Stage 3 gate: checks, review and walks
 
-Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03, R09, R11 (its move part), R18, R21, R28, R29, R30, R31, R32, R41, R44, R45, R46, R51, R52, R93, R96, R100 (stage 3's gate), R152, R154 and R156. The page check ran on 2026-12-15, the other checks and the review from 2026-12-19, on the owner's Windows 11 PC. **The walks below are not done yet: stage 3 stays open until they are.**
+Evidence for `SPEC.md`, not a source of rules. The rules that rely on it are R03, R09, R11 (its move part), R18, R21, R28, R29, R30, R31, R32, R41, R44, R45, R46, R51, R52, R56, R93, R96, R100 (stage 3's gate), R152, R154 and R156. The page check ran on 2026-12-15, the other checks and the review from 2026-12-19, on the owner's Windows 11 PC. **The walks below are not done yet: stage 3 stays open until they are.**
 
 ## Checks
 
@@ -46,7 +46,7 @@ Left open, in `docs/design-register.md`: six smaller points, under Stage 3. A se
 
 ## Walk on the phone
 
-Not done yet. Install `main`'s build first, on the walk's phone by its serial number, since `installDebug` alone installs on every phone connected (`ANDROID_SERIAL=SERIAL ./gradlew :androidApp:installDebug`). The step that restores a backup clears the app's data, so it comes last. Syncthing-Fork shares the sync folder with the PC. Have a backup folder set, with today's backup in it (Settings → Backup folder).
+Not done yet. Install `main`'s build first, on the walk's phone by its serial number, since `installDebug` alone installs on every phone connected (`ANDROID_SERIAL=SERIAL ./gradlew :androidApp:installDebug`). The step that restores a backup clears the app's data, so it has a part of its own, after the Windows walk. Syncthing-Fork shares the sync folder with the PC.
 
 | Step | Expected | Result |
 |---|---|---|
@@ -55,7 +55,7 @@ Not done yet. Install `main`'s build first, on the walk's phone by its serial nu
 | Item here again, the phone held sideways | the field, what was added and Undo are in view above the keyboard | |
 | Places → Find a place: a word of the bathroom's path and one of the cabinet's name; tap the cabinet; back; clear the field (R32) | the cabinet shows with its path, and a tap opens it; the whole list comes back | |
 | "A separate site" ticked on a top-level place's page, then unticked (R32) | Places shows it as a site, then not; what it holds stays | |
-| A name typed in New item, New place, Item here, New tag, Rename and New field, then each left by ✕, by back and by a tap outside | it asks first: Keep it goes back to the text, Delete closes and adds nothing; with nothing typed it closes at once | |
+| A name typed in New item, New place, Item here, New tag, Rename and New field, then each left by ✕, by back and, but for New item, which fills the screen, by a tap outside | it asks first: Keep it goes back to the text, Delete closes and adds nothing; with nothing typed it closes at once | |
 | Twelve winter clothes tagged "winter", in the wardrobe. Search "winter", select them all, Move…, a cellar shelf, Move here; then Undo; then move them again (R11, the move part) | all move at once, and the shelf lists them; Undo puts each back; Italian and English both read well | |
 | Another item's Place it…: Recent places; then a place that does not exist typed, and New place “…” (R29) | the cellar shelf is among the recent ones; the new place is made and picked, and the item is in it | |
 | Several items selected in Search, one of them tagged "winter" already; Add tag "winter"; then Undo (R05) | the bar counts only those that did not have it; Undo takes it off those and leaves it on the one | |
@@ -64,14 +64,14 @@ Not done yet. Install `main`'s build first, on the walk's phone by its serial nu
 | The cabinet → Add photo; refuse the permission, then allow it from Open settings (R41) | no sheet comes first; refused: the screen says so and offers the gallery; allowed: the camera opens | |
 | A photo of the cabinet, flash on, turning the phone while the shutter is still working (R41) | the shot stays through the turn, and the photo is upright | |
 | A photo of an item with the camera held sideways, auto-rotate off; Retake; then Use photo (R41) | Retake goes back to the camera; the photo kept is the second one, upright | |
-| Mark items on the cabinet's photo: three frames, one on something already in the cabinet, one on something from another place, one on a new thing, its name typed and then the keyboard's Done; then a tap inside each (R29, R41) | Done makes the new item and marks it; a selected frame has no handles; each tap opens its item; the one from another place is now in the cabinet, and one question comes about the photo of the place it left, if that has one | |
+| Mark items on the cabinet's photo: three frames, one on something already in the cabinet, one on something from another place, one on a new thing, its name typed and then the keyboard's Done; a tap on a frame; then back on the cabinet's page, a tap inside each frame on its photo (R29, R41) | Done makes the new item and marks it; the tapped frame is selected, without handles, with Open and Remove mark below; on the cabinet's page each tap opens its item; the one from another place is now in the cabinet, and one question comes about the photo of the place it left, if that has one | |
 | A mark removed, then Undo (R41) | it goes, then comes back | |
 | An item's photo from the gallery; leave the item and open it again (a photo added in the same visit is not asked about); then change its count and answer "It's outdated"; then "Still right" (R31) | the question comes after the change; the line shows, then goes | |
 | The item left and opened again, its count changed, "It's outdated" again, then New photo (R31) | the new photo clears the line | |
 | Two items from the cabinet, which has a photo, moved from Search to another place; wait until Undo is gone; then ✕ (R31) | one question about the cabinet's photo, in words that read well; ✕ closes it, and the cabinet's page shows no line | |
 | On a place with a photo: something added with Item here; in another visit, one of its items moved away from the item's own page (R31) | the question comes once in each visit, the first only after the sheet is closed | |
 | On an item with a photo: its name, its notes, a tag and Take out changed (R31) | no question comes | |
-| An item with a photo, a count of 3, a tag, a note and a filled-in field: Split into items…, then Undo; then split again (R28, R31) | each of the three has the tag, the note, the field and its value; Undo takes the copies back; one question about the photo | |
+| An item with a photo, a count of 3, a tag, a note and a filled-in field: Split into separate items, then Undo; then split again (R28, R31) | each of the three has the tag, the note, the field and its value; Undo takes the copies back; one question about the photo | |
 | Settings → Fields → New field, once for each type; put them on an item and on the cabinet; fill in each (R44) | after Add field the cursor is in the field; every type can be filled in on both, the checkbox and the choice on the place too. The link shows the names of what it points to, and a tap opens one | |
 | The link: another thing linked, one taken off with ✕, then Undo; a field for one link, with Change…; the linked item deleted, then restored (R44) | what is linked already is greyed; Undo puts the link back; Change… replaces the one; a deleted item leaves the field and comes back with its restore | |
 | The web link opened (R44) | the browser opens on it | |
@@ -82,7 +82,7 @@ Not done yet. Install `main`'s build first, on the walk's phone by its serial nu
 | The same Undo after an item opened from a place's page, and after one just made in New item (R152) | the line shows on the screen one comes back to, and Undo works there | |
 | A place that holds things, a tag in use and a site deleted; then an empty place and an unused tag (R152) | the first three ask for the word; the place's items go to the place that held it, the site's are unplaced; the empty ones get a plain question with no word | |
 | An item's name changed twice, then the first name restored from Earlier values (R52) | both earlier names are listed; the first is back | |
-| Settings → Sync now, with the walk's photos already in the folder (R51) | nothing hangs; the seconds it takes are written here, since no sync was timed on the phone yet | |
+| Settings open, with the walk's photos already in the folder: leave the app and come back, and time the sync folder's line from “Syncing…” to “Synced …” (R51, R56) | nothing hangs; the seconds it takes are written here, since no sync was timed on the phone yet | |
 | The camera in the phone's light theme, the shutter pressed twice quickly (R41) | the clock and battery can be read; the shutter shows it is working and takes one photo | |
 | Every screen of the Approval table with TalkBack on, then in Italian at the largest text size, the camera's viewfinder included (R154) | TalkBack names each control and its state, and stays inside an open question; **the text already in a field is read out, not only its label** (if it is not, say so: the fix is known and waits for this); nothing is cut off or out of reach | |
 | The edges, icons, states and focus marks looked at in both themes, outdoors or by a window (R154) | each can be told from its ground | |
@@ -92,8 +92,7 @@ Not done yet. Install `main`'s build first, on the walk's phone by its serial nu
 | Settings → Language: Italiano, through the new screens (R18) | nothing cut off; the Italian of Places, Fields, Trash and the camera reads right (its review was left to this walk) | |
 | A delete question that asks for the word left open while the language changes in Android (R18, R152) | it asks for the word in the new language | |
 | Search "scale" and read the row, without opening it (R156) | the row says Bathroom › Cabinet under the sink | |
-| The taps of R09, R156 and the move part of R11 counted, from the screen the app opens on (R91) | no more than the steps of its run, a repeated action counted once (`docs/purpose-map/maps/cand-purpose.json`); while a screen of the run is not built, only the count is written | |
-| Last: a backup restored on cleared app data, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with the newest one (R44) | every field value and photo it holds is back | |
+| The taps of R09, R156 and the move part of R11 counted, from the screen the app opens on (R91) | for R09 and R11 no more than the steps of its run, a repeated action counted once (`docs/purpose-map/maps/cand-purpose.json`); R156 has no run there, so only its count is written | |
 
 ## Walk on the Windows PC
 
@@ -104,8 +103,8 @@ Not done yet. `./gradlew :desktopApp:run` of `main` on scratch data (`CHATELAINE
 | Places: the cabinet, with its photo and marks | all arrived from the phone; the items listed are the same (R09) | |
 | The item and the cabinet that have a field of each type, filled in on the phone; Settings → Fields; then one value changed on the PC (R44) | every value arrived, and Fields lists the phone's fields; the changed value reaches the phone | |
 | Settings → Trash: an item deleted on the phone, restored on the PC (R152) | it is listed with its days left, and is back in its place on both | |
-| A photo whose file has not synced yet | its placeholder shows, then the photo | |
-| A photo added to an item from a file; the photo opened and closed with Esc; Esc again | no camera is offered (R21); the second Esc closes the pane; on the phone the photo arrives upright, without EXIF (R41) | |
+| A photo whose file has not synced yet (R56) | its placeholder shows, then the photo | |
+| A photo added to an item from a file; the photo opened and closed with Esc; Esc again | no camera is offered (R21); the second Esc closes the pane; on the phone the photo arrives upright, without EXIF (R41, R56) | |
 | Mark items on Windows: a frame drawn and an item picked; a double-click on it; then the mark selected and Delete (R41) | the double-click opens the item; Delete removes the mark | |
 | The photo view of an item with two photos: the arrow buttons beside the title, then ← and → (R41) | both go through the photos; a button is disabled at its end | |
 | Several items moved from the pane, then Undo, then moved again (R11) | as on the phone; the move reaches the phone | |
@@ -117,7 +116,8 @@ Not done yet. `./gradlew :desktopApp:run` of `main` on scratch data (`CHATELAINE
 | The web link opened (R44) | the browser opens on it | |
 | An item split, then Ctrl+Z; a field taken off with ✕, then Ctrl+Z; an item deleted, then Ctrl+Z (R28, R46, R152) | each comes back whole | |
 | An empty place and an unused tag deleted, then a place that holds things (R152) | a plain question with Keep it focused, then one that asks for the word | |
-| A name typed in New item, New place, New tag and New field, then each left by Esc, by ✕ and by a click outside | it asks first; Keep it goes back to the text; with nothing typed it closes at once | |
+| A name typed in New place and in New tag, then each left by Esc, by ✕ and by a click outside; in New field, by Esc, by ✕ and by a click on another field | it asks first; Keep it goes back to the text; with nothing typed it closes at once | |
+| A name typed in New item, then ✕; Keep it; then Esc twice | ✕ asks first, and Keep it goes back to the text; the first Esc only clears the field, the second closes the pane | |
 | A note typed on a place, then the window closed and the app started again | the note is there | |
 | The window closed at once after Restore a backup… or a move of many items | the app ends without an error, and nothing is lost at the next start | |
 | The name of an item logged on the phone changed twice on the PC; its Earlier values on the PC and on the phone; Restore on the PC (R52) | the PC lists the phone's name as "Phone" and the first PC name as "This PC"; the phone lists neither; Restore brings one back | |
@@ -146,3 +146,12 @@ The owner approves each built or changed screen in each layout (R93), and says w
 | Mark items | | | |
 | Trash | | | |
 | Settings | | | |
+
+## Last, on the phone: a backup restored
+
+Not done yet. After both walks, since it clears the app's data.
+
+| Step | Expected | Result |
+|---|---|---|
+| Settings → Backup folder: a new, empty folder picked | a backup is written at once: “Last backup today”, and the zip is in the folder | |
+| The app's data cleared, by adb as in stage 2 (`docs/evidence/stage2-walk.md`, Restore on the phone): no sync folder, the data file overwritten with random bytes, then Restore a backup… with that backup (R44) | every field value and photo of both walks is back | |
