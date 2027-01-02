@@ -15,8 +15,12 @@ import sys
 KINDS = (".kt", ".kts", ".java", ".gradle", ".toml")
 # androidx.compose.material, material3, material3.adaptive, material.icons; androidx.wear.compose.material;
 # org.jetbrains.compose.material; compose.material3 and compose.materialIconsExtended in a Gradle file; and Google's
-# com.google.android.material.
-MATERIAL = re.compile(r"\bcompose\s*\.\s*material|\bgoogle\s*\.\s*android\s*\.\s*material\b")
+# com.google.android.material. And Glance's, for a home-screen widget: androidx.glance.material3, the glance-material3
+# artifact, and androidx.glance.appwidget.components, whose buttons are styled as Material's.
+MATERIAL = re.compile(
+    r"\bcompose\s*\.\s*material|\bgoogle\s*\.\s*android\s*\.\s*material\b"
+    r"|\bglance\s*\.\s*(?:material|appwidget\s*\.\s*components\b)|\bglance-material"
+)
 
 
 def main():
