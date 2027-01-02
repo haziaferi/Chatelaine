@@ -312,7 +312,7 @@ class PhotoWindowsTest {
         waitFor("place-flag")
         onNodeWithTag("place-flag-text").assertTextEquals("Photo marked outdated. Replace it from a file when you can.")
         f.files.next = picture(9)
-        onNodeWithTag("place-flag-new").assertTextContains("Replace…", substring = true).performClick()
+        onNodeWithTag("place-flag-new").assertTextContains("Replace…", substring = true).performScrollTo().performClick()
         waitGone("place-flag")
         val now = runBlocking { f.app.photos.of(cabinet) }
         assertEquals(1, now.size)

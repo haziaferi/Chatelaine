@@ -29,6 +29,9 @@ import com.hazia.chatelaine.ui.place.fieldRow
 import com.hazia.chatelaine.ui.place.savable
 import com.hazia.chatelaine.ui.place.standing
 import com.hazia.chatelaine.ui.place.placeTree
+import com.hazia.chatelaine.ui.place.RECENT_PLACES
+import com.hazia.chatelaine.ui.place.placeToMake
+import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoAsk
@@ -150,15 +153,15 @@ data class FieldEdit<T>(val dirty: Boolean = false, val seen: T? = null, val bef
  * earlier values, and [addable] what Add field offers. [photos] oldest
  * first, [askPhoto] while the question about them shows, [askPlaces] the one about the photos of the places a move left
  * and entered. The
- * move picker's [moveText], [moveEarlier] (up to 3 earlier places, newest first) and [moveRows], and its pick
- * ([movePick]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
+ * move picker's [moveText], [moveRecent] (up to 3 recent places) and [moveRows], its pick ([movePick]) and the name of
+ * the place just made in it ([moveMade]). [places] and [tagTree] name what earlier values hold; [devices] the kinds of the devices whose records
  * have arrived, [deviceId] this one.
  *
  * The photo view (camera.md decision 4): [viewing] the photo open full size, by its place in [photos]; [deletingPhoto]
  * while its delete question shows. [photoNotes] the photos that could not be added.
  *
  * [cursorIn] the field just added (P10), until its row has taken the cursor or the person writes on elsewhere.
- * [tagFailed] while Add tag is open and its last tag was not saved.
+ * [sheetFailed] while Add tag or the move picker is open and its last tag, or new place, was not saved.
  */
 data class ItemPageState(
     val item: Item? = null,
@@ -190,9 +193,10 @@ data class ItemPageState(
     val askPhoto: Boolean = false,
     val askPlaces: PhotoAsk? = null,
     val moveText: String = "",
-    val moveEarlier: List<Place> = emptyList(),
+    val moveRecent: List<MoveRow> = emptyList(),
     val moveRows: List<MoveRow> = emptyList(),
     val movePick: String? = null,
+    val moveMade: String? = null,
     val places: Map<String, Place> = emptyMap(),
     val tagTree: Map<String, Tag> = emptyMap(),
     val devices: Map<String, DeviceKind> = emptyMap(),
@@ -201,7 +205,7 @@ data class ItemPageState(
     val deletingPhoto: PhotoDelete? = null,
     val photoNotes: PhotoNotes = PhotoNotes(),
     val cursorIn: String? = null,
-    val tagFailed: Boolean = false,
+    val sheetFailed: Boolean = false,
 ) {
     /** Whether the last write failed (its bar shows). */
     val saveFailed: Boolean get() = failure != null
@@ -220,8 +224,11 @@ data class ItemPageState(
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || countEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
 
-    /** Add tag, open, itself says that its tag was not saved; the page's foot, under it, does not. */
-    val saidInSheet: Boolean get() = failure != null && tagFailed && sheet == ItemSheet.AddTag
+    /** Add tag or the move picker, open, itself says that its tag or new place was not saved; the page's foot, under it, does not. */
+    val saidInSheet: Boolean get() = failure != null && sheetFailed && (sheet == ItemSheet.AddTag || sheet == ItemSheet.Move)
+
+    /** The place the move picker offers to make, by the name typed (place.md decision 7). */
+    val moveNew: String? get() = placeToMake(moveText, moveMade)
 
     /** Something shows over the page: a panel or sheet, or the photo full size. */
     val covered: Boolean get() = sheet != null || viewing != null
@@ -252,9 +259,6 @@ const val MAX_COUNT_DIGITS = 9
 
 /** After − or +, the photo question waits this long for another step ([ItemModel.stepCount]). */
 const val STEP_PAUSE_MILLIS = 2_000L
-
-/** How many earlier places the move picker offers (P15). */
-const val EARLIER_PLACES = 3
 
 /**
  * One item's page (R25, R26, R28, R30, R31, R43–R46, R52, R54, R152). The item is read again after every change to
@@ -304,6 +308,10 @@ class ItemModel(
     /** The places the item was in before, newest first, by id: read as the move picker opens and as the page reads again. */
     @Volatile
     private var movedFrom: List<String> = emptyList()
+
+    /** The places items were last put in on this device, newest first, by id: read with [movedFrom]. */
+    @Volatile
+    private var lastUsed: List<String> = emptyList()
 
     /** The saves asked for by [save]. */
     private val saves = Saves(scope)
@@ -710,11 +718,13 @@ class ItemModel(
 
     suspend fun addTag(tagId: String) {
         endUndo()
-        tagWrote(act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) })
+        sheetWrote(act("tag $tagId") { app.inventory.tag(listOf(itemId), tagId) })
     }
 
-    /** Add tag stays open (decision 5), and says itself that its tag was not saved. */
-    private fun tagWrote(ok: Boolean) = _state.update { if (ok && it.failure != null) it else it.copy(tagFailed = !ok && it.sheet == ItemSheet.AddTag) }
+    /** Add tag stays open (decision 5), as the move picker with a new place, and says itself that its own was not saved. */
+    private fun sheetWrote(ok: Boolean) = _state.update {
+        if (ok && it.failure != null) it else it.copy(sheetFailed = !ok && (it.sheet == ItemSheet.AddTag || it.sheet == ItemSheet.Move))
+    }
 
     /**
      * Makes a top-level tag named [name] and puts it on the item: one action for the person. A top-level tag of that name
@@ -727,7 +737,7 @@ class ItemModel(
             val id = tagNamed(inventory.tags(), name)?.id ?: inventory.addTag(name.trim())
             inventory.tag(listOf(itemId), id)
         }
-        tagWrote(done)
+        sheetWrote(done)
     }
 
     /** Takes [tagId] off the item; the undo bar offers to put it back. */
@@ -786,7 +796,7 @@ class ItemModel(
     /** Opens the place picker (P15), its field empty and nothing picked. */
     fun openMove() {
         if (_state.value.gone) return
-        _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null) }
+        _state.update { it.copy(sheet = ItemSheet.Move, moveText = "", movePick = null, moveMade = null, sheetFailed = false) }
         closePicker()
         linking.show(null)
         own.launch { refreshMove() }
@@ -799,12 +809,15 @@ class ItemModel(
     }
 
     /**
-     * The picker's rows: up to [EARLIER_PLACES] places the item was in before (this device's own history, newest first,
-     * the current place and deleted ones left out), then every place as a tree, the current one reading "now".
+     * The picker's rows: up to [RECENT_PLACES] places, first those the item was in before (this device's own history,
+     * newest first), then those items were last put in on this device, the current place and deleted ones left out; then
+     * every place as a tree, the current one reading "now".
      */
     private suspend fun refreshMove() {
-        movedFrom = try {
-            app.history.earlier(ITEM, itemId, ItemGroup.PLACE.key).asReversed().mapNotNull { it.values["placeId"] as? String }.distinct()
+        try {
+            movedFrom = app.history.earlier(ITEM, itemId, ItemGroup.PLACE.key).asReversed().mapNotNull { it.values["placeId"] as? String }.distinct()
+            // One more than shown: the current place may be among them.
+            lastUsed = app.inventory.recentPlaces(RECENT_PLACES + 1).map { it.id }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -819,11 +832,11 @@ class ItemModel(
             val item = it.item
             if (it.sheet != ItemSheet.Move || item == null) return@update it
             val all = it.places
-            val earlier = movedFrom.filter { id -> id != item.placeId }.mapNotNull { id -> all[id] }.take(EARLIER_PLACES)
+            val recent = (movedFrom + lastUsed).distinct().filter { id -> id != item.placeId }.mapNotNull { id -> all[id] }.take(RECENT_PLACES)
             val rows = placeTree(all, it.moveText) { p -> if (p.id == item.placeId) MoveKind.Now else MoveKind.Target }
             it.copy(
                 moveRows = rows,
-                moveEarlier = if (it.moveText.isBlank()) earlier else emptyList(),
+                moveRecent = if (it.moveText.isBlank()) recent.map { p -> MoveRow(p, 0, MoveKind.Target, placePath(p.id, all)) } else emptyList(),
                 // A pick what is typed has taken off the list is no pick: Move here never moves to a row out of sight.
                 movePick = it.movePick?.takeIf { pick -> rows.any { row -> row.place.id == pick } },
             )
@@ -832,6 +845,39 @@ class ItemModel(
 
     /** A row of the picker picked; Move here then puts the item there. */
     fun pickMove(placeId: String) = _state.update { it.copy(movePick = placeId) }
+
+    private val making = Mutex()
+
+    /**
+     * "New place “…”" (place.md decision 7): makes a top-level place of the name typed and picks it. One at a time: a
+     * second quick tap makes no other.
+     */
+    suspend fun newMovePlace(): Boolean {
+        if (!making.tryLock()) return false
+        try {
+            val name = _state.value.moveNew ?: return false
+            var id: String? = null
+            sheetWrote(act("new place") { id = app.inventory.addPlace(name) })
+            val made = id ?: return false
+            val all = readPlaces()
+            _state.update {
+                val now = if (all != null) it.copy(places = all) else it
+                if (now.sheet == ItemSheet.Move) now.copy(moveMade = name, movePick = made) else now
+            }
+            showMove()
+            return true
+        } finally {
+            making.unlock()
+        }
+    }
+
+    private suspend fun readPlaces(): Map<String, Place>? = try {
+        app.inventory.places().associateBy { it.id }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
     /** Puts the item in the place picked (an item taken out is put back there, R30), and closes the picker. */
     suspend fun confirmMove(): Boolean {
@@ -1134,14 +1180,14 @@ class ItemModel(
     /** The earlier values of the field [defId], oldest first. */
     suspend fun earlierField(defId: String): List<EarlierValue> = own.readHere { app.history.earlierFieldValues(itemId, defId) }
 
-    /** The names of what the links among [values] point to, by id: an item in the trash is named too. */
+    /** The names of what the links among [values] point to, by id: an item in the trash is named too, while it can come back. */
     suspend fun linkNames(values: List<EarlierValue>): Map<String, String> {
         val ids = values.flatMapTo(HashSet()) { (it.fieldInput as? FieldInput.Link)?.ids.orEmpty() }
         if (ids.isEmpty()) return emptyMap()
         return own.readHere {
             val inventory = app.inventory
             inventory.places().filter { it.id in ids }.associate { it.id to it.name } +
-                (inventory.items(ids) + inventory.trash().map { it.item }.filter { it.id in ids }).associate { it.id to it.name }
+                inventory.itemNames(ids)
         }
     }
 
@@ -1188,7 +1234,7 @@ class ItemModel(
         var opened = false
         _state.update {
             opened = !(it.gone || (sheet == ItemSheet.Split && !it.canSplit))
-            if (opened) it.copy(sheet = sheet, cursorIn = null, tagFailed = false) else it
+            if (opened) it.copy(sheet = sheet, cursorIn = null, sheetFailed = false) else it
         }
         if (opened) {
             if (sheet == ItemSheet.AddTag) openPicker() else closePicker()
@@ -1197,7 +1243,7 @@ class ItemModel(
     }
 
     fun closeSheet() {
-        _state.update { it.copy(sheet = null, moveText = "", movePick = null, tagFailed = false) }
+        _state.update { it.copy(sheet = null, moveText = "", movePick = null, moveMade = null, sheetFailed = false) }
         closePicker()
         linking.show(null)
     }

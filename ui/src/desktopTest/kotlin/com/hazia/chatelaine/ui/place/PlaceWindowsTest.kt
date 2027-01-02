@@ -1,5 +1,7 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.Modifier
@@ -256,6 +258,47 @@ class PlaceWindowsTest {
         val cabinet = runBlocking { inv.sites().single().let { inv.childrenOfPlace(it.id) } }.single()
         assertEquals("Cabinet", cabinet.name)
         assertEquals(listOf<Route>(Route.Search, Route.Places), f.session.nav.stack.value)
+    }
+
+    /**
+     * Decision 9: an empty place gets the plain question, Keep it focused, so Enter keeps. Something put in it meanwhile,
+     * Delete place brings the question back asking for the word.
+     */
+    @Test
+    fun anEmptyPlaceIsDeletedWithoutTheWord() = withBathroom { f ->
+        val inv = f.app.inventory
+        val box = runBlocking { inv.addPlace("Box", inv.sites().single().id) }
+        f.session.places.open(box)
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("place-name").assertTextContains("Box") }.isSuccess }
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-title").assertTextEquals("Delete “Box”?")
+        onNodeWithTag("delete-body").assertTextEquals("This can’t be undone.")
+        assertFalse(exists("delete-type"))
+        assertFalse(exists("delete-type-label"))
+        onNodeWithTag("delete-confirm").assertIsEnabled()
+        onNodeWithTag("delete-keep").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        assertTrue(runBlocking { inv.getPlace(box) } != null)
+
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        val lid = runBlocking { inv.addItem("Lid", box) }
+        onNodeWithTag("delete-confirm").performClick()
+        waitFor("delete-type")
+        onNodeWithTag("delete-type").assertIsFocused()
+        onNodeWithTag("delete-body").assertTextContains("Its 1 item", substring = true)
+        onNodeWithTag("delete-confirm").assertIsNotEnabled()
+        press(Key.Escape)
+        waitGone("delete-dialog")
+
+        runBlocking { inv.trashItem(lid) }
+        onNodeWithTag("place-delete").performClick()
+        waitFor("delete-dialog")
+        onNodeWithTag("delete-body").assertTextEquals("This can’t be undone.")
+        onNodeWithTag("delete-confirm").performClick()
+        waitGone("place-pane")
+        assertNull(runBlocking { inv.getPlace(box) })
     }
 
     /**
@@ -630,5 +673,64 @@ class PlaceWindowsTest {
         }
         waitFor("tag-1-remove")
         assertEquals(setOf("damp", "tiles"), runBlocking { inv.tagsOfPlace(bathroom) }.map { it.name }.toSet())
+    }
+
+    /** Decision 3: a top-level place's and a site's page has the box "A separate site"; ticked or not, what is inside stays. */
+    @Test
+    fun aSiteIsMadeATopLevelPlaceAndBack() = withBathroom { f ->
+        assertTrue(!exists("place-site"), "a place inside another has no box")
+        onNodeWithTag("place-path-0").performClick()
+        waitText("place-path", "A site")
+        onNodeWithTag("place-site").assertTextContains("A separate site (another house, a garden, an allotment)").assertIsOn().performClick()
+        waitText("place-path", "Top level")
+        onNodeWithTag("place-site").assertIsOff()
+        waitFor("place-move")
+        waitFor("place-child-bathroom")
+        waitFor("places-heading")
+        assertTrue(runBlocking { f.app.inventory.sites() }.isEmpty())
+
+        onNodeWithTag("place-site").performClick()
+        waitText("place-path", "A site")
+        onNodeWithTag("place-site").assertIsOn()
+        waitGone("place-move")
+        waitFor("place-child-bathroom")
+        waitFor("sites-heading")
+    }
+
+    /** Decision 7: the last row makes a top-level place of the name typed and picks it; a second quick press makes no other. */
+    @Test
+    fun aNewPlaceFromThePickerIsPicked() = withBathroom { f ->
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-field")
+        waitFor("move-0")
+        assertTrue(!exists("move-new"), "nothing typed, no row")
+        onNodeWithTag("move-field").performTextInput(" attic ")
+        waitText("move-new", "New place “attic”")
+        onNodeWithTag("move-new").performClick()
+        waitGone("move-new")
+        waitFor("move-0")
+        onNodeWithTag("move-0").assertTextContains("attic").assertIsSelected()
+        onNodeWithTag("move-confirm").assertIsEnabled().performClick()
+        waitText("place-path-0", "attic")
+        assertEquals(1, runBlocking { f.app.inventory.topLevelPlaces() }.count { it.name == "attic" })
+    }
+
+    /** A new place not saved is said in the panel, which keeps the name and its row, to be tried again. */
+    @Test
+    fun aNewPlaceNotSavedIsSaidInThePicker() = withBathroom { f ->
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        f.failing.failing = true
+        onNodeWithTag("move-new").performClick()
+        waitFor("sheet-failed-text")
+        f.failing.failing = false
+        assertTrue(!exists("place-failed-text"))
+        onNodeWithTag("move-confirm").assertIsNotEnabled()
+        onNodeWithTag("move-new").performClick()
+        waitGone("sheet-failed-text")
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsEnabled()
     }
 }

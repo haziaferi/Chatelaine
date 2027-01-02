@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /** The units R44 offers a number, as chips (fields.md, `field-unit-N`). */
 val FIELD_UNITS = listOf("g", "kg", "ml", "l", "pieces", "packs", "cm", "months")
@@ -102,7 +103,8 @@ data class SingleOwner(val id: String, val name: String, val place: String?, val
  * box holds with nothing typed ([kept], a preset's in the interface's language), its choices
  * ([fixedChoices]: renamed only, R45) with the names being typed over them ([choiceDrafts], by choice) and the one typed
  * for a new choice ([newChoice]), its tags, the
- * single items and places it was added to, and how many hold a value ([valueCount], what a delete takes).
+ * single items and places it was added to, and how many hold a value ([valueCount], what a delete takes), which leaves
+ * out items in the trash: [trashedValues] when one of those holds a value.
  */
 data class FieldPage(
     val def: FieldDef,
@@ -116,6 +118,7 @@ data class FieldPage(
     val tags: List<Tag> = emptyList(),
     val singles: List<SingleOwner> = emptyList(),
     val valueCount: Int = 0,
+    val trashedValues: Boolean = false,
 ) {
     val preset: Boolean get() = def.ofModule
 }
@@ -157,8 +160,8 @@ data class FieldsState(
  * The Fields screen (R43–R46). The list and the open field are read while it is on screen ([reads]), again after every
  * change to fields, tags, items or places, here or on another device; a read that fails leaves the last state.
  * [late] takes what failed as the screen was [left], or a form closed. [onAdded] hears of a field made for a page that
- * asked for it, as its form closes. [strings] are the interface's: the presets are
- * named in its language, and [refresh] reads the open page again when that changes.
+ * asked for it, as its form closes. [now] is the wall clock, for what the trash can still give back. [strings] are the
+ * interface's: the presets are named in its language, and [refresh] reads the open page again when that changes.
  */
 class FieldsModel(
     private val app: AppData,
@@ -166,6 +169,7 @@ class FieldsModel(
     private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val late: LateFailures = LateFailures(),
     private val onAdded: (FieldOn, String) -> Unit = { _, _ -> },
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val strings: () -> Strings = { EnStrings },
 ) {
     private val _state = MutableStateFlow(FieldsState())
@@ -215,7 +219,7 @@ class FieldsModel(
         }
         val counts = if (def.type == FieldType.CHOICE) fields.choiceCounts(defId) else emptyMap()
         val choices = if (def.type == FieldType.CHOICE) {
-            val used = fields.choicesInUse(defId)
+            val used = fields.choicesInUse(defId, now())
             fields.options(defId).map { ChoiceRow(it.id, it.name, counts[it.id] ?: 0, it.id in used) }
         } else {
             emptyList()
@@ -255,6 +259,7 @@ class FieldsModel(
                     tags = t.tagIds.mapNotNull { tags[it] }.sortedWith(byName { tag -> tag.name to tag.id }),
                     singles = (items + places).sortedWith(byName { o -> o.name to o.id }),
                     valueCount = fields.valueCount(defId),
+                    trashedValues = fields.trashHoldsValues(defId, now()),
                 ),
             )
         }

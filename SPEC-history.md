@@ -620,4 +620,10 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-29 · spec · changed · Evidence on R28 (every item of a split has the fields and their values); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R46 (the cursor in the field just added, Enter in Add tag); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R31 (the photo question waits for a sheet that stays open); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R05 (Undo after a tag is put on several items) and R44 (a year of two digits); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R152 (no typed word for an empty place, site or tag; the purge 7 days later with a sync folder; a field only the trash holds values in) and R03 (the check for Material components); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R09 (a place found by typing in Places); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R29 (recent places and a new place in the move pickers); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R32 (a top-level place made a site and back; a new place opens once added); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R29 (the new item picked by itself, made and marked with the keyboard) and R41 (Add photo and New photo open the camera at once, a mark with Enter, a frame without handles, the arrows beside the photo view's title) and R96 (the marking screen's list and bar as drawn); no rule's text changed · builder
+- 2027-01-01 · spec · changed · Evidence on R32 (a site the other device moved into a place stays a site); no rule's text changed · builder

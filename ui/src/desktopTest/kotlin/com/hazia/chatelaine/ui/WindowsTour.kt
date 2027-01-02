@@ -249,6 +249,8 @@ private class WindowsTour(
         wait("move-title", there = false)
         stop("Search, tag removed", "undo-text") { runBlocking { sel.removeTag(seed.red) } }
         ui.runOnIdle { runBlocking { sel.undoRemoval() } }
+        stop("Search, tag added", "undo-text") { runBlocking { sel.addNewTag("for the winter") } }
+        ui.runOnIdle { runBlocking { sel.undoAddition() } }
         stop("Search, selection cleared", "undo-text") { sel.clearWithUndo() }
         stop("Quick add", "quick-field") { nav.open(Route.QuickAdd) }
         ui.runOnIdle { go(Route.Search) }
@@ -330,6 +332,8 @@ private class WindowsTour(
         ui.runOnIdle { go(Route.Places) }
         until("the places") { !session.places.state.value.loading }
         stop("Places", "place-new") { }
+        stop("Places: found", "place-row-armadio-della-camera") { session.places.setFind("armadio") }
+        ui.runOnIdle { session.places.setFind("") }
         stop("Places: New place", "places-panel", "places-panel") { session.places.openNew() }
         end("places-panel") { session.places.closeNew() }
         lateinit var model: PlaceModel

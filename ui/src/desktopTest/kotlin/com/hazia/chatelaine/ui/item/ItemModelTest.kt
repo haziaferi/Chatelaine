@@ -1019,6 +1019,25 @@ class ItemModelTest {
         assertEquals(FieldInput.Text("Acme"), app.fields.get(id, brand))
     }
 
+    /** A year typed half-way reads as 20xx: leaving the app keeps it typed and the old date saved; leaving the field saves it. */
+    @Test
+    fun saveDraftsLeavesAYearBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addItem("Milk")
+        val expiry = app.fields.define("Expiry", FieldType.DATE, itemId = id)
+        app.fields.set(id, expiry, FieldInput.Date(2026, 6, 15))
+        val m = page(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        for (half in listOf("31/3/20", "mar 31 20")) {
+            m.editField(expiry, half)
+            m.saveDrafts()
+            assertEquals(mapOf(expiry to half), m.state.value.fieldDrafts)
+            assertEquals(FieldInput.Date(2026, 6, 15), app.fields.get(id, expiry))
+        }
+        m.editField(expiry, "31/3/27")
+        assertTrue(m.commitField(expiry))
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, expiry))
+    }
+
     /** Typing in the move picker filters the places read as it opened: no keystroke asks the database again. */
     @Test
     fun typingInTheMovePickerReadsNothing() = withApp { app, scope ->

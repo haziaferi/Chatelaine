@@ -62,6 +62,27 @@ class FieldTextTest {
         }
     }
 
+    /** fields.md decision 11: a year of two digits, after a day and a month, is of this century; a month alone needs four. */
+    @Test
+    fun aYearOfTwoDigitsAfterADayAndAMonth() {
+        val day = FieldInput.Date(2027, 3, 31)
+        val asDay = listOf(
+            "31/3/27", "31/03/27", "31.3.27", "31-3-27", "31 3 27", " 31/3/27 ", "31 mar 27", "31 marzo 27", "31 March 27",
+            "March 31, 27", "31-mar-27",
+        )
+        for (s in both) {
+            for (text in asDay) {
+                assertEquals(day, parse(date, text, s), text)
+                assertEquals(day.copy(day = null), parse(monthYear, text, s), text)
+            }
+            assertEquals(FieldInput.Date(2098, 5, 12), parse(date, "12/5/98", s))
+            assertEquals(FieldInput.Date(2000, 5, 12), parse(date, "12/5/00", s))
+            for (text in listOf("3/27", "mar 27", "03 27", "310327", "0327", "31/2/27", "31/3/7", "31/3/+7", "31/3/027")) {
+                assertNull(parse(date, text, s), text)
+            }
+        }
+    }
+
     /** No text empties the field, and so does a number's unit left alone; a text field holds what is typed. */
     @Test
     fun noTextIsEmptied() {
@@ -77,10 +98,10 @@ class FieldTextTest {
         }
     }
 
-    /** Nothing is guessed: a day there is not, a year of two digits, a time. */
+    /** Nothing is guessed: a day there is not, a day and a month with no year, a time. */
     @Test
     fun whatIsNoDateIsRefused() {
-        for (s in both) for (text in listOf("soon", "31/02/2027", "31/13/2027", "31/3", "31/3/27", "2027", "12:30", "1/2/3/2027", "250612", "311210", "202703", "1/3/0027")) {
+        for (s in both) for (text in listOf("soon", "31/02/2027", "31/13/2027", "31/3", "2027", "12:30", "1/2/3/2027", "250612", "311210", "202703", "1/3/0027")) {
             assertNull(parse(date, text, s), text)
         }
     }

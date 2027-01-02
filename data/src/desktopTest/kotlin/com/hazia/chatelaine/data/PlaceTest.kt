@@ -443,6 +443,83 @@ class PlaceTest {
         assertEquals(chest, inventory.getItem(pins)?.placeId)
     }
 
+    /**
+     * place.md decision 9, R152: a place is empty only with no item, place, photo, notes, tag or field value. An item in
+     * the trash, a field with nothing in it and a value emptied are nothing it holds, as the question does not name them.
+     */
+    @Test
+    fun aPlaceIsEmptyOnlyWithNothingInIt() = run {
+        val fields = Fields(db, writes)
+        val tag = inventory.addTag("cleaning")
+        val room = inventory.addPlace("room")
+        val holding = listOf<Pair<String, suspend (String) -> Unit>>(
+            "an item" to { inventory.addItem("pins", it) },
+            "a place" to { inventory.addPlace("box", it) },
+            "a photo" to { inventory.addPhoto(null, it, "a".repeat(64)) },
+            "notes" to { inventory.setPlaceNotes(it, "the left key") },
+            "a tag" to { inventory.tagPlace(it, tag) },
+            "a value" to { p ->
+                val width = fields.define("width", FieldType.TEXT, placeId = p)
+                fields.set(p, width, FieldInput.Text("60 cm"))
+            },
+            "a value whose field was taken off" to { p ->
+                val depth = fields.define("depth", FieldType.TEXT, placeId = p)
+                fields.set(p, depth, FieldInput.Text("40 cm"))
+                fields.detachFromPlace(depth, p)
+            },
+            "a link" to { p ->
+                fields.addLink(p, fields.define("key in", FieldType.LINK, placeId = p), room)
+            },
+        )
+        for ((what, put) in holding) {
+            val place = inventory.addPlace("with $what", room)
+            assertTrue(inventory.placeDeleteShape(place).empty, "before $what")
+            put(place)
+            assertFalse(inventory.placeDeleteShape(place).empty, what)
+        }
+
+        val nothing = listOf<Pair<String, suspend (String) -> Unit>>(
+            "an item in the trash" to { inventory.trashItem(inventory.addItem("rag", it)) },
+            "blank notes" to { inventory.setPlaceNotes(it, " ") },
+            "a tag taken off" to { inventory.tagPlace(it, tag); inventory.untagPlace(it, tag) },
+            "a field with nothing in it" to { fields.define("height", FieldType.TEXT, placeId = it) },
+            "a value emptied" to { p ->
+                val note = fields.define("note", FieldType.TEXT, placeId = p)
+                fields.set(p, note, FieldInput.Text("brass"))
+                fields.set(p, note, FieldInput.Text(""))
+            },
+            "a link to what is gone" to { p ->
+                val gone = inventory.addPlace("gone")
+                fields.addLink(p, fields.define("near", FieldType.LINK, placeId = p), gone)
+                inventory.deletePlace(gone)
+            },
+        )
+        for ((what, put) in nothing) {
+            val place = inventory.addPlace("with $what", room)
+            put(place)
+            assertEquals(PlaceDeleteShape(0, 0, room, empty = true), inventory.placeDeleteShape(place), what)
+        }
+        assertNull(inventory.placeDeleteShape(inventory.addPlace("flat", isSite = true)).parentId)
+    }
+
+    /**
+     * R152: a place asked about as empty that a sync has since put notes on is not deleted; one asked about with the
+     * word, and emptied since, is.
+     */
+    @Test
+    fun aPlaceNoLongerEmptyIsNotDeletedAsAsked() = run {
+        val shelf = inventory.addPlace("shelf")
+        val asked = inventory.placeDeleteShape(shelf)
+        inventory.setPlaceNotes(shelf, "the left key")
+        val refused = assertFailsWith<PlaceDeleteChanged> { inventory.deletePlace(shelf, asked) }
+        assertFalse(refused.now.empty)
+        assertNotNull(inventory.getPlace(shelf))
+
+        inventory.setPlaceNotes(shelf, "")
+        inventory.deletePlace(shelf, refused.now)
+        assertNull(inventory.getPlace(shelf))
+    }
+
     /** R30, R152: an item taken out of a place that goes, with none above it, is unplaced: it is listed as not placed. */
     @Test
     fun aTakenOutItemOfADeletedSiteIsUnplaced() = run {
@@ -455,5 +532,52 @@ class PlaceTest {
 
         assertEquals(ItemState.UNPLACED, inventory.state(drill))
         assertEquals(listOf(drill), inventory.search(SearchQuery("", unplacedOnly = true)).map { it.id })
+    }
+
+    /** P15: the places items were last put in on this device, newest first, each once, from the items' own stamps. */
+    @Test
+    fun recentPlacesAreThisDevicesNewestFirst() = run {
+        val (shelf, chest, drawer, cabinet) = listOf("shelf", "chest", "drawer", "cabinet").map { inventory.addPlace(it) }
+        val (drill, saw, pins, tape) = listOf("drill", "saw", "pins", "tape").map { inventory.addItem(it) }
+        assertEquals(emptyList(), inventory.recentPlaces(3))
+
+        inventory.placeItem(drill, shelf)
+        inventory.placeItem(saw, chest)
+        inventory.placeItem(pins, drawer)
+        inventory.placeItem(tape, shelf)
+        assertEquals(listOf(shelf, drawer, chest), inventory.recentPlaces(3).map { it.id })
+        assertEquals(listOf(shelf, drawer), inventory.recentPlaces(2).map { it.id })
+
+        val peer = LocalWrites(db, HybridClock("device-b", { now++ }))
+        Inventory(db, peer).placeItem(pins, cabinet)
+        assertEquals(listOf(shelf, chest), inventory.recentPlaces(3).map { it.id }, "another device's move is not this one's")
+
+        inventory.moveItems(listOf(drill, tape), null)
+        assertEquals(listOf(chest), inventory.recentPlaces(3).map { it.id }, "an unplaced item names no place")
+        inventory.deletePlace(chest)
+        assertEquals(emptyList(), inventory.recentPlaces(3))
+    }
+
+    /** Decision 3: a top-level place becomes a site and a site a top-level place, at any time; what it holds stays. */
+    @Test
+    fun aTopLevelPlaceIsMadeASiteAndBack() = run {
+        val garden = inventory.addPlace("garden")
+        val shed = inventory.addPlace("shed", garden)
+        val rake = inventory.addItem("rake")
+        inventory.placeItem(rake, garden)
+
+        inventory.setPlaceSite(garden, true)
+        assertEquals(listOf(garden), inventory.sites().map { it.id })
+        assertTrue(inventory.topLevelPlaces().isEmpty())
+        assertEquals(listOf(shed), inventory.childrenOfPlace(garden).map { it.id })
+        assertEquals(garden, inventory.getItem(rake)?.placeId)
+        assertFailsWith<IllegalArgumentException>("a place inside another is not a site") { inventory.setPlaceSite(shed, true) }
+        assertEquals(false, inventory.getPlace(shed)?.isSite)
+
+        inventory.setPlaceSite(garden, false)
+        assertEquals(listOf(garden), inventory.topLevelPlaces().map { it.id })
+        assertTrue(inventory.sites().isEmpty())
+        assertEquals(listOf(shed), inventory.childrenOfPlace(garden).map { it.id })
+        assertEquals(garden, inventory.getItem(rake)?.placeId)
     }
 }

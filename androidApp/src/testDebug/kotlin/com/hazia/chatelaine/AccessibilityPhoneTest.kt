@@ -351,8 +351,12 @@ open class AccessibilityPhoneTest {
     fun placesAndAPlace() {
         open(Route.Places)
         waitFor("place-new")
-        look("Places")
+        look("Places", keyboard = true)
         sheet("New place", "place-new", keyboard = true)
+        compose.onNodeWithTag("places-find").performTextInput("armadio")
+        waitFor("place-row-armadio-della-camera")
+        look("Places: found", keyboard = true)
+        back()
         open(Route.Place(wardrobe))
         waitFor("field-3-label")
         look("A place", keyboard = true)

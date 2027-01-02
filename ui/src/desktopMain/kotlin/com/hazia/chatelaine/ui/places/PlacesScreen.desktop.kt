@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -72,10 +72,11 @@ import com.hazia.chatelaine.ui.item.FieldFocus
 
 /**
  * The Windows layout (docs/design/places.md decision 6): the top bar (back to Search, "Places", New place), the sites
- * and places on the left, and the open place in a pane beside it, its row marked; "Pick a place" while none is open.
- * New place is Search's panel under its button. Keys: Ctrl+N New place; the arrows show the next or previous place in
- * the pane, Enter the first; the open place's keys (Delete, Esc) as place.md decision 14; Esc with nothing open goes
- * back to Search (the app's Esc).
+ * and places on the left under "Find a place", and the open place in a pane beside them, its row marked; "Pick a place"
+ * while none is open. New place is Search's panel under its button. Keys: Ctrl+N New place, Ctrl+F the field; the arrows
+ * show the next or previous place in the pane, Enter the first, from the field too, which keeps the cursor; the open
+ * place's keys (Delete, Esc) as place.md decision 14; Esc with nothing open empties the field, then goes back to Search
+ * (the app's Esc).
  */
 @Composable
 internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: PlacePages) {
@@ -85,6 +86,8 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     val frame = rememberPaneFrame()
     val rootFocus = remember { FocusRequester() }
     var rootFocused by remember { mutableStateOf(false) }
+    val findFocus = remember { FocusRequester() }
+    var findFocused by remember { mutableStateOf(false) }
     val openId = state.openId
     val paneFields = remember(openId) { FieldFocus() }
     // The pane's model, for the place open; ended (its drafts saved) as another opens or the screen goes.
@@ -102,10 +105,20 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
     // it was opened from, or here.
     val keyboard = LocalKeyboard.current
     LaunchedEffect(state.newOpen || pageState?.covered == true, openId) {
-        if (state.newOpen || pageState?.covered == true) keyboard.opened(openId) else if (!keyboard.back(openId)) rootFocus.requestFocus()
+        when {
+            state.newOpen || pageState?.covered == true -> keyboard.opened(openId)
+            // A place opened from the field: typing goes on.
+            findFocused -> Unit
+            !keyboard.back(openId) -> rootFocus.requestFocus()
+        }
     }
 
-    fun rows() = model.state.value.let { st -> (st.sites + st.places).map { it.place.id } }
+    fun rows() = model.state.value.listed
+
+    fun openRow(id: String) {
+        rootFocus.requestFocus()
+        model.open(id)
+    }
 
     fun onKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
@@ -116,14 +129,22 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             closeNew()
             return true
         }
-        if (page != null && placeKey(e, page, paneFields.any, leaving) { model.open(null) }) return true
+        if (page != null && placeKey(e, page, paneFields.any, leaving, besideFocused = findFocused) { model.open(null) }) return true
         if (page?.state?.value?.covered == true) return false
         return when {
             e.key == Key.N && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
                 model.openNew()
                 true
             }
-            !rootFocused -> false
+            e.key == Key.F && e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed -> {
+                findFocus.requestFocus()
+                true
+            }
+            e.key == Key.Escape && st.find.isNotEmpty() -> {
+                model.setFind("")
+                true
+            }
+            !(rootFocused || findFocused) -> false
             e.key == Key.DirectionDown || e.key == Key.DirectionUp -> {
                 val ids = rows()
                 if (ids.isNotEmpty()) {
@@ -137,7 +158,7 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
                 }
                 true
             }
-            (e.key == Key.Enter || e.key == Key.NumPadEnter) && st.openId == null -> {
+            (e.key == Key.Enter || e.key == Key.NumPadEnter) && (st.openId == null || st.finding && st.openId !in rows()) -> {
                 rows().firstOrNull()?.let(model::open)
                 true
             }
@@ -174,8 +195,14 @@ internal actual fun PlacesLayout(model: PlacesModel, nav: Navigator, pages: Plac
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = spaceToken("l"))) {
-                        if (state.empty) EmptyState(s.noPlacesTitle, s.noPlacesBody) else PlacesList(state, model::open, openId, keys = rootFocused && keyboard.last)
+                    Box(Modifier.widthIn(max = sizeToken("content")).padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))) {
+                        // As Search's field: its key shows on the pointer only.
+                        Tip(s.keyFind, onFocus = false) {
+                            PlacesFind(model, state, Modifier.focusRequester(findFocus).onFocusChanged { findFocused = it.isFocused })
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberPlacesScroll(state.find)).padding(bottom = spaceToken("l"))) {
+                        if (state.empty) EmptyState(s.noPlacesTitle, s.noPlacesBody) else PlacesList(state, ::openRow, openId, keys = rootFocused && keyboard.last)
                     }
                     PlacesFoot(
                         state,

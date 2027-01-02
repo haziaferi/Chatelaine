@@ -2,6 +2,7 @@ package com.hazia.chatelaine.search
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -441,6 +442,34 @@ class SearchPhoneTest {
         }
     }
 
+    /** search.md S7: a new tag put on two items leaves the undo bar, and Undo takes it off them. */
+    @Test
+    fun addingATagShowsTheUndoBar() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        node("row-1").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        node("pick-new").performClick()
+        waitGone("sheet-field")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Added “red skirt” to 2 items")
+        fun carriers() = runBlocking {
+            val inv = session.app.inventory
+            inv.itemsWith(inv.tags().single { it.name == "red skirt" }.id).size
+        }
+        assertEquals(2, carriers())
+
+        node("undo").performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) { carriers() == 0 }
+    }
+
     /** search.md S1, S2: Move… opens the place picker as a sheet; Move here moves the selection and leaves the undo bar. */
     @Test
     fun moveSeveralItemsFromTheToolbar() {
@@ -583,5 +612,62 @@ class SearchPhoneTest {
         assertTrue(compose.reachedByTalkBack("sheet-title"))
         assertTrue(compose.reachedByTalkBack("sheet-close"))
         for (tag in listOf("search-field", "row-1", "tag-remove")) assertFalse(tag, compose.reachedByTalkBack(tag))
+    }
+
+    /** search.md S2: the last places used on this device, and a new one made of the name typed. */
+    @Test
+    fun recentAndNewPlacesInTheBulkMove() {
+        sewingSet()
+        runBlocking {
+            val inv = session.app.inventory
+            inv.placeItem(inv.addItem("Lamp"), inv.addPlace("Sewing box"))
+        }
+        waitRows(7)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("search-move")
+        node("search-move").performClick()
+        waitFor("move-earlier-0")
+        node("move-earlier-heading").assertTextEquals("Recent places")
+        node("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        node("move-new").performClick()
+        waitGone("move-new")
+        node("move-confirm").assertIsEnabled().performClick()
+        waitFor("undo-text")
+        node("undo-text").assertTextContains("Moved 1 item to Attic", substring = true)
+    }
+
+    /** search.md "States": a new place not saved says so in the sheet, which stays open to try again, and not at the foot too. */
+    @Test
+    fun aNewPlaceNotSavedSaysSoInTheSheet() {
+        sewingSet()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val app = FailingAppData(session.app)
+            val mine = AppSession(app, session.settings, scope, deviceTag = "en-GB")
+            compose.runOnUiThread { compose.activity.setContent { ChatelaineApp(mine) } }
+            waitRows(6)
+            node("row-0").performTouchInput { longClick() }
+            waitFor("search-move")
+            node("search-move").performClick()
+            waitFor("move-field")
+            node("move-field").performTextInput("Attic")
+            waitFor("move-new")
+            app.failing = true
+            node("move-new").performClick()
+            waitFor("search-failed-text")
+            val bars = compose.onAllNodes(hasTestTag("search-failed-text")).fetchSemanticsNodes()
+            assertEquals(1, bars.size)
+            val sheetTop = node("sheet-title").fetchSemanticsNode().boundsInRoot.bottom
+            val field = node("move-field").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("between the title and the field", bars.single().boundsInRoot.let { it.top >= sheetTop && it.bottom <= field })
+            app.failing = false
+            node("move-new").performClick()
+            waitGone("move-new")
+            node("move-confirm").assertIsEnabled()
+            assertFalse(exists("search-failed-text"))
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        }
     }
 }

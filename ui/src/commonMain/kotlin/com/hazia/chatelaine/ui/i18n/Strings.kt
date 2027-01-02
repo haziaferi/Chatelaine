@@ -49,6 +49,7 @@ interface Strings {
     val tagsHeading: String
     val itemsHeading: String
     fun removedTag(tag: String, n: Int): String
+    fun addedTag(tag: String, n: Int): String
     val undo: String
     /** Accessibility. */
     val close: String
@@ -375,6 +376,8 @@ interface Strings {
     /** Where the new place goes; [site]: the box "A separate site" is ticked. */
     fun newPlaceWhere(site: Boolean): String
     val addPlace: String
+    /** The last row of a move picker, while [name] is typed: it makes that place, at the top level. */
+    fun newPlaceNamed(name: String): String
     val noPlacesTitle: String
     val noPlacesBody: String
     /** Windows: the pane with no place open. */
@@ -444,8 +447,10 @@ interface Strings {
     /** An earlier value of "away": taken out, or in its place. */
     val takenOut: String
     val inItsPlace: String
-    /** The move picker's groups (P15). */
+    /** The title of the places an item was in before, as earlier values. */
     val earlierPlaces: String
+    /** The move picker's groups (P15). */
+    val recentPlaces: String
     val allPlaces: String
     /** The earlier values' note (P13). */
     val earlierWhyOwn: String
@@ -560,6 +565,7 @@ interface Strings {
     val deleteFieldAction: String
     fun deleteFieldTitle(name: String): String
     fun deleteFieldBody(n: Int): String
+    val deleteFieldBodyTrash: String
     val deleteField: String
     val pickField: String
 

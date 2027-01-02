@@ -112,9 +112,9 @@ class LocalAppData private constructor(
             BlobSync(db, folder, photoFiles, onStored = { filesIn.update { it + 1 } }, wallMillis).exchange()
         } while (changed > 0 && rounds < MAX_ROUNDS)
         exportFailure?.let { throw it }
-        // Items that reached their 30th day in the trash, here or on a peer whose trash this sync brought in; the next
-        // sync carries the purge out (R152).
-        inventory.purgeExpiredTrash(wallMillis())
+        // Items whose days in the trash, and the 7 more a folder gives, are over, here or on a peer whose trash this sync
+        // brought in; the next sync carries the purge out (R152).
+        inventory.purgeExpiredTrash(wallMillis(), withFolder = true)
         // The read-back ended: should the database be corrupted before the next start, a renewal waits for this id's
         // log, not for an older one already read.
         if (db.syncDao().ownLog() == null) clearOwedId(identityDir)

@@ -1148,4 +1148,40 @@ class ItemWindowsTest {
         keys("item-quantity") { pressKey(Key.Enter) }
         waitFor("outdated")
     }
+
+    /** P15: the last places items were put in on this device head the picker, under "Recent places". */
+    @Test
+    fun recentPlacesHeadThePicker() = withSession(seed = { app ->
+        withPlaces(app)
+        val inv = app.inventory
+        inv.placeItem(inv.addItem("Lamp"), inv.places().first { it.name == "Sewing box" }.id)
+    }) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitFor("move-earlier-0")
+        onNodeWithTag("move-earlier-heading").assertTextEquals("Recent places")
+        onNodeWithTag("move-earlier-0").assertTextContains("Home › Sewing box")
+        onNodeWithTag("move-all-heading").assertTextEquals("All places")
+        assertTrue(!exists("move-earlier-1"))
+        onNodeWithTag("move-earlier-0").performClick()
+        onNodeWithTag("move-confirm").performClick()
+        waitText("item-place-path-1", "Sewing box")
+    }
+
+    /** place.md decision 7: with no place at all the picker says so, and makes the first of the name typed. */
+    @Test
+    fun theFirstPlaceIsMadeInThePicker() = withSession(seed = ::sewingSet) {
+        openPins()
+        onNodeWithTag("item-move").performScrollTo().performClick()
+        waitText("move-none", "No places yet")
+        onNodeWithTag("move-field").performTextInput("Attic")
+        waitText("move-new", "New place “Attic”")
+        onNodeWithTag("move-new").performClick()
+        waitFor("move-0")
+        waitGone("move-none")
+        waitUntil(timeoutMillis = 5_000) { focused("move-field") }
+        onNodeWithTag("move-0").assertIsSelected()
+        onNodeWithTag("move-confirm").performClick()
+        waitText("item-place-path-0", "Attic")
+    }
 }

@@ -60,7 +60,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 
 /** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
-private val FIELD_MIN = 176.dp
+internal val FIELD_MIN = 176.dp
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -68,8 +68,8 @@ private val FIELD_MIN = 176.dp
  * while selecting. A long press starts selecting (R95: no boxes until then); while selecting a tap toggles, otherwise
  * it opens the Item page. Back closes a sheet, then clears the selection, then clears a narrowed search (text, tag
  * filters, Not placed), then leaves. Each row shows its place under the tags (search.md S5). "Move…" opens the place
- * picker as a sheet and leaves the Undo bar, then the photo question (S2, S3). "Add tag" and "Remove tag" open a sheet, the Add sheet with its field focused; a removal leaves the Undo bar for 10 s or until the next action
- * (the model keeps both, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
+ * picker as a sheet and leaves the Undo bar, then the photo question (S2, S3). "Add tag" and "Remove tag" open a sheet, the Add sheet with its field focused; either leaves the Undo bar for 10 s or until the next action
+ * (the model keeps it and the selection, so leaving Search or a rotation does not restart the time), and a tag write that failed leaves
  * the failure bar in its place. New item starts a new [quickAdd] visit on Quick add's own screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -127,10 +127,13 @@ actual fun SearchScreen(
             val notice by model.notice.collectAsState()
             // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
             val footBar = @Composable {
-                SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+                SearchFootBar(
+                    model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                    saidInSheet = panel == TagPanel.Move && sel.moveFailed,
+                )
             }
-            // A tag taken off keeps the selection, whose toolbar leaves too little over the dock: the bar has its room first.
-            val undoFirst = selecting && (sel.lastRemoval != null || sel.writeFailed)
+            // A tag put on or taken off keeps the selection, whose toolbar leaves too little over the dock: the bar has its room first.
+            val undoFirst = selecting && (sel.lastRemoval != null || sel.lastAddition != null || sel.writeFailed)
             Column(Modifier.fillMaxSize()) {
                 // Over the dock, and measured after it: the field being typed in always has its room.
                 Column(Modifier.weight(1f)) {
@@ -271,6 +274,7 @@ actual fun SearchScreen(
             TagPanel.Move -> Sheet(
                 s.moveManyTitle(count), { picker = TagPanel.None },
                 foot = { BulkMoveFoot(selection, sel, onDone = { picker = TagPanel.None }) },
+                bar = if (sel.writeFailed && sel.moveFailed) ({ WriteFailedBar(sel, it) }) else null,
             ) { BulkMoveBody(selection, sel) }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
                 TagPicker(

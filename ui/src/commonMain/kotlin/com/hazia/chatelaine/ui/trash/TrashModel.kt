@@ -94,8 +94,8 @@ class TrashModel(
         val at = now()
         var trash = app.inventory.trash()
         // An item whose 30 days are over goes for good (R152) and is never offered for a restore the data would refuse.
-        // With a sync folder it only leaves the list: the next sync purges it once it has read the folder, where a
-        // restore made on another device may wait.
+        // With a sync folder it only leaves the list: a sync purges it 7 days later, once it has read the folder, as a
+        // restore made on another device may still be on its way.
         val over = trash.filter { it.isOver(at) }
         if (over.isNotEmpty() && purges()) {
             withContext(NonCancellable) { app.inventory.purgeExpiredTrash(at) }

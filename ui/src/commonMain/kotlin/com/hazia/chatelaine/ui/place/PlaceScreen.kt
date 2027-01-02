@@ -74,6 +74,7 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.SHEET_FAILED_ICON
 import com.hazia.chatelaine.ui.components.SHEET_FAILED_TEXT
@@ -210,7 +211,8 @@ internal fun PlaceSections(
         }
     }
 
-    // Where it is (decision 3): the path's parts as links, Move place… under it; a site has no Move.
+    // Where it is (decision 3): the path's parts as links; at the top level, the box that makes it a site or not. Move place…
+    // comes last, so the box stays put as it goes: a site has no Move.
     Column(Modifier.testTag("place-where").then(sectionPad)) {
         FieldLabel(s.whereItIs, "place-label")
         when {
@@ -227,6 +229,12 @@ internal fun PlaceSections(
                     PathLink(part.name, s.openPlace(part.name), { onOpenPlace(part.id) }, "place-path-$i")
                 }
             }
+        }
+        if (place.isSite || state.path.isEmpty()) {
+            CheckRow(
+                s.newPlaceSite, place.isSite, { model.save { setSite(!place.isSite) } }, testTag = "place-site",
+                modifier = Modifier.padding(top = spaceToken("s")),
+            )
         }
         if (!place.isSite) {
             ActionButton(
@@ -698,8 +706,8 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 }
 
 /**
- * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, indented `space-l` a
- * level. The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
+ * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, and a new place of the
+ * name typed ([MovePicker]). The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
  * Move here, in the picker's foot ([placeSheetFoot]), moves there. The field takes the focus on Windows only: on the
  * phone it would bring the keyboard up over the places, as on the Item page's picker and Search's.
  */
@@ -707,22 +715,22 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
     LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
-    SearchField(
-        state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
-        icon = LineIcons.find, label = s.findPlace,
-    )
     fun reason(kind: MoveKind): String? = when (kind) {
         MoveKind.Now -> s.now
         MoveKind.Self -> s.thisPlace
         MoveKind.Inside -> s.insideThisPlace
         MoveKind.Target -> null
     }
-    PickRow(
-        LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
-        modifier = Modifier.padding(top = spaceToken("s")),
-        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
-    )
-    PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
+    MovePicker(
+        state.moveText, model::setMoveText, state.moveRows, state.movePick, { model.pickMove(it) }, state.moveNew, { model.save { newMovePlace() } },
+        Modifier.focusRequester(focus), note = ::reason,
+    ) {
+        PickRow(
+            LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
+            modifier = Modifier.padding(top = spaceToken("s")),
+            count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
+        )
+    }
 }
 
 /** The foot of the sheet or panel [sheet], which stays in view: Move here, Link it, or nothing. */
@@ -859,13 +867,14 @@ internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: Focu
 
 /**
  * The delete question (decisions 8 and 9, R152): what moves where, the typed word (its field focused), and Keep it and
- * Delete place, disabled until the word is typed.
+ * Delete place, disabled until the word is typed. An empty place's says only that it is final, Keep it focused.
  */
 @Composable
 internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val preview = state.deleting ?: return
     val s = LocalStrings.current
     val body = when {
+        preview.empty -> s.cantUndo
         preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
         preview.site -> s.deleteSiteBody(preview.items, preview.places)
         else -> s.deleteTopPlaceBody(preview.items, preview.places)
@@ -875,7 +884,9 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
         QuestionDialog(
             "delete", s.deletePlaceTitle(preview.name), body, s.keepIt, s.deletePlaceConfirm,
             model::cancelDelete, { delete() }, wide, ready = state.deleteReady,
-            field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+            field = if (preview.empty) null else {
+                { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) }
+            },
         )
     }
 }

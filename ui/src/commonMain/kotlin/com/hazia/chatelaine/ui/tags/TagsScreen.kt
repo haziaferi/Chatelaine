@@ -32,7 +32,6 @@ import androidx.compose.ui.text.input.ImeAction
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.TypedWordField
 import com.hazia.chatelaine.ui.components.openRow
-import com.hazia.chatelaine.ui.components.wordTyped
 import com.hazia.chatelaine.ui.components.ButtonKind
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.UndoBar
@@ -406,19 +405,23 @@ private fun KindPickRow(label: String, checked: Boolean, onClick: () -> Unit, te
 
 /**
  * The question open, if any (decisions 5 and 6): a tag's delete asks for the typed word first (its field focused;
- * R152), and "Delete tag" waits for it; a kind's removal has Keep it focused, so Enter keeps.
+ * R152), and "Delete tag" waits for it; that of a tag on nothing, and a kind's removal, have Keep it focused, so Enter
+ * keeps.
  */
 @Composable
 internal fun TagsQuestionDialog(model: TagsModel, state: TagsState, wide: Boolean) {
     val question = state.question ?: return
     val s = LocalStrings.current
     val delete = { model.launch { confirmDelete() } }
-    key(question) {
+    val asksWord = state.deleting?.empty == false
+    key(question, asksWord) {
         when (question) {
             is TagsQuestion.DeleteTag -> QuestionDialog(
                 "delete", question.title, question.body, s.keepTag, s.deleteTagConfirm, model::cancelQuestion, { delete() }, wide,
-                ready = wordTyped(state.typed, state.word),
-                field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+                ready = state.deleteReady,
+                field = if (!asksWord) null else {
+                    { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) }
+                },
             )
             is TagsQuestion.RemoveKind -> QuestionDialog(
                 "kind-remove", question.title, question.body, s.keepIt, s.remove, model::cancelQuestion,
