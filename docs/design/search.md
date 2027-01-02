@@ -233,6 +233,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in names, tags, places, notes and fields." with Clear search |
 | S7 | Adding a tag to several items | the undo bar "Added “red” to 34 items · Undo" (10 s, as a tag removal). It counts the items that did not have the tag, and Undo takes it off exactly those |
 | S8 | What is still out | a filter "Taken out · 12" beside "Not placed", shown only while something is taken out (R30). With it on, the toolbar's first button is "Put back" in place of Move…: it puts every selected item back in its own place in one action, with the undo bar "Put back 12 items · Undo" (10 s) |
+| S9 | A taller row with a place (R96) | on the phone every result has the place line (S5), so its row is one line of text taller than stage 2's rows and those of lists that show no place, such as a tag's items (on 6 drawn pages): the height follows the lines, so a row with no tags is no taller than it needs |
 
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
