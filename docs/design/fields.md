@@ -122,7 +122,7 @@ Names and values in the interface's language (2026-12-25, build; R82):
 - **Units:** pieces, packs and months are words ("1 pezzo", "2 pezzi"); g, kg, ml, l and cm are written the same in both.
 - **Dates:** "31/03/2027" and "03/2027" in Italian, "31 Mar 2027" and "Mar 2027" in English. An empty date says how one is
   typed (`dateHint`: "gg/mm/aaaa", "dd/mm/yyyy"); it is read day first, with `/`, `.`, `-` or a space, with the month's name,
-  as digits alone, or as `YYYY-MM-DD`. A year of two digits is read as this century's after a day and a month (31/3/27), not after a month alone nor in digits alone, which take a year from 1900. Leaving the app with one still in the field does not save it: it may be half of a year of four; leaving the field, or Enter, does. "Month and year" shows and keeps no day.
+  as digits alone, or as `YYYY-MM-DD`. A year of two digits is read as this century's after a day and a month (31/3/27), not after a month alone nor in digits alone, which take a year from 1900. Switching to another app with one still in the field does not save it: it may be half of a year of four; leaving the field, Enter, or closing the window on Windows does. "Month and year" shows and keeps no day.
 - **Numbers:** the decimal mark is the language's; the other mark splits thousands where the groups are right ("1.500" is
   1500 in Italian). Both marks work as a decimal one everywhere else.
 - **A web link** has "Open" beside it (`field-N-open`; a11y "Open Manual") once saved. Only http and https open; an address
