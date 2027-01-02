@@ -60,7 +60,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 
 /** The search field is at least this wide beside New item: the approved pages' 176, not a token on purpose (search.md). */
-private val FIELD_MIN = 176.dp
+internal val FIELD_MIN = 176.dp
 
 /**
  * The phone layout (record decisions 1 to 6): the results under the title; at the bottom, in thumb reach, the filters,
@@ -127,7 +127,10 @@ actual fun SearchScreen(
             val notice by model.notice.collectAsState()
             // After the Item page's delete (item.md decisions 7 and 10) the notice is the line alone.
             val footBar = @Composable {
-                SearchFootBar(model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")))
+                SearchFootBar(
+                    model, items, notice, Modifier.padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+                    saidInSheet = panel == TagPanel.Move && sel.moveFailed,
+                )
             }
             // A tag put on or taken off keeps the selection, whose toolbar leaves too little over the dock: the bar has its room first.
             val undoFirst = selecting && (sel.lastRemoval != null || sel.lastAddition != null || sel.writeFailed)
@@ -271,6 +274,7 @@ actual fun SearchScreen(
             TagPanel.Move -> Sheet(
                 s.moveManyTitle(count), { picker = TagPanel.None },
                 foot = { BulkMoveFoot(selection, sel, onDone = { picker = TagPanel.None }) },
+                bar = if (sel.writeFailed && sel.moveFailed) ({ WriteFailedBar(sel, it) }) else null,
             ) { BulkMoveBody(selection, sel) }
             TagPanel.Remove -> Sheet(s.removeTagTitle(count), { picker = TagPanel.None }) {
                 TagPicker(

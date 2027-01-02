@@ -70,6 +70,13 @@ internal interface PlaceDao {
     @Query("SELECT * FROM item WHERE place_id = :placeId ORDER BY id")
     suspend fun itemsIn(placeId: String): List<ItemEntity>
 
+    /** The places [device] last put items in, newest first, each once. */
+    @Query(
+        "SELECT place.* FROM place JOIN (SELECT place_id, MAX(place_hlc) AS used FROM item WHERE place_id IS NOT NULL " +
+            "AND place_device = :device GROUP BY place_id) AS put ON put.place_id = place.id ORDER BY put.used DESC, place.id LIMIT :limit",
+    )
+    suspend fun recentlyUsed(device: String, limit: Int): List<PlaceEntity>
+
     /** For each place holding any, how many items (not in the trash) it holds itself. */
     @Query(
         "SELECT place_id AS placeId, COUNT(*) AS items FROM item " +

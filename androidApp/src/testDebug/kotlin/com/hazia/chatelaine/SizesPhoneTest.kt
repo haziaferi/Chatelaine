@@ -141,7 +141,7 @@ class SizesPhoneTest {
         open(Route.Places)
         waitFor("place-row-home")
         node("places-back").isSquare()
-        assertSizes("Places", "place-new")
+        assertSizes("Places", "place-new", "places-find")
         press("place-new", shows = "new-place-add")
         node("sheet-close").isSquare()
         assertSizes("New place", "new-place-add", "new-place-field")

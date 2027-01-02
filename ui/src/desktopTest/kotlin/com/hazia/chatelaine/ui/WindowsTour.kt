@@ -333,6 +333,8 @@ private class WindowsTour(
         ui.runOnIdle { go(Route.Places) }
         until("the places") { !session.places.state.value.loading }
         stop("Places", "place-new") { }
+        stop("Places: found", "place-row-armadio-della-camera") { session.places.setFind("armadio") }
+        ui.runOnIdle { session.places.setFind("") }
         stop("Places: New place", "places-panel", "places-panel") { session.places.openNew() }
         end("places-panel") { session.places.closeNew() }
         lateinit var model: PlaceModel

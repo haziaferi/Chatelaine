@@ -1200,4 +1200,68 @@ class PlaceModelTest {
         m.finish()
         m.close()
     }
+
+    /** Decision 3: the box makes a top-level place a site and back; a picker open as another device does so closes. */
+    @Test
+    fun theBoxMakesASiteAndBack() = withApp { app, scope ->
+        val inv = app.inventory
+        val garden = inv.addPlace("Garden")
+        val shed = inv.addPlace("Shed", garden)
+        val m = PlaceModel(app, garden, scope)
+        m.state.await { it.place != null }
+        assertTrue(m.setSite(true))
+        m.state.await { it.place?.isSite == true }
+        assertEquals(listOf(shed), m.state.value.children.map { it.place.id })
+        assertTrue(m.setSite(false))
+        m.state.await { it.place?.isSite == false }
+
+        m.openMove()
+        m.state.await { it.moveRows.isNotEmpty() }
+        m.pickMove(null)
+        inv.setPlaceSite(garden, true)
+        val s = m.state.await { it.place?.isSite == true }
+        assertNull(s.sheet)
+        assertFalse(m.confirmMove())
+        m.close()
+    }
+
+    /** Decision 7: the picker's last row makes one place of the name typed, however quick a second tap, and picks it. */
+    @Test
+    fun aNewPlaceInThePickerIsMadeOnceAndPicked() = withApp { real, scope ->
+        val shelf = real.inventory.addPlace("Shelf")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, shelf, scope)
+        m.state.await { it.place != null }
+        m.openMove()
+        m.state.await { it.moveRows.size == 1 }
+        assertNull(m.state.value.moveNew)
+        assertFalse(m.newMovePlace(), "nothing typed, nothing made")
+        m.setMoveText("  Cellar ")
+        assertEquals("Cellar", m.state.value.moveNew)
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        val first = scope.async { m.newMovePlace() }
+        gate.awaitEntered()
+        assertFalse(m.newMovePlace())
+        app.gate = null
+        gate.open.countDown()
+        assertTrue(first.await())
+        val s = m.state.value
+        val cellar = real.inventory.places().single { it.name == "Cellar" }
+        assertNull(cellar.parentId)
+        assertTrue(s.movePicked)
+        assertEquals(cellar.id, s.movePick)
+        assertNull(s.moveNew, "the row for the name just made")
+        assertFalse(m.newMovePlace())
+
+        m.setMoveText("Cellar 2")
+        assertEquals("Cellar 2", m.state.value.moveNew)
+        assertFalse(m.state.await { it.moveRows.isEmpty() }.movePicked)
+        m.setMoveText("cellar")
+        m.state.await { it.moveRows.size == 1 }
+        m.pickMove(cellar.id)
+        assertTrue(m.confirmMove())
+        assertEquals(cellar.id, real.inventory.getPlace(shelf)?.parentId)
+        m.close()
+    }
 }

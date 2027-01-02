@@ -1,5 +1,7 @@
 package com.hazia.chatelaine.ui.place
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.Modifier
@@ -671,5 +673,97 @@ class PlaceWindowsTest {
         }
         waitFor("tag-1-remove")
         assertEquals(setOf("damp", "tiles"), runBlocking { inv.tagsOfPlace(bathroom) }.map { it.name }.toSet())
+    }
+
+    /** Decision 3: a top-level place's and a site's page has the box "A separate site"; ticked or not, what is inside stays. */
+    @Test
+    fun aSiteIsMadeATopLevelPlaceAndBack() = withBathroom { f ->
+        assertTrue(!exists("place-site"), "a place inside another has no box")
+        onNodeWithTag("place-path-0").performClick()
+        waitText("place-path", "A site")
+        onNodeWithTag("place-site").assertTextContains("A separate site (another house, a garden, an allotment)").assertIsOn().performClick()
+        waitText("place-path", "Top level")
+        onNodeWithTag("place-site").assertIsOff()
+        waitFor("place-move")
+        waitFor("place-child-bathroom")
+        waitFor("places-heading")
+        assertTrue(runBlocking { f.app.inventory.sites() }.isEmpty())
+
+        onNodeWithTag("place-site").performClick()
+        waitText("place-path", "A site")
+        onNodeWithTag("place-site").assertIsOn()
+        waitGone("place-move")
+        waitFor("place-child-bathroom")
+        waitFor("sites-heading")
+    }
+
+    /** Decision 7: the last row makes a top-level place of the name typed and picks it. */
+    @Test
+    fun aNewPlaceFromThePickerIsPicked() = withBathroom { f ->
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-field")
+        waitFor("move-0")
+        assertTrue(!exists("move-new"), "nothing typed, no row")
+        onNodeWithTag("move-field").performTextInput(" attic ")
+        waitText("move-new", "New place “attic”")
+        onNodeWithTag("move-new").performClick()
+        waitGone("move-new")
+        waitFor("move-0")
+        onNodeWithTag("move-0").assertTextContains("attic").assertIsSelected()
+        onNodeWithTag("move-confirm").assertIsEnabled().performClick()
+        waitText("place-path-0", "attic")
+        assertEquals(1, runBlocking { f.app.inventory.topLevelPlaces() }.count { it.name == "attic" })
+    }
+
+    /** The row goes as its place is made: the second press of a double one, on the row now there, picks nothing. */
+    @Test
+    fun aDoublePressOnANewPlacePicksNoOther() = withBathroom { f ->
+        val inv = f.app.inventory
+        runBlocking { inv.addPlace("Attic stairs") }
+        fun row(name: String) = (0..1).map { onNodeWithTag("move-$it") }.single { runCatching { it.assertTextEquals(name) }.isSuccess }
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-field")
+        onNodeWithTag("move-field").performTextInput("attic")
+        waitFor("move-new")
+        waitGone("move-1")
+        mainClock.autoAdvance = false
+        onNodeWithTag("move-new").performClick()
+        val until = System.currentTimeMillis() + 5_000
+        // Saved first, in real time: only then a frame or two of the clock the double press is measured by.
+        while (runBlocking { inv.places() }.none { it.name == "attic" }) {
+            check(System.currentTimeMillis() < until) { "attic is not made" }
+            Thread.sleep(20)
+        }
+        while (!exists("move-1")) {
+            check(System.currentTimeMillis() < until) { "attic is not listed" }
+            Thread.sleep(50)
+            mainClock.advanceTimeByFrame()
+        }
+        row("Attic stairs").performClick()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        row("attic").assertIsSelected()
+        // Later, a press is a press like any other.
+        mainClock.advanceTimeBy(1_000)
+        row("Attic stairs").performClick().assertIsSelected()
+    }
+
+    /** A new place not saved is said in the panel, which keeps the name and its row, to be tried again. */
+    @Test
+    fun aNewPlaceNotSavedIsSaidInThePicker() = withBathroom { f ->
+        onNodeWithTag("place-move").performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        f.failing.failing = true
+        onNodeWithTag("move-new").performClick()
+        waitFor("sheet-failed-text")
+        f.failing.failing = false
+        assertTrue(!exists("place-failed-text"))
+        onNodeWithTag("move-confirm").assertIsNotEnabled()
+        onNodeWithTag("move-new").performClick()
+        waitGone("sheet-failed-text")
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsEnabled()
     }
 }

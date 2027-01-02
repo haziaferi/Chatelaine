@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -25,6 +27,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -38,13 +41,14 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The Places screen on Windows (docs/design/places.md), in the app over a real database. */
 @OptIn(ExperimentalTestApi::class)
 class PlacesWindowsTest {
 
-    private class Fixture(val app: LocalAppData, val session: AppSession)
+    private class Fixture(val app: LocalAppData, val session: AppSession, val failing: FailingApp)
 
     private fun withSession(seed: suspend (LocalAppData) -> Unit = {}, check: suspend ComposeUiTest.(Fixture) -> Unit) {
         val dir = testDir()
@@ -53,13 +57,14 @@ class PlacesWindowsTest {
         try {
             runBlocking { seed(app) }
             val settings = FileSettingsStore(File(dir, "$LOCAL_DIR/settings.json"))
-            val session = AppSession(app, settings, scope, deviceTag = "en-GB")
+            val failing = FailingApp(app)
+            val session = AppSession(failing, settings, scope, deviceTag = "en-GB")
             runComposeUiTest {
                 setContent { ChatelaineApp(session) }
                 waitFor("nav-places")
                 onNodeWithTag("nav-places").performClick()
                 waitFor("places-screen")
-                check(Fixture(app, session))
+                check(Fixture(app, session, failing))
             }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -203,5 +208,122 @@ class PlacesWindowsTest {
         onNodeWithTag("new-place-site").assertIsOn()
         val toggles = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = true)
         assertEquals(1, toggles.fetchSemanticsNodes().size)
+    }
+
+    private fun ComposeUiTest.focused(tag: String) = runCatching { onNodeWithTag(tag).assertIsFocused() }.isSuccess
+
+    /** Decision 7: the field at the top finds a place anywhere in the tree, by its path; a click opens it, the field empty again shows all. */
+    @Test
+    fun aPlaceIsFoundByItsPath() = withSession(::homeSet) {
+        waitFor("place-row-home")
+        onNodeWithTag("places-find").performTextInput("home hall")
+        waitFor("place-row-hallway")
+        onNodeWithTag("place-row-hallway").assertTextContains("Home › Hallway", substring = true).assertTextContains("2 items", substring = true)
+        for (tag in listOf("place-row-home", "place-row-cellar", "sites-heading", "places-heading")) assertTrue(!exists(tag), tag)
+
+        onNodeWithTag("place-row-hallway").performClick()
+        waitText("place-path-0", "Home")
+        assertTrue(exists("place-row-hallway"), "the places found stay as one opens")
+        onNodeWithTag("places-find").performTextClearance()
+        waitFor("place-row-cellar")
+        waitFor("sites-heading")
+
+        onNodeWithTag("places-find").performTextInput("attic")
+        waitText("empty-title", "Nothing matches “attic”")
+        assertTrue(!exists("place-row-home"))
+    }
+
+    /** Decision 7, the field's keys as Search's: Ctrl+F, the arrows and Enter from the field, Delete its own, Esc step by step. */
+    @Test
+    fun theFindFieldsKeys() = withSession(::homeSet) { f ->
+        waitFor("place-row-home")
+        onNodeWithTag("places-screen").performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.F); keyUp(Key.CtrlLeft) }
+        waitUntil(timeoutMillis = 5_000) { focused("places-find") }
+        fun key(key: Key) = onNodeWithTag("places-find").performKeyInput { pressKey(key) }
+
+        onNodeWithTag("places-find").performTextInput("ho")
+        waitFor("place-row-home")
+        waitGone("place-row-cellar")
+        key(Key.Enter)
+        waitText("place-path", "A site")
+        waitForIdle()
+        assertTrue(focused("places-find"), "opening from the field leaves the cursor in it")
+        key(Key.Delete)
+        waitForIdle()
+        assertTrue(!exists("delete-dialog"), "Delete in the field is the field's")
+
+        onNodeWithTag("places-find").performTextClearance()
+        waitFor("place-row-cellar")
+        key(Key.DirectionDown)
+        waitText("place-path", "Top level")
+        waitForIdle()
+        assertTrue(focused("places-find"))
+
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        key(Key.Escape)
+        waitGone("place-pane")
+        assertTrue(!exists("place-row-cellar"))
+        key(Key.Escape)
+        waitFor("place-row-cellar")
+        assertEquals(Route.Places, f.session.nav.stack.value.last())
+        key(Key.Escape)
+        waitFor("search-field")
+    }
+
+    /** A name whose save failed is not thrown away by Esc in the field: Esc closes the pane, which saves it again. */
+    @Test
+    fun escInTheFieldKeepsAnUnsavedName() = withSession(::homeSet) { f ->
+        waitFor("place-row-cellar")
+        onNodeWithTag("place-row-cellar").performClick()
+        waitFor("place-name")
+        onNodeWithTag("place-name").performTextClearance()
+        onNodeWithTag("place-name").performTextInput("Wine cellar")
+        f.failing.failing = true
+        onNodeWithTag("places-find").performClick()
+        f.failing.awaitFailure()
+        waitUntil(timeoutMillis = 5_000) { focused("places-find") }
+        f.failing.failing = false
+        onNodeWithTag("places-find").performKeyInput { pressKey(Key.Escape) }
+        waitGone("place-pane")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.places() }.any { it.name == "Wine cellar" } }
+    }
+
+    /** A place just added is in view, whatever was typed to find another; Places opened again shows them all. */
+    @Test
+    fun theFieldIsEmptyAfterANewPlaceAndAfterLeaving() = withSession(::homeSet) { f ->
+        waitFor("place-row-home")
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        onNodeWithTag("place-new").performClick()
+        waitFor("new-place-field")
+        onNodeWithTag("new-place-field").performTextInput("Garage")
+        onNodeWithTag("new-place-add").performClick()
+        waitFor("place-row-garage")
+        waitFor("place-row-cellar")
+
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        onNodeWithTag("places-back").performClick()
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cellar")
+
+        // Left from a screen over it, as an item opened from Mark items or Fields does: both go in one step. Back on
+        // Places from there, the text is still in the field.
+        val nav = f.session.nav
+        onNodeWithTag("places-find").performTextInput("home")
+        waitGone("place-row-cellar")
+        runOnIdle { nav.open(Route.Fields) }
+        waitGone("places-screen")
+        runOnIdle { nav.back() }
+        waitFor("place-row-home")
+        assertFalse(exists("place-row-cellar"))
+        runOnIdle { nav.open(Route.Fields) }
+        waitGone("places-screen")
+        runOnIdle { while (nav.stack.value.last() != Route.Search) nav.back() }
+        waitFor("nav-places")
+        onNodeWithTag("nav-places").performClick()
+        waitFor("place-row-cellar")
     }
 }

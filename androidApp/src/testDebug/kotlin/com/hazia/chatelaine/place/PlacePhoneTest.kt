@@ -1,12 +1,15 @@
 package com.hazia.chatelaine.place
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import com.hazia.chatelaine.data.io.ByteSource
@@ -102,7 +105,12 @@ class PlacePhoneTest {
         node("new-place-add").assertIsNotEnabled()
         node("new-place-field").performTextInput("Garage")
         node("new-place-add").assertIsEnabled().performClick()
-        waitGone("new-place-field")
+        // Decision 4: once added, its page opens.
+        waitFor("place-screen")
+        waitText("place-path", "Top level")
+        node("place-name").assertTextContains("Garage")
+        assertFalse(exists("new-place-field"))
+        back()
         waitFor("place-row-garage")
 
         node("place-row-home").performClick()
@@ -435,5 +443,74 @@ class PlacePhoneTest {
         waitFor("move-field")
         compose.waitForIdle()
         node("move-field").assertIsNotFocused()
+    }
+
+    /** places.md decision 7: "Find a place" at the foot; a tap opens, back shows the places found, then all, then Search. */
+    @Test
+    fun aPlaceIsFoundByItsPath() {
+        homeSet()
+        runBlocking { session.app.inventory.addPlace("Cellar") }
+        openPlaces()
+        waitFor("place-row-home")
+        node("places-find").assertHeightIsEqualTo(target).performTextInput("home bath")
+        waitFor("place-row-bathroom")
+        node("place-row-bathroom").assertTextContains("Home › Bathroom", substring = true)
+        for (tag in listOf("place-row-home", "place-row-cellar", "sites-heading", "places-heading")) assertFalse(tag, exists(tag))
+
+        node("place-row-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        back()
+        waitFor("place-row-bathroom")
+        assertFalse(exists("place-row-cellar"))
+        back()
+        waitFor("place-row-cellar")
+        waitFor("sites-heading")
+        assertEquals(Route.Places, session.nav.stack.value.last())
+
+        node("places-find").performTextInput("attic")
+        waitText("empty-title", "Nothing matches “attic”")
+        node("places-back").performClick()
+        waitFor("place-row-home")
+        node("places-back").performClick()
+        waitFor("quick-add")
+    }
+
+    /** Decision 3: the box "A separate site" on a top-level place's page, on and off, what is inside staying. */
+    @Test
+    fun aSiteIsMadeATopLevelPlaceAndBack() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitText("place-path", "A site")
+        node("place-site").assertIsOn().assertHeightIsAtLeast(target).performClick()
+        waitText("place-path", "Top level")
+        node("place-site").assertIsOff()
+        waitFor("place-child-bathroom")
+        node("place-site").performClick()
+        waitText("place-path", "A site")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        assertFalse(exists("place-site"))
+    }
+
+    /** Decision 7: the picker's last row makes a top-level place of the name typed and picks it. */
+    @Test
+    fun aNewPlaceFromThePickerIsPicked() {
+        homeSet()
+        openPlaces()
+        waitFor("place-row-home")
+        node("place-row-home").performClick()
+        waitFor("place-child-bathroom")
+        node("place-child-bathroom").performClick()
+        waitText("place-path-0", "Home")
+        node("place-move").performClick()
+        waitFor("move-field")
+        node("move-field").performTextInput("Attic")
+        waitText("move-new", "New place “Attic”")
+        node("move-new").assertHeightIsEqualTo(target).performClick()
+        waitGone("move-new")
+        node("move-confirm").assertIsEnabled().performClick()
+        waitText("place-path-0", "Attic")
     }
 }

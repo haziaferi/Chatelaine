@@ -787,4 +787,27 @@ class ItemPhoneTest {
     /** A text field of its own on the item. */
     private suspend fun app(itemId: String, name: String) =
         session.app.fields.attachToItem(session.app.fields.define(name, FieldType.TEXT), itemId)
+
+    /** P15 and place.md decision 7: recent places over all the places; a new one made of the name typed, and picked. */
+    @Test
+    fun recentAndNewPlacesInThePicker() {
+        sewingSet()
+        runBlocking {
+            val inv = session.app.inventory
+            inv.placeItem(inv.addItem("Lamp"), inv.addPlace("Sewing box"))
+        }
+        openPins()
+        node("item-move").performScrollTo().performClick()
+        waitFor("move-earlier-0")
+        node("move-earlier-heading").assertTextEquals("Recent places")
+        node("move-earlier-0").assertTextContains("Sewing box")
+        node("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        waitGone("move-earlier-0")
+        node("move-new").assertTextContains("New place “Attic”").performClick()
+        waitGone("move-new")
+        node("move-confirm").performClick()
+        waitFor("item-place-path-0")
+        node("item-place-path-0").assertTextEquals("Attic")
+    }
 }

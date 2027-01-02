@@ -20,7 +20,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 |---|---|---|
 | 1 | The title | "Place"; the name is the first field, edited where it is read (the Item page's decision 9) |
 | 2 | Order | Name; "Where it is"; the photo (16:9) or Add photo; Places inside; Items inside; Tags; Notes; Fields; on the phone "Delete place…" at the end under a rule |
-| 3 | Where it is | "In Home › Bathroom", each part a link that opens that place, with "Move place…" under it (the Item page's Place and Move…). A top-level place: "Top level" with Move place…. A site: "A site" and no Move (sites stay at the top). Both show New place's check box "A separate site", which can be ticked and unticked at any time; what is inside stays as it is |
+| 3 | Where it is | "In Home › Bathroom", each part a link that opens that place, with "Move place…" under it (the Item page's Place and Move…). A top-level place: "Top level" with Move place…. A site: "A site" and no Move (sites stay at the top). Both show New place's check box "A separate site", which can be ticked and unticked at any time; what is inside stays as it is (build: the box sits over Move place…, so it stays put when that goes). Made a site on one device and moved into a place on the other meanwhile, it stays a site, at the top (build, 2027-01-01) |
 | 4 | The photo | 16:9, so the places and items inside show on the first screen. With none: "Add photo" (decision 12) |
 | 5 | Mark items | changed in round C (2026-12-14, `docs/design/camera.md` decision 7): phone, an outlined "Mark items" under the photo (over its lower-left corner it hid a mark); Windows, in the pane's command row before Delete…. Marks show on the photo as thin frames, a tap inside one opening its item (camera.md decision 6) |
 | 6 | Places inside, Items inside | rows as Places' (name, count) and as Search's results (name, tags, count); "None yet." when empty; "Place here" and "Item here" under each list, adding inside this place. Both sheets stay open after Add, as Quick add does: the field empties and keeps the cursor, the sheet shows what was just added with Undo (10 s), and ✕, back or a tap on the scrim closes it. The photo question (decision 10) waits until the sheet is closed. Closed with a name typed, it asks first (`look.md`, "Leaving with something typed") |
@@ -44,6 +44,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `place-name` | place/name | as `item-name` | same |
 | `place-children`, `place-items`, `field-N-row` | the lists' and a field's containers | — | same |
 | `place-where`, `place-path`, `place-path-N` | where it is; a part of the path (place/up) | path type `meta`, links underlined, height `size-target-min` | same |
+| `place-site` | place/site, on a top-level place's and a site's page (decision 3) | New place's check row (`new-place-site`), height `size-target` | same |
 | `place-move` | place/move | outlined button with the arrow-right icon, height `size-target` | same |
 | `place-photo` | the photo | 16:9, `radius-control`, full width less the gutters | same, in the pane |
 | `place-photo-mark` | place/photo-mark | outlined button under the photo, height `size-target` (decision 5) | in the pane's command row, before Delete… |
@@ -58,6 +59,7 @@ tags, notes and fields (R43–R46); delete it (R152). Reached from Places, from 
 | `fields`, `field-N`, `field-N-label`, `field-N-remove`, `field-add` | Fields (R43–R46) | as the Item page's Fields (`docs/design/item.md`) | same |
 | `outdated`, `outdated-text`, `outdated-close`, `outdated-keep`, `outdated-raise`, `outdated-hint` | the photo question | card: no fill, edge `size-rule-strong` `colour-info`, info icon `colour-info`; ✕ `size-target` at the question's end; buttons outlined, height `size-target` | same |
 | `move-field`, `move-top`, `move-N`, `move-confirm` | the picker | Search's sheet, tall (`size-target` from the top); rows indented `space-l` per level; Move here the primary | Search's panel, tall |
+| `move-new`, `move-none` | place/add-new, the picker's last row while something is typed; "No places yet" | a picker row with the plus icon; type `meta`, `colour-sub` | same |
 | `place-delete` | place/delete | underlined text button with a bin icon, under a rule at the page's end | "Delete…" in the header's second row, which wraps when its commands do not fit (2026-12-27), tooltip Delete |
 | `delete-title`, `delete-body`, `delete-type-label`, `delete-type`, `delete-keep`, `delete-confirm` | the delete question and its typed word | the Item page's dialog; the field as `search-field`, height `size-target`, no autocorrect, capitals on | the Item page's Windows dialog |
 

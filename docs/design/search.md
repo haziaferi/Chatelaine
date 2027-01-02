@@ -118,7 +118,9 @@ count 0).
   shows at a time: the undo bar after a tag is put on or taken off, then the line after a delete (phone; a delete here ends an older undo
   bar, so its own Undo shows at once: 2026-12-29, `docs/design/item.md` P12), then an Item page closed
   unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
-  waits for its answer however long and would hide them all.
+  waits for its answer however long and would hide them all. A new place not saved from Move's picker ("New place “…”",
+  build) leaves the picker open, to be tried again: on the phone this bar shows in the sheet, under its title, and not at
+  the foot; on Windows at the foot, as the picker is a panel beside it.
 - **An Item page closed unsaved** (`docs/design/item.md`, "A save that fails"): the failure bar, not the undo bar, with
   `itemSaveFailedNamed` and Open, where the undo bar sits.
 - **A new tag's name** (owner, 2026-12-02). A tag's name is its own among its siblings (the tags with the same parent,
@@ -236,7 +238,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 |---|---|---|---|
 | `search-move` | item/move-many, "Move…" | the toolbar's outlined button, height `size-target`, type `action` | same |
 | `result-N-place` | the place on a row | type `meta`, `colour-ink`, under the tags line | the Place column, type `meta`, `colour-sub` |
-| `move-title`, `move-close`, `move-field`, `move-all-heading`, `move-N`, `move-confirm` | the picker: title, close, find a place, "All places", place rows, item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
+| `move-title`, `move-close`, `move-field`, `move-earlier-heading`, `move-earlier-N`, `move-all-heading`, `move-N`, `move-new`, `move-none`, `move-confirm` | the picker: title, close, find a place, "Recent places" and their rows, "All places", place rows, a new place of the name typed, "No places yet", item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
 | `undo-text`, `undo` | "Moved 3 items to …", edit/undo | stage 2's undo bar | same |
 | `outdated-text`, `outdated-close`, `outdated-keep`, `outdated-raise` | the photo question; its ✕; photo/keep, photo/outdated | the Item page's photo question (outlined buttons) | same |
 

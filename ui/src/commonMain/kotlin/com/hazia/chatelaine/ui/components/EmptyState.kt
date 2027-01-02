@@ -11,13 +11,13 @@ import androidx.compose.ui.platform.testTag
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
- * An empty state: [title] in `name` type (`empty-title`), [body] in `meta` `colour-sub` (`empty-body`), and an
+ * An empty state: [title] in `name` type (`empty-title`), [body], if any, in `meta` `colour-sub` (`empty-body`), and an
  * optional [action] under them, such as "Clear search" (`clear-search`, a ghost button).
  */
 @Composable
 fun EmptyState(
     title: String,
-    body: String,
+    body: String?,
     modifier: Modifier = Modifier,
     titleTag: String = "empty-title",
     bodyTag: String = "empty-body",
@@ -29,7 +29,7 @@ fun EmptyState(
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
     ) {
         BasicText(title, Modifier.testTag(titleTag), style = type("name", p.ink))
-        BasicText(body, Modifier.testTag(bodyTag), style = type("meta", p.sub))
+        if (body != null) BasicText(body, Modifier.testTag(bodyTag), style = type("meta", p.sub))
         action?.invoke()
     }
 }

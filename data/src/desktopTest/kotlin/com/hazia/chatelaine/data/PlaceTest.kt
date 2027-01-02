@@ -533,4 +533,51 @@ class PlaceTest {
         assertEquals(ItemState.UNPLACED, inventory.state(drill))
         assertEquals(listOf(drill), inventory.search(SearchQuery("", unplacedOnly = true)).map { it.id })
     }
+
+    /** P15: the places items were last put in on this device, newest first, each once, from the items' own stamps. */
+    @Test
+    fun recentPlacesAreThisDevicesNewestFirst() = run {
+        val (shelf, chest, drawer, cabinet) = listOf("shelf", "chest", "drawer", "cabinet").map { inventory.addPlace(it) }
+        val (drill, saw, pins, tape) = listOf("drill", "saw", "pins", "tape").map { inventory.addItem(it) }
+        assertEquals(emptyList(), inventory.recentPlaces(3))
+
+        inventory.placeItem(drill, shelf)
+        inventory.placeItem(saw, chest)
+        inventory.placeItem(pins, drawer)
+        inventory.placeItem(tape, shelf)
+        assertEquals(listOf(shelf, drawer, chest), inventory.recentPlaces(3).map { it.id })
+        assertEquals(listOf(shelf, drawer), inventory.recentPlaces(2).map { it.id })
+
+        val peer = LocalWrites(db, HybridClock("device-b", { now++ }))
+        Inventory(db, peer).placeItem(pins, cabinet)
+        assertEquals(listOf(shelf, chest), inventory.recentPlaces(3).map { it.id }, "another device's move is not this one's")
+
+        inventory.moveItems(listOf(drill, tape), null)
+        assertEquals(listOf(chest), inventory.recentPlaces(3).map { it.id }, "an unplaced item names no place")
+        inventory.deletePlace(chest)
+        assertEquals(emptyList(), inventory.recentPlaces(3))
+    }
+
+    /** Decision 3: a top-level place becomes a site and a site a top-level place, at any time; what it holds stays. */
+    @Test
+    fun aTopLevelPlaceIsMadeASiteAndBack() = run {
+        val garden = inventory.addPlace("garden")
+        val shed = inventory.addPlace("shed", garden)
+        val rake = inventory.addItem("rake")
+        inventory.placeItem(rake, garden)
+
+        inventory.setPlaceSite(garden, true)
+        assertEquals(listOf(garden), inventory.sites().map { it.id })
+        assertTrue(inventory.topLevelPlaces().isEmpty())
+        assertEquals(listOf(shed), inventory.childrenOfPlace(garden).map { it.id })
+        assertEquals(garden, inventory.getItem(rake)?.placeId)
+        assertFailsWith<IllegalArgumentException>("a place inside another is not a site") { inventory.setPlaceSite(shed, true) }
+        assertEquals(false, inventory.getPlace(shed)?.isSite)
+
+        inventory.setPlaceSite(garden, false)
+        assertEquals(listOf(garden), inventory.topLevelPlaces().map { it.id })
+        assertTrue(inventory.sites().isEmpty())
+        assertEquals(listOf(shed), inventory.childrenOfPlace(garden).map { it.id })
+        assertEquals(garden, inventory.getItem(rake)?.placeId)
+    }
 }

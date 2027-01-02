@@ -61,6 +61,7 @@ class SentencesTest {
         counts("addedTag", 1, 2) { w, n -> addedTag(w.tag, n) },
         one("emptyResultsTitle") { emptyResultsTitle(it.item) },
         counts("addedCount", 1, 2) { _, n -> addedCount(n) },
+        one("newPlaceNamed") { newPlaceNamed(it.place) },
         one("addedItem") { addedItem(it.item) },
         one("saveFailed") { saveFailed(it.item) },
         one("saveFailedWindows") { saveFailedWindows(it.item) },

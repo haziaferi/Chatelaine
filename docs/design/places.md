@@ -31,13 +31,14 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | `nav-places` | nav/places, in Search's top bar | text button, height `size-target`, type `action` | same |
 | `places-title`, `places-back` | the title "Places"; nav/back | type `title`; `size-target` square | same (back to Search) |
 | `place-new` | place/new | outlined button, height `size-target`, plus icon | same, in the top bar's right end |
-| `sites-heading`, `places-heading` | the two sections | type `meta-strong`, `colour-sub` (Tags' group heading) | same |
-| `place-row-<name>` | place/open | row height `size-target`, house icon (site) or pin icon (place), name type `name`, count type `meta`, chevron | same; the open row is marked as Search's open result |
+| `places-find` | find a place (decision 7) | the move picker's field, in the dock at the foot beside New place, which goes under it where it would be narrower than Search's | the same field, over the list; tooltip Ctrl+F, the arrows and Enter act from it as in Search's |
+| `sites-heading`, `places-heading` | the two sections; neither shows while something is typed in the field | type `meta-strong`, `colour-sub` (Tags' group heading) | same |
+| `place-row-<name>` | place/open | row height `size-target`, house icon (site) or pin icon (place), name type `name` (a place found: its path), count type `meta`, chevron | same; the open row is marked as Search's open result |
 | `sheet-title`, `new-place-field`, `new-place-label` | the new place's sheet, its Name | Search's sheet; the field as `search-field` | Search's panel (`pop-title`), `size-panel` |
 | `new-place-site` | place/site | check row, height `size-target`, check `size-check` | same |
 | `new-place-where` | what the new place is | type `meta`, `colour-sub` | same |
 | `new-place-add` | place/add-new, the primary | Search's primary (fill `colour-accent`) | same |
-| `empty-title`, `empty-body` | no places yet | type `title` / `body` | same, in the list area |
+| `empty-title`, `empty-body` | no places yet; nothing found, the title alone ("Nothing matches “…”", as Search's) | type `title` / `body` | same, in the list area |
 | `place-pane-empty` | the pane with nothing open | — | type `meta`, `colour-sub`, at the top left (as built) |
 
 ## Strings
@@ -56,6 +57,7 @@ the top bar of Search. Not drawn: the place map (R21, later), a container's code
 | `addPlace` | Add place | Aggiungi posto |
 | `noPlacesTitle` | No places yet | Ancora nessun posto |
 | `noPlacesBody` | Add a room, a cupboard or your home to start. | Per iniziare aggiungi una stanza, un armadio o la tua casa. |
+| `findPlace` | Find a place | Cerca un posto |
 | `pickPlace` (Windows) | Pick a place to see what it holds. | Scegli un posto per vedere cosa contiene. |
 
 ## Checks
