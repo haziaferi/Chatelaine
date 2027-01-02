@@ -142,3 +142,11 @@ internal fun Modifier.keepsKeys(root: FocusRequester, first: () -> Boolean = { f
         had = it.hasFocus
     }.focusRequester(root)
 }
+
+/** Enter alone does [act] while [ready]: in a picker, on its field and on the row picked, which would only pick it again. */
+internal fun Modifier.enterDoes(ready: () -> Boolean, act: () -> Unit): Modifier = onPreviewKeyEvent { e ->
+    val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed
+    val acts = plain && (e.key == Key.Enter || e.key == Key.NumPadEnter) && ready()
+    if (acts && e.type == KeyEventType.KeyDown) act()
+    acts
+}

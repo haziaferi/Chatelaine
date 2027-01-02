@@ -317,16 +317,16 @@ class RegionsWindowsTest {
         assertEquals(f.item("Drain cleaner"), runBlocking { f.app.inventory.regions(f.photo) }.single().itemId)
     }
 
-    /** Decision 9: Enter marks the item picked in the list, too. */
+    /** Decision 9: with the keys alone, Enter on a row picks its item, and Enter again marks it. */
     @Test
     fun enterMarksTheItemPicked() = withSession(cabinet()) { f ->
         openMarking()
         drag(Offset(0.3f, 0.3f), Offset(0.7f, 0.7f))
         waitFor("region-item-0")
-        onNodeWithTag("region-item-0").performClick()
+        onNodeWithTag("region-item-0").requestFocus()
+        onNodeWithTag("region-item-0").performKeyInput { pressKey(Key.Enter) }
         onNodeWithTag("region-confirm").assertIsEnabled()
-        onNodeWithTag("region-find").requestFocus()
-        onNodeWithTag("region-find").performKeyInput { pressKey(Key.Enter) }
+        onNodeWithTag("region-item-0").performKeyInput { pressKey(Key.Enter) }
         waitGone("sheet-title")
         waitText("region-0-name", "Bleach")
         assertEquals(f.item("Bleach"), runBlocking { f.app.inventory.regions(f.photo) }.single().itemId)
@@ -376,6 +376,10 @@ class RegionsWindowsTest {
             assertEquals(Tokens.size.getValue("target"), onNodeWithTag(tag).getUnclippedBoundsInRoot().height, tag)
             assertEquals(Tokens.type.getValue("action").weight, weightIn(tag, words))
         }
+        fun box(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        assertEquals(Tokens.space.getValue("l"), box("region-selected").bottom - box("region-remove").bottom)
+        val afterTheCross = Tokens.space.getValue("m") + Tokens.size.getValue("icon") + Tokens.space.getValue("s")
+        assertEquals(afterTheCross, box("marked-0").right - box("marked-0-remove").right)
         // A ✕ crosses in the middle, where a bin is empty.
         val button = onNodeWithTag("region-remove").captureToImage().toPixelMap()
         val middle = with(density) { (Tokens.space.getValue("m") + Tokens.size.getValue("icon") / 2).roundToPx() }
