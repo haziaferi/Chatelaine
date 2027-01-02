@@ -607,6 +607,24 @@ class FieldsModelTest {
         open(null)
     }
 
+    /** `deleteFieldBodyTrash`: only an item in the trash holds a value; not once its days are over. */
+    @Test
+    fun aValueOnlyInTheTrashIsKnown() = withApp { app, scope ->
+        val shirt = app.inventory.addItem("Shirt")
+        val brand = app.fields.define("Brand", FieldType.TEXT)
+        app.fields.attachToItem(brand, shirt)
+        app.fields.set(shirt, brand, FieldInput.Text("Acme"))
+        app.inventory.trashItem(shirt)
+        val at = app.inventory.trash().single().trashedAt
+        for ((now, held) in listOf(at to true, at + 30 * 86_400_000L to false)) {
+            val model = FieldsModel(app, scope, now = { now }).also { it.reads.shown() }
+            model.open(brand)
+            val page = model.state.await { it.page != null }.page!!
+            assertEquals(0, page.valueCount)
+            assertEquals(held, page.trashedValues)
+        }
+    }
+
     /** Decision 2: the list counts the items the page lists: one in the trash is in neither. */
     @Test
     fun theListLeavesOutItemsInTheTrash() = withApp { app, scope ->

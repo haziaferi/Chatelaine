@@ -25,6 +25,7 @@ import com.hazia.chatelaine.MainActivity
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.Tokens
+import com.hazia.chatelaine.useKeyboard
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -244,6 +245,28 @@ class TagsPhoneTest {
         )
         back()
         waitGone("delete-dialog")
+    }
+
+    /** Decision 5: a tag on nothing gets the plain question: no word, Keep it focused. */
+    @Test
+    fun aTagOnNothingIsDeletedWithoutTheWord() {
+        runBlocking { session.app.inventory.addTag("gifts") }
+        openTags()
+        waitFor("tag-row-0")
+        node("tag-row-0").performClick()
+        waitText("tag-title", "gifts")
+        compose.useKeyboard()
+        node("tag-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        node("delete-body").assertTextEquals("This can’t be undone.")
+        assertFalse(exists("delete-type"))
+        compose.waitForIdle()
+        node("delete-keep").assertIsFocused()
+        node("delete-confirm").assertIsEnabled().performClick()
+        waitGone("delete-dialog")
+        // The list's title comes back once the tag is gone; the question closes before.
+        waitFor("tags-title")
+        assertEquals(emptyList<String>(), runBlocking { session.app.inventory.tags() }.map { it.name })
     }
 
     /** Back: from a sub-tag's page to its parent's, then to the list, then to Search. */

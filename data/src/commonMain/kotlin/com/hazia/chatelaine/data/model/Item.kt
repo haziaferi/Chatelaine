@@ -28,8 +28,11 @@ internal const val PHOTO_OUTDATED = "photoOutdated"
 /** When the item went to the trash (its stamp's time), or null: not in it (R152). */
 internal const val TRASH = "trash"
 
-/** How long a trashed item waits before it goes for good (R152). */
+/** How long a trashed item can be restored (R152); with no sync folder it goes for good then. */
 const val TRASH_DAYS = 30
+
+/** With a sync folder, how much later it goes for good: a restore made in time on another device arrives first (R152). */
+const val SYNC_GRACE_DAYS = 7
 
 internal const val DAY_MILLIS = 86_400_000L
 
@@ -179,11 +182,11 @@ data class ItemSpot(val placeId: String?, val away: Boolean)
  * [placeLost]: it has no place because its place was deleted while it was in the trash (trash.md decision 3).
  */
 data class TrashedItem(val item: Item, val trashedAt: Long, val placePath: List<String>?, val placeLost: Boolean = false) {
-    /** Whether its [TRASH_DAYS] days are over at [now]: no screen lists it, and the next purge deletes it for good. */
+    /** Whether its [TRASH_DAYS] days are over at [now]: no screen lists it, and it only waits to be purged. */
     fun isOver(now: Long): Boolean = trashIsOver(trashedAt, now)
 }
 
-internal fun trashIsOver(trashedAt: Long, now: Long): Boolean = now - trashedAt >= TRASH_DAYS * DAY_MILLIS
+internal fun trashIsOver(trashedAt: Long, now: Long, days: Int = TRASH_DAYS): Boolean = now - trashedAt >= days * DAY_MILLIS
 
 /** Emptying the trash was refused: what it holds changed since it was shown ([now] is what it holds now). */
 class TrashChanged(val now: Set<String>) : IllegalStateException("the trash changed since it was shown")

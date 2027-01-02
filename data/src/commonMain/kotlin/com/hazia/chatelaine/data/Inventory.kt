@@ -285,6 +285,13 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         }.sortedWith(compareByDescending<TrashedItem> { it.trashedAt }.thenBy { it.item.id })
     }
 
+    /** The names of those of [itemIds] still kept, by id: one in the trash is named too, until its days there are over. */
+    suspend fun itemNames(itemIds: Collection<String>): Map<String, String> {
+        val now = writes.clock.now()
+        return readChunked(itemIds.distinct()) { items.items(it) }
+            .filter { item -> item.trashedAt?.let { trashIsOver(it, now) } != true }.associate { it.id to it.name }
+    }
+
     /**
      * How many items the trash lists at [now], without reading them: one past its [TRASH_DAYS] days
      * ([TrashedItem.isOver]) only waits to be purged and is not counted.
@@ -309,14 +316,16 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Deletes for good the items that went to the trash [TRASH_DAYS] days or more before [now] (wall-clock
-     * milliseconds); the number deleted. Each device runs it after each sync, never before one (a restore made on
-     * another device may wait in the folder), or with no sync folder as the trash is read: whichever purges first, the
-     * purge registry keeps the item from coming back (R59).
+     * milliseconds); the number deleted. With no sync folder it runs as the trash is read. [withFolder], each device
+     * runs it after each sync, never before one, and only [SYNC_GRACE_DAYS] days later: a restore made in time on
+     * another device may still be on its way. Whichever purges first, the purge registry keeps the item from coming
+     * back (R59).
      */
-    suspend fun purgeExpiredTrash(now: Long): Int {
+    suspend fun purgeExpiredTrash(now: Long, withFolder: Boolean = false): Int {
+        val days = if (withFolder) TRASH_DAYS + SYNC_GRACE_DAYS else TRASH_DAYS
         val doomed = ItemPurge()
         writes.write({
-            val due = items.trashed().filter { trashIsOver(requireNotNull(it.trashedAt), now) }
+            val due = items.trashed().filter { trashIsOver(requireNotNull(it.trashedAt), now, days) }
             doomed.collect(due.map { it.id })
         }) { store, _ -> doomed.purge(store) }
         return doomed.itemIds.size
@@ -519,7 +528,8 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * Given the preview the person was asked with ([expected]), the delete goes ahead only when it still moves the same
      * sub-tags to the same parent under the same names: else it changes nothing and throws [DeletePreviewChanged] with
      * the preview as it is now (a sync came in between; "the delete question says so before it acts"). The item count
-     * is not compared.
+     * is not compared, but a tag that was on nothing ([TagDeletePreview.empty]) must still be: its question asked for no
+     * word (R152).
      */
     suspend fun deleteTag(tagId: String, expected: TagDeletePreview? = null) {
         val childIds = mutableListOf<String>()
@@ -532,7 +542,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val tag = requireNotNull(all.firstOrNull { it.id == tagId }) { "no tag $tagId" }
             if (expected != null) {
                 val now = previewOf(all, tag)
-                if (!now.movesAs(expected)) throw DeletePreviewChanged(now)
+                if (!now.movesAs(expected) || expected.empty && !now.empty) throw DeletePreviewChanged(now)
             }
             attachIds += fieldAttaches.attachesToTags(listOf(tagId)).map { it.id }
             childIds += tags.childrenOf(tagId).map { it.id }
@@ -597,6 +607,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             items = itemCount,
             places = placeCount,
             fields = fieldDefs.defs(fieldIds).filter { !it.hidden }.sortedWith(byName { it.name to it.id }).map { it.toFieldDef() },
+            onFields = fieldAttaches.attachesToTags(listOf(tagId)).isNotEmpty(),
         )
     }
 
@@ -1046,8 +1057,9 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
      * changes: the person is asked (R31).
      *
      * Given what the person was asked about ([expected]), the delete goes ahead only when it still moves as many items
-     * and places to the same parent; otherwise [PlaceDeleteChanged] and nothing changes (a sync came in between). An
-     * item in the trash moves with the others, but the person is not told of it: it is not counted.
+     * and places to the same parent, and one asked about as empty still is; otherwise [PlaceDeleteChanged] and nothing
+     * changes (a sync came in between). An item in the trash moves with the others, but the person is not told of it: it
+     * is not counted.
      */
     suspend fun deletePlace(placeId: String, expected: PlaceDeleteShape? = null) {
         val childIds = mutableListOf<String>()
@@ -1062,8 +1074,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
         val awayIds = mutableSetOf<String>()
         var up: String? = null
         writes.write({
-            val place = requireNotNull(places.place(placeId)) { "no place $placeId" }
-            up = place.parentId?.takeIf { !place.isSite && it != placeId && places.place(it) != null }
+            val now = shapeOf(requireNotNull(places.place(placeId)) { "no place $placeId" })
+            if (expected != null && (now.copy(empty = expected.empty) != expected || expected.empty && !now.empty)) {
+                throw PlaceDeleteChanged(now)
+            }
+            up = now.parentId
             places.childrenOf(placeId).forEach { childIds += it.id; if (it.isSite) siteIds += it.id }
             homeTagIds += tags.tagsWithHome(placeId).map { it.id }
             val inside = places.itemsIn(placeId)
@@ -1074,8 +1089,6 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             valueIds += fieldValues.valuesOfOwner(placeId).map { it.id }
             attachIds += fieldAttaches.attachesToPlace(placeId).map { it.id }
             photoIds.forEach { p -> regionIds += regions.regionsOfPhoto(p).map { it.id } }
-            val now = PlaceDeleteShape(inside.live().size, childIds.size, up)
-            if (expected != null && now != expected) throw PlaceDeleteChanged(now)
             mapOf(
                 PLACE_TABLE to (listOf(placeId) + childIds).distinct(),
                 ITEM to itemIds.toList(),
@@ -1105,6 +1118,23 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             linkIds.forEach { writes.merger.purge(store, it) }
             writes.merger.purge(store, placeId)
         }
+    }
+
+    /** What [deletePlace] of [placeId] would do, read before asking (place.md decisions 8 and 9, R152). Writes nothing. */
+    suspend fun placeDeleteShape(placeId: String): PlaceDeleteShape =
+        shapeOf(requireNotNull(places.place(placeId)) { "no place $placeId" })
+
+    private suspend fun shapeOf(place: PlaceEntity): PlaceDeleteShape {
+        val id = place.id
+        val itemCount = places.itemsIn(id).live().size
+        val placeCount = places.childrenOf(id).size
+        return PlaceDeleteShape(
+            itemCount,
+            placeCount,
+            parentId = place.parentId?.takeIf { !place.isSite && it != id && places.place(it) != null },
+            empty = itemCount + placeCount == 0 && place.notes.isBlank() && photos.photosOfPlace(id).isEmpty() &&
+                placeLinks.linksOfPlace(id).isEmpty() && db.holding(fieldValues.valuesOfOwner(id), writes.clock.now()).isEmpty(),
+        )
     }
 
     suspend fun getPlace(placeId: String): Place? = places.place(placeId)?.let { listOf(it).toPlaces().single() }
@@ -1472,6 +1502,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
  * What deleting [tag] would do ([Inventory.deletePreview]): its sub-tags move up under [parent] (null: to the top
  * level); [moving] are those sub-tags by name; [items] the items outside the trash, and [places] the places, that carry
  * [tag] itself and lose it; [fields] the fields it gives them, by name (R46), which stop showing where only it did.
+ * [onFields] when a field, a hidden one included, is on the tag itself.
  */
 data class TagDeletePreview(
     val tag: Tag,
@@ -1480,7 +1511,11 @@ data class TagDeletePreview(
     val items: Int,
     val places: Int = 0,
     val fields: List<FieldDef> = emptyList(),
-)
+    val onFields: Boolean = false,
+) {
+    /** The tag is on nothing: it is asked about without the typed word (tags.md decision 5, R152). */
+    val empty: Boolean get() = items + places == 0 && moving.isEmpty() && !onFields
+}
 
 /**
  * A sub-tag a delete moves up: [newName] when it is renamed (tags.md decision 4), [clash] the name it met there;
@@ -1503,8 +1538,12 @@ internal fun TagDeletePreview.movesAs(other: TagDeletePreview): Boolean {
  */
 class DeletePreviewChanged(val now: TagDeletePreview) : IllegalStateException("what deleting “${now.tag.name}” does has changed")
 
-/** What deleting a place moves: its own [items] and [places], to [parentId] (null: they become unplaced or top-level). */
-data class PlaceDeleteShape(val items: Int, val places: Int, val parentId: String?)
+/**
+ * What deleting a place does: its own [items] and [places] move to [parentId] (null: they become unplaced or
+ * top-level). [empty] when it holds nothing at all, no photo, notes, tag or field value either: it is then asked about
+ * without the typed word (R152).
+ */
+data class PlaceDeleteShape(val items: Int, val places: Int, val parentId: String?, val empty: Boolean = false)
 
 /** [Inventory.deletePlace] refused: it would now move [now], not what the person was asked about. */
 class PlaceDeleteChanged(val now: PlaceDeleteShape) : IllegalStateException("what deleting the place does has changed")

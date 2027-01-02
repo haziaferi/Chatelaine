@@ -144,7 +144,10 @@ data class TagsState(
     val failures: Int = 0,
     val undo: TagsUndo? = null,
     val undoText: String? = null,
-)
+) {
+    /** The delete question's confirm acts: its word is typed, or the tag is on nothing. */
+    val deleteReady: Boolean get() = deleting != null && (deleting.empty || wordTyped(typed, word))
+}
 
 /**
  * A change on the Tags screen that Undo takes back (owner, 2026-12-06: every change that takes something away or
@@ -432,11 +435,10 @@ class TagsModel(
      * in the same step as it is read, so a second quick Delete does nothing. When the delete would no longer do what the
      * question said (a sync came in between), nothing is deleted and the question shows again, saying what it would do
      * now, its word field empty again, with no failure line (decision 4; the owner's default, 2026-12-03). Nothing
-     * happens until the word is typed (decision 5, R152).
+     * happens until the word is typed, unless the tag is on nothing (decision 5, R152).
      */
     suspend fun confirmDelete(): Boolean {
-        // Only once the word is typed (decision 5, R152): a delete cannot be undone.
-        val preview = take({ s -> s.deleting?.takeIf { wordTyped(s.typed, s.word) } }) { it.copy(deleting = null, typed = "") }
+        val preview = take({ s -> s.deleting?.takeIf { s.deleteReady } }) { it.copy(deleting = null, typed = "") }
             ?: return false
         var now: TagDeletePreview? = null
         val ok = write(refused = { e -> (e as? DeletePreviewChanged)?.now?.also { now = it } != null }) {

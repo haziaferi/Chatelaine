@@ -588,6 +588,7 @@ object ItStrings : Strings {
             1 -> "Il suo unico valore viene eliminato."
             else -> "I suoi $n valori vengono eliminati."
         } + " Non si può annullare."
+    override val deleteFieldBodyTrash = "Contiene valori solo per oggetti nel cestino. Non si può annullare."
     override val deleteField = "Elimina campo"
     override val pickField = "Scegli un campo per vederlo qui."
 

@@ -15,7 +15,7 @@ From the repository's folder, in Git Bash or another POSIX shell (`./gradlew`):
 - Windows: `./gradlew :desktopApp:run`; set `CHATELAINE_DATA_DIR` to use a scratch data folder
 - Windows debug harness (add, edit, list, sync, backup from the command line): `./gradlew :desktopApp:harness --args="list"`
 - All tests and both builds: `./gradlew :core:desktopTest :data:desktopTest :data:testAndroidHostTest :ui:desktopTest :androidApp:testDebugUnitTest :desktopApp:test :androidApp:assembleDebug :desktopApp:jar`
-- What CI checks besides: `./gradlew :androidApp:lintDebug :androidApp:noGoogleServices :androidApp:noInternetPermission`, `python tools/publish_check.py . --history` and `python tools/third_party_check.py .`; and that `data/schemas` is committed as the build writes it, no file already on `main` changed; `:data:desktopTest` and `:desktopApp:test` also run on Windows there
+- What CI checks besides: `./gradlew :androidApp:lintDebug :androidApp:noGoogleServices :androidApp:noInternetPermission`, `python tools/publish_check.py . --history`, `python tools/third_party_check.py .` and `python tools/material_check.py .` (no Material component, R03); and that `data/schemas` is committed as the build writes it, no file already on `main` changed; `:data:desktopTest` and `:desktopApp:test` also run on Windows there
 
 Before the first commit on a PC, once: put the private word list at `~/.claude/tools/publish_denylist.txt` (one term per
 line; it is never in a repository), then `python tools/publish_check.py --install-hook .`, which checks every commit and

@@ -563,6 +563,44 @@ class ItemTagTest {
         assertNull(inventory.getTag(red)?.parentId)
     }
 
+    /**
+     * tags.md decision 5, R152: a tag is on nothing only with no item, place, field or sub-tag; an item in the trash is
+     * not counted, a hidden field is. Asked about as one on nothing, it is not deleted once a sync has put it on an item.
+     */
+    @Test
+    fun aTagIsOnNothingOnlyWithNothingThatUsesIt() = run {
+        val fields = Fields(db, LocalWrites(db, clock))
+        val crafts = inventory.addTag("crafts")
+        fields.define("Technique", FieldType.TEXT, tagIds = listOf(crafts))
+        val using = listOf<Pair<String, suspend (String) -> Unit>>(
+            "an item" to { inventory.tag(listOf(inventory.addItem("pins")), it) },
+            "a place" to { inventory.tagPlace(inventory.addPlace("box"), it) },
+            "a field" to { fields.define("Size", FieldType.TEXT, tagIds = listOf(it)) },
+            "a hidden field" to { fields.setHidden(fields.define("Colour", FieldType.TEXT, tagIds = listOf(it)), true) },
+            "a sub-tag" to { inventory.addTag("red", it) },
+        )
+        for ((what, put) in using) {
+            val tag = inventory.addTag("with $what", crafts)
+            assertTrue(inventory.deletePreview(tag).empty, "before $what")
+            put(tag)
+            assertFalse(inventory.deletePreview(tag).empty, what)
+        }
+
+        val lace = inventory.addTag("lace")
+        val old = inventory.addItem("old lace")
+        inventory.tag(listOf(old), lace)
+        inventory.trashItem(old)
+        val asked = inventory.deletePreview(lace)
+        assertTrue(asked.empty, "only an item in the trash")
+
+        inventory.tag(listOf(inventory.addItem("ribbon")), lace)
+        val refused = assertFailsWith<DeletePreviewChanged> { inventory.deleteTag(lace, asked) }
+        assertFalse(refused.now.empty)
+        assertNotNull(inventory.getTag(lace))
+        inventory.deleteTag(lace, refused.now)
+        assertNull(inventory.getTag(lace))
+    }
+
     /** The question named the sub-tag "red"; renamed "crimson" since (a sync), the delete is refused all the same. */
     @Test
     fun aDeleteAfterASubTagWasRenamedIsRefused() = run {

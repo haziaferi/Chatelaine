@@ -552,6 +552,7 @@ of wording, copy `ui/build/sentences.md` here.
 | `hideFieldWhy` | I campi conservano i loro valori anche se nascosti. | Hidden fields keep their values but are not shown on item pages. |
 | `presetKept` | Fa parte di Inventario: puoi nasconderlo, non eliminarlo. | It comes with Inventory: you can hide it, not delete it. |
 | `deleteFieldAction` | Elimina campo… | Delete field… |
+| `deleteFieldBodyTrash` | Contiene valori solo per oggetti nel cestino. Non si può annullare. | Only items in the trash have a value. This can’t be undone. |
 | `deleteField` | Elimina campo | Delete field |
 | `pickField` | Scegli un campo per vederlo qui. | Pick a field to see it here. |
 | **The camera and a photo opened** | | |

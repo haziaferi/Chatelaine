@@ -876,13 +876,14 @@ internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: Focu
 
 /**
  * The delete question (decisions 8 and 9, R152): what moves where, the typed word (its field focused), and Keep it and
- * Delete place, disabled until the word is typed.
+ * Delete place, disabled until the word is typed. An empty place's says only that it is final, Keep it focused.
  */
 @Composable
 internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val preview = state.deleting ?: return
     val s = LocalStrings.current
     val body = when {
+        preview.empty -> s.cantUndo
         preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
         preview.site -> s.deleteSiteBody(preview.items, preview.places)
         else -> s.deleteTopPlaceBody(preview.items, preview.places)
@@ -892,7 +893,9 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
         QuestionDialog(
             "delete", s.deletePlaceTitle(preview.name), body, s.keepIt, s.deletePlaceConfirm,
             model::cancelDelete, { delete() }, wide, ready = state.deleteReady,
-            field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+            field = if (preview.empty) null else {
+                { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) }
+            },
         )
     }
 }
