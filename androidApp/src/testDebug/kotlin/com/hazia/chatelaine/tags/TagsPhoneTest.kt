@@ -264,7 +264,8 @@ class TagsPhoneTest {
         node("delete-keep").assertIsFocused()
         node("delete-confirm").assertIsEnabled().performClick()
         waitGone("delete-dialog")
-        waitFor("tags-screen")
+        // The list's title comes back once the tag is gone; the question closes before.
+        waitFor("tags-title")
         assertEquals(emptyList<String>(), runBlocking { session.app.inventory.tags() }.map { it.name })
     }
 
