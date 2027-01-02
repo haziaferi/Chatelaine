@@ -214,6 +214,8 @@ data class PlacePageState(
     val draftNotes: String = "",
     val nameEdit: FieldEdit<String> = FieldEdit(),
     val notesEdit: FieldEdit<String> = FieldEdit(),
+    /** The saves made from this page: a read notices one made while it read. */
+    internal val saved: Int = 0,
     val nameRefused: Boolean = false,
     val photo: PhotoRef? = null,
     val askPhoto: Boolean = false,
@@ -342,12 +344,18 @@ class PlaceModel(
     }
 
     private suspend fun read() {
-        if (_state.value.gone) return
+        while (!readOnce()) Unit
+    }
+
+    /** False when a save made here meanwhile leaves what was read behind: shown, it would bring the old text back. */
+    private suspend fun readOnce(): Boolean {
+        val from = _state.value.saved
+        if (_state.value.gone) return true
         val inventory = app.inventory
         val place = inventory.getPlace(placeId)
         if (place == null) {
             markGone(deleting)
-            return
+            return true
         }
         val all = inventory.places().associateBy { it.id }
         places = all
@@ -376,7 +384,7 @@ class PlaceModel(
         inventory.items(regions.map { it.itemId }.filter { it !in names }).forEach { names[it.id] = it.name }
         val marks = regions.mapNotNull { r -> names[r.itemId]?.let { Mark(r.id, r.itemId, it, FrameBox(r.x, r.y, r.w, r.h)) } }
         _state.update { s ->
-            if (s.gone) return@update s
+            if (s.gone || s.saved != from) return@update s
             val saves = standing(s.fieldSaves, rows)
             s.copy(
                 loading = false,
@@ -411,6 +419,7 @@ class PlaceModel(
                 }
             }
         }
+        return _state.value.saved == from
     }
 
     /** The places above [place], top first; the walk stops at a place it has met, so a cycle cannot loop it. */
@@ -1275,7 +1284,7 @@ class PlaceModel(
             ok -> it.unseen.done(what)
             else -> it.unseen.failed(what, n)
         }
-        it.copy(failed = !ok || unseen.any, failures = n, unseen = unseen)
+        it.copy(failed = !ok || unseen.any, failures = n, unseen = unseen, saved = if (ok) it.saved + 1 else it.saved)
     }
 }
 

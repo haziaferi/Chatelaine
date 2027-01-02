@@ -213,11 +213,11 @@ private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRes
             Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
                 // The warning icon carries "soon" in colour-error; the words stay in ink's sub (look.md's status colours).
                 if (row.soon) Icon(LineIcons.warning, Modifier.testTag("trash-row-$i-soon"), size = sizeToken("icon-small"), color = p.error)
+                val shown = rowMeta(s, row)
                 val said = rowMeta(s, row, spoken = true)
-                BasicText(
-                    rowMeta(s, row), Modifier.testTag("trash-row-$i-meta").clearAndSetSemantics { text = AnnotatedString(said) },
-                    style = type("meta", p.sub),
-                )
+                var meta = Modifier.testTag("trash-row-$i-meta")
+                if (said != shown) meta = meta.clearAndSetSemantics { text = AnnotatedString(said) }
+                BasicText(shown, meta, style = type("meta", p.sub))
             }
         }
     }

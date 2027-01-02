@@ -217,7 +217,7 @@ from the tag.
 | # | Decision | Chosen |
 |---|---|---|
 | A1 | The way in | "Add items…" (outlined, + icon) on every tag page and pane: under "Show its items" when items carry the tag, alone where it would be when none does. "No items carry it yet." stays a line, not a button: a button says what tapping does |
-| A2 | The picking screen | Search with selection on from the start: every item, the search field, the matching tags and the filter chips as on Search; the title "Add items to “red skirt”"; a tap anywhere on a row ticks or unticks it, and rows have no › (nothing opens from here). Each row shows its place as in Search (search.md S5; owner, 2027-01-02): under the tags on the phone, in a Place column on Windows |
+| A2 | The picking screen | Search with selection on from the start: every item, the search field, the matching tags and the filter chips as on Search; the title "Add items to “red skirt”"; a tap anywhere on a row ticks or unticks it, and rows have no › (nothing opens from here). Each row shows its place as in Search (search.md S5; owner, 2027-01-02): under the tags on the phone, in a Place column on Windows, where the list is `size-content` wide, and wider in step with a larger text size |
 | A3 | Items that carry the tag | shown ticked; unticking one takes the tag off it on save, and only this tag: a parent the item carries itself stays |
 | A4 | Items that carry it only through a sub-tag (a parent's page) | ticked, the box in `colour-sub`, "through “red skirt”" on the row; not changeable here (it would mean removing the sub-tag) |
 | A5 | Picks and searches | the picks stay whatever the search shows, so items can be gathered from several searches; the save bar counts all of them: "6 picked, 1 unticked · 3 not shown" |

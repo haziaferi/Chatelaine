@@ -503,7 +503,12 @@ class FieldsWindowsTest {
         for (name in listOf("glass", "Glass")) {
             onNodeWithTag("field-tag-add").performScrollTo().performClick()
             waitFor("pop-field")
-            waitUntil(timeoutMillis = 5_000) { f.session.fields.state.value.allTags != null }
+            // The second time, with the tag just made among them and on the field: the tags of the time before may still be there.
+            waitUntil(timeoutMillis = 5_000) {
+                val now = f.session.fields.state.value
+                if (name == "glass") now.allTags != null
+                else now.allTags.orEmpty().any { it.name == "glass" } && now.page?.tags.orEmpty().any { it.name == "glass" }
+            }
             onNodeWithTag("pop-field").performTextInput(name)
             onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }
             if (name == "glass") waitGone("pop-field")

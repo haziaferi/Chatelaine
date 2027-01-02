@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -498,6 +500,23 @@ class TagsWindowsTest {
             }
             assertEquals(left(head), left(cell), "$cell stands under $head")
         }
+    }
+
+    /** search.md S4: a word found is bold in the tags, not in the note that names the same tag, which is not searched. */
+    @Test
+    fun theNoteOfARowIsNotBold() = withSession(::sewingSet) {
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitText("tag-title", "sewing")
+        onNodeWithTag("tag-add-items").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("row-2") }
+        onNodeWithTag("search-field").performTextInput("red")
+        val line = hasText("through “red skirt”", substring = true)
+        // Pins and Hem tape; Thimble, on sewing itself, goes.
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(line, useUnmergedTree = true).fetchSemanticsNodes().size == 2 && !exists("row-2") }
+        val results = mutableListOf<TextLayoutResult>()
+        onAllNodes(line, useUnmergedTree = true)[0].fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val text = results.single().layoutInput.text
+        assertEquals(listOf("red"), text.spanStyles.map { text.text.substring(it.start, it.end) }, text.text)
     }
 
     /**

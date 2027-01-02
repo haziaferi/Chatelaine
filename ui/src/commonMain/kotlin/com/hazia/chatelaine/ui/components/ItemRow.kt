@@ -90,7 +90,11 @@ fun ItemRow(
     var placeSemantics = Modifier.testTag(placeTag)
     if (placeText == NO_PLACE) placeSemantics = placeSemantics.clearAndSetSemantics { text = AnnotatedString(s.notPlacedLabel) }
     val nameShown = marked(name, words, FontWeight.Bold)
-    val metaShown = marked(meta, words, FontWeight.SemiBold)
+    // The notes are not searched: what they repeat of a tag's name stays as it is.
+    val metaShown = buildAnnotatedString {
+        append(marked(meta.removeSuffix(notes.joinToString(" · ")), words, FontWeight.SemiBold))
+        append(notes.joinToString(" · "))
+    }
     val showBox = selecting || (wide && hovered)
     var row = modifier
         .testTag(testTag)

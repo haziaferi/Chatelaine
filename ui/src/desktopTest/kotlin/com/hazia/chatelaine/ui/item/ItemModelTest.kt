@@ -4,21 +4,33 @@ import com.hazia.chatelaine.data.EarlierValue
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.data.io.ByteSource
 import com.hazia.chatelaine.data.io.bytesInput
 import com.hazia.chatelaine.data.sync.DirectorySyncFolder
 import com.hazia.chatelaine.ui.FailingApp
 import com.hazia.chatelaine.ui.FailingFields
-import com.hazia.chatelaine.ui.SlowFields
-import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.GatedApp
 import com.hazia.chatelaine.ui.HookedApp
+import com.hazia.chatelaine.ui.SlowFields
 import com.hazia.chatelaine.ui.await
+import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
 import com.hazia.chatelaine.ui.withApp
+import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,13 +43,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Item page's model (docs/design/item.md) over a real database. */
@@ -508,6 +513,43 @@ class ItemModelTest {
         m.addField(brand)
         assertEquals(null, m.state.value.cursorIn)
         broken.failing = false
+    }
+
+    /** A read under way as the notes and the count are saved has the old ones: they do not come back to the fields. */
+    @Test
+    fun aReadBegunBeforeASaveLeavesWhatWasTyped() = withApp { real, scope ->
+        val held = CountDownLatch(1)
+        val open = CountDownLatch(1)
+        val hold = AtomicBoolean(false)
+        val page = AtomicReference<ItemModel>()
+        val shown = ConcurrentLinkedQueue<Pair<String, String>>()
+        // The device's id is the last thing a read takes, as it puts on the page what it read.
+        val app = object : AppData by real {
+            override val deviceId: String
+                get() {
+                    page.get()?.state?.value?.let { shown += it.draftNotes to it.draftCount }
+                    if (hold.compareAndSet(true, false)) {
+                        held.countDown()
+                        open.await(10, TimeUnit.SECONDS)
+                    }
+                    return real.deviceId
+                }
+        }
+        val id = real.inventory.addItem("Pins")
+        real.inventory.setNotes(id, "In the tin")
+        real.inventory.setQuantity(id, 3, approx = false)
+        val m = page(app, id, scope)
+        m.editNotes("In the blue tin")
+        m.editCount("12")
+        page.set(m)
+        hold.set(true)
+        real.inventory.addTag("sewing")
+        assertTrue(withContext(Dispatchers.IO) { held.await(5, TimeUnit.SECONDS) }, "no read was under way")
+        assertTrue(m.commitNotes())
+        assertTrue(m.commitCount())
+        open.countDown()
+        m.state.await { it.item?.notes == "In the blue tin" && it.item?.count == 12L }
+        assertEquals(setOf("In the blue tin" to "12"), shown.toSet())
     }
 
     /** Two presses in a row are one delete: the second has nothing to do, and nothing fails. */

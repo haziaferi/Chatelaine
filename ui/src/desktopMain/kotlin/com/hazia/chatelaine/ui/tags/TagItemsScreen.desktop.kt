@@ -32,6 +32,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -113,7 +114,8 @@ actual fun TagItemsScreen(model: TagItemsModel, nav: Navigator) {
                 Tip(s.keyEscape) { IconButton(LineIcons.x, s.close, { model.close(nav) { asking = true } }, testTag = "tag-items-close") }
             }
 
-            Column(Modifier.weight(1f).widthIn(max = sizeToken("content"))) {
+            // Wider with larger text, or three columns would break a name inside a word.
+            Column(Modifier.weight(1f).widthIn(max = sizeToken("content") * LocalDensity.current.fontScale.coerceAtLeast(1f))) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s"))) {
                     Tip(s.keyFind, onFocus = false) {
                         SearchField(search.text, model.search::setText, Modifier.focusRequester(fieldFocus))
