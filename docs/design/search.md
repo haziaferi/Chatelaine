@@ -86,7 +86,7 @@ place, and the rest scrolls with the list: the title, the count, the notices, an
 the list to its first result, with the title a scroll above it; the suggested tags take at most half of the height over
 the field, and the selection toolbar at most half of the screen's. The same holds in "Add items…". In Quick add the
 title and ✕ stay, and the count or the empty text scrolls; in the trash the title stays, and the line under it and
-"Empty trash…" scroll with the list. At any text size, after "Remove tag", which keeps the selection, the undo bar has its room before the toolbar.
+"Empty trash…" scroll with the list. At any text size, after "Add tag" or "Remove tag", which keep the selection, the undo bar has its room before the toolbar.
 
 The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in
@@ -108,14 +108,14 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
 
 Results (no selection); selecting (boxes on every row, the toolbar); typing (matching tags above the field on the
 phone, under it on Windows; matching items in the list); the add-tag picker; the remove-tag list; the undo bar after a
-removal; no items yet (with the recovery pointer while backups wait for a recovery); no results; nothing unplaced (the filter on,
+tag put on or taken off; no items yet (with the recovery pointer while backups wait for a recovery); no results; nothing unplaced (the filter on,
 count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
   pick (an item's or a place's own Add tag stays open and says it itself: `docs/design/item.md`, "States"), nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
-  shows at a time: the undo bar after a removal, then the line after a delete (phone; a delete here ends an older undo
+  shows at a time: the undo bar after a tag is put on or taken off, then the line after a delete (phone; a delete here ends an older undo
   bar, so its own Undo shows at once: 2026-12-29, `docs/design/item.md` P12), then an Item page closed
   unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
   waits for its answer however long and would hide them all.
@@ -143,7 +143,7 @@ count 0).
 - **Back clears a selection with Undo** (owner, 2026-12-06): back (Esc on Windows) clears the selection and leaves the
   undo bar, "Selection cleared · Undo", for 10 s or until the next action; Undo brings the selection back. No question
   first: Search is daily, and a slip of back costs one tap to undo. ✕ on the toolbar clears without it (a deliberate
-  clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete, which ends it
+  clear). Where the undo bar sits, it comes after a tag's undo and before the line after a delete, which ends it
   when it comes later.
 - **Back clears a narrowed search before leaving** (phone walk, 2026-12-06): with text, a tag filter or "Not placed"
   on and nothing selected, back drops them all, as "Clear search" does; the next back leaves the app. Tags' "Show its
@@ -158,7 +158,7 @@ view over a keyboard (2026-12-25); tap one to make it a filter chip; tap a chip'
 inbox filter. Back from an item, a place or any other page finds the list where it was left (2026-12-25; every screen).
 **Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
 arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel. Ctrl+Z takes back what the
-undo bar shows, a bulk move, a tag removed or a selection cleared, when no text field has the focus (2026-12-25).
+undo bar shows, a bulk move, a tag added or removed, or a selection cleared, when no text field has the focus (2026-12-25).
 
 ## Strings
 

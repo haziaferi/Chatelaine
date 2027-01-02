@@ -58,6 +58,7 @@ class SentencesTest {
         one("onCount", "1 of 3") { onCount(1, 3) },
         one("addAsNewTag") { addAsNewTag(it.tag) },
         counts("removedTag", 1, 2) { w, n -> removedTag(w.tag, n) },
+        counts("addedTag", 1, 2) { w, n -> addedTag(w.tag, n) },
         one("emptyResultsTitle") { emptyResultsTitle(it.item) },
         counts("addedCount", 1, 2) { _, n -> addedCount(n) },
         one("addedItem") { addedItem(it.item) },

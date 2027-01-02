@@ -403,9 +403,11 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
 
     /**
      * Puts [tagId] on every item in [itemIds] at once (R05). An item that has it already is left alone, except
-     * that a suggestion of it is accepted: the person tagged it.
+     * that a suggestion of it is accepted: the person tagged it. Returns the items that did not have it, the ones
+     * with a suggestion included, for an Undo.
      */
-    suspend fun tag(itemIds: List<String>, tagId: String) {
+    suspend fun tag(itemIds: List<String>, tagId: String): List<String> {
+        var got = emptyList<String>()
         val fresh = mutableListOf<String>() // item ids with no link yet
         val accepted = mutableListOf<String>() // link ids of suggestions the person has now made their own
         writes.write({
@@ -416,6 +418,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             val have = links.linksOfTag(tagId).associateBy { it.itemId }
             ids.filter { it !in have }.forEach { fresh += it }
             ids.mapNotNull { have[it] }.filter { it.suggested }.forEach { accepted += it.id }
+            got = ids.filter { have[it]?.suggested != false }
             mapOf(ITEM_TAG to fresh.map { linkId(it, tagId) } + accepted)
         }) { store, _ ->
             val s = writes.clock.tick()
@@ -425,6 +428,7 @@ class Inventory internal constructor(private val db: ChatelaineDatabase, private
             }
             for (id in accepted) store.put(requireNotNull(store.row(id)).edit(SUGGESTED, s, mapOf("suggested" to false)))
         }
+        return got
     }
 
     /**
