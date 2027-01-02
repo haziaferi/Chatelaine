@@ -188,8 +188,8 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
             mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
             style = type("name", p.ink),
         )
-        ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
-        TextButton(s.removeMark, LineIcons.x, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
+        ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary, icon = LineIcons.chevron)
+        TextButton(s.removeMark, LineIcons.x, { model.save { remove(mark.regionId) } }, testTag = "region-remove", strong = true, underlined = false)
     }
 }
 

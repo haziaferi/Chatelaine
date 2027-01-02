@@ -216,7 +216,7 @@ internal fun FieldLabel(text: String, testTag: String, trailing: @Composable () 
 
 /**
  * A text button: [icon] and [label], no outline. "Earlier values" (`name-earlier`: clock at `size-icon-small`, `meta`,
- * `size-target-min` tall) or, [strong], "Delete item" (`item-delete`: bin, `action`, underlined, `size-target` tall).
+ * `size-target-min` tall) or, [strong], "Delete item" (`item-delete`: bin, `action`, [underlined], `size-target` tall).
  */
 @Composable
 internal fun TextButton(
@@ -226,6 +226,7 @@ internal fun TextButton(
     testTag: String,
     modifier: Modifier = Modifier,
     strong: Boolean = false,
+    underlined: Boolean = strong,
 ) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
@@ -245,7 +246,8 @@ internal fun TextButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, size = sizeToken(if (strong) "icon" else "icon-small"))
-        val style = if (strong) type("action", p.ink).copy(textDecoration = TextDecoration.Underline) else type("meta", p.ink)
+        val plain = type(if (strong) "action" else "meta", p.ink)
+        val style = if (underlined) plain.copy(textDecoration = TextDecoration.Underline) else plain
         BasicText(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
