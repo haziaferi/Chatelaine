@@ -5,10 +5,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.hazia.chatelaine.data.DATABASE_NAME
@@ -319,7 +322,9 @@ private class WindowsTour(
         end("kind-remove-dialog") { model.cancelQuestion() }
         stop("Tags, moved", "undo-text") { model.open(seed.red); runBlocking { model.setKind(kind) } }
         stop("Tags: Add items", "tag-items-screen") { nav.open(Route.TagItems(seed.sewing)) }
-        wait("row-3")
+        // Out of view at twice the text size, where the places make the rows taller.
+        wait("row-0")
+        ui.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("tag-items-screen"))).performScrollToNode(hasTestTag("row-3"))
         click("row-3")
         click("tag-items-close")
         stop("Tags: Add items, left", "leave-dialog", "leave-dialog") { }
