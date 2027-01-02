@@ -74,6 +74,7 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.ui.components.ActionButton
 import com.hazia.chatelaine.ui.components.ButtonKind
+import com.hazia.chatelaine.ui.components.CheckRow
 import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.SHEET_FAILED_ICON
 import com.hazia.chatelaine.ui.components.SHEET_FAILED_TEXT
@@ -102,8 +103,6 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.item.undoText
-import com.hazia.chatelaine.ui.nav.Route
-import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoAsk
@@ -212,7 +211,8 @@ internal fun PlaceSections(
         }
     }
 
-    // Where it is (decision 3): the path's parts as links, Move place… under it; a site has no Move.
+    // Where it is (decision 3): the path's parts as links; at the top level, the box that makes it a site or not. Move place…
+    // comes last, so the box stays put as it goes: a site has no Move.
     Column(Modifier.testTag("place-where").then(sectionPad)) {
         FieldLabel(s.whereItIs, "place-label")
         when {
@@ -230,6 +230,12 @@ internal fun PlaceSections(
                 }
             }
         }
+        if (place.isSite || state.path.isEmpty()) {
+            CheckRow(
+                s.newPlaceSite, place.isSite, { model.save { setSite(!place.isSite) } }, testTag = "place-site",
+                modifier = Modifier.padding(top = spaceToken("s")),
+            )
+        }
         if (!place.isSite) {
             ActionButton(
                 s.movePlace, { model.openSheet(PlaceSheet.Move) }, testTag = "place-move", kind = ButtonKind.Secondary,
@@ -238,21 +244,18 @@ internal fun PlaceSections(
         }
     }
 
-    // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the Add a photo
-    // sheet; Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
+    // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the camera;
+    // Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
     val openCamera = LocalOpenCamera.current
     // Replacing a photo with marks asks first (camera.md "For the build").
-    val newPhoto: () -> Unit = {
-        model.save { newPhoto(if (openCamera != null) NewPhotoVia.Sheet else NewPhotoVia.Picker) }
-    }
+    val newPhoto: () -> Unit = { model.save { newPhoto(openCamera) } }
     Column(sectionPad) {
         val photo = state.photo
         if (photo != null) {
             PlacePhoto(model, photo.hash, photo.present, s.photoOf(place.name), state.marks, photoBytes, onOpenItem)
         } else {
             ActionButton(
-                s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary,
-                modifier = anchor("place-photo-add"), icon = LineIcons.imageAdd,
+                s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary, icon = LineIcons.imageAdd,
             )
         }
         PhotoNotice(state.photoNotes, covered || state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
@@ -685,7 +688,6 @@ internal fun placeSheetTitle(s: Strings, sheet: PlaceSheet, name: String): Strin
     is PlaceSheet.Link -> s.linkTo
     PlaceSheet.NewPlace -> s.placeHere
     PlaceSheet.NewItem -> s.itemHere
-    PlaceSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /** What the sheet or panel holds for [sheet]; [focus] goes on what takes the focus as it opens. */
@@ -700,23 +702,12 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
             LinkBody(picker, Modifier.focusRequester(focus)) { model.save { confirmLink() } }
         }
         PlaceSheet.NewPlace, PlaceSheet.NewItem -> NameBody(model, state, focus)
-        // The phone's (decision 12): the camera or the gallery, the new photo replacing the one there.
-        PlaceSheet.AddPhoto -> {
-            val openCamera = LocalOpenCamera.current
-            AddPhotoBody(
-                onCamera = {
-                    model.closeSheet()
-                    openCamera?.invoke(Route.Camera(null, model.placeId, state.photo?.id))
-                },
-                onGallery = { model.save { addPhotoFromPicker() } },
-            )
-        }
     }
 }
 
 /**
- * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, indented `space-l` a
- * level. The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
+ * The move picker (decision 7, R29): "Find a place", "Top level", then the tree, sites first, and a new place of the
+ * name typed ([MovePicker]). The place itself and what it holds are greyed with the reason; its current parent reads "now". A row picks;
  * Move here, in the picker's foot ([placeSheetFoot]), moves there. The field takes the focus on Windows only: on the
  * phone it would bring the keyboard up over the places, as on the Item page's picker and Search's.
  */
@@ -724,22 +715,22 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
 private fun MoveBody(model: PlaceModel, state: PlacePageState, focus: FocusRequester) {
     val s = LocalStrings.current
     LaunchedEffect(Unit) { if (itemOpensInPane) focus.requestFocus() }
-    SearchField(
-        state.moveText, model::setMoveText, Modifier.focusRequester(focus), testTag = "move-field", placeholder = s.findPlace,
-        icon = LineIcons.find, label = s.findPlace,
-    )
     fun reason(kind: MoveKind): String? = when (kind) {
         MoveKind.Now -> s.now
         MoveKind.Self -> s.thisPlace
         MoveKind.Inside -> s.insideThisPlace
         MoveKind.Target -> null
     }
-    PickRow(
-        LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
-        modifier = Modifier.padding(top = spaceToken("s")),
-        count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
-    )
-    PlaceRows(state.moveRows, state.movePick, { model.pickMove(it) }, ::reason)
+    MovePicker(
+        state.moveText, model::setMoveText, state.moveRows, state.movePick, { model.pickMove(it) }, state.moveNew, { model.save { newMovePlace() } },
+        Modifier.focusRequester(focus), note = ::reason,
+    ) {
+        PickRow(
+            LineIcons.toTop, s.topLevel, { model.pickMove(null) }, testTag = "move-top",
+            modifier = Modifier.padding(top = spaceToken("s")),
+            count = reason(state.moveTop), enabled = state.moveTop == MoveKind.Target, picked = state.movePicked && state.movePick == null,
+        )
+    }
 }
 
 /** The foot of the sheet or panel [sheet], which stays in view: Move here, Link it, or nothing. */
@@ -876,13 +867,14 @@ internal fun PlaceSheetBar(model: PlaceModel, state: PlacePageState, focus: Focu
 
 /**
  * The delete question (decisions 8 and 9, R152): what moves where, the typed word (its field focused), and Keep it and
- * Delete place, disabled until the word is typed.
+ * Delete place, disabled until the word is typed. An empty place's says only that it is final, Keep it focused.
  */
 @Composable
 internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val preview = state.deleting ?: return
     val s = LocalStrings.current
     val body = when {
+        preview.empty -> s.cantUndo
         preview.parent != null -> s.deletePlaceBody(preview.items, preview.places, preview.parent)
         preview.site -> s.deleteSiteBody(preview.items, preview.places)
         else -> s.deleteTopPlaceBody(preview.items, preview.places)
@@ -892,7 +884,9 @@ internal fun PlaceDeleteQuestion(model: PlaceModel, state: PlacePageState, wide:
         QuestionDialog(
             "delete", s.deletePlaceTitle(preview.name), body, s.keepIt, s.deletePlaceConfirm,
             model::cancelDelete, { delete() }, wide, ready = state.deleteReady,
-            field = { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) },
+            field = if (preview.empty) null else {
+                { TypedWordField(state.typed, model::setTyped, onConfirm = { delete() }, word = state.word) }
+            },
         )
     }
 }
@@ -915,7 +909,7 @@ internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Mo
 
 /**
  * The place's photo full size (camera.md decision 4), titled with the place's name: the outdated line's New photo
- * (phone: the Add a photo sheet) or Replace… ([wide], Windows: a file) replaces it. [modifier] places it: the whole
+ * (phone: the camera) or Replace… ([wide], Windows: a file) replaces it. [modifier] places it: the whole
  * screen on the phone, a dialog over the window on Windows.
  */
 @Composable
@@ -931,7 +925,8 @@ internal fun PlacePhotoView(
     val place = state.place ?: return
     val photo = state.photo ?: return
     val s = LocalStrings.current
-    val newPhoto: () -> Unit = { model.save { newPhoto(if (wide) NewPhotoVia.Picker else NewPhotoVia.Sheet) } }
+    val openCamera = LocalOpenCamera.current
+    val newPhoto: () -> Unit = { model.save { newPhoto(openCamera) } }
     PhotoViewFrame(
         title = place.name,
         wide = wide,
@@ -978,6 +973,7 @@ internal fun PlacePhotoView(
 internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val asked = state.replacing ?: return
     val s = LocalStrings.current
+    val openCamera = LocalOpenCamera.current
     QuestionDialog(
         stem = "replace",
         title = s.replacePhotoTitle,
@@ -985,7 +981,7 @@ internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide
         keepLabel = s.keepTag,
         confirmLabel = s.replacePhotoConfirm,
         onKeep = model::keepPhoto,
-        onConfirm = { model.save { confirmReplace() } },
+        onConfirm = { model.save { confirmReplace(openCamera) } },
         wide = wide,
     )
 }

@@ -1019,6 +1019,7 @@ class TagsModelTest {
     fun deleteWaitsForTheTypedWord() = withApp { app, scope ->
         val inv = app.inventory
         val sewing = inv.addTag("sewing")
+        inv.tag(listOf(inv.addItem("pins")), sewing)
         val m = model(app, scope)
         m.state.await { it.groups.isNotEmpty() }
         m.open(sewing)
@@ -1038,10 +1039,62 @@ class TagsModelTest {
         assertNull(inv.getTag(sewing))
     }
 
+    /** Decision 5, R152: a tag on nothing gets the question without the word. */
+    @Test
+    fun aTagOnNothingNeedsNoWord() = withApp { app, scope ->
+        val inv = app.inventory
+        val gifts = inv.addTag("gifts")
+        val m = model(app, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(gifts)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        val s = m.state.await { it.question != null }
+        assertEquals("This can’t be undone.", s.question!!.body)
+        assertTrue(s.deleteReady)
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getTag(gifts))
+        assertNull(m.state.value.question)
+    }
+
+    /** Decision 5: a tag put on an item (a sync) while the plain question shows is not deleted by it: the word is asked for. */
+    @Test
+    fun aTagPutOnAnItemMeanwhileAsksForTheWord() = withApp { app, scope ->
+        val inv = app.inventory
+        val gifts = inv.addTag("gifts")
+        val hooked = HookedApp(app)
+        val m = model(hooked, scope)
+        m.state.await { it.groups.isNotEmpty() }
+        m.open(gifts)
+        m.state.await { it.open != null }
+        m.requestDelete()
+        assertTrue(m.state.await { it.question != null }.deleteReady)
+        // Off screen for a moment (its reads stopped), so the question cannot follow the change before Delete.
+        m.reads.hidden()
+        hooked.following.await { it == 0 }
+        val scarf = inv.addItem("scarf")
+        inv.tag(listOf(scarf), gifts)
+        assertFalse(m.confirmDelete())
+        assertNotNull(inv.getTag(gifts))
+        val s = m.state.value
+        assertFalse(s.failed)
+        assertEquals("1 item loses this tag; nothing else changes. This can’t be undone.", s.question?.body)
+        assertFalse(s.deleteReady)
+        assertFalse(m.confirmDelete())
+
+        // Back on screen the question follows the tag itself: on nothing again, it asks for no word.
+        m.reads.shown()
+        inv.untag(listOf(scarf), gifts)
+        m.state.await { it.question != null && it.deleteReady }
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getTag(gifts))
+    }
+
     /** The word follows the app's language (R18): ELIMINA in Italian. */
     @Test
     fun theWordFollowsTheLanguage() = withApp { app, scope ->
         val sewing = app.inventory.addTag("sewing")
+        app.inventory.tag(listOf(app.inventory.addItem("pins")), sewing)
         val m = model(app, scope) { ItStrings }
         m.state.await { it.groups.isNotEmpty() }
         m.open(sewing)

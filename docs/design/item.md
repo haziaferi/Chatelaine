@@ -75,7 +75,7 @@ dates (later). Reached from a Search result (phone: its own screen; Windows: Sea
 | `undo-text`, `undo` | Search's undo bar, and the line after a delete | as Search, at the screen's foot | at the pane's foot, tooltip Ctrl+Z |
 | `gone-text`, `gone-undo` | phone: the line after a delete on a page an item was opened from (a place, another item) | the undo bar, at the app's foot | — |
 | `undo-failed-icon` | that line's Undo failed (P12) | Quick add's failure bar with Undo, in the line's place | same |
-| `sheet-failed-text`, `sheet-failed-icon` | a tag not saved while Add tag is open (decision 5) | Quick add's failure bar under the sheet's title, or in its place where the sheet has little height | same, in the panel |
+| `sheet-failed-text`, `sheet-failed-icon` | a tag not saved while Add tag is open (decision 5), a new place not saved while Move is | Quick add's failure bar under the sheet's title, or in its place where the sheet has little height | same, in the panel |
 | `save-failed-text`, `save-failed-icon` | a save that failed (build) | Quick add's failure bar, where the undo bar sits | same, at the pane's foot |
 
 **Every question** (2026-12-25; `components/Question.kt`, the one frame for all of them): on the phone the two buttons are
@@ -228,6 +228,7 @@ exist; everything above stands unless a row here changes it.
 | `earlier-N-who` | where an earlier value came from | type `meta`, `colour-sub` | same |
 | `outdated`, … | the photo question | the Place page's | same |
 | `move-earlier-heading`, `move-earlier-N`, `move-all-heading` | the picker's recent places (P15) and the heading "All places" | as the picker's rows | same |
+| `move-new`, `move-none` | a new place of the name typed; no place yet | the Place page's picker (`docs/design/place.md`) | same |
 
 | Key | English | Italian |
 |---|---|---|

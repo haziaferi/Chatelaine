@@ -44,6 +44,7 @@ the shrink (Task 9), regions (`Inventory.addRegion`, `itemAt`: the smallest fram
 | `camera-still`, `camera-retake`, `camera-use` | the shot; camera/retake; camera/use ("Use photo", primary) | Retake as Flash; Use photo filled, `size-primary-min` wide, `size-target` high | — |
 | `camera-denied-title`, `-body`, `-settings`, `-gallery` | the refused camera | type `title`/`body`; Open settings filled, Add from gallery outlined, full width | — |
 | `photo-title`, `photo-back` / `photo-close`, `photo-view` | the photo full size | type `title`; back arrow | ✕ with Esc; the viewer inset `space-gutter` × 2 |
+| `photo-previous`, `photo-next` (2026-12-30) | the photo before and the one after (decision 4) | — (a swipe) | icon buttons beside the title, off at their end; tooltips ← and → |
 | `photo-region-N` | item/open on a named frame | frame: 2 dp white edge, 1 dp black inside and out, `radius-box`; name dark on white, type `meta-strong` | same |
 | `photo-delete`, `photo-delete-*` | photo/delete and its question | the delete text button; the Item page's question | same |
 | `photo-flag` (the full view), `item-flag`, `place-flag` (`-text`, `-new`, `-clear`) | the outdated line; photo/camera or photo/file; photo/clear-outdated | `size-rule-strong` left edge in `colour-info`, info icon, type `meta`; two outlined buttons | same, "Replace…" |
@@ -70,6 +71,7 @@ The Italian of every line here is in `docs/design/sentences.md`, which a test ho
 | `cameraOffTitle`, `cameraOffBody` | The camera is off for Chatelaine · To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
 | `openSettings` | Open settings |
 | `photoCount` | %1$s · %2$d of %3$d |
+| `previousPhoto`, `nextPhoto`, `keyLeft`, `keyRight` (2026-12-30) | Previous photo · Next photo · ← · → |
 | `deletePhotoAction`, `deletePhotoTitle`, `deletePhotoBody`, `deletePhoto` | Delete photo… · Delete this photo? · It goes from %1$s for good, with its %2$d marks. The items stay. This can’t be undone. (no marks: the clause left out) · Delete photo |
 | `photoOutdatedLine`, `photosOutdatedLine` | Photo marked outdated. Take a new one when you can. · Photos marked outdated. Take a new one when you can. |
 | `photoOutdatedLineDesk` | Photo marked outdated. Replace it from a file when you can. |

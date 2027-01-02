@@ -149,4 +149,45 @@ class PlacesModelTest {
         m.reads.shown()
         m.state.await { it.places.size == 2 }
     }
+
+    /** Decision 7: what is typed finds places anywhere by their path, as in the pickers, reading nothing; empty, the list is back. */
+    @Test
+    fun whatIsTypedFindsPlacesByTheirPath() = withApp { app, scope ->
+        val inv = app.inventory
+        val home = inv.addPlace("Home", isSite = true)
+        val bathroom = inv.addPlace("Bathroom", home)
+        val cabinet = inv.addPlace("Càbinet", bathroom)
+        inv.placeItem(inv.addItem("soap"), cabinet)
+        val shed = inv.addPlace("Shed")
+        val hooked = HookedApp(app)
+        val m = PlacesModel(hooked, scope).also { it.reads.shown() }
+        m.state.await { !it.loading && it.sites.size == 1 && it.places.size == 1 }
+        delay(300)
+        val read = hooked.uses.get()
+
+        m.setFind("home CAB")
+        val found = m.state.value
+        assertTrue(found.finding)
+        assertEquals(listOf("Home › Bathroom › Càbinet"), found.found.map { it.path })
+        assertEquals(1, found.found.single().row.count.items)
+        assertEquals(listOf(cabinet), found.listed)
+        m.setFind("home")
+        assertEquals(listOf(home), m.state.value.listed, "a word must be in the place's own name")
+        m.setFind("attic")
+        assertTrue(m.state.value.found.isEmpty())
+        m.setFind(" ")
+        assertFalse(m.state.value.finding)
+        assertEquals(listOf(home, shed), m.state.value.listed)
+        assertEquals(read, hooked.uses.get(), "reads while typing")
+
+        // One that comes in meanwhile is found as it lands, and one just added empties the field.
+        m.setFind("attic")
+        val attic = inv.addPlace("Attic", home)
+        m.state.await { it.listed == listOf(attic) }
+        m.openNew()
+        m.editDraft("Garage")
+        assertNotNull(m.add())
+        assertEquals("", m.state.value.find)
+        assertTrue(m.state.value.found.isEmpty())
+    }
 }

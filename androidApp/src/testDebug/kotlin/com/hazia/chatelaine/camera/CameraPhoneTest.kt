@@ -77,29 +77,75 @@ class CameraPhoneTest {
 
     private fun open(route: Route) = compose.runOnUiThread { session.nav.open(route) }
 
-    /** P11: Add photo opens "Add a photo" with Open camera and Add from gallery; Open camera opens the camera. */
+    /** The camera, at once after a tap on [tag]'s button, for [camera], with [shows]; back is [page], no photo open. */
+    private fun assertOpensTheCamera(tag: String, camera: Route.Camera, page: Route, shows: () -> Unit = {}) {
+        waitFor(tag)
+        node(tag).performClick()
+        waitFor("camera-screen")
+        assertEquals(camera, session.nav.stack.value.last())
+        shows()
+        back()
+        waitGone("camera-screen")
+        assertEquals(page, session.nav.stack.value.last())
+        compose.waitForIdle()
+        assertFalse(exists("sheet-title") || exists("photo-view"))
+    }
+
+    /** P11: Add photo opens the camera at once, with Gallery beside the shutter; back is the item. */
     @Test
-    fun theAddAPhotoSheetOffersBothSources() {
+    fun addPhotoOpensTheCamera() {
         val id = bleach()
         open(Route.Item(id))
         waitFor("item-photo-add")
         node("item-photo-add").performScrollTo().assertTextContains("Add photo", substring = true)
-        node("item-photo-add").performClick()
-        waitFor("photo-add-camera")
-        node("sheet-title").assertTextEquals("Add a photo")
-        node("photo-add-camera").assertTextContains("Open camera", substring = true).assertHeightIsEqualTo(48.dp)
-        node("photo-add-gallery").assertTextContains("Add from gallery", substring = true)
+        val camera = Route.Camera(id, null)
+        // All in one opening: in Robolectric the permission question stays open, and Android refuses a second one meanwhile.
+        assertOpensTheCamera("item-photo-add", camera, Route.Item(id)) {
+            waitFor("camera-gallery")
+            node("camera-gallery").assertTextContains("Gallery", substring = true)
+            // The name comes once it is read.
+            compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("camera-title").assertTextEquals("Photo of Bleach") }.isSuccess }
+            // Not allowed, the gallery is still there.
+            session.camera(camera).refused()
+            waitFor("camera-denied-gallery")
+        }
+    }
 
-        node("photo-add-camera").performClick()
-        waitFor("camera-screen")
-        assertEquals(Route.Camera(id, null), session.nav.stack.value.last())
-        // The name comes once it is read.
-        compose.waitUntil(timeoutMillis = 5_000) { runCatching { node("camera-title").assertTextEquals("Photo of Bleach") }.isSuccess }
-        assertFalse(exists("photo-add-camera"))
+    /** camera.md decision 5: New photo does the same; on the item's page it adds one, in the photo view it replaces that one. */
+    @Test
+    fun newPhotoOfAnItemOpensTheCamera() {
+        val id = bleach(photos = 1)
+        val photo = runBlocking {
+            session.app.inventory.setPhotoOutdated(id, true)
+            session.app.photos.of(id).single().id
+        }
+        open(Route.Item(id))
+        waitFor("item-flag-new")
+        node("item-flag-new").performScrollTo()
+        assertOpensTheCamera("item-flag-new", Route.Camera(id, null), Route.Item(id))
+        node("item-photo-0").performScrollTo().performClick()
+        assertOpensTheCamera("photo-flag-new", Route.Camera(id, null, replacing = photo), Route.Item(id))
+    }
 
-        back()
-        waitGone("camera-screen")
-        assertEquals(Route.Item(id), session.nav.stack.value.last())
+    /** place.md decision 12: the same on a place, whose one photo a new one replaces. */
+    @Test
+    fun aPlacesPhotoOpensTheCamera() {
+        val place = runBlocking { session.app.inventory.addPlace("Cabinet") }
+        open(Route.Place(place))
+        waitFor("place-photo-add")
+        node("place-photo-add").performScrollTo()
+        assertOpensTheCamera("place-photo-add", Route.Camera(null, place), Route.Place(place))
+
+        val photo = runBlocking {
+            session.app.photos.add(null, place, bytesSource(ByteArray(3000) { (it * 3).toByte() }))
+            session.app.inventory.setPhotoOutdated(place, true)
+            session.app.photos.of(place).single().id
+        }
+        waitFor("place-flag-new")
+        node("place-flag-new").performScrollTo()
+        assertOpensTheCamera("place-flag-new", Route.Camera(null, place, replacing = photo), Route.Place(place))
+        node("place-photo").performScrollTo().performClick()
+        assertOpensTheCamera("photo-flag-new", Route.Camera(null, place, replacing = photo), Route.Place(place))
     }
 
     /** Decision 3: the camera refused says so, with Open settings and Add from gallery; never a crash. */

@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsSelected
@@ -512,6 +513,47 @@ class SearchWindowsTest {
         }
     }
 
+    /** search.md S7: a tag put on several items leaves the same bar, counting those that did not have it; Ctrl+Z undoes it. */
+    @Test
+    fun undoBarAfterAddingATagAndItsUndo() = withSession(::sewingSet) { f ->
+        fun carriers() = runBlocking {
+            val tag = f.app.inventory.tags().single { it.name == "sewing" }.id
+            f.app.inventory.itemsWith(tag).map { it.name }.toSet()
+        }
+        fun ComposeUiTest.addSewingToAll() {
+            onNodeWithTag("tag-add").performClick()
+            waitFor("pop-field")
+            onNodeWithTag("pop-field").performTextInput("sewing")
+            onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+            waitGone("pop-field")
+            waitFor("undo-text")
+            onNodeWithTag("undo-text").assertTextEquals("Added “sewing” to 2 items")
+            assertEquals(6, carriers().size)
+        }
+        val before = carriers()
+        waitRows(6)
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.A)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
+
+        addSewingToAll()
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { carriers() == before }
+
+        addSewingToAll()
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { carriers() == before }
+    }
+
     @Test
     fun undoBarKeepsItsNameAcrossNavigationAndEndsOnTime() = withSession(::sewingSet, undoMillis = 3_000) { f ->
         removeSewingFromTwo()
@@ -1017,5 +1059,44 @@ class SearchWindowsTest {
         // An item opened from elsewhere still comes into view.
         f.session.search.showInPane(f.session.search.state.value.results[2].id)
         waitFor("row-2")
+    }
+
+    /** search.md S2: the picker has the last places used on this device, and makes a place of the name typed. */
+    @Test
+    fun recentAndNewPlacesInTheBulkMove() = withSession(seed = { app ->
+        sewingSet(app)
+        val inv = app.inventory
+        inv.addPlace("Cellar")
+        inv.placeItem(inv.addItem("Lamp"), inv.addPlace("Sewing box"))
+    }) { f ->
+        waitRows(7)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-earlier-0")
+        onNodeWithTag("move-earlier-heading").assertTextEquals("Recent places")
+        onNodeWithTag("move-earlier-0").assertTextContains("Sewing box")
+        onNodeWithTag("move-all-heading").assertExists()
+        onNodeWithTag("move-field").performTextInput("Attic")
+        waitFor("move-new")
+        onNodeWithTag("move-new").assertTextContains("New place “Attic”").performScrollTo().performClick()
+        waitFor("move-0")
+        onNodeWithTag("move-confirm").assertIsEnabled().performClick()
+        waitFor("undo-text")
+        onNodeWithTag("undo-text").assertTextContains("Attic", substring = true)
+        val attic = runBlocking { f.app.inventory.places() }.single { it.name == "Attic" }
+        assertEquals(1, runBlocking { f.app.inventory.items() }.count { it.placeId == attic.id })
+    }
+
+    /** place.md decision 7: with no place at all the picker says so. */
+    @Test
+    fun theBulkMoveSaysThereIsNoPlace() = withSession(seed = ::sewingSet) {
+        waitRows(6)
+        modifiedClick("row-0", Key.CtrlLeft)
+        waitFor("search-move")
+        onNodeWithTag("search-move").performClick()
+        waitFor("move-none")
+        onNodeWithTag("move-none").assertTextEquals("No places yet")
+        onNodeWithTag("move-all-heading").assertDoesNotExist()
     }
 }

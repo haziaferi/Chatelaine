@@ -141,7 +141,7 @@ class SizesPhoneTest {
         open(Route.Places)
         waitFor("place-row-home")
         node("places-back").isSquare()
-        assertSizes("Places", "place-new")
+        assertSizes("Places", "place-new", "places-find")
         press("place-new", shows = "new-place-add")
         node("sheet-close").isSquare()
         assertSizes("New place", "new-place-add", "new-place-field")
@@ -178,6 +178,8 @@ class SizesPhoneTest {
         waitFor("marked-0")
         node("regions-back").isSquare()
         node("marked-0-remove").isSquare()
+        // space-s above and below the ✕; the rule is drawn inside.
+        node("marked-0").assertHeightIsEqualTo(64.dp)
         assertSizes("Mark items")
     }
 
@@ -263,7 +265,7 @@ class SizesPhoneTest {
         }
     }
 
-    /** A phone held sideways: a tag taken off keeps the selection, and its Undo shows whole beside the toolbar. */
+    /** A phone held sideways: a tag taken off or put on keeps the selection, and its Undo shows whole beside the toolbar. */
     @Test
     @Config(sdk = [36], qualifiers = "w800dp-h360dp-land")
     fun undoShowsBesideTheToolbar() {
@@ -273,11 +275,18 @@ class SizesPhoneTest {
         val tag = runBlocking { session.app.inventory.tags().first().id.also { session.app.inventory.tag(listOf(seeded.bleach), it) } }
         compose.runOnIdle { selection.toggle(seeded.bleach) }
         waitFor("search-move")
+        fun undoIsWhole() {
+            waitFor("undo")
+            compose.wholeInView("undo-text")
+            compose.wholeInView("undo")
+            for (name in listOf("search-field", "tag-remove")) node(name).assertIsDisplayed()
+        }
         runBlocking { selection.removeTag(tag) }
-        waitFor("undo")
-        compose.wholeInView("undo-text")
-        compose.wholeInView("undo")
-        for (name in listOf("search-field", "tag-remove")) node(name).assertIsDisplayed()
+        undoIsWhole()
+        compose.runOnIdle { selection.undoShown() }
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(hasTestTag("undo")).fetchSemanticsNodes().isEmpty() }
+        runBlocking { selection.addNewTag("for the winter") }
+        undoIsWhole()
     }
 
     /** A phone held sideways, the keyboard up: what Item here just added leaves the field for the next name in view. */

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -81,7 +83,7 @@ internal expect fun RegionsLayout(
 
 /**
  * The whole photo (`regions-photo`), as large as fits, with its frames named (`region-N`, `-name`); the selected one
- * heavier with handles, a frame being drawn or named dashed (`region-M`, after the marks). A drag draws a frame; a tap
+ * heavier, a frame being drawn or named dashed (`region-M`, after the marks). A drag draws a frame; a tap
  * or click selects the frame under it; [wide] (Windows), a double-click opens its item.
  */
 @Composable
@@ -149,11 +151,11 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
                     .focusRing(source, RectangleShape)
                     .clickable(interactionSource = source, indication = null, role = Role.Button) { onOpenItem(mark.itemId) }
                     .semantics { selected = lit }
-                    .padding(start = spaceToken("xs")),
+                    .padding(start = spaceToken("xs"), top = spaceToken("s"), bottom = spaceToken("s")),
                 space = spaceToken("s"),
                 under = Alignment.End,
             ) {
-                BasicText(mark.name, style = type("body", p.ink))
+                BasicText(mark.name, style = type("name", p.ink))
             }
         }
         if (state.unmarked.isNotEmpty()) {
@@ -184,10 +186,10 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
     ) {
         BasicText(
             mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
-            style = type("body", p.ink),
+            style = type("name", p.ink),
         )
         ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
-        TextButton(s.removeMark, LineIcons.bin, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
+        TextButton(s.removeMark, LineIcons.x, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
     }
 }
 
@@ -220,7 +222,8 @@ internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: 
 /**
  * The picker's body (decision 9): "Find an item" (`region-find`, focused), "In this place" (unmarked first, a marked
  * one reading "marked once"), "Other items" from what is typed (marking one moves it here), and a name no item has as
- * "New item “…”" / "Made here, in …" (`region-new`). Rows `region-item-N`.
+ * "New item “…”" / "Made here, in …" (`region-new`). Rows `region-item-N`. The keyboard's Done (Enter on Windows) does
+ * what the button at the foot says.
  */
 @Composable
 internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, focus: FocusRequester) {
@@ -230,7 +233,11 @@ internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, fo
     SearchField(
         state.find, model::setFind, Modifier.focusRequester(focus), testTag = "region-find", placeholder = s.findAnItem,
         icon = LineIcons.find, label = s.findAnItem,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        // As the button at the foot; with nothing picked it is off, and Done only puts the keyboard away.
+        keyboardActions = KeyboardActions(onDone = {
+            if (model.state.value.picked != null) model.save { confirm() } else defaultKeyboardAction(ImeAction.Done)
+        }),
     )
     val newName = state.newName
     if (newName != null) {

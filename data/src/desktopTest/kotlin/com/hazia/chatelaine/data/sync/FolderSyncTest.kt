@@ -410,6 +410,52 @@ class FolderSyncTest {
         }
     }
 
+    /** place.md decision 3: the box "A separate site" is an edit like any other, beside a new name from the other device. */
+    @Test
+    fun aPlaceMadeASiteReachesTheOtherDevice() {
+        val w = world()
+        val a = w.Device("A")
+        val b = w.Device("B")
+        val garden = runBlocking { a.inventory.addPlace("garden") }
+        w.settle(listOf(a, b))
+
+        w.syncthing.now = 1_000
+        runBlocking { a.inventory.setPlaceSite(garden, true) }
+        runBlocking { b.inventory.renamePlace(garden, "allotment") }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) assertEquals(listOf("allotment"), runBlocking { d.inventory.sites() }.map { it.name }, d.name)
+
+        w.syncthing.now = 2_000
+        runBlocking { b.inventory.setPlaceSite(garden, false) }
+        w.settle(listOf(a, b))
+        for (d in listOf(a, b)) assertEquals(listOf("allotment"), runBlocking { d.inventory.topLevelPlaces() }.map { it.name }, d.name)
+    }
+
+    /** Made a site here and moved into a place there, whichever came last: it stays a site, at the top, on both. */
+    @Test
+    fun aSiteTheOtherDeviceMovedStaysAtTheTop() {
+        for (siteLast in listOf(true, false)) {
+            val w = world()
+            val a = w.Device("A")
+            val b = w.Device("B")
+            val garden = runBlocking { a.inventory.addPlace("garden") }
+            val house = runBlocking { a.inventory.addPlace("house") }
+            w.settle(listOf(a, b))
+
+            w.syncthing.now = if (siteLast) 2_000 else 1_000
+            runBlocking { a.inventory.setPlaceSite(garden, true) }
+            w.syncthing.now = if (siteLast) 1_000 else 2_000
+            runBlocking { b.inventory.movePlace(garden, house) }
+            w.syncthing.now = 3_000
+            w.settle(listOf(a, b))
+            for (d in listOf(a, b)) {
+                val place = runBlocking { d.inventory.getPlace(garden) }!!
+                assertTrue(place.isSite, "${d.name}, site last = $siteLast")
+                assertNull(place.parentId, "${d.name}, site last = $siteLast")
+            }
+        }
+    }
+
     /** a. The same for places. */
     @Test
     fun aPlaceCycleTwoDevicesMadeTogetherIsBrokenTheSameOnBoth() {
@@ -1673,11 +1719,11 @@ class FolderSyncTest {
     }
 
     /**
-     * R152, R59: the first device to reach day 30 purges the item, and the purge holds everywhere: a restore made
-     * offline before day 30 is older than it, and one at day 30 or later is refused.
+     * R152, R59: with a sync folder the first device to reach day 37 purges the item, and the purge holds everywhere: a
+     * restore made offline before day 30 and not arrived by then is older than it; one at day 30 or later is refused.
      */
     @Test
-    fun purgeAtDayThirtyHoldsEverywhere() {
+    fun purgeAtDayThirtySevenHoldsEverywhere() {
         val w = world()
         val phone = w.Device("phone")
         val pc = w.Device("pc")
@@ -1691,7 +1737,10 @@ class FolderSyncTest {
         runBlocking { phone.inventory.restoreFromTrash(pins) } // offline: the pc does not see it yet
         w.syncthing.now = trashedAt + 30 * day
         assertFailsWith<TrashExpired> { runBlocking { pc.inventory.restoreFromTrash(pins) } }
-        assertEquals(1, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now) })
+        w.syncthing.now = trashedAt + 37 * day - hour
+        assertEquals(0, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now, withFolder = true) })
+        w.syncthing.now = trashedAt + 37 * day
+        assertEquals(1, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now, withFolder = true) })
         w.settle(listOf(phone, pc))
 
         for (d in listOf(phone, pc)) {

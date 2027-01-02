@@ -165,6 +165,7 @@ class PlaceModelTest {
     @Test
     fun theWordIsItalianInItalian() = withApp { app, scope ->
         val id = app.inventory.addPlace("Cantina")
+        app.inventory.addItem("Vino", id)
         val m = PlaceModel(app, id, scope, { ItStrings })
         m.state.await { !it.loading }
         m.requestDelete()
@@ -176,7 +177,10 @@ class PlaceModelTest {
         m.close()
     }
 
-    /** A delete whose effect changed since the question was read deletes nothing and asks again with the new numbers. */
+    /**
+     * A delete whose effect changed since the question was read deletes nothing and asks again with the new numbers; for
+     * the word too, when the place was empty (decision 9).
+     */
     @Test
     fun aStaleQuestionAsksAgain() = withApp { app, scope ->
         val inv = app.inventory
@@ -185,13 +189,74 @@ class PlaceModelTest {
         m.state.await { !it.loading }
         m.requestDelete()
         assertEquals(0, m.state.await { it.deleting != null }.deleting!!.items)
+        assertTrue(m.state.value.deleteReady)
         inv.placeItem(inv.addItem("rake"), id)
-        m.setTyped("DELETE")
         assertFalse(m.confirmDelete())
         assertNotNull(inv.getPlace(id))
         val s = m.state.value
         assertEquals(1, s.deleting?.items)
         assertEquals("", s.typed)
+        assertFalse(s.deleteReady)
+        assertFalse(m.confirmDelete())
+        m.setTyped("DELETE")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getPlace(id))
+        m.close()
+    }
+
+    /** A place whose notes are emptied as the question opens (the cursor left them) goes with the word once typed. */
+    @Test
+    fun aPlaceEmptiedUnderItsQuestionGoes() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Shed")
+        inv.setPlaceNotes(id, "the left key")
+        val m = PlaceModel(app, id, scope)
+        m.state.await { !it.loading }
+        m.requestDelete()
+        assertFalse(m.state.await { it.deleting != null }.deleting!!.empty)
+        inv.setPlaceNotes(id, "")
+        m.setTyped("delete")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getPlace(id))
+        m.close()
+    }
+
+    /** Decision 9, R152: an empty place, or an empty site, is deleted without a word typed. */
+    @Test
+    fun anEmptyPlaceNeedsNoWord() = withApp { app, scope ->
+        val inv = app.inventory
+        for (id in listOf(inv.addPlace("Shed"), inv.addPlace("Old flat", isSite = true))) {
+            val m = PlaceModel(app, id, scope)
+            m.state.await { !it.loading }
+            m.requestDelete()
+            assertTrue(m.state.await { it.deleting != null }.deleting!!.empty)
+            assertTrue(m.state.value.deleteReady)
+            assertTrue(m.confirmDelete())
+            assertNull(inv.getPlace(id))
+            m.close()
+        }
+    }
+
+    /** Decision 9: what is typed on the page and not saved yet is something the place holds. */
+    @Test
+    fun aPlaceWithNotesBeingTypedAsksForTheWord() = withApp { app, scope ->
+        val inv = app.inventory
+        val id = inv.addPlace("Shed")
+        val width = app.fields.define("Width", FieldType.TEXT, placeId = id)
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        m.editNotes("the left key")
+        m.requestDelete()
+        assertFalse(m.state.await { it.deleting != null }.deleteReady)
+        m.cancelDelete()
+        m.revertNotes()
+        m.editField(width, "60 cm")
+        m.requestDelete()
+        assertFalse(m.state.await { it.deleting != null }.deleteReady)
+        assertFalse(m.confirmDelete())
+        m.setTyped("delete")
+        assertTrue(m.confirmDelete())
+        assertNull(inv.getPlace(id))
         m.close()
     }
 
@@ -956,6 +1021,26 @@ class PlaceModelTest {
         m.close()
     }
 
+    /** A year typed half-way reads as 20xx: leaving the app keeps it typed and the old date saved; leaving the field saves it. */
+    @Test
+    fun saveDraftsLeavesAYearBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val expiry = app.fields.define("Expiry", FieldType.DATE, placeId = id)
+        app.fields.set(id, expiry, FieldInput.Date(2026, 6, 15))
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        for (half in listOf("31/3/20", "mar 31 20")) {
+            m.editField(expiry, half)
+            m.saveDrafts()
+            assertEquals(mapOf(expiry to half), m.state.value.fieldDrafts)
+            assertEquals(FieldInput.Date(2026, 6, 15), app.fields.get(id, expiry))
+        }
+        m.editField(expiry, "31/3/27")
+        assertTrue(m.commitField(expiry))
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, expiry))
+        m.close()
+    }
+
     /** As the Item page's picker: a pick what is typed has taken off the list is dropped; Top level always shows, and stays. */
     @Test
     fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->
@@ -1113,6 +1198,70 @@ class PlaceModelTest {
         assertEquals("Behind the door", app.inventory.getPlace(id)?.notes)
         picked.complete(Unit)
         m.finish()
+        m.close()
+    }
+
+    /** Decision 3: the box makes a top-level place a site and back; a picker open as another device does so closes. */
+    @Test
+    fun theBoxMakesASiteAndBack() = withApp { app, scope ->
+        val inv = app.inventory
+        val garden = inv.addPlace("Garden")
+        val shed = inv.addPlace("Shed", garden)
+        val m = PlaceModel(app, garden, scope)
+        m.state.await { it.place != null }
+        assertTrue(m.setSite(true))
+        m.state.await { it.place?.isSite == true }
+        assertEquals(listOf(shed), m.state.value.children.map { it.place.id })
+        assertTrue(m.setSite(false))
+        m.state.await { it.place?.isSite == false }
+
+        m.openMove()
+        m.state.await { it.moveRows.isNotEmpty() }
+        m.pickMove(null)
+        inv.setPlaceSite(garden, true)
+        val s = m.state.await { it.place?.isSite == true }
+        assertNull(s.sheet)
+        assertFalse(m.confirmMove())
+        m.close()
+    }
+
+    /** Decision 7: the picker's last row makes one place of the name typed, however quick a second tap, and picks it. */
+    @Test
+    fun aNewPlaceInThePickerIsMadeOnceAndPicked() = withApp { real, scope ->
+        val shelf = real.inventory.addPlace("Shelf")
+        val app = GatedApp(real)
+        val m = PlaceModel(app, shelf, scope)
+        m.state.await { it.place != null }
+        m.openMove()
+        m.state.await { it.moveRows.size == 1 }
+        assertNull(m.state.value.moveNew)
+        assertFalse(m.newMovePlace(), "nothing typed, nothing made")
+        m.setMoveText("  Cellar ")
+        assertEquals("Cellar", m.state.value.moveNew)
+        val gate = GatedApp.Gate(fail = false)
+        app.gate = gate
+        val first = scope.async { m.newMovePlace() }
+        gate.awaitEntered()
+        assertFalse(m.newMovePlace())
+        app.gate = null
+        gate.open.countDown()
+        assertTrue(first.await())
+        val s = m.state.value
+        val cellar = real.inventory.places().single { it.name == "Cellar" }
+        assertNull(cellar.parentId)
+        assertTrue(s.movePicked)
+        assertEquals(cellar.id, s.movePick)
+        assertNull(s.moveNew, "the row for the name just made")
+        assertFalse(m.newMovePlace())
+
+        m.setMoveText("Cellar 2")
+        assertEquals("Cellar 2", m.state.value.moveNew)
+        assertFalse(m.state.await { it.moveRows.isEmpty() }.movePicked)
+        m.setMoveText("cellar")
+        m.state.await { it.moveRows.size == 1 }
+        m.pickMove(cellar.id)
+        assertTrue(m.confirmMove())
+        assertEquals(cellar.id, real.inventory.getPlace(shelf)?.parentId)
         m.close()
     }
 }

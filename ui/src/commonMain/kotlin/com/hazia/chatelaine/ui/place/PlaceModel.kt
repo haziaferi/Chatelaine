@@ -31,6 +31,7 @@ import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
 import com.hazia.chatelaine.ui.item.ItemUndo
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoAsk
@@ -70,6 +71,7 @@ import com.hazia.chatelaine.ui.fields.linkUndo
 import com.hazia.chatelaine.ui.fields.linkWrite
 import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.ui.fields.shown
+import com.hazia.chatelaine.ui.fields.yearMayGoOn
 import com.hazia.chatelaine.data.LinkChange
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.Saves
@@ -130,6 +132,7 @@ data class MoveRow(val place: Place, val depth: Int, val kind: MoveKind, val lab
  * What deleting the place would do (decision 8, R152): its own [items] and [places] (what they hold goes with them).
  * [parent] is the place they move up to ([parentId] its id); null for a site ([site]) or a top-level place, whose items
  * become unplaced and whose places stay, with nothing above them (a site's) or at the top level (a top-level place's).
+ * [empty] when the place holds nothing, nor what is typed on its page: the question then asks for no word (decision 9).
  */
 data class PlaceDeletePreview(
     val name: String,
@@ -138,6 +141,7 @@ data class PlaceDeletePreview(
     val parent: String?,
     val parentId: String? = null,
     val site: Boolean = false,
+    val empty: Boolean = false,
 )
 
 /** The sheet (phone) or panel (Windows) open over the page. */
@@ -154,9 +158,6 @@ sealed interface PlaceSheet {
 
     /** "Item here": a name for a new item in this place. */
     data object NewItem : PlaceSheet
-
-    /** The phone's "Add a photo" (decision 12): Open camera, Add from gallery; the new photo replaces the one there. */
-    data object AddPhoto : PlaceSheet
 }
 
 /** Place here's or Item here's sheet, where a name is typed and added, one after another. */
@@ -168,11 +169,8 @@ data class HereAdded(val id: String, val name: String, val place: Boolean)
 /** A change of the open sheet's own that was not saved: the [name] typed for something new, or null for a tag or an Undo. */
 data class SheetFailure(val name: String?)
 
-/** How a new photo of the place comes: the phone's Add a photo sheet, or the platform's picker (Windows' file). */
-enum class NewPhotoVia { Sheet, Picker }
-
-/** The question before a photo with marks is replaced (camera.md "For the build"): its [marks], and the way on. */
-data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
+/** The question before a photo with marks is replaced (camera.md "For the build"): its [marks]. */
+data class PhotoReplace(val marks: Int)
 
 /**
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
@@ -183,7 +181,7 @@ data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
  * item from.
  * [undo] what the undo bar offers to take back, as the Item page's: a tag, a field or a link taken off.
  * [sheet] the sheet open, with the move picker's [moveText], [moveTop] and [moveRows], and the row picked
- * ([movePicked]: [movePick], null for the top level); [draft] the name typed for Place here or Item here. [deleting] while the delete
+ * ([movePicked]: [movePick], null for the top level), [moveMade] the name of the place just made in it; [draft] the name typed for Place here or Item here. [deleting] while the delete
  * question shows, [typed] what its field holds and [word] the word it asks for. [gone] once the place is deleted,
  * [deletedHere] when by this page. [failed] while the last write failed, [failures] counting them;
  * [unseen] those among them that no draft keeps and the page has not shown yet.
@@ -228,6 +226,7 @@ data class PlacePageState(
     val movePicked: Boolean = false,
     val draft: String = "",
     val movePick: String? = null,
+    val moveMade: String? = null,
     val deleting: PlaceDeletePreview? = null,
     val typed: String = "",
     val word: String = "",
@@ -248,11 +247,18 @@ data class PlacePageState(
     /** The open sheet itself says that its change was not saved; the page's foot, under it, does not. */
     val saidInSheet: Boolean get() = failed && sheet != null && failedHere != null
 
+    /** The place the move picker offers to make, by the name typed (decision 7). */
+    val moveNew: String? get() = placeToMake(moveText, moveMade)
+
     /** The open sheet has a line of its own to show: that failure, or what was just added. */
     val sheetSays: Boolean get() = saidInSheet || added != null
 
-    /** The delete question's confirm acts: its word is typed. */
-    val deleteReady: Boolean get() = deleting != null && wordTyped(typed, word)
+    /** The delete question's confirm acts: its word is typed, or the place is empty. */
+    val deleteReady: Boolean get() = deleting != null && (deleting.empty || wordTyped(typed, word))
+
+    /** Notes or a field's value typed and not saved yet: something the place holds, too. */
+    internal val holdsDraft: Boolean
+        get() = notesEdit.dirty && draftNotes.isNotBlank() || fieldDrafts.values.any { it.isNotBlank() }
 
     /** Whether any field holds a draft not saved yet. */
     val edited: Boolean get() = nameEdit.dirty || notesEdit.dirty || fieldDrafts.keys.any { it !in fieldSaves }
@@ -396,7 +402,14 @@ class PlaceModel(
                 viewingPhoto = s.viewingPhoto && photo != null,
                 deletingPhoto = s.deletingPhoto?.takeIf { it.photoId == photo?.id },
                 moveTop = if (place.parentId == null) MoveKind.Now else MoveKind.Target,
-            ).let { if (it.sheet == PlaceSheet.Move) it.withMoveRows(moveRows(place, all, it.moveText)) else it }
+            ).let {
+                when {
+                    it.sheet != PlaceSheet.Move -> it
+                    // Made a site on another device meanwhile: it does not move.
+                    place.isSite -> it.copy(sheet = null, moveText = "", movePicked = false, movePick = null, failedHere = null)
+                    else -> it.withMoveRows(moveRows(place, all, it.moveText))
+                }
+            }
         }
     }
 
@@ -729,12 +742,17 @@ class PlaceModel(
         return true
     }
 
+    // ---- Where it is (decision 3, R32) ----
+
+    /** The box "A separate site": a top-level place becomes a site, or a site a top-level place; what is inside stays. */
+    suspend fun setSite(on: Boolean): Boolean = write("site") { app.inventory.setPlaceSite(placeId, on) }
+
     // ---- Moving (decision 7, R29) ----
 
     fun openMove() {
         val place = _state.value.place ?: return
         if (place.isSite) return
-        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null) }
+        _state.update { it.copy(sheet = PlaceSheet.Move, moveText = "", movePicked = false, movePick = null, moveMade = null, failedHere = null) }
         own.launch { showMove() }
     }
 
@@ -785,6 +803,29 @@ class PlaceModel(
 
     /** A row of the picker picked ([parentId] null: the top level); Move here then moves there. */
     fun pickMove(parentId: String?) = _state.update { it.copy(movePicked = true, movePick = parentId) }
+
+    private val making = Mutex()
+
+    /**
+     * "New place “…”" (`move-new`): makes a top-level place of the name typed and picks it. One at a time: a second quick
+     * tap makes no other.
+     */
+    suspend fun newMovePlace(): Boolean {
+        if (!making.tryLock()) return false
+        try {
+            val name = _state.value.moveNew ?: return false
+            var id: String? = null
+            sheetWrote(write("new place") { id = app.inventory.addPlace(name) })
+            val made = id ?: return false
+            refreshMove()
+            _state.update {
+                if (it.sheet == PlaceSheet.Move) it.copy(moveMade = name, movePicked = true, movePick = made).withMoveRows(it.moveRows) else it
+            }
+            return true
+        } finally {
+            making.unlock()
+        }
+    }
 
     /** Move here (`move-confirm`): to the row picked; nothing while none is. */
     suspend fun confirmMove(): Boolean {
@@ -984,8 +1025,8 @@ class PlaceModel(
     // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
 
     /**
-     * Add photo or Replace… from the platform's picker (the phone's gallery, a file on Windows, R21): a place keeps one
-     * photo, so the new one replaces the one there. A file that is not a picture, or an add that failed, shows its notice.
+     * Add photo or Replace… from the platform's picker (on Windows a file, R21): a place keeps one photo, so the new
+     * one replaces the one there. A file that is not a picture, or an add that failed, shows its notice.
      */
     suspend fun addPhotoFromPicker(): PhotoAdded {
         closeSheet()
@@ -999,10 +1040,11 @@ class PlaceModel(
     fun photoNoticeShown(number: Int) = _state.update { it.copy(photoNotes = it.photoNotes.shown(number)) }
 
     /**
-     * A new photo for the place ([via] the phone's sheet or the platform's picker). Replacing a photo that has marks
-     * asks first (camera.md "For the build": its marks go with it); else it goes straight on.
+     * A new photo for the place, with the phone's camera ([openCamera]) or, without one, from the platform's picker.
+     * Replacing a photo that has marks asks first (camera.md "For the build": its marks go with it); else it goes
+     * straight on.
      */
-    suspend fun newPhoto(via: NewPhotoVia) {
+    suspend fun newPhoto(openCamera: ((Route.Camera) -> Unit)?) {
         val photo = _state.value.photo
         val marks = if (photo == null) 0 else try {
             withContext(NonCancellable) { app.inventory.regionCount(photo.id) }
@@ -1012,29 +1054,28 @@ class PlaceModel(
             0
         }
         if (marks > 0) {
-            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks, via), sheet = null) }
+            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks), sheet = null) }
         } else {
-            goOn(via)
+            goOn(openCamera)
         }
     }
 
-    /** Replace photo: the question goes, and the new photo comes the way asked. */
-    suspend fun confirmReplace() {
+    /** Replace photo: the question goes, and the new photo comes as [newPhoto] says. */
+    suspend fun confirmReplace(openCamera: ((Route.Camera) -> Unit)?) {
         var asked: PhotoReplace? = null
         _state.update { asked = it.replacing; it.copy(replacing = null) }
-        asked?.let { goOn(it.via) }
+        if (asked != null) goOn(openCamera)
     }
 
     /** Keep it: the question goes, the photo and its marks stay. */
     fun keepPhoto() = _state.update { it.copy(replacing = null) }
 
-    private suspend fun goOn(via: NewPhotoVia) {
-        when (via) {
-            NewPhotoVia.Sheet -> {
-                closePhoto()
-                openSheet(PlaceSheet.AddPhoto)
-            }
-            NewPhotoVia.Picker -> addPhotoFromPicker()
+    private suspend fun goOn(openCamera: ((Route.Camera) -> Unit)?) {
+        if (openCamera == null) {
+            addPhotoFromPicker()
+        } else {
+            closePhoto()
+            openCamera(Route.Camera(null, placeId, _state.value.photo?.id))
         }
     }
 
@@ -1107,19 +1148,21 @@ class PlaceModel(
     fun cancelDelete() = _state.update { it.copy(deleting = null, typed = "") }
 
     /**
-     * Delete place, only once the word is typed. The question goes in the same step as it is read, so a second quick
-     * confirm does nothing. When the delete would no longer do what the question said (a sync came in between), nothing
-     * is deleted and the question shows again with what it would do now, its field empty. True once deleted.
+     * Delete place, only once the word is typed, unless the place is empty. The question goes in the same step as it is
+     * read, so a second quick confirm does nothing. When the delete would no longer do what the question said (a sync
+     * came in between), nothing is deleted and the question shows again with what it would do now, asking for the word if
+     * the place holds something, its field empty. True once deleted.
      */
     suspend fun confirmDelete(): Boolean {
         var shown: PlaceDeletePreview? = null
         _state.update { s ->
-            shown = s.deleting?.takeIf { wordTyped(s.typed, s.word) }
+            shown = s.deleting?.takeIf { s.deleteReady }
             if (shown == null) s else s.copy(deleting = null, typed = "")
         }
         val asked = shown ?: return false
         val now = preview("delete") ?: return false
-        if (now != asked) {
+        // Asked with the word and emptied since, it goes: the word is typed.
+        if (now.copy(empty = asked.empty) != asked || asked.empty && !now.empty) {
             _state.update { if (it.gone) it else it.copy(deleting = now, typed = "") }
             return false
         }
@@ -1127,7 +1170,7 @@ class PlaceModel(
         var refused = false
         val ok = write("delete") {
             try {
-                app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId))
+                app.inventory.deletePlace(placeId, PlaceDeleteShape(asked.items, asked.places, asked.parentId, asked.empty))
             } catch (_: PlaceDeleteChanged) {
                 // A sync landed between the check above and the write: nothing was deleted.
                 refused = true
@@ -1148,9 +1191,12 @@ class PlaceModel(
         withContext(NonCancellable) {
             val inventory = app.inventory
             val place = inventory.getPlace(placeId) ?: return@withContext null
-            val contents = inventory.contents(placeId)
-            val parent = place.parentId?.takeIf { !place.isSite }?.let { inventory.getPlace(it) }
-            PlaceDeletePreview(place.name, contents.items.size, contents.places.size, parent?.name, parent?.id, place.isSite)
+            val shape = inventory.placeDeleteShape(placeId)
+            val parent = shape.parentId?.let { inventory.getPlace(it) }
+            PlaceDeletePreview(
+                place.name, shape.items, shape.places, parent?.name, parent?.id, place.isSite,
+                empty = shape.empty && !_state.value.holdsDraft,
+            )
         }
     } catch (e: CancellationException) {
         throw e
@@ -1284,12 +1330,13 @@ internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> M
 
 /**
  * Of the typed [drafts], by field, those to save while the person may still be typing (the app going to the
- * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away.
+ * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away, nor a
+ * date whose year may be half typed ("31/3/20" on the way to 2027).
  */
 internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>, s: Strings): List<String> = drafts.keys.filter { id ->
     val text = drafts.getValue(id)
     val input = fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) }
-    text.isNotBlank() && input != null && input != FieldInput.EMPTIED
+    text.isNotBlank() && input != null && input != FieldInput.EMPTIED && !(input is FieldInput.Date && yearMayGoOn(text))
 }
 
 /**

@@ -4,11 +4,14 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -103,7 +106,6 @@ class PhotoWindowsTest {
         onNodeWithTag("item-photo-add").performScrollTo().assertTextContains("Add photo", substring = true)
         onNodeWithTag("item-photo-add").performClick()
         waitUntil(timeoutMillis = 5_000) { f.files.picks == 1 }
-        assertFalse(exists("photo-add-camera"))
         assertFalse(exists("camera-screen"))
         assertTrue(f.session.nav.stack.value.none { it is Route.Camera })
     }
@@ -178,6 +180,89 @@ class PhotoWindowsTest {
         assertEquals(1, runBlocking { f.app.photos.of(pinsId(f)) }.size)
     }
 
+    /** Decision 4: the arrows beside the title turn the photos, each off at its end; the keys work after a click on one. */
+    @Test
+    fun theArrowsTurnThePhotos() = withSession(pins(photos = 3)) {
+        openPins()
+        waitFor("item-photo-2")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins · 1 of 3")
+        onNodeWithTag("photo-previous").assertContentDescriptionEquals("Previous photo").assertIsNotEnabled()
+        onNodeWithTag("photo-next").assertContentDescriptionEquals("Next photo").assertIsEnabled().performClick()
+        waitText("photo-title", "Pins · 2 of 3")
+        onNodeWithTag("photo-previous").assertIsEnabled()
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        waitText("photo-title", "Pins · 1 of 3")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionRight) }
+        waitText("photo-title", "Pins · 2 of 3")
+        // To the end, where the button clicked goes off and cannot keep the focus.
+        onNodeWithTag("photo-next").performClick()
+        waitText("photo-title", "Pins · 3 of 3")
+        onNodeWithTag("photo-next").assertIsNotEnabled()
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        waitText("photo-title", "Pins · 2 of 3")
+        onNodeWithTag("photo-previous").performClick()
+        waitText("photo-title", "Pins · 1 of 3")
+        waitForIdle()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitGone("photo-dialog")
+        assertTrue(exists("item-pane"), "Esc closes the view, not the item")
+    }
+
+    /** The same from the keyboard: an arrow's tip is its key, and at its end it hands the focus to the other. */
+    @Test
+    fun anArrowAtItsEndHandsOverTheFocus() = withSession(pins(photos = 2)) {
+        openPins()
+        waitFor("item-photo-1")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins · 1 of 2")
+        waitForIdle()
+        onNodeWithTag("photo-close").assertIsFocused()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Tab) }
+        onNodeWithTag("photo-next").assertIsFocused()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("→")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitText("photo-title", "Pins · 2 of 2")
+        waitForIdle()
+        onNodeWithTag("photo-previous").assertIsFocused()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("←")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        waitText("photo-title", "Pins · 1 of 2")
+        waitForIdle()
+        onNodeWithTag("photo-next").assertIsFocused()
+    }
+
+    /** The other device deletes a photo while an arrow has the focus: the arrows go, and the focus stays in the view. */
+    @Test
+    fun theArrowsGoingLeaveTheFocusInThePhoto() = withSession(pins(photos = 2)) { f ->
+        openPins()
+        waitFor("item-photo-1")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins · 1 of 2")
+        waitForIdle()
+        onNodeWithTag("photo-next").requestFocus()
+        onNodeWithTag("photo-next").assertIsFocused()
+        runBlocking { f.app.photos.remove(f.app.photos.of(pinsId(f)).last().id) }
+        waitText("photo-title", "Pins")
+        waitGone("photo-next")
+        waitForIdle()
+        onNodeWithTag("photo-close").assertIsFocused()
+        tabStaysInThePhoto()
+    }
+
+    /** One photo has nothing to turn to: no arrows. */
+    @Test
+    fun onePhotoHasNoArrows() = withSession(pins(photos = 1)) {
+        openPins()
+        waitFor("item-photo-0")
+        onNodeWithTag("item-photo-0").performClick()
+        waitText("photo-title", "Pins")
+        assertFalse(exists("photo-previous"))
+        assertFalse(exists("photo-next"))
+    }
+
     /** Decision 4: a place's photo with a mark; Delete photo… names the mark, and the mark goes with the photo. */
     @Test
     fun deletePhotoTakesItsRegions() = withSession({ app ->
@@ -227,7 +312,7 @@ class PhotoWindowsTest {
         waitFor("place-flag")
         onNodeWithTag("place-flag-text").assertTextEquals("Photo marked outdated. Replace it from a file when you can.")
         f.files.next = picture(9)
-        onNodeWithTag("place-flag-new").assertTextContains("Replace…", substring = true).performClick()
+        onNodeWithTag("place-flag-new").assertTextContains("Replace…", substring = true).performScrollTo().performClick()
         waitGone("place-flag")
         val now = runBlocking { f.app.photos.of(cabinet) }
         assertEquals(1, now.size)

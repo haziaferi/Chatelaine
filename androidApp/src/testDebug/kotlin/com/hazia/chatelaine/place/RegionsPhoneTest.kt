@@ -1,7 +1,10 @@
 package com.hazia.chatelaine.place
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -9,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -214,7 +218,29 @@ class RegionsPhoneTest {
         assertEquals(Route.Place(c.place), session.nav.stack.value.last())
     }
 
-    /** camera.md "For the build": New photo on a photo with marks asks first; Replace photo goes on to Add a photo. */
+    /** Decision 9: the new item is picked by itself, and the keyboard's Done makes and marks it, once for two presses. */
+    @Test
+    fun doneMakesAndMarksTheNewItem() {
+        val c = cabinet()
+        openMarking(c)
+        drag(Offset(0.5f, 0.5f), Offset(0.8f, 0.9f))
+        waitFor("region-find")
+        node("region-find").performImeAction()
+        compose.waitForIdle()
+        assertTrue("nothing is picked yet", exists("sheet-title"))
+        node("region-find").performTextInput("Drain cleaner")
+        waitFor("region-new")
+        node("region-new").assertIsSelected()
+        node("region-confirm").assertTextContains("Make and mark it", substring = true).assertIsEnabled()
+        val done = node("region-find").fetchSemanticsNode().config[SemanticsActions.OnImeAction].action!!
+        compose.runOnUiThread { done(); done() }
+        waitGone("sheet-title")
+        waitText("region-0-name", "Drain cleaner")
+        val drain = runBlocking { session.app.inventory.items() }.single { it.name == "Drain cleaner" }
+        assertEquals(drain.id, runBlocking { session.app.inventory.regions(c.photo) }.single().itemId)
+    }
+
+    /** camera.md "For the build": New photo on a photo with marks asks first; Replace photo goes on to the camera. */
     @Test
     fun replacingAMarkedPhotoAsksFirst() {
         val c = cabinet(marked = true, outdated = true)
@@ -225,10 +251,11 @@ class RegionsPhoneTest {
         node("replace-body").assertTextEquals("Its mark goes with it; mark the item again on the new one.")
         node("replace-keep").performClick()
         waitGone("replace-dialog")
-        assertTrue(!exists("photo-add-camera"))
+        assertEquals(Route.Place(c.place), session.nav.stack.value.last())
         node("place-flag-new").performClick()
         waitFor("replace-confirm")
         node("replace-confirm").assertTextContains("Replace photo", substring = true).performClick()
-        waitFor("photo-add-camera")
+        waitFor("camera-screen")
+        assertEquals(Route.Camera(null, c.place, replacing = c.photo), session.nav.stack.value.last())
     }
 }

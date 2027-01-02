@@ -26,7 +26,6 @@ import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import com.hazia.chatelaine.ui.place.FrameBox
-import com.hazia.chatelaine.ui.place.NewPhotoVia
 import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.place.PlaceSheet
 import com.hazia.chatelaine.ui.tags.TagsSheet
@@ -250,6 +249,8 @@ private class WindowsTour(
         wait("move-title", there = false)
         stop("Search, tag removed", "undo-text") { runBlocking { sel.removeTag(seed.red) } }
         ui.runOnIdle { runBlocking { sel.undoRemoval() } }
+        stop("Search, tag added", "undo-text") { runBlocking { sel.addNewTag("for the winter") } }
+        ui.runOnIdle { runBlocking { sel.undoAddition() } }
         stop("Search, selection cleared", "undo-text") { sel.clearWithUndo() }
         stop("Quick add", "quick-field") { nav.open(Route.QuickAdd) }
         ui.runOnIdle { go(Route.Search) }
@@ -331,6 +332,8 @@ private class WindowsTour(
         ui.runOnIdle { go(Route.Places) }
         until("the places") { !session.places.state.value.loading }
         stop("Places", "place-new") { }
+        stop("Places: found", "place-row-armadio-della-camera") { session.places.setFind("armadio") }
+        ui.runOnIdle { session.places.setFind("") }
         stop("Places: New place", "places-panel", "places-panel") { session.places.openNew() }
         end("places-panel") { session.places.closeNew() }
         lateinit var model: PlaceModel
@@ -355,7 +358,7 @@ private class WindowsTour(
         end("photo-dialog") { model.cancelDeletePhoto(); model.closePhoto() }
         stop("A place: Delete", "delete-dialog", "delete-dialog") { runBlocking { model.requestDelete() } }
         end("delete-dialog") { model.cancelDelete() }
-        stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(NewPhotoVia.entries.first()) } }
+        stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(openCamera = null) } }
         end("replace-dialog") { model.keepPhoto() }
         ui.runOnIdle { runBlocking { session.app.inventory.setPhotoOutdated(seed.wardrobe, false) } }
         until("the place's photo to be right again") { model.state.value.place?.photoOutdated == false }

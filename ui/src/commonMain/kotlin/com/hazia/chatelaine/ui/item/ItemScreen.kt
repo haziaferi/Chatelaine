@@ -73,7 +73,6 @@ import com.hazia.chatelaine.data.DeviceKind
 import com.hazia.chatelaine.data.PhotoRef
 import com.hazia.chatelaine.data.compareNames
 import com.hazia.chatelaine.ui.components.LocalKeyboard
-import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.tabMovesOn
 import com.hazia.chatelaine.ui.place.FieldEntry
@@ -116,6 +115,7 @@ import com.hazia.chatelaine.ui.fields.fieldName
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlinx.coroutines.flow.StateFlow
@@ -124,7 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
-import com.hazia.chatelaine.ui.place.PlaceRows
+import com.hazia.chatelaine.ui.place.MovePicker
 import com.hazia.chatelaine.ui.place.MoveConfirm
 import com.hazia.chatelaine.ui.place.placePath
 import com.hazia.chatelaine.ui.fields.AddFieldRows
@@ -369,12 +369,12 @@ internal fun ItemSections(
     // The photos (P11), oldest first, then Add photo; the outdated line under them (camera.md decision 5); the question
     // after a new count, a split or a move (P14).
     val openCamera = LocalOpenCamera.current
-    // Phone: the Add a photo sheet; Windows: the file picker at once (R21).
+    // Phone: the camera; Windows: the file picker (R21).
     val addPhoto: () -> Unit = {
-        if (openCamera != null) model.openSheet(ItemSheet.AddPhoto()) else model.save { addPhotoFromPicker() }
+        if (openCamera != null) openCamera(Route.Camera(model.itemId, null)) else model.save { addPhotoFromPicker() }
     }
     Column(section) {
-        PhotoStrip(model, state.photos, item.name, addPhoto, anchor("item-photo-add"))
+        PhotoStrip(model, state.photos, item.name, addPhoto)
         PhotoNotice(state.photoNotes, state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
         if (item.photoOutdated && state.photos.isNotEmpty()) {
             val many = state.photos.size > 1
@@ -580,7 +580,7 @@ internal fun earlierPrefix(group: ItemGroup) = when (group) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, onAdd: () -> Unit, addModifier: Modifier) {
+private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, onAdd: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
@@ -621,7 +621,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
         }
         ActionButton(
             s.addPhoto, onAdd, testTag = "item-photo-add", kind = ButtonKind.Secondary, icon = LineIcons.imageAdd,
-            modifier = addModifier.heightIn(min = side),
+            modifier = Modifier.heightIn(min = side),
         )
     }
 }
@@ -742,7 +742,6 @@ internal fun sheetTitle(s: Strings, sheet: ItemSheet, name: String): String = wh
     ItemSheet.AddField -> s.addField
     is ItemSheet.FieldEarlier -> s.earlierValues
     is ItemSheet.Link -> s.linkTo
-    is ItemSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /**
@@ -1005,7 +1004,7 @@ internal fun TagAddBody(model: ItemModel, fieldTestTag: String, focus: FocusRequ
     )
 }
 
-/** Over what the Add tag sheet or panel holds, in view however far that is scrolled: its tag was not saved. */
+/** Over what the Add tag or Move sheet or panel holds, in view however far that is scrolled: its tag, or new place, was not saved. */
 @Composable
 internal fun ItemSheetBar(model: ItemModel, state: ItemPageState, modifier: Modifier = Modifier) {
     if (!state.saidInSheet) return
@@ -1014,34 +1013,17 @@ internal fun ItemSheetBar(model: ItemModel, state: ItemPageState, modifier: Modi
 }
 
 /**
- * The place picker (P15, R29): "Find a place", up to three earlier places (`move-earlier-N`), then every place as a
- * tree, sites first, indented `space-l` a level, the current place reading "now". A row picks; Move here, in the
- * picker's foot ([MoveFoot]), moves there.
+ * The place picker (P15, R29): "Find a place", up to three recent places, then every place as a tree, sites first, the
+ * current place reading "now", and a new place of the name typed ([MovePicker]). A row picks; Move here, in the picker's
+ * foot ([MoveFoot]), moves there.
  */
 @Composable
 internal fun MoveBody(model: ItemModel, state: ItemPageState, focusModifier: Modifier) {
     val s = LocalStrings.current
-    val p = LocalPalette.current
-    SearchField(
-        state.moveText, model::setMoveText, focusModifier, testTag = "move-field", placeholder = s.findPlace,
-        icon = LineIcons.find, label = s.findPlace,
+    MovePicker(
+        state.moveText, model::setMoveText, state.moveRows, state.movePick, model::pickMove, state.moveNew, { model.save { newMovePlace() } },
+        focusModifier, recent = state.moveRecent, none = state.places.isEmpty(), note = { if (it == MoveKind.Now) s.now else null },
     )
-    @Composable
-    fun heading(text: String, tag: String) = BasicText(
-        text, Modifier.testTag(tag).padding(top = spaceToken("l"), bottom = spaceToken("xs")).semantics { heading() },
-        style = type("meta-strong", p.sub),
-    )
-    if (state.moveEarlier.isNotEmpty()) {
-        heading(s.earlierPlaces, "move-earlier-heading")
-        state.moveEarlier.forEachIndexed { i, place ->
-            PickRow(
-                LineIcons.clock, placePath(place.id, state.places), { model.pickMove(place.id) }, testTag = "move-earlier-$i",
-                picked = state.movePick == place.id,
-            )
-        }
-        heading(s.allPlaces, "move-all-heading")
-    }
-    PlaceRows(state.moveRows, state.movePick, model::pickMove) { if (it == MoveKind.Now) s.now else null }
 }
 
 /** The place picker's foot: Move here, once a row is picked. */

@@ -361,6 +361,125 @@ class SelectionModelTest {
         assertNull(model.state.value.lastRemoval)
     }
 
+    /** search.md S7: the bar counts the selected items that did not have the tag, and Undo takes it off exactly those. */
+    @Test
+    fun undoAdditionTakesTheTagOffExactlyThoseItems() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (scarf, coat, hat, glove) = listOf("scarf", "coat", "hat", "glove").map { app.inventory.addItem(it) }
+        app.inventory.tag(listOf(scarf, glove), red)
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(scarf, coat, hat))
+
+        model.addTag(red)
+
+        val addition = model.state.value.lastAddition
+        assertEquals(red to "red", addition?.let { it.tagId to it.tagName })
+        assertEquals(setOf(coat, hat), addition?.itemIds?.toSet())
+        assertTrue(model.canUndo)
+
+        model.undoAddition()
+
+        assertEquals(setOf(scarf, glove), app.inventory.itemsWith(red).map { it.id }.toSet())
+        assertNull(model.state.value.lastAddition)
+        assertEquals(setOf(scarf, coat, hat), model.state.value.selected, "the selection stays, as after a removal")
+    }
+
+    /** What another device or page changed meanwhile stays: Undo touches only the items this action gave the tag. */
+    @Test
+    fun undoAdditionLeavesWhatChangedMeanwhile() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (scarf, coat, hat, glove) = listOf("scarf", "coat", "hat", "glove").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        model.selectAll(listOf(scarf, coat, hat))
+        model.addTag(red)
+        assertEquals(setOf(scarf, coat, hat), model.state.value.lastAddition?.itemIds?.toSet())
+
+        app.inventory.untag(listOf(scarf), red)
+        app.inventory.tag(listOf(glove), red)
+        app.inventory.trashItem(hat)
+        model.undoAddition()
+
+        assertEquals(listOf(glove), app.inventory.itemsWith(red).map { it.id })
+        app.inventory.restoreFromTrash(hat)
+        assertTrue(app.inventory.tagsOf(hat).isEmpty(), "taken off in the trash too")
+    }
+
+    /** The tag deleted meanwhile: Undo ends quietly. */
+    @Test
+    fun undoAdditionOfADeletedTagEndsQuietly() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val coat = app.inventory.addItem("coat")
+        val model = SelectionModel(app, scope)
+        model.toggle(coat)
+        model.addTag(red)
+        assertEquals(listOf(coat), model.state.value.lastAddition?.itemIds)
+
+        app.inventory.deleteTag(red)
+        model.undoAddition()
+
+        assertNull(model.state.value.lastAddition)
+        assertTrue(app.inventory.tagsOf(coat).isEmpty())
+    }
+
+    /** A tag made in the picker has the same Undo: it comes off the items, and stays a tag. */
+    @Test
+    fun aNewTagsAdditionIsUndone() = withApp { app, scope ->
+        val ids = listOf("scarf", "coat").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope)
+        model.selectAll(ids)
+
+        val red = model.addNewTag(" red")
+
+        val addition = model.state.value.lastAddition
+        assertEquals("red", addition?.tagName)
+        assertEquals(ids.toSet(), addition?.itemIds?.toSet())
+        model.undoAddition()
+        assertTrue(app.inventory.itemsWith(red).isEmpty())
+        assertEquals(listOf(red), app.inventory.tags().map { it.id })
+    }
+
+    /** Every selected item had the tag: nothing changed, so no bar, and an older one ends, as after a removal of none. */
+    @Test
+    fun addTagThatAllHaveLeavesNoUndo() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val wool = app.inventory.addTag("wool")
+        val coat = app.inventory.addItem("coat")
+        app.inventory.tag(listOf(coat), red)
+        val model = SelectionModel(app, scope)
+        model.toggle(coat)
+        model.addTag(wool)
+        assertEquals(wool, model.state.value.lastAddition?.tagId)
+
+        model.addTag(red)
+
+        assertNull(model.state.value.lastAddition)
+        assertFalse(model.canUndo)
+    }
+
+    /** The bar ends on time, at the next action, and for a removal, whose Undo is then the one offered. */
+    @Test
+    fun anAdditionsUndoEndsAsARemovals() = withApp { app, scope ->
+        val red = app.inventory.addTag("red")
+        val (coat, hat) = listOf("coat", "hat").map { app.inventory.addItem(it) }
+        val model = SelectionModel(app, scope, undoMillis = { 2_000 })
+        model.toggle(coat)
+        model.addTag(red)
+        assertEquals(red, model.state.value.lastAddition?.tagId)
+        model.toggle(hat)
+        assertNull(model.state.value.lastAddition)
+
+        model.addTag(red)
+        assertEquals(listOf(hat), model.state.value.lastAddition?.itemIds)
+        model.removeTag(red)
+        assertNull(model.state.value.lastAddition)
+        assertEquals(red, model.state.value.lastRemoval?.tagId)
+
+        model.addTag(red)
+        assertNull(model.state.value.lastRemoval)
+        assertEquals(red, model.state.value.lastAddition?.tagId)
+        model.state.await { it.lastAddition == null }
+    }
+
     /** An item deleted a moment before "Add tag" does not stop the others being tagged. */
     @Test
     fun addTagSkipsAnItemDeletedMomentsEarlier() = withApp { app, scope ->
@@ -809,5 +928,54 @@ class SelectionModelTest {
         real.inventory.addPlace("Attic")
         delay(300)
         assertTrue(m.state.value.moveRows.none { it.place.name == "Attic" }, "the places were read for a closed picker")
+    }
+
+    /** search.md S2: the last places used on this device, while nothing is typed; with no place at all, that is known once read. */
+    @Test
+    fun theMovePickerOffersTheLastPlacesUsed() = withApp { app, scope ->
+        val inv = app.inventory
+        val pins = inv.addItem("Pins")
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        assertFalse(m.state.value.moveNone)
+        m.openMove()
+        m.state.await { it.moveNone }
+        m.closeMove()
+
+        val home = inv.addPlace("Home", isSite = true)
+        val used = listOf("Attic", "Box", "Cellar", "Drawer").map { inv.addPlace(it, home) }
+        for (place in used) inv.placeItem(inv.addItem("thing"), place)
+        m.openMove()
+        val s = m.state.await { it.moveRecent.size == 3 && it.moveRows.size == 5 }
+        assertFalse(s.moveNone)
+        assertEquals(listOf("Home › Drawer", "Home › Cellar", "Home › Box"), s.moveRecent.map { it.label })
+        m.setMoveText("att")
+        assertTrue(m.state.await { it.moveRows.size == 1 }.moveRecent.isEmpty())
+    }
+
+    /** place.md decision 7: a new place from the picker is made once and picked; one not saved says so, and can be tried again. */
+    @Test
+    fun aNewPlaceFromTheMovePicker() = withApp { real, scope ->
+        val pins = real.inventory.addItem("Pins")
+        val app = FailingApp(real)
+        val m = SelectionModel(app, scope)
+        m.toggle(pins)
+        m.openMove()
+        m.state.await { it.moveNone }
+        m.setMoveText(" Attic ")
+        assertEquals("Attic", m.state.value.moveNew)
+        app.failing = true
+        m.write { newMovePlace() }
+        assertTrue(m.state.await { it.writeFailed }.moveFailed)
+        app.failing = false
+        m.write { newMovePlace() }
+        m.write { newMovePlace() }
+        val s = m.state.await { it.movePick != null }
+        val attic = real.inventory.places().single()
+        assertEquals(attic.id, s.movePick)
+        assertNull(s.moveNew)
+        assertFalse(s.writeFailed)
+        m.confirmMove()
+        assertEquals(attic.id, real.inventory.getItem(pins)?.placeId)
     }
 }
