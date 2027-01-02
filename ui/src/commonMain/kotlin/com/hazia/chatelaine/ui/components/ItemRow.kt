@@ -35,6 +35,7 @@ import androidx.compose.ui.text.withStyle
 import com.hazia.chatelaine.ui.search.PlaceLine
 import com.hazia.chatelaine.ui.search.matchRanges
 import com.hazia.chatelaine.ui.i18n.LocalStrings
+import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
@@ -42,7 +43,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
  * [approx], "×3" exact; read out "about 3", "3"), "not placed" when [notPlaced] and then any [notes] (Quick add's
  * same-name note), and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
  * `colour-selected` fill. With a [place] (stage 3, search.md S5) the row shows its place line ([placeTag], `result-N-place`): under
- * the tags on the phone, a Place column on Windows; "Not placed" or "Taken out" there, not in the tags line. The search
+ * the tags on the phone, in `colour-ink`, a Place column on Windows; "–" (read out "Not placed") or "Taken out" there, not in the tags line. The search
  * [words] are drawn bold where they match the name, the tags and the place (S4). [wide] is the Windows grid row (Name, Tags, ›), whose box also shows under the pointer and
  * whose [open] row carries a `size-rule-strong` ink bar. The screen decides what [onClick] does (open, or toggle while
  * selecting on the phone) and when [onLongPress] starts selecting.
@@ -87,13 +88,9 @@ fun ItemRow(
         meta.isEmpty() -> Modifier.clearAndSetSemantics { }
         else -> Modifier
     }
-    val placeText = place?.let {
-        when {
-            it.away -> s.takenOut
-            it.parts.isEmpty() -> s.notPlacedLabel
-            else -> it.parts.joinToString(PLACE_PATH_SEPARATOR)
-        }
-    }
+    val placeText = place?.let { placeShown(it, s) }
+    var placeSemantics = Modifier.testTag(placeTag)
+    if (placeText == NO_PLACE) placeSemantics = placeSemantics.clearAndSetSemantics { text = AnnotatedString(s.notPlacedLabel) }
     val nameShown = marked(name, words, FontWeight.Bold)
     val metaShown = marked(meta, words, FontWeight.SemiBold)
     val showBox = selecting || (wide && hovered)
@@ -130,7 +127,7 @@ fun ItemRow(
             BasicText(nameShown, Modifier.weight(1f), style = type("name", p.ink))
             BasicText(metaShown, Modifier.weight(1f).then(metaSemantics), style = type("meta", p.sub))
             if (placeText != null) {
-                BasicText(marked(placeText, words, FontWeight.SemiBold), Modifier.weight(1f).testTag(placeTag), style = type("meta", p.sub))
+                BasicText(marked(placeText, words, FontWeight.SemiBold), Modifier.weight(1f).then(placeSemantics), style = type("meta", p.sub))
             }
             if (opens) Icon(LineIcons.chevron, color = p.sub)
         }
@@ -148,7 +145,7 @@ fun ItemRow(
                 BasicText(nameShown, style = type("name", p.ink))
                 if (meta.isNotEmpty()) BasicText(metaShown, metaSemantics, style = type("meta", p.sub))
                 if (placeText != null) {
-                    BasicText(marked(placeText, words, FontWeight.SemiBold), Modifier.testTag(placeTag), style = type("meta", p.sub))
+                    BasicText(marked(placeText, words, FontWeight.SemiBold), placeSemantics, style = type("meta", p.ink))
                 }
             }
             if (opens) Icon(LineIcons.chevron, color = p.sub)
@@ -204,6 +201,16 @@ private fun CheckIcon(checked: Boolean, enabled: Boolean) {
 
 /** A row's count as shown, in every language: "≈3" for an estimate, "×3" exact. */
 internal fun countShown(count: Long, approx: Boolean) = if (approx) "≈$count" else "×$count"
+
+/** A row's place as shown: its path, "Taken out", or [NO_PLACE]. */
+internal fun placeShown(place: PlaceLine, s: Strings) = when {
+    place.away -> s.takenOut
+    place.parts.isEmpty() -> NO_PLACE
+    else -> place.parts.joinToString(PLACE_PATH_SEPARATOR)
+}
+
+/** The place of an item that has none, in every language. */
+private const val NO_PLACE = "–"
 
 /** Between the parts of a place path on a row: "Bathroom › Cabinet under the sink". */
 const val PLACE_PATH_SEPARATOR = " › "

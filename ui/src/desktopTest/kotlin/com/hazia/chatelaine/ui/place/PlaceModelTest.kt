@@ -1021,6 +1021,26 @@ class PlaceModelTest {
         m.close()
     }
 
+    /** A year typed half-way reads as 20xx: leaving the app keeps it typed and the old date saved; leaving the field saves it. */
+    @Test
+    fun saveDraftsLeavesAYearBeingTyped() = withApp { app, scope ->
+        val id = app.inventory.addPlace("Shelf")
+        val expiry = app.fields.define("Expiry", FieldType.DATE, placeId = id)
+        app.fields.set(id, expiry, FieldInput.Date(2026, 6, 15))
+        val m = PlaceModel(app, id, scope)
+        m.state.await { it.fields.size == 1 }
+        for (half in listOf("31/3/20", "mar 31 20")) {
+            m.editField(expiry, half)
+            m.saveDrafts()
+            assertEquals(mapOf(expiry to half), m.state.value.fieldDrafts)
+            assertEquals(FieldInput.Date(2026, 6, 15), app.fields.get(id, expiry))
+        }
+        m.editField(expiry, "31/3/27")
+        assertTrue(m.commitField(expiry))
+        assertEquals(FieldInput.Date(2027, 3, 31), app.fields.get(id, expiry))
+        m.close()
+    }
+
     /** As the Item page's picker: a pick what is typed has taken off the list is dropped; Top level always shows, and stays. */
     @Test
     fun aPickNotListedAnyMoreIsDropped() = withApp { app, scope ->

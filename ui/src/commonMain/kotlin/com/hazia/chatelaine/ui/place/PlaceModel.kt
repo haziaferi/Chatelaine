@@ -70,6 +70,7 @@ import com.hazia.chatelaine.ui.fields.linkUndo
 import com.hazia.chatelaine.ui.fields.linkWrite
 import com.hazia.chatelaine.ui.fields.parse
 import com.hazia.chatelaine.ui.fields.shown
+import com.hazia.chatelaine.ui.fields.yearMayGoOn
 import com.hazia.chatelaine.data.LinkChange
 import com.hazia.chatelaine.data.PresetDef
 import com.hazia.chatelaine.ui.Saves
@@ -1295,12 +1296,13 @@ internal fun placeTree(all: Map<String, Place>, text: String, kind: (Place) -> M
 
 /**
  * Of the typed [drafts], by field, those to save while the person may still be typing (the app going to the
- * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away.
+ * background): not one blank for now, nor one that does not read as its type yet, which a save would throw away, nor a
+ * date whose year may be half typed ("31/3/20" on the way to 2027).
  */
 internal fun savable(drafts: Map<String, String>, fields: List<FieldRow>, s: Strings): List<String> = drafts.keys.filter { id ->
     val text = drafts.getValue(id)
     val input = fields.firstOrNull { it.def.id == id }?.let { parse(it.def, text, s, it.value) }
-    text.isNotBlank() && input != null && input != FieldInput.EMPTIED
+    text.isNotBlank() && input != null && input != FieldInput.EMPTIED && !(input is FieldInput.Date && yearMayGoOn(text))
 }
 
 /**

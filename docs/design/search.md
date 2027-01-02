@@ -22,7 +22,7 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | 2 | How selecting starts on the phone | a long press on a row; the check boxes appear then. A box on every row was the round's default, but it breaks R95 (search is daily, bulk tagging monthly) |
 | 3 | The selection when the search changes | kept; the toolbar and the sheet titles count every selected item, shown or not |
 | 4 | Where Quick add starts | "New item" beside the search field |
-| 5 | The word for unplaced | "Not placed" on the filter and the rows (the SPEC's state stays "unplaced"; the Item page uses the same words) |
+| 5 | The word for unplaced | "Not placed" on the filter (the SPEC's state stays "unplaced"; the Item page uses the same words); a result's row shows "–" (S5) |
 | 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s (longer when Android's "Time to take action" setting asks for it; the same holds for every undo bar and notice) or until the next action |
 | 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
@@ -86,7 +86,7 @@ place, and the rest scrolls with the list: the title, the count, the notices, an
 the list to its first result, with the title a scroll above it; the suggested tags take at most half of the height over
 the field, and the selection toolbar at most half of the screen's. The same holds in "Add items…". In Quick add the
 title and ✕ stay, and the count or the empty text scrolls; in the trash the title stays, and the line under it and
-"Empty trash…" scroll with the list. At any text size, after "Remove tag", which keeps the selection, the undo bar has its room before the toolbar.
+"Empty trash…" scroll with the list. At any text size, after "Add tag" or "Remove tag", which keep the selection, the undo bar has its room before the toolbar.
 
 The phone's tag sheets sit over the results, which stay dimmed and inert while a sheet is open; the approved pages draw the dimmed backdrop alone, so the checks measure the sheet. The selection toolbar sits under the list on the phone (below the filters and the field); on Windows it takes the
 filters' place above the list, so the list does not move. The sheet's dimming layer needs a token (Task 8): drawn in
@@ -108,14 +108,14 @@ data class ToolbarAction(val testTag: String, val label: String, val destructive
 
 Results (no selection); selecting (boxes on every row, the toolbar); typing (matching tags above the field on the
 phone, under it on Windows; matching items in the list); the add-tag picker; the remove-tag list; the undo bar after a
-removal; no items yet (with the recovery pointer while backups wait for a recovery); no results; nothing unplaced (the filter on,
+tag put on or taken off; no items yet (with the recovery pointer while backups wait for a recovery); no results; nothing unplaced (the filter on,
 count 0).
 
 - **A tag write that failed** (Add tag, a new tag, Remove tag, Undo; build): the sheet or panel closes as after any
   pick (an item's or a place's own Add tag stays open and says it itself: `docs/design/item.md`, "States"), nothing is half done, and the Item page's `itemActionFailed` shows where the undo bar sits, on Quick add's
   failure bar (warning icon and edge in `colour-error` (Task 16), read out at once, a new bar for each failure). It stays for 10 s at most, as the
   undo bar, and ends sooner with the next tag write or a change of the selection. Where the undo bar sits, one thing
-  shows at a time: the undo bar after a removal, then the line after a delete (phone; a delete here ends an older undo
+  shows at a time: the undo bar after a tag is put on or taken off, then the line after a delete (phone; a delete here ends an older undo
   bar, so its own Undo shows at once: 2026-12-29, `docs/design/item.md` P12), then an Item page closed
   unsaved, then this bar, so it never hides the other two; the photo question after a move (S3) comes last, since it
   waits for its answer however long and would hide them all.
@@ -143,7 +143,7 @@ count 0).
 - **Back clears a selection with Undo** (owner, 2026-12-06): back (Esc on Windows) clears the selection and leaves the
   undo bar, "Selection cleared · Undo", for 10 s or until the next action; Undo brings the selection back. No question
   first: Search is daily, and a slip of back costs one tap to undo. ✕ on the toolbar clears without it (a deliberate
-  clear). Where the undo bar sits, it comes after a removal's undo and before the line after a delete, which ends it
+  clear). Where the undo bar sits, it comes after a tag's undo and before the line after a delete, which ends it
   when it comes later.
 - **Back clears a narrowed search before leaving** (phone walk, 2026-12-06): with text, a tag filter or "Not placed"
   on and nothing selected, back drops them all, as "Clear search" does; the next back leaves the app. Tags' "Show its
@@ -158,7 +158,7 @@ view over a keyboard (2026-12-25); tap one to make it a filter chip; tap a chip'
 inbox filter. Back from an item, a place or any other page finds the list where it was left (2026-12-25; every screen).
 **Windows:** as above with the mouse, plus the box under the pointer, Ctrl- and Shift-click, Ctrl+A, Esc, Ctrl+F,
 arrows, Enter, Space; a long press on a touch screen. Esc or a click outside closes a panel. Ctrl+Z takes back what the
-undo bar shows, a bulk move, a tag removed or a selection cleared, when no text field has the focus (2026-12-25).
+undo bar shows, a bulk move, a tag added or removed, or a selection cleared, when no text field has the focus (2026-12-25).
 
 ## Strings
 
@@ -227,7 +227,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | S2 | Moving several items | Move… opens the place picker (the Item page's, with the last places used on this device under "Recent places", then "All places"), titled "Move 3 items to…", "Move here" at its foot; then the undo bar "Moved 3 items to Cabinet under the sink · Undo" (10 s, as a tag removal). On Windows the open item's pane closes while items are selected, and the picker opens in its place, holding Tab while it is open (2026-12-28), so the Place column stays in view and one Move… shows |
 | S3 | The photo question after a bulk move | one question for the whole move, shown once Undo's time is over, about the photos of the places the items left and entered: "Do the photos of Chest of drawers and Closet still show what’s in them?" (names up to 3, else "of 4 places") / Still right · Retake them. "Retake them" raises the outdated flag on each (R31). Not asked about the moved items' own photos, and not at all when none of the places has a photo. A single Move… on the Item page asks the same, where that page's photo question sits. A ✕ closes the question without an answer: no flag changes, and it is not asked again for that move. A photo is asked about once in a visit to Search, which ends when another screen opens (R31); on Windows the items open in its pane are in the same visit, for their own photos too (P14), also when one is opened again (kept as built, 2026-12-28). A photo added since the visit began, or while Undo showed, is not asked about. The question takes at most half of the height left and scrolls in it, so the field and New item keep their room at large text (R154); a question still open takes in the next move's places, and drops a place that gets a new photo or its flag meanwhile (2026-12-28, build) |
 | S4 | How search matches | every word typed must match somewhere in the item's name, its tags (with their parents, as stage 2) or its place path; case and accents are ignored ("cafe" finds "Café"). The matched words are bold in the name, the tags and the place. The field reads "Find items, places…". Words also match an item's notes and its text and choice fields (R81); a row found only there says which. A tag on a place matches for every item inside it (R81) |
-| S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Not placed", "Taken out". One flat list in stage 2's order, with the items found only through a note or a field after the others, no headings by place |
+| S5 | The place on each result | under the name on the phone, in a Place column on Windows: the last two parts of the path ("Bathroom › Cabinet under the sink"); the full path when a word matched a part above those two ("**Home** › Bathroom › Cabinet under the sink"); "Taken out"; "–" for an item with no place, read out "Not placed" (owner, 2026-12-30). On the phone it is in `colour-ink`, darker than the tags above it (owner, 2026-12-30). One flat list in stage 2's order, with the items found only through a note or a field after the others, no headings by place |
 | S6 | Nothing found | "Nothing matches “zipper”" / "Search looks in names, tags, places, notes and fields." with Clear search |
 | S7 | Adding a tag to several items | the undo bar "Added “red” to 34 items · Undo" (10 s, as a tag removal). It counts the items that did not have the tag, and Undo takes it off exactly those |
 | S8 | What is still out | a filter "Taken out · 12" beside "Not placed", shown only while something is taken out (R30). With it on, the toolbar's first button is "Put back" in place of Move…: it puts every selected item back in its own place in one action, with the undo bar "Put back 12 items · Undo" (10 s) |
@@ -235,7 +235,7 @@ passes) and checked for colour, type and layout. Pages (`design/stage3/`, sample
 | Test tag | Purpose | Phone token | Windows token |
 |---|---|---|---|
 | `search-move` | item/move-many, "Move…" | the toolbar's outlined button, height `size-target`, type `action` | same |
-| `result-N-place` | the place on a row | type `meta`, `colour-sub`, under the tags line | the Place column, type `meta` |
+| `result-N-place` | the place on a row | type `meta`, `colour-ink`, under the tags line | the Place column, type `meta`, `colour-sub` |
 | `move-title`, `move-close`, `move-field`, `move-all-heading`, `move-N`, `move-confirm` | the picker: title, close, find a place, "All places", place rows, item/move-here (the primary) | the Item page's move sheet | the Item pane's move picker, in the pane's place |
 | `undo-text`, `undo` | "Moved 3 items to …", edit/undo | stage 2's undo bar | same |
 | `outdated-text`, `outdated-close`, `outdated-keep`, `outdated-raise` | the photo question; its ✕; photo/keep, photo/outdated | the Item page's photo question (outlined buttons) | same |

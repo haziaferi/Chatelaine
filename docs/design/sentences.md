@@ -29,6 +29,8 @@ of wording, copy `ui/build/sentences.md` here.
 | `addAsNewTag` | Aggiungi «vestiti» come nuova etichetta | Add “clothes” as a new tag |
 | `removedTag` (1) | Tolta l’etichetta «vestiti» da 1 oggetto | Removed “clothes” from 1 item |
 | `removedTag` (2) | Tolta l’etichetta «vestiti» da 2 oggetti | Removed “clothes” from 2 items |
+| `addedTag` (1) | Aggiunta l’etichetta «vestiti» a 1 oggetto | Added “clothes” to 1 item |
+| `addedTag` (2) | Aggiunta l’etichetta «vestiti» a 2 oggetti | Added “clothes” to 2 items |
 | `emptyResultsTitle` | Nessun risultato per «Forbici» | Nothing matches “Scissors” |
 | `addedCount` (1) | Aggiunti ora · 1 | Added just now · 1 |
 | `addedCount` (2) | Aggiunti ora · 2 | Added just now · 2 |

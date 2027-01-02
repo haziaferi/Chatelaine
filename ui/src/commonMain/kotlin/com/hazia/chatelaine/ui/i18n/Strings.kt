@@ -49,6 +49,7 @@ interface Strings {
     val tagsHeading: String
     val itemsHeading: String
     fun removedTag(tag: String, n: Int): String
+    fun addedTag(tag: String, n: Int): String
     val undo: String
     /** Accessibility. */
     val close: String

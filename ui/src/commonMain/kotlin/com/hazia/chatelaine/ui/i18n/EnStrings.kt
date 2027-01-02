@@ -37,6 +37,7 @@ object EnStrings : Strings {
     override val tagsHeading = "Tags"
     override val itemsHeading = "Items"
     override fun removedTag(tag: String, n: Int) = "Removed “$tag” from ${items(n)}"
+    override fun addedTag(tag: String, n: Int) = "Added “$tag” to ${items(n)}"
     override val undo = "Undo"
     override val close = "Close"
     override val emptyItemsTitle = "No items yet"
