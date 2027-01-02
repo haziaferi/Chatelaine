@@ -252,9 +252,9 @@ class PhotoWindowsTest {
         tabStaysInThePhoto()
     }
 
-    /** A second photo arrives from the other device: the arrows come, and the focus stays where it was. */
+    /** A second photo arrives from the other device, then goes again: the focus stays where it was. */
     @Test
-    fun theArrowsComingLeaveTheFocusWhereItWas() = withSession(pins(photos = 1)) { f ->
+    fun theArrowsComingAndGoingLeaveTheFocusWhereItWas() = withSession(pins(photos = 1)) { f ->
         openPins()
         waitFor("item-photo-0")
         onNodeWithTag("item-photo-0").performClick()
@@ -264,6 +264,10 @@ class PhotoWindowsTest {
         onNodeWithTag("photo-delete").assertIsFocused()
         runBlocking { f.app.photos.add(pinsId(f), null, bytesSource(picture(9))) }
         waitFor("photo-next")
+        waitForIdle()
+        onNodeWithTag("photo-delete").assertIsFocused()
+        runBlocking { f.app.photos.remove(f.app.photos.of(pinsId(f)).last().id) }
+        waitGone("photo-next")
         waitForIdle()
         onNodeWithTag("photo-delete").assertIsFocused()
     }

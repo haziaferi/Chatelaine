@@ -14,14 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,7 +30,9 @@ import com.hazia.chatelaine.ui.components.LineIcons
 import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.PickerHeading
 import com.hazia.chatelaine.ui.components.SearchField
+import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.enterDoes
 import com.hazia.chatelaine.ui.components.focusRing
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
@@ -48,7 +42,6 @@ import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.place.FieldRow
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import com.hazia.chatelaine.ui.components.WithEnd
 
 /** What the page does for a link field: open a link, take one off, and open the picker, whose button gets [pickModifier]. */
 internal class LinkActions(
@@ -125,12 +118,7 @@ internal fun LinkBody(picker: LinkPicker, focusModifier: Modifier, onConfirm: ()
     val p = LocalPalette.current
     val s = LocalStrings.current
     val state by picker.state.collectAsState()
-    val enter = Modifier.onPreviewKeyEvent { e ->
-        val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed
-        val acts = plain && (e.key == Key.Enter || e.key == Key.NumPadEnter) && picker.state.value.pick != null
-        if (acts && e.type == KeyEventType.KeyDown) onConfirm()
-        acts
-    }
+    val enter = Modifier.enterDoes({ picker.state.value.pick != null }, onConfirm)
     SearchField(
         state.text, picker::setText, focusModifier.then(enter), testTag = "link-find", placeholder = s.searchPlaceholder,
         icon = LineIcons.find, label = s.linkFindSpoken,
