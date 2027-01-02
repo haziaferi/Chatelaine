@@ -19,6 +19,7 @@ import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.ChatelaineApp
+import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
@@ -88,6 +89,8 @@ class TrashWindowsTest {
         assertEquals(Route.Trash, f.session.nav.stack.value.last())
         onNodeWithTag("trash-title").assertTextEquals("Trash")
         onNodeWithTag("trash-row-0-meta", useUnmergedTree = true).assertTextEquals("30 days left · Not placed")
+        // That is what a reader hears; the row shows a dash.
+        assertEquals("30 days left · –", rowMeta(EnStrings, TrashRow("pins", "Pins", 30, emptyList())))
         onNodeWithTag("trash-row-1-meta", useUnmergedTree = true).assertTextEquals("30 days left · Cabinet under the sink")
         assertTrue(!exists("trash-row-0-soon"))
     }

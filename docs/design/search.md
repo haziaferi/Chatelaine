@@ -22,7 +22,7 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | 2 | How selecting starts on the phone | a long press on a row; the check boxes appear then. A box on every row was the round's default, but it breaks R95 (search is daily, bulk tagging monthly) |
 | 3 | The selection when the search changes | kept; the toolbar and the sheet titles count every selected item, shown or not |
 | 4 | Where Quick add starts | "New item" beside the search field |
-| 5 | The word for unplaced | "Not placed" on the filter (the SPEC's state stays "unplaced"; the Item page uses the same words); a result's row shows "–" (S5) |
+| 5 | The word for unplaced | "Not placed" on the filter (the SPEC's state stays "unplaced"; the Item page uses the same words); a row in a list shows "–" and reads out "Not placed": a result (S5), and since 2027-01-02 (owner) Quick add's rows, a tag's picking screen, links and the trash |
 | 6 | Removing a tag | pick it from the selected items' tags, then an Undo bar for 10 s (longer when Android's "Time to take action" setting asks for it; the same holds for every undo bar and notice) or until the next action |
 | 7 | Windows: results alone or with the item | with the item beside them (the Item page's Windows layout, Task 12, fills the panel) |
 | 8 | Windows: selecting | the box shows under the pointer and on every row while selecting; Ctrl- and Shift-click; Ctrl+A selects all results; Esc clears; on a touch screen, a long press starts selecting, as on the phone |
@@ -49,7 +49,7 @@ the place on each result came in stage 3 (below, "Stage 3 additions").
 | `filter-tag` | filter/remove (a picked tag) | height `size-target-min`, type `meta`, fill `colour-selected`, edge `size-rule-strong` `colour-ink`, radius `radius-chip` | same |
 | `filter-not-placed` | filter/not-placed (toggle, pin icon `size-icon-small`) | height `size-target-min`, type `meta`, edge `colour-edge`; on: fill `colour-selected`, edge `colour-ink` | same |
 | `result-count` | the number of results | type `meta`, `colour-sub` | same |
-| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub` (then the count, "≈3" for an estimate or "×3" exact, read out "about 3" / "3", owner 2026-12-06; then "not placed"), padding `space-m`, rule `colour-rule` | a grid row: Name, Tags (with the count and "not placed"), ›; the open row marked by a `size-rule-strong` bar in `colour-ink` |
+| `row-N` | item/open (the › at its end) | name type `name`, tags type `meta` `colour-sub` (then the count, "≈3" for an estimate or "×3" exact, read out "about 3" / "3", owner 2026-12-06; then "–" for no place, read out "not placed"), padding `space-m`, rule `colour-rule` | a grid row: Name, Tags (with the count and "–"), ›; the open row marked by a `size-rule-strong` bar in `colour-ink` |
 | `row-N-select` | select/toggle (only while selecting) | box `size-target`, drawn `size-check`, radius `radius-box`; on: filled `colour-ink` | also under the pointer |
 | `sel-count` | the selection count | type `meta-strong` | same |
 | `select-all` | select/all | height `size-target`, type `meta`, edge `colour-rule` | same, tooltip Ctrl+A |

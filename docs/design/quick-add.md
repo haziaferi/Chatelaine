@@ -40,7 +40,7 @@ in Search's "Not placed" filter. Reached from Search's "New item". Not drawn: di
 | `quick-add-item` | item/add, the primary | height `size-target`, type `action`, fill `colour-accent`, at least 120 wide; disabled while the field is empty (no fill, `colour-edge` outline, label `colour-sub`) | same, at least 96 wide (the pane's width) |
 | `quick-empty-title`, `quick-empty-body` | the first-visit hint | as `empty-title`, `empty-body` | the body line only |
 | `added-count` | the heading over this visit's items | type `meta-strong`, `colour-sub` | same |
-| `added-N` | item/open | Search's phone row: name, then "not placed" (and the same-name note) | the same row form, the pane's width |
+| `added-N` | item/open | Search's phone row: name, then "–" for no place, read out "not placed" (and the same-name note) | the same row form, the pane's width |
 | `undo-text`, `undo` | the undo bar after an add; edit/undo | as Search's undo bar, above the field | at the pane's foot; tooltip Ctrl+Z |
 | `save-failed-text` | a failed save | the undo bar's place; warning icon `size-icon`, edge `colour-error` (Task 16; built in Task 17), padding `space-m` `space-l`, type `meta`, `role="alert"`, announced again on each failed attempt | same, at the pane's foot |
 | `save-failed-icon` | the failure bar's warning icon | `size-icon`, `colour-error` (Task 16) | same |

@@ -40,7 +40,7 @@ import com.hazia.chatelaine.ui.theme.LocalPalette
 
 /**
  * One result (`row-N`, item/open): the item's [name], its [tags] line with its [count] after them ("≈3" when
- * [approx], "×3" exact; read out "about 3", "3"), "not placed" when [notPlaced] and then any [notes] (Quick add's
+ * [approx], "×3" exact; read out "about 3", "3"), "–" when [notPlaced] (read out "not placed") and then any [notes] (Quick add's
  * same-name note), and the › that opens it. While [selecting], a check box (`row-N-select`) leads the row; a [selected] row has the
  * `colour-selected` fill. With a [place] (stage 3, search.md S5) the row shows its place line ([placeTag], `result-N-place`): under
  * the tags on the phone, in `colour-ink`, a Place column on Windows; "–" (read out "Not placed") or "Taken out" there, not in the tags line. The search
@@ -76,15 +76,13 @@ fun ItemRow(
     val s = LocalStrings.current
     val source = rememberSource()
     val hovered by source.collectIsHoveredAsState()
-    fun metaWith(shownCount: String?) =
-        (tags + listOfNotNull(shownCount) + (if (notPlaced && place == null) listOf(s.notPlaced) else emptyList()) + notes)
-            .joinToString(" · ")
-    val meta = metaWith(count?.let { countShown(it, approx) })
-    // "≈3" would be read out as a symbol: the line's text for a reader says "about 3" (the row merges it after the
-    // name, as with any meta line). An empty line, which the Windows grid still lays out, says nothing.
-    val spoken = count?.let { metaWith(s.countSpoken(it, approx)) }
+    val unplaced = notPlaced && place == null
+    val meta = metaLine(tags, count?.let { countShown(it, approx) }, NO_PLACE.takeIf { unplaced }, notes)
+    // "≈3" and "–" would be read out as symbols: the line's text for a reader says "about 3", "not placed" (the row
+    // merges it after the name, as with any meta line). An empty line, which the Windows grid still lays out, says nothing.
+    val spoken = metaLine(tags, count?.let { s.countSpoken(it, approx) }, s.notPlaced.takeIf { unplaced }, notes)
     val metaSemantics = when {
-        spoken != null -> Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }
+        spoken != meta -> Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }
         meta.isEmpty() -> Modifier.clearAndSetSemantics { }
         else -> Modifier
     }
@@ -202,6 +200,10 @@ private fun CheckIcon(checked: Boolean, enabled: Boolean) {
 /** A row's count as shown, in every language: "≈3" for an estimate, "×3" exact. */
 internal fun countShown(count: Long, approx: Boolean) = if (approx) "≈$count" else "×$count"
 
+/** The line under a row's name: its tags, its count, [noPlace] for an item with no place, its notes. */
+internal fun metaLine(tags: List<String>, count: String?, noPlace: String?, notes: List<String>) =
+    (tags + listOfNotNull(count, noPlace) + notes).joinToString(" · ")
+
 /** A row's place as shown: its path, "Taken out", or [NO_PLACE]. */
 internal fun placeShown(place: PlaceLine, s: Strings) = when {
     place.away -> s.takenOut
@@ -209,8 +211,8 @@ internal fun placeShown(place: PlaceLine, s: Strings) = when {
     else -> place.parts.joinToString(PLACE_PATH_SEPARATOR)
 }
 
-/** The place of an item that has none, in every language. */
-private const val NO_PLACE = "–"
+/** The place of an item that has none, on a list's row, in every language; read out in words. */
+internal const val NO_PLACE = "–"
 
 /** Between the parts of a place path on a row: "Bathroom › Cabinet under the sink". */
 const val PLACE_PATH_SEPARATOR = " › "
