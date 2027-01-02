@@ -175,6 +175,29 @@ class PlacePhoneTest {
     }
 
     /**
+     * By touch a button takes no focus: the question holds it, so the page's field behind it has neither the cursor nor
+     * the keyboard. A name typed just before is saved, and the question asks about the place under it, once.
+     */
+    @Test
+    fun theQuestionTakesTheCursorFromThePage() {
+        runBlocking { session.app.inventory.addPlace("Garage") }
+        openPlaces()
+        waitFor("place-row-garage")
+        node("place-row-garage").performClick()
+        waitFor("place-delete")
+        node("place-name").performClick()
+        node("place-name").assertIsFocused().performTextReplacement("Shed")
+        node("place-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        compose.waitForIdle()
+        node("place-name").assertIsNotFocused()
+        node("delete-title").assertTextEquals("Delete “Shed”?")
+        node("delete-confirm").performClick()
+        waitFor("places-screen")
+        assertEquals(emptyList<String>(), runBlocking { session.app.inventory.places() }.map { it.name })
+    }
+
+    /**
      * Decision 9: an empty place gets the plain question: no word, Keep it focused, so Enter on a keyboard keeps, and
      * TalkBack finds its two buttons.
      */
