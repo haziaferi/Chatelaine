@@ -1137,9 +1137,13 @@ class PlaceModel(
 
     // ---- Delete (decisions 8 and 9, R152) ----
 
-    /** Reads what deleting the place would do, and asks; the word field starts empty. */
+    /**
+     * Reads what deleting the place would do, and asks; the word field starts empty. A new name typed is saved first:
+     * saved as the question takes the focus, it would bring the question back.
+     */
     suspend fun requestDelete() {
         if (_state.value.gone) return
+        if (_state.value.draftName.isNotBlank()) commitName(typing = true)
         val preview = preview() ?: return
         _state.update { if (it.gone) it else it.copy(deleting = preview, typed = "", word = strings().deleteWord, sheet = null) }
     }
