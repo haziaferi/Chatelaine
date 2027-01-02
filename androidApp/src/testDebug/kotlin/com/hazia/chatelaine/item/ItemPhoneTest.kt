@@ -803,7 +803,7 @@ class ItemPhoneTest {
         node("move-earlier-0").assertTextContains("Sewing box")
         node("move-field").performTextInput("Attic")
         waitFor("move-new")
-        assertFalse(exists("move-earlier-0"))
+        waitGone("move-earlier-0")
         node("move-new").assertTextContains("New place “Attic”").performClick()
         waitGone("move-new")
         node("move-confirm").performClick()

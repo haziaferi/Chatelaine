@@ -1065,6 +1065,7 @@ class SearchWindowsTest {
         onNodeWithTag("move-field").performTextInput("Attic")
         waitFor("move-new")
         onNodeWithTag("move-new").assertTextContains("New place “Attic”").performScrollTo().performClick()
+        waitGone("move-new")
         waitFor("move-0")
         onNodeWithTag("move-confirm").assertIsEnabled().performClick()
         waitFor("undo-text")
