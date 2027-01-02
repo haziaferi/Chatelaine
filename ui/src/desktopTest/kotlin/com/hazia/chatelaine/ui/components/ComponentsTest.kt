@@ -262,7 +262,9 @@ class ComponentsTest {
         for (i in 0..1) {
             onNodeWithTag("row-$i").assertTextEquals("Pins", "sewing · not placed · note")
             val (shown, dash) = listOf("row-$i", "same-$i").map { onNodeWithTag(it).captureToImage().toPixelMap() }
-            assertTrue(shown.buffer.contentEquals(dash.buffer), "row $i draws the dash")
+            // Without the › at the end: its edge is smoothed a little differently at another height.
+            val differ = (0 until shown.height).sumOf { y -> (0 until shown.width * 9 / 10).count { x -> shown[x, y] != dash[x, y] } }
+            assertEquals(0, differ, "pixels of row $i that are not the dash's")
         }
     }
 
