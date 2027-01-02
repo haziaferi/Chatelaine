@@ -2,6 +2,7 @@ package com.hazia.chatelaine.ui.tags
 
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,8 +17,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -475,6 +479,44 @@ class TagsWindowsTest {
         onNodeWithTag("kind-remove-confirm").performClick()
         waitGone("kind-remove-dialog")
         waitUntil(timeoutMillis = 5_000) { runBlocking { f.app.inventory.kinds() }.size == 4 }
+    }
+
+    /** tags.md A2: each row has its place under "Place", as in Search, and stands under the heads though it has no ›. */
+    @Test
+    fun pickingShowsEachItemsPlace() = withSession(::sewingSet) { f ->
+        runBlocking {
+            val inv = f.app.inventory
+            inv.addItem("Zip", inv.addPlace("Drawer", inv.addPlace("Chest")))
+        }
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitText("tag-title", "sewing")
+        onNodeWithTag("tag-add-items").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("row-3") }
+        onNodeWithTag("result-3-place", useUnmergedTree = true).assertTextEquals("Chest › Drawer")
+        onNodeWithTag("result-0-place", useUnmergedTree = true).assertTextEquals("Not placed")
+        for ((head, cell) in listOf("Tags" to "sewing", "Place" to "Chest › Drawer")) {
+            fun left(text: String) = onAllNodes(hasText(text), useUnmergedTree = true).let { all ->
+                all.fetchSemanticsNodes().indices.map { all[it].getUnclippedBoundsInRoot() }.maxBy { it.top }.left
+            }
+            assertEquals(left(head), left(cell), "$cell stands under $head")
+        }
+    }
+
+    /** search.md S4: a word found is bold in the tags, not in the note that names the same tag, which is not searched. */
+    @Test
+    fun theNoteOfARowIsNotBold() = withSession(::sewingSet) {
+        onNodeWithTag(rowOf("sewing")).performClick()
+        waitText("tag-title", "sewing")
+        onNodeWithTag("tag-add-items").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("row-2") }
+        onNodeWithTag("search-field").performTextInput("red")
+        val line = hasText("through “red skirt”", substring = true)
+        // Pins and Hem tape; Thimble, on sewing itself, goes.
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(line, useUnmergedTree = true).fetchSemanticsNodes().size == 2 && !exists("row-2") }
+        val results = mutableListOf<TextLayoutResult>()
+        onAllNodes(line, useUnmergedTree = true)[0].fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val text = results.single().layoutInput.text
+        assertEquals(listOf("red"), text.spanStyles.map { text.text.substring(it.start, it.end) }, text.text)
     }
 
     /**

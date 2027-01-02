@@ -21,7 +21,7 @@ interface Strings {
     val searchSpoken: String
     val newItem: String
     fun filterNotPlaced(n: Int): String
-    /** After a row's tags, for an item with no place. */
+    /** Read out after a row's tags, where it shows "–" for an item with no place. */
     val notPlaced: String
     /** A row's count as a screen reader says it: "about 3" for an estimate (shown "≈3"), "3" exact (shown "×3"). */
     fun countSpoken(n: Long, approx: Boolean): String

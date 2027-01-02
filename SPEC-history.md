@@ -626,4 +626,6 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-30 · spec · changed · Evidence on R29 (recent places and a new place in the move pickers); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R32 (a top-level place made a site and back; a new place opens once added); no rule's text changed · builder
 - 2026-12-30 · spec · changed · Evidence on R29 (the new item picked by itself, made and marked with the keyboard) and R41 (Add photo and New photo open the camera at once, a mark with Enter, a frame without handles, the arrows beside the photo view's title) and R96 (the marking screen's list and bar as drawn); no rule's text changed · builder
+- 2026-12-30 · spec · changed · Evidence on R156 (its steps on both screens) and R100 (R44 passes in tests); no rule's text changed · builder
 - 2027-01-01 · spec · changed · Evidence on R32 (a site the other device moved into a place stays a site); no rule's text changed · builder
+- 2027-01-02 · spec · changed · Evidence on R96 (the 12 remaining size outliers accepted in Search's and the camera's design records) and R03 (the texts added since the gate read); no rule's text changed · builder

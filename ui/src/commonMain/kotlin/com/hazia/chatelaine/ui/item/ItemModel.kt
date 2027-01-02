@@ -179,6 +179,8 @@ data class ItemPageState(
     val draftCount: String = "",
     val nameEdit: FieldEdit<String> = FieldEdit(),
     val notesEdit: FieldEdit<String> = FieldEdit(),
+    /** The saves made from this page: a read notices one made while it read. */
+    internal val saved: Int = 0,
     val countEdit: FieldEdit<Pair<Long?, Boolean>> = FieldEdit(),
     val failure: ItemFailure? = null,
     val failures: Int = 0,
@@ -347,12 +349,18 @@ class ItemModel(
     }
 
     private suspend fun read() {
-        if (_state.value.gone) return
+        while (!readOnce()) Unit
+    }
+
+    /** False when a save made here meanwhile leaves what was read behind: shown, it would bring the old text back. */
+    private suspend fun readOnce(): Boolean {
+        val from = _state.value.saved
+        if (_state.value.gone) return true
         val inventory = app.inventory
         val item = inventory.getItem(itemId)
         if (item == null) {
             markGone(deletedHere = deleting)
-            return
+            return true
         }
         val tags = inventory.tagsOf(itemId)
         val tree = inventory.tags().associateBy { it.id }
@@ -375,7 +383,7 @@ class ItemModel(
         val photos = app.photos.of(itemId)
         val devices = app.devices.kinds()
         _state.update { s ->
-            if (s.gone) return@update s
+            if (s.gone || s.saved != from) return@update s
             val saves = standing(s.fieldSaves, rows)
             // A field not being edited takes the stored value, and is edited from it next.
             s.copy(
@@ -408,7 +416,9 @@ class ItemModel(
                 deviceId = app.deviceId,
             )
         }
+        if (_state.value.saved != from) return false
         if (_state.value.sheet == ItemSheet.Move) refreshMove()
+        return true
     }
 
     /** [place] and the places above it, top first; the walk stops at a place it has met, so a cycle cannot loop it. */
@@ -1386,7 +1396,7 @@ class ItemModel(
                 ok -> null
                 else -> ItemFailure.Change
             }
-            it.copy(failure = failure, failures = n, unseen = unseen)
+            it.copy(failure = failure, failures = n, unseen = unseen, saved = if (ok) it.saved + 1 else it.saved)
         }
         return ok
     }

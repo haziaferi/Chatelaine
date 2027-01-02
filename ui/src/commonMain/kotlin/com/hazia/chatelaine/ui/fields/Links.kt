@@ -14,6 +14,7 @@ import com.hazia.chatelaine.data.TAG
 import com.hazia.chatelaine.data.Tag
 import com.hazia.chatelaine.data.app.AppData
 import com.hazia.chatelaine.data.compareNames
+import com.hazia.chatelaine.ui.components.NO_PLACE
 import com.hazia.chatelaine.ui.components.countShown
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.ItemUndo
@@ -54,13 +55,13 @@ data class LinkTarget(
 ) {
     /**
      * The line under its name: a place's path; an item's tags, count and, [withPlace], where it is ("cleaning · ×6 ·
-     * Home › Kitchen", "not placed"). [spoken] is the line as a screen reader says it ("about 3" for "≈3").
+     * Home › Kitchen", "–" for no place). [spoken] is the line as a screen reader says it ("about 3", "not placed").
      */
     fun detail(s: Strings, withPlace: Boolean = true, spoken: Boolean = false): String {
         if (isPlace) return path
         val where = when {
             !withPlace -> null
-            path.isEmpty() -> s.notPlaced
+            path.isEmpty() -> if (spoken) s.notPlaced else NO_PLACE
             away -> s.takenOut.replaceFirstChar(Char::lowercaseChar)
             else -> path
         }

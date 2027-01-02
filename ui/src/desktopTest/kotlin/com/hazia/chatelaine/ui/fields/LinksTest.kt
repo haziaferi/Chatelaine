@@ -79,7 +79,8 @@ class LinksTest {
         picker.setText("CLEAN")
         val tagged = picker.state.await { it.shownFor == "CLEAN" }
         assertEquals(listOf("Bottle brush", "Rubber gloves", "Window cloths"), tagged.items.read())
-        assertEquals("cleaning · senza posto", tagged.items[2].target.detail(ItStrings))
+        assertEquals("cleaning · –", tagged.items[2].target.detail(ItStrings))
+        assertEquals("cleaning · senza posto", tagged.items[2].target.detail(ItStrings, spoken = true))
 
         // A pick no longer listed is no pick, and what is greyed cannot be one.
         picker.pick(h.cloths)
@@ -107,7 +108,7 @@ class LinksTest {
             assertNull(m.state.value.sheet)
             m.state.await { s -> s.fields.single { it.def.id == h.goesWith }.links.any { it.id == id } }
         }
-        assertEquals(listOf("cleaning · not placed", "Home › Bathroom"), m.links(h.goesWith).map { it.detail(EnStrings) })
+        assertEquals(listOf("cleaning · –", "Home › Bathroom"), m.links(h.goesWith).map { it.detail(EnStrings) })
         assertNull(m.state.value.undo)
 
         assertTrue(m.removeLink(h.goesWith, h.cloths))

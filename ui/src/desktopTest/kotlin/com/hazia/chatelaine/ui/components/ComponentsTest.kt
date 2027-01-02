@@ -230,7 +230,7 @@ class ComponentsTest {
     }
 
     /**
-     * The count on a row (owner, 2026-12-06): after the tags, before "not placed", "≈3" for an estimate and "×12" exact,
+     * The count on a row (owner, 2026-12-06): after the tags, before "–" for no place, "≈3" for an estimate and "×12" exact,
      * on the phone's row and the Windows grid; read out "about 3" and "12". No count, nothing added.
      */
     @Test
@@ -247,6 +247,25 @@ class ComponentsTest {
         onNodeWithTag("row-2").assertTextEquals("Thimble", "sewing")
         assertEquals("≈3", countShown(3, approx = true))
         assertEquals("×12", countShown(12, approx = false))
+    }
+
+    /** A row without a place line (Quick add) shows "–" for no place and reads out "not placed". */
+    @Test
+    fun aRowWithoutAPlaceLineShowsADash() = show({
+        Column {
+            for ((i, wide) in listOf(false, true).withIndex()) {
+                ItemRow("Pins", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-$i", wide = wide, notes = listOf("note"))
+                ItemRow("Pins", listOf("sewing", "–"), notPlaced = false, onClick = {}, testTag = "same-$i", wide = wide, notes = listOf("note"))
+            }
+        }
+    }) {
+        for (i in 0..1) {
+            onNodeWithTag("row-$i").assertTextEquals("Pins", "sewing · not placed · note")
+            val (shown, dash) = listOf("row-$i", "same-$i").map { onNodeWithTag(it).captureToImage().toPixelMap() }
+            // Without the › at the end: its edge is smoothed a little differently at another height.
+            val differ = (0 until shown.height).sumOf { y -> (0 until shown.width * 9 / 10).count { x -> shown[x, y] != dash[x, y] } }
+            assertEquals(0, differ, "pixels of row $i that are not the dash's")
+        }
     }
 
     /** The place on a phone's row (S5) is in `colour-ink`, light and dark; the tags, and Windows' Place column, in `colour-sub`. */

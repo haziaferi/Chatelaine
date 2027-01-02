@@ -40,8 +40,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.hazia.chatelaine.ui.ReadWhileShown
 import com.hazia.chatelaine.ui.SystemBack
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -51,6 +54,7 @@ import com.hazia.chatelaine.ui.components.FailureBar
 import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcons
+import com.hazia.chatelaine.ui.components.NO_PLACE
 import com.hazia.chatelaine.ui.components.PLACE_PATH_SEPARATOR
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
@@ -209,15 +213,21 @@ private fun TrashRowView(i: Int, row: TrashRow, restoreModifier: Modifier, onRes
             Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
                 // The warning icon carries "soon" in colour-error; the words stay in ink's sub (look.md's status colours).
                 if (row.soon) Icon(LineIcons.warning, Modifier.testTag("trash-row-$i-soon"), size = sizeToken("icon-small"), color = p.error)
-                BasicText(rowMeta(s, row), Modifier.testTag("trash-row-$i-meta"), style = type("meta", p.sub))
+                val shown = rowMeta(s, row)
+                val said = rowMeta(s, row, spoken = true)
+                var meta = Modifier.testTag("trash-row-$i-meta")
+                if (said != shown) meta = meta.clearAndSetSemantics { text = AnnotatedString(said) }
+                BasicText(shown, meta, style = type("meta", p.sub))
             }
         }
     }
 }
 
-/** "23 days left · Chest of drawers › Drawer 2", or "… · Not placed". */
-internal fun rowMeta(s: Strings, row: TrashRow): String =
-    s.daysLeft(row.daysLeft) + " · " + (if (row.place.isEmpty()) s.notPlacedLabel else row.place.joinToString(PLACE_PATH_SEPARATOR))
+/** "23 days left · Chest of drawers › Drawer 2", or "… · –" ([spoken]: "… · Not placed"). */
+internal fun rowMeta(s: Strings, row: TrashRow, spoken: Boolean = false): String {
+    val noPlace = if (spoken) s.notPlacedLabel else NO_PLACE
+    return s.daysLeft(row.daysLeft) + " · " + row.place.joinToString(PLACE_PATH_SEPARATOR).ifEmpty { noPlace }
+}
 
 /** Where the undo bar sits: the notice after a restore, with Open (`restored-text`, `restored-open`), or a failure. */
 @Composable

@@ -135,6 +135,22 @@ class SearchPhoneTest {
         }
     }
 
+    /** R156: "scale" typed, the row says where the scale remover is, its item not opened. */
+    @Test
+    fun findByName() {
+        runBlocking {
+            val inv = session.app.inventory
+            val bathroom = inv.addPlace("Bathroom", inv.addPlace("Home", isSite = true))
+            inv.addItem("Scale remover", inv.addPlace("Cabinet under the sink", bathroom))
+            inv.addItem("Bleach", bathroom)
+        }
+        waitRows(2)
+        node("search-field").performTextInput("scale")
+        waitRows(1)
+        node("row-0").assertTextContains("Scale remover", substring = true)
+        node("row-0").assertTextContains("Bathroom › Cabinet under the sink", substring = true)
+    }
+
     @Test
     fun projectFromATag() {
         sewingSet()
