@@ -26,6 +26,9 @@ class HybridClock(
         return Stamp(last, device)
     }
 
+    /** The time as the next stamp would have it, none issued: for what is over by now, as an edit would find it. */
+    fun now(): Long = maxOf(last, wallMillis())
+
     fun observe(stamp: Stamp) {
         if (stamp.hlc > last) last = stamp.hlc
     }

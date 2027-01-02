@@ -109,6 +109,8 @@ class LanguagePhoneTest {
     @Test
     fun anOpenDeleteQuestionTakesTheNewLanguage() {
         val (shed, sewing) = runBlocking { session.app.inventory.addPlace("Shed") to session.app.inventory.addTag("sewing") }
+        // Neither is empty: an empty one asks for no word.
+        runBlocking { session.app.inventory.tag(listOf(session.app.inventory.addItem("Rake", shed)), sewing) }
         val place = session.placePage(shed)
         compose.waitUntil(timeoutMillis = 5_000) { !place.state.value.loading }
         runBlocking { place.requestDelete() }

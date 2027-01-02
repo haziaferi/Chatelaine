@@ -37,6 +37,7 @@ object EnStrings : Strings {
     override val tagsHeading = "Tags"
     override val itemsHeading = "Items"
     override fun removedTag(tag: String, n: Int) = "Removed “$tag” from ${items(n)}"
+    override fun addedTag(tag: String, n: Int) = "Added “$tag” to ${items(n)}"
     override val undo = "Undo"
     override val close = "Close"
     override val emptyItemsTitle = "No items yet"
@@ -572,6 +573,7 @@ object EnStrings : Strings {
             1 -> "Its one value is deleted."
             else -> "Its $n values are deleted."
         } + " This can’t be undone."
+    override val deleteFieldBodyTrash = "Only items in the trash have a value. This can’t be undone."
     override val deleteField = "Delete field"
     override val pickField = "Pick a field to see it here."
 

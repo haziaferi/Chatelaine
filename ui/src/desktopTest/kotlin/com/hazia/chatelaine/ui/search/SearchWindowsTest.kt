@@ -498,6 +498,47 @@ class SearchWindowsTest {
         }
     }
 
+    /** search.md S7: a tag put on several items leaves the same bar, counting those that did not have it; Ctrl+Z undoes it. */
+    @Test
+    fun undoBarAfterAddingATagAndItsUndo() = withSession(::sewingSet) { f ->
+        fun carriers() = runBlocking {
+            val tag = f.app.inventory.tags().single { it.name == "sewing" }.id
+            f.app.inventory.itemsWith(tag).map { it.name }.toSet()
+        }
+        fun ComposeUiTest.addSewingToAll() {
+            onNodeWithTag("tag-add").performClick()
+            waitFor("pop-field")
+            onNodeWithTag("pop-field").performTextInput("sewing")
+            onNodeWithTag("pop-field").performKeyInput { pressKey(Key.Enter) }
+            waitGone("pop-field")
+            waitFor("undo-text")
+            onNodeWithTag("undo-text").assertTextEquals("Added “sewing” to 2 items")
+            assertEquals(6, carriers().size)
+        }
+        val before = carriers()
+        waitRows(6)
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.A)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil(timeoutMillis = 5_000) { selected().size == 6 }
+
+        addSewingToAll()
+        onNodeWithTag("undo").performClick()
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { carriers() == before }
+
+        addSewingToAll()
+        keys {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Z)
+            keyUp(Key.CtrlLeft)
+        }
+        waitGone("undo-text")
+        waitUntil(timeoutMillis = 5_000) { carriers() == before }
+    }
+
     @Test
     fun undoBarKeepsItsNameAcrossNavigationAndEndsOnTime() = withSession(::sewingSet, undoMillis = 3_000) { f ->
         removeSewingFromTwo()

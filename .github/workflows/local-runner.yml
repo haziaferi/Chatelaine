@@ -30,6 +30,7 @@ jobs:
       - run: git config user.email "ci@users.noreply.github.com"
       - run: python tools/publish_check.py . --history
       - run: python tools/third_party_check.py .
+      - run: python tools/material_check.py .
 
   # Both jobs of build.yml: its Windows job runs two of these tasks on Windows, as this one does.
   build:

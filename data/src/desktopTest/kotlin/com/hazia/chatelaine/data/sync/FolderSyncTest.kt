@@ -1719,11 +1719,11 @@ class FolderSyncTest {
     }
 
     /**
-     * R152, R59: the first device to reach day 30 purges the item, and the purge holds everywhere: a restore made
-     * offline before day 30 is older than it, and one at day 30 or later is refused.
+     * R152, R59: with a sync folder the first device to reach day 37 purges the item, and the purge holds everywhere: a
+     * restore made offline before day 30 and not arrived by then is older than it; one at day 30 or later is refused.
      */
     @Test
-    fun purgeAtDayThirtyHoldsEverywhere() {
+    fun purgeAtDayThirtySevenHoldsEverywhere() {
         val w = world()
         val phone = w.Device("phone")
         val pc = w.Device("pc")
@@ -1737,7 +1737,10 @@ class FolderSyncTest {
         runBlocking { phone.inventory.restoreFromTrash(pins) } // offline: the pc does not see it yet
         w.syncthing.now = trashedAt + 30 * day
         assertFailsWith<TrashExpired> { runBlocking { pc.inventory.restoreFromTrash(pins) } }
-        assertEquals(1, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now) })
+        w.syncthing.now = trashedAt + 37 * day - hour
+        assertEquals(0, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now, withFolder = true) })
+        w.syncthing.now = trashedAt + 37 * day
+        assertEquals(1, runBlocking { pc.inventory.purgeExpiredTrash(w.syncthing.now, withFolder = true) })
         w.settle(listOf(phone, pc))
 
         for (d in listOf(phone, pc)) {

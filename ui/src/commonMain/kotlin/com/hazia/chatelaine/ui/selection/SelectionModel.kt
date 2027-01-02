@@ -46,18 +46,24 @@ import kotlinx.coroutines.withContext
 data class Removal(val tagId: String, val itemIds: List<String>, val tagName: String = "")
 
 /**
+ * A tag put on the selected items that did not have it (search.md S7), so Undo can take it off exactly those. [tagName]
+ * is the tag's name as it was put on, for the Undo bar.
+ */
+data class Addition(val tagId: String, val itemIds: List<String>, val tagName: String)
+
+/**
  * The selected items moved to [placeId] together (search.md S2), with where each was before ([from], in use / away
  * included), so Undo can put each back. [placeName] is the place's name as moved to, for the Undo bar.
  */
 data class BulkMove(val placeId: String, val placeName: String, val from: Map<String, ItemSpot>)
 
-/** Decision 6: the Undo bar stays this long after a removal, or until the next action. */
+/** Decision 6: the Undo bar stays this long, or until the next action. */
 const val UNDO_MILLIS = 10_000L
 
 /**
  * The selected items and the accepted tags they carry, each with how many of them carry it. [lastRemoval] is the last
  * "Remove tag", until the next action or for [UNDO_MILLIS] at most (kept here, so leaving Search or a rotation does not
- * restart it). [pickMatches] are the tag
+ * restart it), [lastAddition] the last "Add tag", as long; at most one of the two is there. [pickMatches] are the tag
  * picker's type-ahead ([SelectionModel.setPickText]): the matching tags, each with how many selected items carry it.
  * While a picker is open ([SelectionModel.setPickerOpen]), [allTags] are every tag, and [tagNames] the top-level ones' names, read with each
  * change, not with the typing: the add picker makes a top-level tag, so it offers a new tag only for a name none of
@@ -74,6 +80,7 @@ data class SelectionState(
     val selected: Set<String> = emptySet(),
     val tagCounts: List<TagCount> = emptyList(),
     val lastRemoval: Removal? = null,
+    val lastAddition: Addition? = null,
     val pickMatches: List<TagCount> = emptyList(),
     val allTags: List<Tag>? = null,
     val writeFailed: Boolean = false,
@@ -110,8 +117,8 @@ fun tagNamed(tags: List<Tag>, name: String): Tag? {
  * Several items at once (R05): one pick tags or untags every selected item in one write. The selection is kept when
  * the search changes (record decision 3): it counts every selected item, shown or not. A deleted item leaves it.
  * Tags here are the accepted ones, as the counts show them: Remove takes off accepted tags only, leaving a suggestion
- * alone; Add and Undo put the tag on as accepted, which accepts a suggestion of it (`Inventory.tag`). A read that
- * fails leaves the last state as it was, and the next change reads again.
+ * alone; Add, and Undo after Remove, put the tag on as accepted, which accepts a suggestion of it (`Inventory.tag`).
+ * A read that fails leaves the last state as it was, and the next change reads again.
  */
 @OptIn(FlowPreview::class)
 class SelectionModel(private val app: AppData, private val scope: CoroutineScope, private val undoMillis: () -> Long = { UNDO_MILLIS }) {
@@ -156,7 +163,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
     }
 
     /**
-     * Runs a tag write ([addTag], [addNewTag], [removeTag], [undoRemoval]) in the model's scope, so it ends even when
+     * Runs a tag write ([addTag], [addNewTag], [removeTag], their undos) in the model's scope, so it ends even when
      * the screen that asked for it has gone. One that fails changes nothing (each write is one transaction) and sets
      * [SelectionState.writeFailed], which the screen shows where its undo bar sits; the models read again on the next
      * change.
@@ -219,12 +226,22 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     /**
      * Puts [tagId] on every selected item still here, in one write; an item that has it already is left alone, and
-     * one deleted meanwhile leaves the selection.
+     * one deleted meanwhile leaves the selection. Keeps which items did not have it for [undoAddition]; when all had it,
+     * there is nothing to undo.
      */
     suspend fun addTag(tagId: String) {
         endUndo()
         val ids = present(selected.value)
-        if (ids.isNotEmpty()) app.inventory.tag(ids, tagId)
+        if (ids.isEmpty()) return
+        val name = app.inventory.getTag(tagId)?.name.orEmpty()
+        val got = app.inventory.tag(ids, tagId)
+        if (got.isEmpty()) return
+        val addition = Addition(tagId, got, name)
+        _state.update { it.copy(lastAddition = addition, lastRemoval = null) }
+        scope.launch {
+            delay(undoMillis())
+            _state.update { if (it.lastAddition === addition) it.copy(lastAddition = null) else it }
+        }
     }
 
     /**
@@ -254,7 +271,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val name = app.inventory.getTag(tagId)?.name.orEmpty()
         app.inventory.untag(carriers, tagId)
         val removal = Removal(tagId, carriers, name)
-        _state.update { it.copy(lastRemoval = removal) }
+        _state.update { it.copy(lastRemoval = removal, lastAddition = null) }
         scope.launch {
             delay(undoMillis())
             // Only this removal's chance ends; a later one keeps its own time.
@@ -274,6 +291,13 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         val here = inventory.liveIds(removal.itemIds)
         val back = removal.itemIds.filter { it in here }
         if (back.isNotEmpty()) inventory.tag(back, removal.tagId)
+    }
+
+    /** Takes the last added tag off exactly the items that got it then, one in the trash meanwhile included. */
+    suspend fun undoAddition() {
+        val addition = _state.value.lastAddition ?: return
+        endUndo()
+        app.inventory.untag(addition.itemIds, addition.tagId)
     }
 
     /**
@@ -412,8 +436,11 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         app.inventory.moveBack(move.from)
     }
 
-    /** Whether the undo bar offers something of the selection's: a move, a removal or a clear. */
-    val canUndo: Boolean get() = _state.value.let { it.lastMove != null || it.lastRemoval != null || it.lastCleared != null }
+    /** Whether the undo bar offers something of the selection's: a move, a tag put on or taken off, or a clear. */
+    val canUndo: Boolean
+        get() = _state.value.let {
+            it.lastMove != null || it.lastRemoval != null || it.lastAddition != null || it.lastCleared != null
+        }
 
     /** The undo bar's Undo, whichever of them it shows (Windows: Ctrl+Z too). */
     fun undoShown() {
@@ -421,6 +448,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
         when {
             s.lastMove != null -> write { undoMove() }
             s.lastRemoval != null -> write { undoRemoval() }
+            s.lastAddition != null -> write { undoAddition() }
             s.lastCleared != null -> undoClear()
         }
     }
@@ -456,7 +484,7 @@ class SelectionModel(private val app: AppData, private val scope: CoroutineScope
 
     private fun endUndo() {
         val ended = _state.value.lastMove
-        _state.update { it.copy(lastRemoval = null, lastCleared = null, lastMove = null) }
+        _state.update { it.copy(lastRemoval = null, lastAddition = null, lastCleared = null, lastMove = null) }
         if (ended == null) return
         // The question is about the places the items left and entered (S3); one that was there already did neither.
         val left = ended.from.values.map { it.placeId }.filter { it != ended.placeId }

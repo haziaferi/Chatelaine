@@ -190,6 +190,25 @@ class TrashModelTest {
         assertEquals(1, inv.trash().size)
     }
 
+    /**
+     * R152: the 7 more days are a sync folder's. Its folder taken away, an item past its 30 days goes the next time the
+     * trash is read.
+     */
+    @Test
+    fun aFolderTakenAwayEndsTheWait() = withApp { app, scope ->
+        val inv = app.inventory
+        inv.trashItem(inv.addItem("Old rag"))
+        val at = inv.trash().single().trashedAt
+        var folder = true
+        val model = TrashModel(app, scope, now = { at + 31 * day }, purges = { !folder }).also { it.reads.shown() }
+        assertTrue(model.state.await { !it.loading }.empty)
+        assertEquals(1, inv.trash().size)
+
+        folder = false
+        inv.addItem("Pins") // a change, so the trash is read again
+        withTimeout(5_000) { while (inv.trash().isNotEmpty()) delay(20) }
+    }
+
     /** R152: with an old item waiting, unlisted, for the sync to purge it, Empty trash still empties what it showed. */
     @Test
     fun emptyTrashWorksWhileAnOldItemWaitsForTheSync() = withApp { app, scope ->

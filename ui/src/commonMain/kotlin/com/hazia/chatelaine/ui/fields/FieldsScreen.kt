@@ -549,8 +549,9 @@ internal fun FieldQuestions(model: FieldsModel, state: FieldsState, wide: Boolea
     }
     val page = state.page
     if (state.deleting && page != null) {
+        val body = if (page.valueCount == 0 && page.trashedValues) s.deleteFieldBodyTrash else s.deleteFieldBody(page.valueCount)
         QuestionDialog(
-            "delete", s.deleteFieldTitle(fieldName(page.def, s)), s.deleteFieldBody(page.valueCount), s.keepIt, s.deleteField,
+            "delete", s.deleteFieldTitle(fieldName(page.def, s)), body, s.keepIt, s.deleteField,
             model::keep, { model.launch { delete() } }, wide,
         )
     }

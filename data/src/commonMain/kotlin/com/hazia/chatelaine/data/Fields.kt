@@ -8,6 +8,20 @@ import com.hazia.chatelaine.data.sync.StagedStore
 import com.hazia.chatelaine.data.sync.readChunked
 
 /**
+ * Those of [rows] with something in them: not one emptied, nor one whose links all point to what is gone for good; a
+ * link to an item in the trash comes back with it, unless its days there are over at [now].
+ */
+internal suspend fun ChatelaineDatabase.holding(rows: List<FieldValueEntity>, now: Long): List<FieldValueEntity> {
+    // One this version cannot read is a value all the same.
+    val held = rows.map { it to runCatching { decodeInput(it.json) }.getOrNull() }.filter { (_, input) -> input?.holdsNothing != true }
+    val linked = held.mapNotNull { (_, input) -> input as? FieldInput.Link }.flatMap { it.ids }.distinct()
+    val there = readChunked(linked) { itemDao().items(it) }
+        .filter { item -> item.trashedAt?.let { trashIsOver(it, now) } != true }.mapTo(HashSet()) { it.id } +
+        readChunked(linked) { placeDao().places(it) }.map { it.id }
+    return held.filter { (_, input) -> input !is FieldInput.Link || input.ids.any(there::contains) }.map { it.first }
+}
+
+/**
  * What the app calls to define custom fields (R43, R44), attach them (R46) and fill them in. Every change is one
  * local write, as for [Inventory].
  */
@@ -333,13 +347,7 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
      * How many items and places hold a value in [defId]: what deleting it takes away (fields.md decision 8). Not one
      * emptied, nor one whose links all point to what is gone for good; a link to an item in the trash comes back with it.
      */
-    suspend fun valueCount(defId: String): Int {
-        // One this version cannot read is a value all the same.
-        val held = shownValues(defId).map { runCatching { decodeInput(it.json) }.getOrNull() }.filter { it?.holdsNothing != true }
-        val linked = held.filterIsInstance<FieldInput.Link>().flatMap { it.ids }.distinct()
-        val there = readChunked(linked) { items.items(it) }.mapTo(HashSet()) { it.id } + readChunked(linked) { places.places(it) }.map { it.id }
-        return held.count { it !is FieldInput.Link || it.ids.any(there::contains) }
-    }
+    suspend fun valueCount(defId: String): Int = db.holding(shownValues(defId), writes.clock.now()).size
 
     /** For each choice of [defId], how many items and places have it picked (fields.md decision 7). */
     suspend fun choiceCounts(defId: String): Map<String, Int> =
@@ -348,9 +356,28 @@ class Fields internal constructor(private val db: ChatelaineDatabase, private va
             .flatMap { it.optionIds }
             .groupingBy { it }.eachCount()
 
-    /** The choices of [defId] any value names, those of items in the trash included: a restored item has its own back. */
-    suspend fun choicesInUse(defId: String): Set<String> =
-        values.valuesOfDef(defId).mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
+    /**
+     * Whether an item in the trash holds a value in [defId], which [valueCount] leaves out: restored, it would come back
+     * without it. Not one whose days are over at [now], which no restore brings back.
+     */
+    suspend fun trashHoldsValues(defId: String, now: Long): Boolean {
+        val waiting = trashedIds { !trashIsOver(it, now) }
+        return db.holding(values.valuesOfDef(defId).filter { it.ownerId in waiting }, now).isNotEmpty()
+    }
+
+    /** The items in the trash whose time of going there is as [wanted]. */
+    private suspend fun trashedIds(wanted: (Long) -> Boolean): Set<String> =
+        items.trashed().filter { wanted(requireNotNull(it.trashedAt)) }.mapTo(HashSet()) { it.id }
+
+    /**
+     * The choices of [defId] any value names, those of items in the trash included: a restored item has its own back.
+     * Not those of one whose days are over at [now].
+     */
+    suspend fun choicesInUse(defId: String, now: Long): Set<String> {
+        val over = trashedIds { trashIsOver(it, now) }
+        return values.valuesOfDef(defId).filter { it.ownerId !in over }
+            .mapNotNull { decodeInput(it.json) as? FieldInput.Choice }.flatMapTo(HashSet()) { it.optionIds }
+    }
 
     private suspend fun attach(defId: String, aim: Aim) {
         writes.write({

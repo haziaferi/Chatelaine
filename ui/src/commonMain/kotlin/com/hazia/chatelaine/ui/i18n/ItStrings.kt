@@ -37,6 +37,7 @@ object ItStrings : Strings {
     override val tagsHeading = "Etichette"
     override val itemsHeading = "Oggetti"
     override fun removedTag(tag: String, n: Int) = "Tolta l’etichetta «$tag» da ${items(n)}"
+    override fun addedTag(tag: String, n: Int) = "Aggiunta l’etichetta «$tag» a ${items(n)}"
     override val undo = "Annulla"
     override val close = "Chiudi"
     override val emptyItemsTitle = "Ancora nessun oggetto"
@@ -589,6 +590,7 @@ object ItStrings : Strings {
             1 -> "Il suo unico valore viene eliminato."
             else -> "I suoi $n valori vengono eliminati."
         } + " Non si può annullare."
+    override val deleteFieldBodyTrash = "Contiene valori solo per oggetti nel cestino. Non si può annullare."
     override val deleteField = "Elimina campo"
     override val pickField = "Scegli un campo per vederlo qui."
 

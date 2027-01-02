@@ -1183,14 +1183,14 @@ class ItemModel(
     /** The earlier values of the field [defId], oldest first. */
     suspend fun earlierField(defId: String): List<EarlierValue> = own.readHere { app.history.earlierFieldValues(itemId, defId) }
 
-    /** The names of what the links among [values] point to, by id: an item in the trash is named too. */
+    /** The names of what the links among [values] point to, by id: an item in the trash is named too, while it can come back. */
     suspend fun linkNames(values: List<EarlierValue>): Map<String, String> {
         val ids = values.flatMapTo(HashSet()) { (it.fieldInput as? FieldInput.Link)?.ids.orEmpty() }
         if (ids.isEmpty()) return emptyMap()
         return own.readHere {
             val inventory = app.inventory
             inventory.places().filter { it.id in ids }.associate { it.id to it.name } +
-                (inventory.items(ids) + inventory.trash().map { it.item }.filter { it.id in ids }).associate { it.id to it.name }
+                inventory.itemNames(ids)
         }
     }
 

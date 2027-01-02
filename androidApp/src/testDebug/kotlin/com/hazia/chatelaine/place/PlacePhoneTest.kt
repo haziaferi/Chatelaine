@@ -1,5 +1,6 @@
 package com.hazia.chatelaine.place
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -19,18 +20,22 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ApplicationProvider
 import com.hazia.chatelaine.ChatelaineApplication
 import com.hazia.chatelaine.MainActivity
 import com.hazia.chatelaine.data.FieldInput
 import com.hazia.chatelaine.data.FieldType
 import com.hazia.chatelaine.data.Presets
+import com.hazia.chatelaine.reachedByTalkBack
 import com.hazia.chatelaine.ui.AppSession
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.Tokens
+import com.hazia.chatelaine.useKeyboard
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -175,6 +180,38 @@ class PlacePhoneTest {
         waitFor("place-children-none")
         assertEquals(emptyList<String>(), runBlocking { inv.childrenOfPlace(home.id) }.map { it.name })
         assertEquals(listOf("Towel"), runBlocking { inv.items() }.filter { it.placeId == home.id }.map { it.name })
+    }
+
+    /**
+     * Decision 9: an empty place gets the plain question: no word, Keep it focused, so Enter on a keyboard keeps, and
+     * TalkBack finds its two buttons.
+     */
+    @Test
+    fun anEmptyPlaceIsDeletedWithoutTheWord() {
+        runBlocking { session.app.inventory.addPlace("Garage") }
+        openPlaces()
+        waitFor("place-row-garage")
+        node("place-row-garage").performClick()
+        waitFor("place-delete")
+        compose.useKeyboard()
+        node("place-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        node("delete-body").assertTextEquals("This can’t be undone.")
+        assertFalse(exists("delete-type"))
+        compose.waitForIdle()
+        node("delete-keep").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        waitGone("delete-dialog")
+        assertEquals(listOf("Garage"), runBlocking { session.app.inventory.places() }.map { it.name })
+
+        node("place-delete").performScrollTo().performClick()
+        waitFor("delete-dialog")
+        compose.waitForIdle()
+        assertTrue(compose.reachedByTalkBack("delete-body"))
+        assertTrue(compose.reachedByTalkBack("delete-keep"))
+        assertTrue(compose.reachedByTalkBack("delete-confirm"))
+        node("delete-confirm").assertIsEnabled().performClick()
+        waitFor("places-screen")
+        assertEquals(emptyList<String>(), runBlocking { session.app.inventory.places() }.map { it.name })
     }
 
     /** R44, R46: a field added to this place is emptied, and its ✕ takes it off; Undo brings it back. */

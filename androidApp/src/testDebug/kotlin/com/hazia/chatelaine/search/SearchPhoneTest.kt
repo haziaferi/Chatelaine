@@ -442,6 +442,34 @@ class SearchPhoneTest {
         }
     }
 
+    /** search.md S7: a new tag put on two items leaves the undo bar, and Undo takes it off them. */
+    @Test
+    fun addingATagShowsTheUndoBar() {
+        sewingSet()
+        waitRows(6)
+        node("row-0").performTouchInput { longClick() }
+        waitFor("sel-count")
+        node("row-1").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { selected().size == 2 }
+        node("tag-add").performClick()
+        waitFor("sheet-field")
+        node("sheet-field").performTextInput("red skirt")
+        waitFor("pick-new")
+        node("pick-new").performClick()
+        waitGone("sheet-field")
+        waitFor("undo-text")
+        node("undo-text").assertTextEquals("Added “red skirt” to 2 items")
+        fun carriers() = runBlocking {
+            val inv = session.app.inventory
+            inv.itemsWith(inv.tags().single { it.name == "red skirt" }.id).size
+        }
+        assertEquals(2, carriers())
+
+        node("undo").performClick()
+        waitGone("undo-text")
+        compose.waitUntil(timeoutMillis = 5_000) { carriers() == 0 }
+    }
+
     /** search.md S1, S2: Move… opens the place picker as a sheet; Move here moves the selection and leaves the undo bar. */
     @Test
     fun moveSeveralItemsFromTheToolbar() {
