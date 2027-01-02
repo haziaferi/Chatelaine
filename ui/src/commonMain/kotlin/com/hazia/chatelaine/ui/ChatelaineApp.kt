@@ -111,7 +111,7 @@ fun ChatelaineApp(session: AppSession, dark: Boolean = isSystemInDarkTheme()) {
         nav.open(Route.Fields)
     }
     // The phone's camera (camera.md); Windows has none (R21), so its pages offer the file picker instead.
-    val openCamera: ((Route.Camera) -> Unit)? = if (itemOpensInPane) null else { route -> nav.open(route) }
+    val openCamera: ((Route.Camera) -> Unit)? = if (itemOpensInPane) null else nav::openCamera
     val elsewhere = remember { mutableStateOf(false) }
     val keyboard = remember { Keyboard() }
     ChatelaineTheme(language, dark) { CompositionLocalProvider(

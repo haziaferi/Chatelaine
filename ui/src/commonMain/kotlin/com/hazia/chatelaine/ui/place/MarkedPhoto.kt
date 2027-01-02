@@ -76,7 +76,7 @@ fun cropWindow(aspect: Float, boxAspect: Float): FrameBox = if (aspect <= boxAsp
     FrameBox((1 - w) / 2, 0.0, w, 1.0)
 }
 
-/** How a frame draws: [Plain] (a mark), [Selected] (4 dp edge, a light fill, handles), [New] (dashed, with handles). */
+/** How a frame draws: [Plain] (a mark), [Selected] (4 dp edge, a light fill), [New] (dashed). */
 enum class FrameLook { Plain, Selected, New }
 
 /**
@@ -178,13 +178,6 @@ private fun Modifier.frameOutline(look: FrameLook): Modifier = drawBehind {
     val inner = Size((size.width - edge).coerceAtLeast(0f), (size.height - edge).coerceAtLeast(0f))
     drawRect(FRAME_INK, at, inner, style = Stroke(edge + 2 * rim, pathEffect = dash))
     drawRect(FRAME_EDGE, at, inner, style = Stroke(edge, pathEffect = dash))
-    if (look != FrameLook.Plain) {
-        val r = 6.dp.toPx()
-        for (c in listOf(Offset(0f, 0f), Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))) {
-            drawCircle(FRAME_INK, r + rim, c)
-            drawCircle(FRAME_EDGE, r, c)
-        }
-    }
 }
 
 /** Taps on a box showing [window] of the photo, as fractions of the whole photo; [onDoubleTap] for Windows' open. */

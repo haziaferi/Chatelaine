@@ -103,8 +103,6 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.item.undoText
-import com.hazia.chatelaine.ui.nav.Route
-import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoAsk
@@ -246,21 +244,18 @@ internal fun PlaceSections(
         }
     }
 
-    // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the Add a photo
-    // sheet; Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
+    // The photo (decisions 4, 10 and 12): 16:9, a tap opening it full size; with none, Add photo (phone: the camera;
+    // Windows: the file picker). The outdated line under it (camera.md decision 5); the question after a change.
     val openCamera = LocalOpenCamera.current
     // Replacing a photo with marks asks first (camera.md "For the build").
-    val newPhoto: () -> Unit = {
-        model.save { newPhoto(if (openCamera != null) NewPhotoVia.Sheet else NewPhotoVia.Picker) }
-    }
+    val newPhoto: () -> Unit = { model.save { newPhoto(openCamera) } }
     Column(sectionPad) {
         val photo = state.photo
         if (photo != null) {
             PlacePhoto(model, photo.hash, photo.present, s.photoOf(place.name), state.marks, photoBytes, onOpenItem)
         } else {
             ActionButton(
-                s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary,
-                modifier = anchor("place-photo-add"), icon = LineIcons.imageAdd,
+                s.addPhoto, newPhoto, testTag = "place-photo-add", kind = ButtonKind.Secondary, icon = LineIcons.imageAdd,
             )
         }
         PhotoNotice(state.photoNotes, covered || state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
@@ -693,7 +688,6 @@ internal fun placeSheetTitle(s: Strings, sheet: PlaceSheet, name: String): Strin
     is PlaceSheet.Link -> s.linkTo
     PlaceSheet.NewPlace -> s.placeHere
     PlaceSheet.NewItem -> s.itemHere
-    PlaceSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /** What the sheet or panel holds for [sheet]; [focus] goes on what takes the focus as it opens. */
@@ -708,17 +702,6 @@ internal fun PlaceSheetBody(model: PlaceModel, state: PlacePageState, sheet: Pla
             LinkBody(picker, Modifier.focusRequester(focus)) { model.save { confirmLink() } }
         }
         PlaceSheet.NewPlace, PlaceSheet.NewItem -> NameBody(model, state, focus)
-        // The phone's (decision 12): the camera or the gallery, the new photo replacing the one there.
-        PlaceSheet.AddPhoto -> {
-            val openCamera = LocalOpenCamera.current
-            AddPhotoBody(
-                onCamera = {
-                    model.closeSheet()
-                    openCamera?.invoke(Route.Camera(null, model.placeId, state.photo?.id))
-                },
-                onGallery = { model.save { addPhotoFromPicker() } },
-            )
-        }
     }
 }
 
@@ -926,7 +909,7 @@ internal fun PlaceFootBar(model: PlaceModel, state: PlacePageState, modifier: Mo
 
 /**
  * The place's photo full size (camera.md decision 4), titled with the place's name: the outdated line's New photo
- * (phone: the Add a photo sheet) or Replace… ([wide], Windows: a file) replaces it. [modifier] places it: the whole
+ * (phone: the camera) or Replace… ([wide], Windows: a file) replaces it. [modifier] places it: the whole
  * screen on the phone, a dialog over the window on Windows.
  */
 @Composable
@@ -942,7 +925,8 @@ internal fun PlacePhotoView(
     val place = state.place ?: return
     val photo = state.photo ?: return
     val s = LocalStrings.current
-    val newPhoto: () -> Unit = { model.save { newPhoto(if (wide) NewPhotoVia.Picker else NewPhotoVia.Sheet) } }
+    val openCamera = LocalOpenCamera.current
+    val newPhoto: () -> Unit = { model.save { newPhoto(openCamera) } }
     PhotoViewFrame(
         title = place.name,
         wide = wide,
@@ -989,6 +973,7 @@ internal fun PlacePhotoView(
 internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide: Boolean) {
     val asked = state.replacing ?: return
     val s = LocalStrings.current
+    val openCamera = LocalOpenCamera.current
     QuestionDialog(
         stem = "replace",
         title = s.replacePhotoTitle,
@@ -996,7 +981,7 @@ internal fun PlaceReplaceQuestion(model: PlaceModel, state: PlacePageState, wide
         keepLabel = s.keepTag,
         confirmLabel = s.replacePhotoConfirm,
         onKeep = model::keepPhoto,
-        onConfirm = { model.save { confirmReplace() } },
+        onConfirm = { model.save { confirmReplace(openCamera) } },
         wide = wide,
     )
 }

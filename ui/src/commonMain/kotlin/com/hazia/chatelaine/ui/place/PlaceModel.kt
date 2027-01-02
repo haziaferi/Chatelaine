@@ -31,6 +31,7 @@ import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.item.FieldEdit
 import com.hazia.chatelaine.ui.item.ItemUndo
+import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.AskedPhotos
 import com.hazia.chatelaine.ui.photo.PhotoAdded
 import com.hazia.chatelaine.ui.photo.PhotoAsk
@@ -157,9 +158,6 @@ sealed interface PlaceSheet {
 
     /** "Item here": a name for a new item in this place. */
     data object NewItem : PlaceSheet
-
-    /** The phone's "Add a photo" (decision 12): Open camera, Add from gallery; the new photo replaces the one there. */
-    data object AddPhoto : PlaceSheet
 }
 
 /** Place here's or Item here's sheet, where a name is typed and added, one after another. */
@@ -171,11 +169,8 @@ data class HereAdded(val id: String, val name: String, val place: Boolean)
 /** A change of the open sheet's own that was not saved: the [name] typed for something new, or null for a tag or an Undo. */
 data class SheetFailure(val name: String?)
 
-/** How a new photo of the place comes: the phone's Add a photo sheet, or the platform's picker (Windows' file). */
-enum class NewPhotoVia { Sheet, Picker }
-
-/** The question before a photo with marks is replaced (camera.md "For the build"): its [marks], and the way on. */
-data class PhotoReplace(val marks: Int, val via: NewPhotoVia)
+/** The question before a photo with marks is replaced (camera.md "For the build"): its [marks]. */
+data class PhotoReplace(val marks: Int)
 
 /**
  * What the Place page shows (docs/design/place.md). [place] as stored (the last one read, kept once [gone]); [path]
@@ -1030,8 +1025,8 @@ class PlaceModel(
     // ---- The photo: adding, the outdated line, the photo view (decision 12; camera.md decisions 4 and 5) ----
 
     /**
-     * Add photo or Replace… from the platform's picker (the phone's gallery, a file on Windows, R21): a place keeps one
-     * photo, so the new one replaces the one there. A file that is not a picture, or an add that failed, shows its notice.
+     * Add photo or Replace… from the platform's picker (on Windows a file, R21): a place keeps one photo, so the new
+     * one replaces the one there. A file that is not a picture, or an add that failed, shows its notice.
      */
     suspend fun addPhotoFromPicker(): PhotoAdded {
         closeSheet()
@@ -1045,10 +1040,11 @@ class PlaceModel(
     fun photoNoticeShown(number: Int) = _state.update { it.copy(photoNotes = it.photoNotes.shown(number)) }
 
     /**
-     * A new photo for the place ([via] the phone's sheet or the platform's picker). Replacing a photo that has marks
-     * asks first (camera.md "For the build": its marks go with it); else it goes straight on.
+     * A new photo for the place, with the phone's camera ([openCamera]) or, without one, from the platform's picker.
+     * Replacing a photo that has marks asks first (camera.md "For the build": its marks go with it); else it goes
+     * straight on.
      */
-    suspend fun newPhoto(via: NewPhotoVia) {
+    suspend fun newPhoto(openCamera: ((Route.Camera) -> Unit)?) {
         val photo = _state.value.photo
         val marks = if (photo == null) 0 else try {
             withContext(NonCancellable) { app.inventory.regionCount(photo.id) }
@@ -1058,29 +1054,28 @@ class PlaceModel(
             0
         }
         if (marks > 0) {
-            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks, via), sheet = null) }
+            _state.update { if (it.gone) it else it.copy(replacing = PhotoReplace(marks), sheet = null) }
         } else {
-            goOn(via)
+            goOn(openCamera)
         }
     }
 
-    /** Replace photo: the question goes, and the new photo comes the way asked. */
-    suspend fun confirmReplace() {
+    /** Replace photo: the question goes, and the new photo comes as [newPhoto] says. */
+    suspend fun confirmReplace(openCamera: ((Route.Camera) -> Unit)?) {
         var asked: PhotoReplace? = null
         _state.update { asked = it.replacing; it.copy(replacing = null) }
-        asked?.let { goOn(it.via) }
+        if (asked != null) goOn(openCamera)
     }
 
     /** Keep it: the question goes, the photo and its marks stay. */
     fun keepPhoto() = _state.update { it.copy(replacing = null) }
 
-    private suspend fun goOn(via: NewPhotoVia) {
-        when (via) {
-            NewPhotoVia.Sheet -> {
-                closePhoto()
-                openSheet(PlaceSheet.AddPhoto)
-            }
-            NewPhotoVia.Picker -> addPhotoFromPicker()
+    private suspend fun goOn(openCamera: ((Route.Camera) -> Unit)?) {
+        if (openCamera == null) {
+            addPhotoFromPicker()
+        } else {
+            closePhoto()
+            openCamera(Route.Camera(null, placeId, _state.value.photo?.id))
         }
     }
 

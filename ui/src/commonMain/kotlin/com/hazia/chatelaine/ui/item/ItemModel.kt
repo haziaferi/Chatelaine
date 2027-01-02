@@ -116,9 +116,6 @@ sealed interface ItemSheet {
 
     /** The earlier values of the field [defId] (P13). */
     data class FieldEarlier(val defId: String) : ItemSheet
-
-    /** The phone's "Add a photo" (P11): Open camera, Add from gallery; the new photo replaces [replacing] when given. */
-    data class AddPhoto(val replacing: String? = null) : ItemSheet
 }
 
 /** Where the item is (R30): no place yet, in its place, or taken out of it. Lent comes with lending (R105). */

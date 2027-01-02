@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hazia.chatelaine.ui.components.ActionButton
@@ -42,17 +44,19 @@ import com.hazia.chatelaine.ui.components.SearchField
 import com.hazia.chatelaine.ui.components.UndoBar
 import com.hazia.chatelaine.ui.components.WithEnd
 import com.hazia.chatelaine.ui.components.bottomRule
+import com.hazia.chatelaine.ui.components.enterDoes
 import com.hazia.chatelaine.ui.components.focusRing
+import com.hazia.chatelaine.ui.components.pickEnds
 import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.components.rememberSource
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
+import com.hazia.chatelaine.ui.components.topRule
 import com.hazia.chatelaine.ui.components.type
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.item.FieldLabel
 import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import com.hazia.chatelaine.ui.components.pickEnds
 
 /*
  * The marking screen (docs/design/camera.md decisions 8–10): the phone's (`Route.Regions`) in `androidMain`, Windows'
@@ -81,7 +85,7 @@ internal expect fun RegionsLayout(
 
 /**
  * The whole photo (`regions-photo`), as large as fits, with its frames named (`region-N`, `-name`); the selected one
- * heavier with handles, a frame being drawn or named dashed (`region-M`, after the marks). A drag draws a frame; a tap
+ * heavier, a frame being drawn or named dashed (`region-M`, after the marks). A drag draws a frame; a tap
  * or click selects the frame under it; [wide] (Windows), a double-click opens its item.
  */
 @Composable
@@ -136,10 +140,8 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
             val lit = mark.regionId == state.selected
             WithEnd(
                 {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("s")), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            LineIcons.x, s.removeMarkOn(mark.name), { model.save { remove(mark.regionId) } }, testTag = "marked-$i-remove", tint = p.sub,
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("m")), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(LineIcons.x, s.removeMarkOn(mark.name), { model.save { remove(mark.regionId) } }, testTag = "marked-$i-remove")
                         Icon(LineIcons.chevron, color = p.sub)
                     }
                 },
@@ -149,17 +151,17 @@ internal fun MarkedList(model: RegionsModel, state: RegionsState, onOpenItem: (S
                     .focusRing(source, RectangleShape)
                     .clickable(interactionSource = source, indication = null, role = Role.Button) { onOpenItem(mark.itemId) }
                     .semantics { selected = lit }
-                    .padding(start = spaceToken("xs")),
-                space = spaceToken("s"),
+                    .padding(start = spaceToken("xs"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
+                space = spaceToken("m"),
                 under = Alignment.End,
             ) {
-                BasicText(mark.name, style = type("body", p.ink))
+                BasicText(mark.name, style = type("name", p.ink))
             }
         }
         if (state.unmarked.isNotEmpty()) {
             BasicText(
                 s.notMarkedYet(state.unmarked.joinToString(", ")),
-                Modifier.testTag("marked-unmarked").padding(top = spaceToken("s")),
+                Modifier.testTag("marked-unmarked").padding(start = spaceToken("xs"), end = spaceToken("xs"), top = spaceToken("xs")),
                 style = type("meta", p.sub),
             )
         }
@@ -176,18 +178,18 @@ internal fun SelectedBar(model: RegionsModel, mark: Mark, onOpenItem: (String) -
     val s = LocalStrings.current
     val nameMin = NAME_MIN * LocalDensity.current.fontScale
     FlowRow(
-        modifier.testTag("region-selected").fillMaxWidth().background(p.surface)
-            .padding(horizontal = spaceToken("gutter"), vertical = spaceToken("s")),
+        modifier.testTag("region-selected").fillMaxWidth().background(p.surface).topRule(sizeToken("rule"), p.rule)
+            .padding(start = spaceToken("gutter"), end = spaceToken("gutter"), top = spaceToken("s"), bottom = spaceToken("l")),
         horizontalArrangement = Arrangement.spacedBy(spaceToken("s")),
         verticalArrangement = Arrangement.spacedBy(spaceToken("s")),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(
             mark.name, Modifier.testTag("region-selected-name").weight(1f).widthIn(min = nameMin),
-            style = type("body", p.ink),
+            style = type("name", p.ink),
         )
-        ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary)
-        TextButton(s.removeMark, LineIcons.bin, { model.save { remove(mark.regionId) } }, testTag = "region-remove")
+        ActionButton(s.openItem, { onOpenItem(mark.itemId) }, testTag = "region-open", kind = ButtonKind.Secondary, icon = LineIcons.chevron)
+        TextButton(s.removeMark, LineIcons.x, { model.save { remove(mark.regionId) } }, testTag = "region-remove", strong = true, underlined = false)
     }
 }
 
@@ -220,7 +222,8 @@ internal fun RegionsFootBar(model: RegionsModel, state: RegionsState, modifier: 
 /**
  * The picker's body (decision 9): "Find an item" (`region-find`, focused), "In this place" (unmarked first, a marked
  * one reading "marked once"), "Other items" from what is typed (marking one moves it here), and a name no item has as
- * "New item “…”" / "Made here, in …" (`region-new`). Rows `region-item-N`.
+ * "New item “…”" / "Made here, in …" (`region-new`). Rows `region-item-N`. The keyboard's Done (Enter on Windows, on
+ * the row picked too) does what the button at the foot says.
  */
 @Composable
 internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, focus: FocusRequester) {
@@ -230,14 +233,19 @@ internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, fo
     SearchField(
         state.find, model::setFind, Modifier.focusRequester(focus), testTag = "region-find", placeholder = s.findAnItem,
         icon = LineIcons.find, label = s.findAnItem,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        // As the button at the foot; with nothing picked it is off, and Done only puts the keyboard away.
+        keyboardActions = KeyboardActions(onDone = {
+            if (model.state.value.picked != null) model.save { confirm() } else defaultKeyboardAction(ImeAction.Done)
+        }),
     )
+    val enter = Modifier.enterDoes({ model.state.value.picked != null }) { model.save { confirm() } }
     val newName = state.newName
     if (newName != null) {
         Heading(s.noItemCalled(newName), "region-new-heading")
         PickLine(
             s.newItemNamed(newName), s.madeHere(state.place?.name.orEmpty()), state.picked == RegionPick.New,
-            { model.pickNew() }, "region-new", LineIcons.plus,
+            { model.pickNew() }, "region-new", LineIcons.plus, enter,
         )
     }
     var n = 0
@@ -247,7 +255,7 @@ internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, fo
             val i = n++
             PickLine(
                 row.item.name, null, state.picked == RegionPick.Existing(row.item.id), { model.pick(row.item.id) },
-                "region-item-$i", LineIcons.pin, meta = row.marks.takeIf { it > 0 }?.let(s::markedTimes),
+                "region-item-$i", LineIcons.pin, enter, meta = row.marks.takeIf { it > 0 }?.let(s::markedTimes),
             )
         }
     }
@@ -259,7 +267,7 @@ internal fun ColumnScope.PickerBody(model: RegionsModel, state: RegionsState, fo
         val i = n++
         PickLine(
             row.item.name, null, state.picked == RegionPick.Existing(row.item.id), { model.pick(row.item.id) },
-            "region-item-$i", LineIcons.moveRight,
+            "region-item-$i", LineIcons.moveRight, enter,
         )
     }
 }
@@ -282,7 +290,7 @@ private fun Heading(text: String, tag: String) {
     )
 }
 
-/** A picker row: [icon], [label] over [sub], [meta] at its end; [picked] lit. */
+/** A picker row: [icon], [label] over [sub], [meta] at its end; [picked] lit, with [enter] on it. */
 @Composable
 private fun PickLine(
     label: String,
@@ -291,6 +299,7 @@ private fun PickLine(
     onClick: () -> Unit,
     tag: String,
     icon: com.hazia.chatelaine.ui.components.LineIcon,
+    enter: Modifier,
     meta: String? = null,
 ) {
     val p = LocalPalette.current
@@ -300,6 +309,7 @@ private fun PickLine(
             .background(if (picked) p.selected else Color.Transparent)
             .bottomRule(sizeToken("rule"), p.rule)
             .focusRing(source, RectangleShape)
+            .then(if (picked) enter else Modifier)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { selected = picked }
             .padding(horizontal = spaceToken("xs"), vertical = spaceToken("xs")),

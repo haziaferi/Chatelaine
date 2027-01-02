@@ -26,7 +26,6 @@ import com.hazia.chatelaine.ui.item.ItemSheet
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import com.hazia.chatelaine.ui.place.FrameBox
-import com.hazia.chatelaine.ui.place.NewPhotoVia
 import com.hazia.chatelaine.ui.place.PlaceModel
 import com.hazia.chatelaine.ui.place.PlaceSheet
 import com.hazia.chatelaine.ui.tags.TagsSheet
@@ -359,7 +358,7 @@ private class WindowsTour(
         end("photo-dialog") { model.cancelDeletePhoto(); model.closePhoto() }
         stop("A place: Delete", "delete-dialog", "delete-dialog") { runBlocking { model.requestDelete() } }
         end("delete-dialog") { model.cancelDelete() }
-        stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(NewPhotoVia.entries.first()) } }
+        stop("A place: Replace photo", "replace-dialog", "replace-dialog") { runBlocking { model.newPhoto(openCamera = null) } }
         end("replace-dialog") { model.keepPhoto() }
         ui.runOnIdle { runBlocking { session.app.inventory.setPhotoOutdated(seed.wardrobe, false) } }
         until("the place's photo to be right again") { model.state.value.place?.photoOutdated == false }

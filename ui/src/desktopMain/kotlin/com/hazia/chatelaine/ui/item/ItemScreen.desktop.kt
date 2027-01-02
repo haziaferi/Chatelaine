@@ -2,7 +2,6 @@ package com.hazia.chatelaine.ui.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -270,8 +269,6 @@ internal fun ItemPane(
                 ItemSheet.Move -> anchors["item-move"]
                 ItemSheet.AddField -> anchors["field-add"]
                 is ItemSheet.Link -> anchors["link-${sheet.defId}"]
-                // Windows has no Add a photo sheet (R21): Add photo opens the file picker at once.
-                is ItemSheet.AddPhoto -> anchors["item-photo-add"]
             }
             val under = rememberAnchor(sheet, origin) { button }
             val panelWidth = sizeToken("panel")
@@ -312,7 +309,6 @@ internal fun ItemPane(
                         ItemSheet.Move -> MoveBody(model, state, Modifier.focusRequester(panelFocus))
                         is ItemSheet.Link -> ItemLinkBody(model, Modifier.focusRequester(panelFocus))
                         ItemSheet.AddField -> AddFieldBody(model, state, Modifier.focusRequester(panelFocus))
-                        is ItemSheet.AddPhoto -> Box(Modifier.focusRequester(panelFocus).focusable())
                     }
                 }
             }
@@ -351,8 +347,8 @@ internal fun itemPhotoKey(e: KeyEvent, model: ItemModel): Boolean {
 
 /**
  * An item's photo full size on Windows (camera.md decision 4): over the window, inset `space-gutter` × 2, as large as
- * fits; "Bleach · 1 of 2" with ← → (one photo: its name). The outdated line's "Replace…" replaces the photo shown
- * from a file (decision 5). A click on the backdrop closes it.
+ * fits; "Bleach · 1 of 2" with ← → and their buttons (one photo: its name). The outdated line's "Replace…" replaces
+ * the photo shown from a file (decision 5). A click on the backdrop closes it.
  */
 @Composable
 internal fun ItemPhotoDialog(model: ItemModel) {
@@ -362,7 +358,8 @@ internal fun ItemPhotoDialog(model: ItemModel) {
     val photo = state.photos.getOrNull(viewing) ?: return
     val p = LocalPalette.current
     val s = LocalStrings.current
-    val focus = rememberPhotoFocus(asking = state.deletingPhoto != null, flagged = item.photoOutdated)
+    var onArrows by remember { mutableStateOf(false) }
+    val focus = rememberPhotoFocus(state.deletingPhoto != null, item.photoOutdated, turns = state.photos.size > 1) { onArrows }
     val title = if (state.photos.size > 1) s.photoCount(item.name, viewing + 1, state.photos.size) else item.name
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.matchParentSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { model.closePhoto() } })
@@ -379,6 +376,7 @@ internal fun ItemPhotoDialog(model: ItemModel) {
                 .clip(shape).border(sizeToken("rule-strong"), p.ink, shape)
                 .pointerInput(Unit) { detectTapGestures { } },
             close = focus,
+            turn = if (state.photos.size < 2) null else ({ PhotoArrows(viewing, state.photos.lastIndex, { onArrows = it }, model::showPhoto) }),
             flag = if (!item.photoOutdated) null else {
                 {
                     OutdatedLine(
@@ -390,6 +388,43 @@ internal fun ItemPhotoDialog(model: ItemModel) {
             },
         ) {
             PhotoPicture(photo.hash, photo.present, s.photoOf(item.name), model::photoBytes, Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
+ * The buttons beside the photo view's title (camera.md decision 4): the photo before the one [at] (`photo-previous`, ←)
+ * and the one after it (`photo-next`, →), each off at its end. One that goes off while it has the focus gives it to the
+ * other: with the focus nowhere, the keys would do nothing. [onFocus] hears whether one has it.
+ */
+@Composable
+private fun PhotoArrows(at: Int, last: Int, onFocus: (Boolean) -> Unit, onTurn: (Int) -> Unit) {
+    val s = LocalStrings.current
+    val previous = remember { FocusRequester() }
+    val next = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    // Read as the photo turns, before the button goes off and loses it.
+    val held = remember(at, last) { focused }
+    LaunchedEffect(at, last) {
+        if (held && at == last) previous.requestFocus() else if (held && at == 0) next.requestFocus()
+    }
+    Row(
+        Modifier.onFocusChanged {
+            focused = it.hasFocus
+            onFocus(it.hasFocus)
+        },
+    ) {
+        Tip(s.keyLeft) {
+            IconButton(
+                LineIcons.back, s.previousPhoto, { onTurn(at - 1) }, testTag = "photo-previous",
+                modifier = Modifier.focusRequester(previous), enabled = at > 0,
+            )
+        }
+        Tip(s.keyRight) {
+            IconButton(
+                LineIcons.chevron, s.nextPhoto, { onTurn(at + 1) }, testTag = "photo-next",
+                modifier = Modifier.focusRequester(next), enabled = at < last,
+            )
         }
     }
 }

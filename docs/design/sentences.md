@@ -469,7 +469,6 @@ of wording, copy `ui/build/sentences.md` here.
 | `movePlace` | Sposta posto… | Move place… |
 | `addPhoto` | Aggiungi foto | Add photo |
 | `addPhotoTitle` | Aggiungi una foto | Add a photo |
-| `openCamera` | Apri la fotocamera | Open camera |
 | `addFromGallery` | Aggiungi dalla galleria | Add from gallery |
 | `markItems` | Evidenzia oggetti | Mark items |
 | `placesInside` | Posti che contiene | Places inside |
@@ -570,6 +569,10 @@ of wording, copy `ui/build/sentences.md` here.
 | `cameraOffTitle` | La fotocamera è disattivata per Chatelaine | The camera is off for Chatelaine |
 | `cameraOffBody` | Per scattare foto qui, consenti l’uso della fotocamera nelle impostazioni del telefono. Puoi comunque aggiungere una foto dalla galleria. | To take photos here, allow the camera in the phone’s settings. You can still add a photo from the gallery. |
 | `openSettings` | Apri le impostazioni | Open settings |
+| `previousPhoto` | Foto precedente | Previous photo |
+| `nextPhoto` | Foto successiva | Next photo |
+| `keyLeft` | ← | ← |
+| `keyRight` | → | → |
 | `deletePhotoAction` | Elimina foto… | Delete photo… |
 | `deletePhotoTitle` | Eliminare questa foto? | Delete this photo? |
 | `deletePhoto` | Elimina foto | Delete photo |

@@ -178,6 +178,8 @@ class SizesPhoneTest {
         waitFor("marked-0")
         node("regions-back").isSquare()
         node("marked-0-remove").isSquare()
+        // space-s above and below the ✕; the rule is drawn inside.
+        node("marked-0").assertHeightIsEqualTo(64.dp)
         assertSizes("Mark items")
     }
 

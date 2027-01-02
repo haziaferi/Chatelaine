@@ -47,4 +47,23 @@ class NavigatorTest {
         nav.open(Route.Tags)
         assertEquals(listOf(Route.Search, Route.Tags), nav.stack.value)
     }
+
+    /** The camera opens over its item's or place's page, once for two taps, and not over another page. */
+    @Test
+    fun theCameraOpensOverItsOwnersPage() {
+        val nav = Navigator()
+        val ofItem = Route.Camera("a", null)
+        nav.openCamera(ofItem)
+        assertEquals(listOf<Route>(Route.Search), nav.stack.value)
+        nav.open(Route.Item("a"))
+        nav.openCamera(ofItem)
+        nav.openCamera(ofItem)
+        assertEquals(listOf(Route.Search, Route.Item("a"), ofItem), nav.stack.value)
+        val ofPlace = Route.Camera(null, "p", replacing = "photo")
+        nav.openCamera(ofPlace)
+        assertEquals(ofItem, nav.stack.value.last())
+        nav.open(Route.Place("p"))
+        nav.openCamera(ofPlace)
+        assertEquals(ofPlace, nav.stack.value.last())
+    }
 }

@@ -95,6 +95,8 @@ data class RegionsState(
     val others: List<PickItem> = emptyList(),
     val newName: String? = null,
     val picked: RegionPick? = null,
+    /** The new item was picked by hand, not by itself. */
+    val newByHand: Boolean = false,
     val selected: String? = null,
     val undo: RegionUndo? = null,
     val undos: Int = 0,
@@ -174,7 +176,8 @@ class RegionsModel(
 
     /**
      * The picker's lists for what is typed, found as Search finds names (case and accents ignored, every word): this
-     * place's items (unmarked first), others by name, and a new name. A pick no longer listed is no pick.
+     * place's items (unmarked first), others by name, and a new name. A pick no longer listed is no pick. While nothing
+     * matches, the new item is picked by itself; once something does, only a pick of it by hand stays.
      */
     private fun picker(s: RegionsState): RegionsState {
         val needle = s.find.trim()
@@ -188,12 +191,16 @@ class RegionsModel(
             .sortedWith { a, b -> compareNames(a.name, b.name) }
             .map { PickItem(it, counts[it.id] ?: 0) }
         val newName = needle.takeIf { n -> n.isNotEmpty() && all.none { it.name.equals(n, ignoreCase = true) } }
-        val picked = when (val p = s.picked) {
+        val noMatch = newName != null && here.isEmpty() && others.isEmpty()
+        val kept = when (val p = s.picked) {
             is RegionPick.Existing -> p.takeIf { (here + others).any { it.item.id == p.itemId } }
-            RegionPick.New -> p.takeIf { newName != null }
+            RegionPick.New -> p.takeIf { newName != null && s.newByHand }
             null -> null
         }
-        return s.copy(inPlace = here, others = others, newName = newName, picked = picked)
+        return s.copy(
+            inPlace = here, others = others, newName = newName,
+            picked = kept ?: RegionPick.New.takeIf { noMatch }, newByHand = kept == RegionPick.New,
+        )
     }
 
     // ---- Drawing a frame (decision 8) ----
@@ -246,7 +253,7 @@ class RegionsModel(
 
     fun pick(itemId: String) = _state.update { it.copy(picked = RegionPick.Existing(itemId)) }
 
-    fun pickNew() = _state.update { if (it.newName != null) it.copy(picked = RegionPick.New) else it }
+    fun pickNew() = _state.update { if (it.newName != null) it.copy(picked = RegionPick.New, newByHand = true) else it }
 
     /**
      * Mark it, or Make and mark it: the mark saves on the item picked; an item from another place moves here first

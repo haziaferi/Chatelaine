@@ -1,24 +1,38 @@
 package com.hazia.chatelaine.ui.place
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.hazia.chatelaine.data.app.FileSettingsStore
 import com.hazia.chatelaine.data.app.LOCAL_DIR
 import com.hazia.chatelaine.data.app.LocalAppData
@@ -29,6 +43,7 @@ import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.photo.PhotoFakeFiles
 import com.hazia.chatelaine.ui.testApp
 import com.hazia.chatelaine.ui.testDir
+import com.hazia.chatelaine.ui.theme.Tokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +53,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -272,6 +288,102 @@ class RegionsWindowsTest {
         val drain = runBlocking { f.app.inventory.getItem(f.item("Drain cleaner")) }!!
         assertEquals(f.place, drain.placeId)
         assertEquals(drain.id, runBlocking { f.app.inventory.regions(f.photo) }.single().itemId)
+    }
+
+    /** Decision 9: Enter in the field does what the button says: nothing with nothing picked, then one new item for two. */
+    @Test
+    fun enterDoesWhatTheButtonSays() = withSession(cabinet()) { f ->
+        openMarking()
+        drag(Offset(0.5f, 0.5f), Offset(0.8f, 0.9f))
+        waitFor("region-find")
+        onNodeWithTag("region-find").performTextInput("Blea")
+        waitFor("region-new")
+        onNodeWithTag("region-confirm").assertIsNotEnabled()
+        onNodeWithTag("region-find").performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertTrue(exists("sheet-title"), "Bleach matches, and nothing is picked")
+
+        onNodeWithTag("region-find").performTextReplacement("Drain cleaner")
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("region-new").assertIsSelected() }.isSuccess }
+        onNodeWithTag("region-confirm").assertIsEnabled().assertTextContains("Make and mark it", substring = true)
+        onNodeWithTag("region-find").performKeyInput {
+            pressKey(Key.Enter)
+            pressKey(Key.Enter)
+        }
+        waitGone("sheet-title")
+        waitText("region-0-name", "Drain cleaner")
+        waitForIdle()
+        assertEquals(1, runBlocking { f.app.inventory.items() }.count { it.name == "Drain cleaner" })
+        assertEquals(f.item("Drain cleaner"), runBlocking { f.app.inventory.regions(f.photo) }.single().itemId)
+    }
+
+    /** Decision 9: with the keys alone, Enter on a row picks its item, and Enter again marks it. */
+    @Test
+    fun enterMarksTheItemPicked() = withSession(cabinet()) { f ->
+        openMarking()
+        drag(Offset(0.3f, 0.3f), Offset(0.7f, 0.7f))
+        waitFor("region-item-0")
+        onNodeWithTag("region-item-0").requestFocus()
+        onNodeWithTag("region-item-0").performKeyInput { pressKey(Key.Enter) }
+        onNodeWithTag("region-confirm").assertIsEnabled()
+        onNodeWithTag("region-item-0").performKeyInput { pressKey(Key.Enter) }
+        waitGone("sheet-title")
+        waitText("region-0-name", "Bleach")
+        assertEquals(f.item("Bleach"), runBlocking { f.app.inventory.regions(f.photo) }.single().itemId)
+    }
+
+    /** Decision 8: neither a selected frame nor a new one has handles, which would promise that it can be resized. */
+    @Test
+    fun aFrameHasNoHandles() = withSession(cabinet(marked = true)) { _ ->
+        /** The photo just outside [tag]'s top left corner, where a handle would reach, is as it is well away from it. */
+        fun assertBare(tag: String) {
+            val photo = onNodeWithTag("regions-photo")
+            val frame = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            val box = photo.getUnclippedBoundsInRoot()
+            val picture = photo.captureToImage().toPixelMap()
+            fun at(away: Dp) = with(density) { picture[(frame.left - box.left - away).roundToPx(), (frame.top - box.top - away).roundToPx()] }
+            assertEquals(at(20.dp), at(3.dp), tag)
+        }
+        openMarking()
+        waitFor("region-0")
+        onNodeWithTag("region-0").performClick()
+        waitFor("region-selected")
+        assertBare("region-0")
+        drag(Offset(0.78f, 0.78f), Offset(0.95f, 0.95f))
+        waitFor("sheet-title")
+        assertBare("region-1")
+    }
+
+    /**
+     * As drawn (`regions-*`): the names of the Marked list and of the bar in type `name`, its two buttons
+     * `size-target` high with their words in `action`, and Remove mark with a ✕.
+     */
+    @Test
+    fun theListAndTheBarAreAsDrawn() = withSession(cabinet(marked = true)) { _ ->
+        fun weightIn(tag: String, words: String = "Bleach"): FontWeight? {
+            val results = mutableListOf<TextLayoutResult>()
+            onNode(hasText(words) and (hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag))), useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+            return results.single().layoutInput.style.fontWeight
+        }
+        openMarking()
+        waitFor("region-0")
+        assertEquals(Tokens.type.getValue("name").weight, weightIn("marked-0"))
+        onNodeWithTag("region-0").performClick()
+        waitFor("region-selected")
+        assertEquals(Tokens.type.getValue("name").weight, weightIn("region-selected-name"))
+        for ((tag, words) in listOf("region-open" to "Open", "region-remove" to "Remove mark")) {
+            assertEquals(Tokens.size.getValue("target"), onNodeWithTag(tag).getUnclippedBoundsInRoot().height, tag)
+            assertEquals(Tokens.type.getValue("action").weight, weightIn(tag, words))
+        }
+        fun box(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        assertEquals(Tokens.space.getValue("l"), box("region-selected").bottom - box("region-remove").bottom)
+        val afterTheCross = Tokens.space.getValue("m") + Tokens.size.getValue("icon") + Tokens.space.getValue("s")
+        assertEquals(afterTheCross, box("marked-0").right - box("marked-0-remove").right)
+        // A ✕ crosses in the middle, where a bin is empty.
+        val button = onNodeWithTag("region-remove").captureToImage().toPixelMap()
+        val middle = with(density) { (Tokens.space.getValue("m") + Tokens.size.getValue("icon") / 2).roundToPx() }
+        assertNotEquals(button[button.width / 2, 2], button[middle, button.height / 2])
     }
 
     /** Decision 9: an item from another place, found by name, moves here when marked; Undo moves it back. */

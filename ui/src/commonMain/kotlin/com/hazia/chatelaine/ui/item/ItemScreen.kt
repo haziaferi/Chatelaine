@@ -115,6 +115,7 @@ import com.hazia.chatelaine.ui.fields.fieldName
 import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.i18n.Strings
 import com.hazia.chatelaine.ui.nav.Navigator
+import com.hazia.chatelaine.ui.nav.Route
 
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import kotlinx.coroutines.flow.StateFlow
@@ -215,7 +216,7 @@ internal fun FieldLabel(text: String, testTag: String, trailing: @Composable () 
 
 /**
  * A text button: [icon] and [label], no outline. "Earlier values" (`name-earlier`: clock at `size-icon-small`, `meta`,
- * `size-target-min` tall) or, [strong], "Delete item" (`item-delete`: bin, `action`, underlined, `size-target` tall).
+ * `size-target-min` tall) or, [strong], "Delete item" (`item-delete`: bin, `action`, [underlined], `size-target` tall).
  */
 @Composable
 internal fun TextButton(
@@ -225,6 +226,7 @@ internal fun TextButton(
     testTag: String,
     modifier: Modifier = Modifier,
     strong: Boolean = false,
+    underlined: Boolean = strong,
 ) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
@@ -244,7 +246,8 @@ internal fun TextButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, size = sizeToken(if (strong) "icon" else "icon-small"))
-        val style = if (strong) type("action", p.ink).copy(textDecoration = TextDecoration.Underline) else type("meta", p.ink)
+        val plain = type(if (strong) "action" else "meta", p.ink)
+        val style = if (underlined) plain.copy(textDecoration = TextDecoration.Underline) else plain
         BasicText(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -368,12 +371,12 @@ internal fun ItemSections(
     // The photos (P11), oldest first, then Add photo; the outdated line under them (camera.md decision 5); the question
     // after a new count, a split or a move (P14).
     val openCamera = LocalOpenCamera.current
-    // Phone: the Add a photo sheet; Windows: the file picker at once (R21).
+    // Phone: the camera; Windows: the file picker (R21).
     val addPhoto: () -> Unit = {
-        if (openCamera != null) model.openSheet(ItemSheet.AddPhoto()) else model.save { addPhotoFromPicker() }
+        if (openCamera != null) openCamera(Route.Camera(model.itemId, null)) else model.save { addPhotoFromPicker() }
     }
     Column(section) {
-        PhotoStrip(model, state.photos, item.name, addPhoto, anchor("item-photo-add"))
+        PhotoStrip(model, state.photos, item.name, addPhoto)
         PhotoNotice(state.photoNotes, state.covered, model::photoNoticeShown, Modifier.padding(top = spaceToken("s")))
         if (item.photoOutdated && state.photos.isNotEmpty()) {
             val many = state.photos.size > 1
@@ -579,7 +582,7 @@ internal fun earlierPrefix(group: ItemGroup) = when (group) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, onAdd: () -> Unit, addModifier: Modifier) {
+private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, onAdd: () -> Unit) {
     val p = LocalPalette.current
     val s = LocalStrings.current
     val shape = shapeToken("control")
@@ -620,7 +623,7 @@ private fun PhotoStrip(model: ItemModel, photos: List<PhotoRef>, name: String, o
         }
         ActionButton(
             s.addPhoto, onAdd, testTag = "item-photo-add", kind = ButtonKind.Secondary, icon = LineIcons.imageAdd,
-            modifier = addModifier.heightIn(min = side),
+            modifier = Modifier.heightIn(min = side),
         )
     }
 }
@@ -741,7 +744,6 @@ internal fun sheetTitle(s: Strings, sheet: ItemSheet, name: String): String = wh
     ItemSheet.AddField -> s.addField
     is ItemSheet.FieldEarlier -> s.earlierValues
     is ItemSheet.Link -> s.linkTo
-    is ItemSheet.AddPhoto -> s.addPhotoTitle
 }
 
 /**

@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,9 +48,10 @@ import com.hazia.chatelaine.ui.components.Icon
 import com.hazia.chatelaine.ui.components.IconButton
 import com.hazia.chatelaine.ui.components.LineIcon
 import com.hazia.chatelaine.ui.components.LineIcons
-import com.hazia.chatelaine.ui.components.PickRow
 import com.hazia.chatelaine.ui.components.QuestionDialog
 import com.hazia.chatelaine.ui.components.Tip
+import com.hazia.chatelaine.ui.components.TitleRow
+import com.hazia.chatelaine.ui.components.rememberPicture
 import com.hazia.chatelaine.ui.components.sizeToken
 import com.hazia.chatelaine.ui.components.spaceToken
 import com.hazia.chatelaine.ui.components.startBar
@@ -61,12 +62,10 @@ import com.hazia.chatelaine.ui.item.TextButton
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
-import com.hazia.chatelaine.ui.components.rememberPicture
-import com.hazia.chatelaine.ui.components.TitleRow
 
 /*
  * What the Item and Place pages share for their photos (item.md P11, place.md decision 12, camera.md decisions 4
- * and 5): the phone's Add a photo sheet, the outdated line, the notice of a photo not added, and the photo view.
+ * and 5): how the camera opens, the outdated line, the notice of a photo not added, and the photo view.
  */
 
 /**
@@ -74,14 +73,6 @@ import com.hazia.chatelaine.ui.components.TitleRow
  * files and never takes them (R21).
  */
 val LocalOpenCamera = staticCompositionLocalOf<((Route.Camera) -> Unit)?> { null }
-
-/** The phone's "Add a photo" sheet's rows (P11): Open camera and Add from gallery, as Search's pick rows. */
-@Composable
-internal fun AddPhotoBody(onCamera: () -> Unit, onGallery: () -> Unit) {
-    val s = LocalStrings.current
-    PickRow(LineIcons.camera, s.openCamera, onCamera, testTag = "photo-add-camera")
-    PickRow(LineIcons.image, s.addFromGallery, onGallery, testTag = "photo-add-gallery", modifier = Modifier.padding(bottom = spaceToken("s")))
-}
 
 /**
  * The outdated line (camera.md decision 5, R31): a `size-rule-strong` `colour-info` edge at its start, the info icon
@@ -200,22 +191,30 @@ internal expect fun LightSystemIcons()
 
 /**
  * What gives the photo view on Windows the focus: as it opens, and again when what had it goes, a question over the
- * photo ([asking]) or the outdated line ([flagged]). Else the screen behind would take it, and Tab with it. Its ✕ has
- * it, where it shows.
+ * photo ([asking]), the outdated line ([flagged]) or an arrow ([onArrows]; they show while the photo [turns], and a
+ * sync can leave one photo). Else the screen behind would take it, and Tab with it. Its ✕ has it, where it shows.
  */
 @Composable
-internal fun rememberPhotoFocus(asking: Boolean, flagged: Boolean): FocusRequester {
+internal fun rememberPhotoFocus(
+    asking: Boolean,
+    flagged: Boolean,
+    turns: Boolean = false,
+    onArrows: () -> Boolean = { false },
+): FocusRequester {
     val focus = remember { FocusRequester() }
+    // Read as the arrows go, before they lose it.
+    val held = remember(turns) { !turns && onArrows() }
     LaunchedEffect(asking, flagged) { if (!asking) runCatching { focus.requestFocus() } }
+    LaunchedEffect(held) { if (held && !asking) runCatching { focus.requestFocus() } }
     return focus
 }
 
 /**
  * The photo view (camera.md decision 4), dark: at the top the back arrow (phone, `photo-back`) or, [wide] (Windows),
- * ✕ (`photo-close`, Esc) and the [title] (`photo-title`); the outdated line ([flag]) when the photo is marked; the
- * picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the foot. The delete question ([deleting]) is the
- * app's question over it: Keep it focused, Delete photo. On Windows Tab stays in the view, as in a question, and [close] gives
- * ✕ the focus.
+ * ✕ (`photo-close`, Esc) and the [title] (`photo-title`) with what turns the photos ([turn]) beside it; the outdated
+ * line ([flag]) when the photo is marked; the picture ([view], `photo-view`); "Delete photo…" (`photo-delete`) at the
+ * foot. The delete question ([deleting]) is the app's question over it: Keep it focused, Delete photo. On Windows Tab
+ * stays in the view, as in a question, and [close] gives ✕ the focus.
  */
 @Composable
 internal fun PhotoViewFrame(
@@ -228,6 +227,7 @@ internal fun PhotoViewFrame(
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
     close: FocusRequester = remember { FocusRequester() },
+    turn: (@Composable () -> Unit)? = null,
     flag: (@Composable () -> Unit)? = null,
     view: @Composable BoxScope.() -> Unit,
 ) = Dark {
@@ -256,7 +256,13 @@ internal fun PhotoViewFrame(
                 Modifier.fillMaxWidth().heightIn(min = sizeToken("target"))
                     .padding(start = spaceToken(if (wide) "gutter" else "s"), end = spaceToken("s"), top = spaceToken("s"), bottom = spaceToken("s")),
             ) {
-                BasicText(title, Modifier.testTag("photo-title").semantics { heading() }, style = type("title", p.ink))
+                Row(horizontalArrangement = Arrangement.spacedBy(spaceToken("xs")), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        title, Modifier.testTag("photo-title").weight(1f, fill = turn == null).semantics { heading() },
+                        style = type("title", p.ink),
+                    )
+                    if (turn != null) turn()
+                }
             }
             if (flag != null) Box(Modifier.padding(start = spaceToken("gutter"), end = spaceToken("gutter"), bottom = spaceToken("s"))) { flag() }
             Box(Modifier.testTag("photo-view").weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, content = view)

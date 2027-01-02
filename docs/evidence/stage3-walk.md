@@ -53,7 +53,7 @@ Not done yet. The stage 3 debug build has been on the phone since 2026-12-15, ov
 | Twelve winter clothes tagged "winter", in the wardrobe. Search "winter", select them all, Move…, a cellar shelf, Move here; then Undo; then move them again (R11, the move part) | all move at once, and the shelf lists them; Undo puts each back; Italian and English both read well | |
 | One item: no place yet, then placed, then taken out, then put back (R30) | its state shows each time | |
 | Take out on one item, then it is moved with others from Search, then Undo (R30) | it reads "Taken out" again | |
-| The cabinet → Add photo → Open camera; refuse the permission, then allow it from Open settings (R41) | refused: the screen says so and offers the gallery; allowed: the camera opens | |
+| The cabinet → Add photo; refuse the permission, then allow it from Open settings (R41) | refused: the screen says so and offers the gallery; allowed: the camera opens | |
 | A photo of the cabinet, flash on, turning the phone while the shutter is still working (R41) | the shot stays through the turn, and the photo is upright | |
 | A photo of an item with the camera held sideways, auto-rotate off; Retake; then Use photo (R41) | Retake goes back to the camera; the photo kept is the second one, upright | |
 | Mark items on the cabinet's photo: three frames, one on something already in the cabinet, one on something from another place, one with Make and mark it; then a tap inside each (R29, R41) | each tap opens its item; the one from another place is now in the cabinet | |

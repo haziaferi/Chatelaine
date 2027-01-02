@@ -43,7 +43,6 @@ import com.hazia.chatelaine.ui.i18n.LocalStrings
 import com.hazia.chatelaine.ui.nav.Navigator
 import com.hazia.chatelaine.ui.nav.Route
 import com.hazia.chatelaine.ui.theme.LocalPalette
-import com.hazia.chatelaine.ui.photo.AddPhotoBody
 import com.hazia.chatelaine.ui.photo.LocalOpenCamera
 import com.hazia.chatelaine.ui.photo.OutdatedLine
 import com.hazia.chatelaine.ui.photo.PhotoPicture
@@ -66,7 +65,6 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
     val focus = remember { FieldFocus() }
     val sheet = state.sheet
 
-    val openCamera = LocalOpenCamera.current
     SystemBack(enabled = sheet != null || state.viewing != null) {
         when {
             state.deletingPhoto != null -> model.cancelDeletePhoto()
@@ -145,13 +143,6 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
                     ItemSheet.Move -> MoveBody(model, state, Modifier)
                     is ItemSheet.Link -> ItemLinkBody(model, Modifier)
                     ItemSheet.AddField -> AddFieldBody(model, state, Modifier)
-                    is ItemSheet.AddPhoto -> AddPhotoBody(
-                        onCamera = {
-                            model.closeSheet()
-                            openCamera?.invoke(Route.Camera(model.itemId, null, sheet.replacing))
-                        },
-                        onGallery = { model.save { addPhotoFromPicker(sheet.replacing) } },
-                    )
                 }
             }
         }
@@ -168,6 +159,7 @@ actual fun ItemScreen(model: ItemModel, nav: Navigator) {
 @Composable
 private fun ItemPhotoView(model: ItemModel, state: ItemPageState, viewing: Int) {
     val s = LocalStrings.current
+    val openCamera = LocalOpenCamera.current
     val photos = state.photos
     val item = state.item ?: return
     val pager = rememberPagerState(initialPage = viewing) { photos.size }
@@ -190,7 +182,7 @@ private fun ItemPhotoView(model: ItemModel, state: ItemPageState, viewing: Int) 
                     "photo-flag", s.photoOutdatedLine(many = false), s.newPhoto, LineIcons.camera,
                     onNew = {
                         model.closePhoto()
-                        model.openSheet(ItemSheet.AddPhoto(replacing = shown.id))
+                        openCamera?.invoke(Route.Camera(model.itemId, null, replacing = shown.id))
                     },
                     onClear = { model.save { clearOutdated() } },
                 )
