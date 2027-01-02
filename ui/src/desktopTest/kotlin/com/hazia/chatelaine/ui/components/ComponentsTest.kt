@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -44,6 +45,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,7 @@ import com.hazia.chatelaine.data.TagCount
 import com.hazia.chatelaine.ui.i18n.AppLanguage
 import com.hazia.chatelaine.ui.i18n.EnStrings
 import com.hazia.chatelaine.ui.i18n.ItStrings
+import com.hazia.chatelaine.ui.search.PlaceLine
 import com.hazia.chatelaine.ui.theme.ChatelaineTheme
 import com.hazia.chatelaine.ui.theme.LocalPalette
 import com.hazia.chatelaine.ui.theme.Tokens
@@ -244,6 +247,45 @@ class ComponentsTest {
         onNodeWithTag("row-2").assertTextEquals("Thimble", "sewing")
         assertEquals("≈3", countShown(3, approx = true))
         assertEquals("×12", countShown(12, approx = false))
+    }
+
+    /** The place on a phone's row (S5) is in `colour-ink`, light and dark; the tags, and Windows' Place column, in `colour-sub`. */
+    @Test
+    fun aRowsPlaceIsDarkerThanItsTags() {
+        for ((dark, palette) in listOf(false to Tokens.light, true to Tokens.dark)) {
+            show({
+                Column {
+                    ItemRow("Pins", listOf("sewing"), notPlaced = false, onClick = {}, testTag = "row-0", place = PlaceLine(listOf("Bathroom", "Cabinet")))
+                    ItemRow("Tent", emptyList(), notPlaced = false, onClick = {}, testTag = "row-1", place = PlaceLine(away = true))
+                    ItemRow("Thread", emptyList(), notPlaced = false, onClick = {}, testTag = "row-2", place = PlaceLine(listOf("Attic")), wide = true)
+                }
+            }, dark) {
+                fun colour(text: String): Color {
+                    val results = mutableListOf<TextLayoutResult>()
+                    onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                        .config[SemanticsActions.GetTextLayoutResult].action!!(results)
+                    return results.single().layoutInput.style.color
+                }
+                assertEquals(palette.sub, colour("sewing"), "the tags, dark = $dark")
+                for (place in listOf("Bathroom › Cabinet", "Taken out")) assertEquals(palette.ink, colour(place), "$place, dark = $dark")
+                assertEquals(palette.sub, colour("Attic"), "Windows, dark = $dark")
+            }
+        }
+    }
+
+    /** An item with no place shows "–" in its row, on the phone and in Windows' Place column; a reader hears "Not placed". */
+    @Test
+    fun aRowWithoutAPlaceShowsADash() = show({
+        Column {
+            ItemRow("Zip", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-0", place = PlaceLine())
+            ItemRow("Thread", listOf("sewing"), notPlaced = true, onClick = {}, testTag = "row-1", place = PlaceLine(), wide = true)
+        }
+    }) {
+        for (s in listOf(EnStrings, ItStrings)) assertEquals("–", placeShown(PlaceLine(), s))
+        assertEquals("Taken out", placeShown(PlaceLine(away = true), EnStrings))
+        onNodeWithTag("row-0").assertTextEquals("Zip", "sewing", "Not placed")
+        onNodeWithTag("row-1").assertTextEquals("Thread", "sewing", "Not placed")
+        onNodeWithTag("row-0-place", useUnmergedTree = true).assertTextEquals("Not placed")
     }
 
     /** A focused control shows a `size-rule-strong` ring in `colour-accent` along its edge. */
